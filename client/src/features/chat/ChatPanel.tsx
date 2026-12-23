@@ -124,8 +124,12 @@ export default function ChatPanel({
   /* Nella demo si parte dal motore integrato: qui si può scegliere l'AI online sapendo dove vanno i messaggi. */
   const [offerAi, setOfferAi] = useState(false);
   const queryClient = useQueryClient();
-  /* l'invito sta in cima alla chat vuota: quando compare deve vedersi, anche sul telefono in orizzontale */
-  useEffect(() => { if (offerAi && chatScrollRef.current && !messages.length) chatScrollRef.current.scrollTop = 0; }, [offerAi]); // eslint-disable-line react-hooks/exhaustive-deps
+  /* l'invito si vede appena si apre la chat, anche con messaggi vecchi; quando si scrive lascia il posto alle risposte e resta il pulsante in alto */
+  const [wrote, setWrote] = useState(false);
+  useEffect(() => {
+    const el = chatScrollRef.current;
+    if (offerAi && !wrote && el) el.scrollTop = messages.length ? el.scrollHeight : 0;
+  }, [offerAi, wrote]); // eslint-disable-line react-hooks/exhaustive-deps
   const chooseEngine = (provider: "free" | "offline") => {
     fetch("/api/ai-settings", { method: "POST", headers: { "Content-Type": "application/json", "x-nina-client": "1" }, body: JSON.stringify({ provider }) })
       .then((r) => {
@@ -166,6 +170,21 @@ export default function ChatPanel({
     setShowDuckBox(false);
   };
 
+  const send = () => { if (chatDraft.trim()) setWrote(true); onSend(); };
+  const offerCard = offerAi && !wrote && (
+    <section data-testid="chat-ai-offer" aria-label="Scegli chi risponde nella chat" className="rounded-2xl border-2 border-emerald-200 bg-white px-3.5 py-3">
+      <p className="font-display text-[14px] font-extrabold text-[#33202e]">Vuoi risposte più libere?</p>
+      <p className="mt-0.5 text-[12.5px] font-medium leading-snug text-[#6c4b5f]">
+        Ora risponde il motore integrato e i messaggi restano nel browser. Con l'AI gratuita messaggi, nome e ricordi vanno a servizi su Internet
+        (OVHcloud e Kilo), che possono registrarli: non scrivere dati privati.
+      </p>
+      <div className="mt-2 flex flex-wrap gap-2">
+        <button type="button" data-testid="chat-ai-accept" onClick={() => chooseEngine("free")} className="min-h-11 rounded-full bg-emerald-700 px-4 font-display text-[13px] font-extrabold text-white active:scale-95">Usa l'AI gratuita</button>
+        <button type="button" data-testid="chat-ai-decline" onClick={() => chooseEngine("offline")} className="min-h-11 rounded-full bg-white px-4 font-display text-[13px] font-extrabold text-slate-700 ring-1 ring-slate-300 active:scale-95">Resta nel browser</button>
+      </div>
+    </section>
+  );
+
   return (
     <section data-ui aria-label={`Chat di compagnia con ${petName}`} className="absolute inset-0 z-30 flex flex-col bg-[#fff7fb]">
       <header className="flex items-center gap-2 bg-[var(--shell)] px-3 pb-3 pt-[max(0.75rem,env(safe-area-inset-top))] text-white">
@@ -193,11 +212,12 @@ export default function ChatPanel({
         </button>
         <button
           type="button"
-          onClick={onOpenAiSettings}
-          aria-label={offerAi ? "Prova l'AI gratuita: apri Impostazioni, Motore AI" : "Apri Impostazioni, Motore AI"}
+          data-testid="chat-ai-button"
+          onClick={offerAi && wrote ? () => setWrote(false) : onOpenAiSettings}
+          aria-label={offerAi && wrote ? "Prova l'AI gratuita" : "Motore AI: apri le Impostazioni"}
           className="rounded-full bg-white px-2.5 py-1 text-[11px] font-bold text-slate-700 shadow-sm ring-1 ring-slate-200"
         >
-          {offerAi && messages.length > 0 ? "Prova l'AI gratuita…" : "Motore AI…"}
+          {offerAi && wrote ? "Prova l'AI gratuita…" : "Motore AI…"}
         </button>
       </div>
 
@@ -242,19 +262,7 @@ export default function ChatPanel({
       )}
 
       <div ref={chatScrollRef} className="flex-1 space-y-2.5 overflow-y-auto touch-pan-y px-3 py-3" style={{ touchAction: "pan-y pinch-zoom" }} aria-live="polite">
-        {offerAi && messages.length === 0 && !isPending && (
-          <section data-testid="chat-ai-offer" aria-label="Scegli chi risponde nella chat" className="rounded-2xl border-2 border-emerald-200 bg-white px-3.5 py-3">
-            <p className="font-display text-[14px] font-extrabold text-[#33202e]">Vuoi risposte più libere?</p>
-            <p className="mt-0.5 text-[12.5px] font-medium leading-snug text-[#6c4b5f]">
-              Ora risponde il motore integrato e i messaggi restano nel browser. Con l'AI gratuita messaggi, nome e ricordi vanno a servizi su Internet
-              (OVHcloud e Kilo), che possono registrarli: non scrivere dati privati.
-            </p>
-            <div className="mt-2 flex flex-wrap gap-2">
-              <button type="button" data-testid="chat-ai-accept" onClick={() => chooseEngine("free")} className="min-h-11 rounded-full bg-emerald-700 px-4 font-display text-[13px] font-extrabold text-white active:scale-95">Usa l'AI gratuita</button>
-              <button type="button" data-testid="chat-ai-decline" onClick={() => chooseEngine("offline")} className="min-h-11 rounded-full bg-white px-4 font-display text-[13px] font-extrabold text-slate-700 ring-1 ring-slate-300 active:scale-95">Resta nel browser</button>
-            </div>
-          </section>
-        )}
+        {!messages.length && offerCard}
         {messages.length === 0 && !isPending && (
           <div className="mx-auto max-w-[340px] py-2 text-center" data-testid="chat-empty-welcome">
             <div className="mx-auto flex h-20 w-20 items-center justify-center rounded-full bg-white shadow-sm ring-2 ring-pink-100">
@@ -274,7 +282,7 @@ export default function ChatPanel({
                   type="button"
                   data-testid="chat-starter-chip"
                   disabled={isPending}
-                  onClick={() => onSendText(promptText)}
+                  onClick={() => { setWrote(true); onSendText(promptText); }}
                   className="rounded-full bg-white px-3.5 py-2 font-display text-[13px] font-extrabold text-[#7c2d5c] shadow-sm ring-1 ring-pink-200 transition active:scale-95 disabled:opacity-50 hover:bg-pink-50"
                 >
                   {promptText}
@@ -298,18 +306,19 @@ export default function ChatPanel({
             <p className="animate-pulse rounded-3xl rounded-bl-md bg-white px-4 py-2.5 font-display text-[15px] font-bold text-[#8a6a7d] shadow-sm">{petName} sta pensando… 🐾</p>
           </div>
         )}
+        {messages.length > 0 && offerCard}
       </div>
       {chatError && <p role="alert" className="mx-3 mb-2 rounded-2xl bg-rose-100 px-4 py-2 text-[13.5px] font-semibold text-rose-700">{chatError}</p>}
       <form
         className="flex items-end gap-2 border-t border-[var(--border)] bg-white px-3 pb-[max(0.7rem,env(safe-area-inset-bottom))] pt-2.5"
-        onSubmit={(e) => { e.preventDefault(); onSend(); }}
+        onSubmit={(e) => { e.preventDefault(); send(); }}
       >
         <label className="flex-1">
           <span className="sr-only">Scrivi un messaggio a {petName}</span>
           <textarea
             value={chatDraft}
             onChange={(e) => onChatDraftChange(e.target.value)}
-            onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); onSend(); } }}
+            onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); send(); } }}
             placeholder={`Scrivi a ${petName} come ti viene…`}
             rows={1}
             name="message"

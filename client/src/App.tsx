@@ -4157,7 +4157,9 @@ if (zzzRef.current) {
       tries += 1;
       const el = document.getElementById("ai-online-panel");
       if (el) {
-        el.scrollIntoView({ behavior: "smooth", block: "start" });
+        /* scorre solo l'elenco: `scrollIntoView` spostava tutta la pagina e nascondeva l'intestazione con la ✕ */
+        const list = el.closest(".overflow-y-auto");
+        list?.scrollBy({ top: el.getBoundingClientRect().top - list.getBoundingClientRect().top - 12, behavior: "smooth" });
         return;
       }
       // Il pannello SettingsPanel e' un chunk React.lazy: appare non appena il chunk e' caricato.

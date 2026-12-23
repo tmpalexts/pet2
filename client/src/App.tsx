@@ -244,6 +244,10 @@ import { ContactShadow } from "./features/props/objectArt";
 import { SessionLayer, type SessionLayerHandle } from "./features/play/SessionLayer";
 import { SessionHud, SessionResult, StarIcon, type SessionResultView } from "./features/play/SessionHud";
 import { sessionEndLine, sessionLine } from "./features/play/sessionLines";
+import { HeartIcon, Icon, MoonIcon } from "./components/icons";
+import { CHAT_OFFERS, offerLabel, type ChatOffer, type GameId } from "../../shared/gameCatalog";
+import { GameIcon, type GuideFrames } from "./features/play/GameGuide";
+import { needsGuide, rememberGuide } from "./features/play/guide";
 import { applyResult, loadRecords, saveRecords, EMPTY_RECORDS, type GameRecords } from "./features/play/gameRecords";
 import { MOUTH_BALL, MOUTH_CHEW, RUN_MOUTH } from "./features/play/propLayout";
 import { applyMindEvent, applyVisit, parseMind, rifiutaPresa, GRUMPY_AT, type AnimalMind, type MindEvent } from "../../shared/animalMind";
@@ -394,23 +398,11 @@ function writeRingPrefs(enabled: boolean, style: RingStyleId): void {
 
 /* ---------- icone ---------- */
 
-function Icon({ children, className = "h-6 w-6" }: { children: ReactNode; className?: string }) {
-  return (
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" className={className} aria-hidden="true">
-      {children}
-    </svg>
-  );
-}
 const FishIcon = ({ className }: { className?: string }) => (
   <Icon className={className}>
     <path d="M14.5 12 21 6.5v11L14.5 12Z" />
     <path d="M2.8 12c2-3.4 5-5.4 8.4-5.4 2.6 0 4.6 2 5.6 5.4-1 3.4-3 5.4-5.6 5.4-3.4 0-6.4-2-8.4-5.4Z" />
     <circle cx="7" cy="10.6" r="0.5" fill="currentColor" />
-  </Icon>
-);
-const HeartIcon = ({ className }: { className?: string }) => (
-  <Icon className={className}>
-    <path d="M12 20.5C7 16.5 3.5 13.3 3.5 9.6 3.5 7 5.5 5 8 5c1.7 0 3.2.9 4 2.2C12.8 5.9 14.3 5 16 5c2.5 0 4.5 2 4.5 4.6 0 3.7-3.5 6.9-8.5 10.9Z" />
   </Icon>
 );
 const YarnIcon = ({ className }: { className?: string }) => (
@@ -420,9 +412,6 @@ const YarnIcon = ({ className }: { className?: string }) => (
     <path d="M5.2 15.8C7 10.6 11.8 6.8 17.4 6" />
     <path d="M15.8 16.2c2.4.6 4 2.2 4.7 4.8" />
   </Icon>
-);
-const MoonIcon = ({ className }: { className?: string }) => (
-  <Icon className={className}><path d="M20 14.5A8.5 8.5 0 1 1 9.5 4a7 7 0 0 0 10.5 10.5Z" /></Icon>
 );
 const SunIcon = ({ className }: { className?: string }) => (
   <Icon className={className}>
@@ -694,6 +683,14 @@ const REST_INDEX = { base: 0, half: 1, closed: 2, ear: 3, right: 4, left: 5 } as
 export function restFrameOf(set: FrameSet, pose: RestPose): FrameDef {
   return (pose === "smile" ? set.smile : pose === "wink" ? set.wink : set.idle[REST_INDEX[pose]]) ?? (set.idle[0] as FrameDef);
 }
+/** I disegni delle figure «come si gioca»: gli stessi fotogrammi del gioco. */
+function guideFramesOf(set: FrameSet): GuideFrames {
+  const src = (d: FrameDef | undefined) => (d ?? (set.idle[0] as FrameDef)).src;
+  return {
+    sit: src(set.idle[0]), crouch: src(set.stalk[0]), leap: src(set.flightPro), run: src(set.run[0]), walk: src(set.walk[1]),
+    bat: src(set.bat[0]), bow: src(set.playBow), happy: src(set.happy), chew: set.chew?.bone[1]?.src,
+  };
+}
 /** Gesti di riposo che un personaggio non può fare: manca l'immagine. */
 export const REST_MISSING: Record<CharacterId, ReadonlySet<RestPose>> = {
   nina: new Set<RestPose>(["wink"]), buddy: new Set<RestPose>(["smile"]), cookie: new Set<RestPose>(["wink"]),
@@ -859,6 +856,10 @@ export function buildChatPrompt(args: {
 
 interface Particle { id: number; x: number; y: number; kind: "heart" | "fish" | "yarn" | "star" | "bone" | "ball" | "carrot" | "anger" | "tear" | "sweat" | "sparkle" | "zzz"; dx: number; size: number }
 
+/** il giocattolo da muovere a mano: ognuno ha il suo */
+const TOY_LABEL: Record<CharacterId, string> = { nina: "Gomitolo", buddy: "Pallina a mano", cookie: "Carotina" };
+/** pulsante di un gioco nel menu: disegno sopra e nome sotto; con il telefono girato affiancati, per restare basso */
+const PICK = "flex min-h-11 flex-col items-center justify-center gap-0.5 rounded-xl bg-[#fff1f6] px-1.5 py-1.5 text-xs font-semibold text-[#5a2b47] ring-1 ring-pink-100 active:scale-95 landscape:flex-row landscape:gap-2.5";
 interface SessionViewData { id: string; kind: string; punti: number; vite: number; serie: number; gauge?: number; scudo?: boolean }
 
 export function App() {
@@ -989,6 +990,10 @@ export function App() {
   const chatOpenRef = useRef(false);
   chatOpenRef.current = chatOpen;
   const [chatMsgs, setChatMsgs] = useState<{ role: "user" | "nina"; text: string; viaDuck?: boolean }[]>([]);
+  /** pulsanti sotto l'ultima risposta: valgono finché quel messaggio resta l'ultimo */
+  const [chatOffers, setChatOffers] = useState<{ under: object; items: ChatOffer[] } | null>(null);
+  /** gioco aperto dalla chat: alla fine il peluche ne parla anche lì */
+  const chatGameRef = useRef<SessionId | null>(null);
   const chatMsgsRef = useRef(chatMsgs);
   chatMsgsRef.current = chatMsgs;
   const chatOwnerIdRef = useRef<string>("");
@@ -1608,7 +1613,9 @@ export function App() {
       const action = data.action as ChatAction;
       if (action !== "nessuna") lastChatActionRef.current = action;
       setChatPose((prev) => ({ pose: action, nonce: prev.nonce + 1 }));
-      setChatMsgs((prev) => [...prev, { role: "nina", text: cleanChatText(data.reply) }]);
+      const answer = { role: "nina" as const, text: cleanChatText(data.reply) };
+      setChatMsgs((prev) => [...prev, answer]);
+      setChatOffers({ under: answer, items: data.offers ?? [] });
       // Caso in cui l'utente abbia scritto "mi chiamo ..." in chat: rileggi subito lo stato per mostrarne il nome.
       void queryClient.invalidateQueries({ queryKey: ["pet"] });
       void queryClient.invalidateQueries({ queryKey: ["ai-status"] });
@@ -1792,6 +1799,7 @@ export function App() {
 
   /* v23: avvio/arresto delle sessioni di gioco a modalità */
   function startSessionUi(wanted: SessionId) {
+    chatGameRef.current = null;
     /* un personaggio cambiato nel frattempo: il gioco di Buddy e quello di Nina e Cookie si scambiano il posto */
     const id = modesFor(sim.current.character).some((m) => m.id === wanted) ? wanted : wanted === "capricciosa" ? "rosicchia" : "capricciosa";
     const s = sim.current;
@@ -1844,8 +1852,11 @@ export function App() {
   /* fine del gioco: stelle e Legame solo se ha vinto chi gioca; chi guarda non vince e non perde niente */
   function finishSessionUi(id: SessionId, sess: SessionState) {
     setSessionView(null);
+    const fromChat = chatGameRef.current === id;
+    chatGameRef.current = null;
     if (sess.targetObj === undefined && id === "capricciosa") return; /* nessun oggetto in piedi: l'ha già detto */
     say(sessionEndLine(sess), 2600);
+    if (fromChat) setChatMsgs((prev) => [...prev, { role: "nina", text: `${offerLabel(id as ChatOffer)}: ${sessionEndLine(sess)}` }]);
     const esito = sess.esito ?? "pari";
     if (sess.lastInput === undefined) return;
     const stars = sessionStars(sess);
@@ -4079,7 +4090,7 @@ if (zzzRef.current) {
       s.speed = 220;
       s.mode = "walk";
       window.setTimeout(() => {
-        if (!sim.current.sleeping) { sim.current.mode = "meow"; sim.current.modeEnd = performance.now() + 1900; }
+        if (!sim.current.sleeping && !sim.current.session) { sim.current.mode = "meow"; sim.current.modeEnd = performance.now() + 1900; }
       }, 650);
     }
     say(ownerHere ? `Ciao ${ownerHere}, sono ${curDef().name}! Dimmi: con cosa posso aiutarti oggi?` : "Parliamo? Prima dimmi come ti chiami!", 3200);
@@ -4106,6 +4117,17 @@ if (zzzRef.current) {
        benvenuto amichevole del proprio personaggio con i 4 suggerimenti pronti da toccare, invece di
        un finto messaggio "con cosa posso aiutarti?" da helpdesk. Chi ha gia' messaggi conserva la sua conversazione. */
     chatCharacterRef.current = s.character;
+  };
+
+  /* Un pulsante sotto la risposta: chiude la chat e fa la stessa cosa del pulsante in basso. */
+  const takeChatOffer = (offer: ChatOffer) => {
+    if (!CHAT_OFFERS.includes(offer) || mustGiveNameRef.current) return;
+    setChatOffers(null);
+    setChatOpen(false);
+    if (offer === "nanna") { applyLocalAction("sleep"); return; }
+    if (offer === "coccole") { applyLocalAction("cuddle"); return; }
+    startSessionUi(offer);
+    chatGameRef.current = offer;
   };
 
   const closeChat = () => {
@@ -4326,8 +4348,14 @@ if (zzzRef.current) {
           <SessionHud
             id={sessionView.id} punti={sessionView.punti} vite={sessionView.vite} serie={sessionView.serie} gauge={sessionView.gauge}
             scudo={sessionView.scudo} toy={<ToyPropIllustration character={characterUi} variant="special" />}
+            key={sessionView.id}
             onStop={stopSessionUi}
             style={hudPanel(wideRoomUi ? 400 : 440)}
+            guide={{
+              character: characterUi, frames: guideFramesOf(charDef.frames), wide: wideRoomUi, low: sizeRef.current.h < 480,
+              first: needsGuide(sessionView.id as GameId, gameRecords, activeProfileIdRef.current),
+              onLearned: () => rememberGuide(sessionView.id as GameId, activeProfileIdRef.current),
+            }}
           />
         )}
         {sessionResult && !sessionView && !bondCelebration && (
@@ -4366,12 +4394,18 @@ if (zzzRef.current) {
               <span className="text-xs font-semibold text-[#5a2b47]">Che gioco facciamo?{gameRecords.serie >= 2 ? ` · ${gameRecords.serie} vittorie di fila` : ""}</span>
               <button type="button" aria-label="Chiudi" onClick={() => setPlayPicker(false)} className="rounded-full px-2 text-sm text-[#5a2b47]">×</button>
             </div>
-            <div className="grid grid-cols-3 gap-1.5">
-              <button type="button" data-testid="play-mode-toy" onClick={() => { setPlayPicker(false); startOrStopInteractivePlay(); }} className="rounded-xl bg-[#fff1f6] px-2 py-1.5 text-xs font-semibold text-[#5a2b47]">Pallina a mano</button>
+            <div className="grid grid-cols-3 gap-1.5 landscape:grid-cols-5 portrait:min-[380px]:grid-cols-4">
+              <button type="button" data-testid="play-mode-toy" onClick={() => { setPlayPicker(false); startOrStopInteractivePlay(); }} className={PICK}>
+                <span aria-hidden="true" className="block h-8 w-8 shrink-0 origin-[50%_61%] -translate-y-[11%] scale-[1.8]"><ToyPropIllustration character={characterUi} variant={specialToyUi && bondUnlockedForActive.includes("toy") ? "special" : undefined} /></span>
+                <span>{TOY_LABEL[characterUi]}</span>
+              </button>
               {modesFor(characterUi).map((m) => (
-                <button key={m.id} type="button" data-testid={`play-mode-${m.id}`} title={m.hint} onClick={() => startSessionUi(m.id)} className="flex flex-col items-center gap-0.5 rounded-xl bg-[#fff1f6] px-1.5 py-1.5 text-xs font-semibold text-[#5a2b47]">
+                <button key={m.id} type="button" data-testid={`play-mode-${m.id}`} title={m.hint} onClick={() => startSessionUi(m.id)} className={PICK}>
+                  <GameIcon id={m.id} character={characterUi} />
+                  <span className="flex flex-col items-center gap-0.5">
                   <span>{m.label}</span>
                   <span className="flex" role="img" aria-label={`Record: ${gameRecords.stelle[m.id] ?? 0} stelle su 3`}>{[0, 1, 2].map((i) => <StarIcon key={i} on={i < (gameRecords.stelle[m.id] ?? 0)} size={13} />)}</span>
+                  </span>
                 </button>
               ))}
             </div>
@@ -4804,6 +4838,8 @@ if (zzzRef.current) {
               onChatDraftChange={(v) => { setChatDraft(v); setChatError(""); }}
               onSend={sendChat}
               onSendText={sendChatText}
+              offers={chatOffers && chatMsgs.at(-1) === chatOffers.under ? chatOffers.items : []}
+              onOffer={takeChatOffer}
               onClose={closeChat}
               onOpenAiSettings={goToAiSettingsFromChat}
               buildDuckPrompt={(draftText: string) => buildDuckHandoffPrompt(draftText)}

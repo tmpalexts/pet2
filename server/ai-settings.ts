@@ -326,8 +326,6 @@ export interface AiManagerOptions {
   store?: AiConfigStore;
   /** variabili d'ambiente da cui leggere chiavi e indirizzi alternativi; nel browser non ce ne sono */
   env?: Record<string, string | undefined>;
-  /** motore usato finché nessuno sceglie */
-  defaultProvider?: AiProviderId;
   /** testi dei motori mostrati nelle Impostazioni */
   presets?: AiPresetPublic[];
   /** indirizzo del sito, quando le chiamate partono dal browser: lì valgono le regole CORS dei servizi */
@@ -412,7 +410,7 @@ export function createAiManager(options: AiManagerOptions) {
     const fallback = defaultsFor("offline");
     try {
       const text = store.read();
-      if (text === null) return { ...defaultsFor(options.defaultProvider ?? DEFAULT_AI_PROVIDER), updatedAt: 0 };
+      if (text === null) return { ...defaultsFor(DEFAULT_AI_PROVIDER), updatedAt: 0 };
       const raw = JSON.parse(text) as Partial<StoredAiConfig>;
       const provider: AiProviderId = isAiProvider(raw.provider) ? raw.provider : "offline";
       const def = defaultsFor(provider);

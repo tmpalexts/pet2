@@ -21,6 +21,8 @@ import {
   selectRelevantFacts,
   summarizeItalianText,
 } from "./offline-tools";
+import { asks, chatOffers, chatWish, LIVELY_ABOVE, SAYS_NIGHT, TIRED_BELOW } from "./chat-offers";
+import { offerLabel } from "../shared/gameCatalog";
 import { findKnowledgeAnswer, getEntryById, type PersonaTone, type OfflineAction } from "./offline-knowledge";
 
 export interface OfflineTurn {
@@ -831,19 +833,10 @@ export function isCrisisMessage(text: string): boolean {
   return CRISIS_RE.test(text);
 }
 
-/** Aperture e code che non cambiano la domanda: «ma sei stanco oggi?», «ciao Nina, chi sei?». */
-const ASK_LEAD = "^(?:(?:ciao|ehi|hey|ma|e|allora|scusa|dimmi|senti|nina|buddy|cookie|tu)[ ,.?]+){0,4}";
-const ASK_TAIL = "(?: (?:tu|oggi|adesso|ora|davvero|un po|con me|per me|di me|molto|tanto|ancora|di preciso|esattamente|nina|buddy|cookie))*[ ,.?]*$";
-const asks = (body: string) => new RegExp(`${ASK_LEAD}(?:${body})${ASK_TAIL}`);
 const ASKS_WHO = asks("chi sei|cosa sei|che cosa sei|come ti chiami|qual e il tuo nome|che animale sei|presentati|parlami di te");
-const ASKS_TIRED = asks("(?:sei|ti senti|non sei) (?:un po )?(?:stanc[oa]|assonnat[oa]|esaust[oa])|hai (?:un po di )?sonno|vuoi (?:dormire|riposare|fare la nanna|andare a nanna)");
 const ASKS_ANGRY = asks("(?:perche )?(?:sei|ti senti|non sei) (?:un po |ancora |molto )?(?:arrabbiat[oa]|offes[oa]|nervos[oa]|scocciat[oa])|ce l hai|ti sei (?:arrabbiat[oa]|offes[oa])|(?:mi )?(?:tieni|hai) il muso");
 const ASKS_HUNGRY = asks("hai (?:un po di |ancora )?fame|sei (?:un po )?affamat[oa]|vuoi (?:mangiare|la pappa)");
 const ASKS_HAPPY = asks("(?:sei|ti senti|non sei) (?:un po )?(?:felice|content[oa]|triste|giu(?: di morale)?)");
-
-/** «Giochiamo?», «ti va di giocare a palla?»: i giochi stanno nella stanza, quelli a parole (indovinelli) in chat. */
-const ASKS_PLAY = new RegExp(`${ASK_LEAD}(?:giochiamo|gioca con me|giochi con me|(?:ti va|hai voglia|vuoi|ho voglia|mi va|voglio|andiamo)(?: di| a)? giocare|(?:a )?(?:che )?cosa giochiamo|a che gioco giochiamo|che giochi (?:ci sono|facciamo|conosci))(?: .*)?[ ?.]*$`);
-const WORD_GAMES = /indovin|parole|quiz|in chat|storia/;
 
 /**
  * Domande rivolte al peluche. Risponde con i suoi valori veri, senza mai dare la colpa a chi scrive.
@@ -852,6 +845,7 @@ const WORD_GAMES = /indovin|parole|quiz|in chat|storia/;
 function petSelfAnswer(norm: string, input: OfflineBrainInput, name: string): OfflineBrainResult | null {
   const { kind, masc, petName, species } = input.profile;
   const o = masc ? "o" : "a";
+  const wish = chatWish(norm);
   if (ASKS_WHO.test(norm)) {
     const likes = kind === "buddy"
       ? "Mi piacciono la pallina, gli ossetti e scodinzolare quando arrivi"
@@ -871,13 +865,13 @@ function petSelfAnswer(norm: string, input: OfflineBrainInput, name: string): Of
       topic: "umore del peluche",
     };
   }
-  if (ASKS_TIRED.test(norm)) {
+  if (wish === "stanco") {
     const e = input.energy;
     const reply = e === undefined
       ? `Adesso sto bene qui accanto a te, ${name}. Quando mi viene sonno mi vedi sbadigliare: basta toccare «Nanna». E tu, come stai?`
-      : e < 32
+      : e < TIRED_BELOW
         ? `Un po' sì, ${name}: ho le zampe pesanti e gli occhi che si chiudono. Una nanna mi farebbe proprio bene! E tu, come stai?`
-        : e > 72
+        : e > LIVELY_ABOVE
           ? `No, ${name}, per niente: sono pien${o} di energia! Giochiamo a qualcosa?`
           : `Solo un pochino, ${name}: sto comod${o} qui sul tappeto e per una chiacchierata ho ancora energia. E tu, come stai?`;
     return { reply, action: "stiracchiamento", topic: "energia del peluche" };
@@ -894,11 +888,14 @@ function petSelfAnswer(norm: string, input: OfflineBrainInput, name: string): Of
           : `Un pochino di appetito ce l'ho, ${name}, ma posso aspettare. Più tardi ${food}?`;
     return { reply, action: "miagolio", topic: "pappa del peluche" };
   }
-  if (ASKS_PLAY.test(norm) && !WORD_GAMES.test(norm) && norm.split(" ").length <= 9) {
-    const games = kind === "buddy" ? "il riporto e Rosicchia" : kind === "cookie" ? "i percorsi e la scatola" : "l'agguato alla piuma e la farfalla";
-    const reply = input.energy !== undefined && input.energy < 32
+  if (wish === "calma") {
+    return { reply: `Volentieri, ${name}: mi piacciono anche le cose tranquille. Due coccole, oppure mi porti piano piano fino alla stella? Tocca qui sotto.`, action: "fusa", topic: "qualcosa di tranquillo" };
+  }
+  if (wish === "gioco") {
+    const offers = chatOffers(norm, kind, { energy: input.energy }).map((id) => `«${offerLabel(id)}»`);
+    const reply = input.energy !== undefined && input.energy < TIRED_BELOW
       ? `Mi piacerebbe, ${name}, ma ho le zampe un po' stanche: prima una nanna, poi si gioca! Se vuoi restare in chat scrivi «indovinello».`
-      : `Sì, ${name}, giochiamo! Chiudi la chat e tocca «Gioca»: i miei preferiti sono ${games}. Se invece vuoi restare qui, scrivi «indovinello».`;
+      : `Sì, ${name}, giochiamo! Tocca ${offers.join(" o ")} qui sotto e si comincia. Se invece vuoi restare qui, scrivi «indovinello».`;
     return { reply, action: "salto", topic: "voglia di giocare" };
   }
   if (ASKS_HAPPY.test(norm)) {
@@ -1076,7 +1073,7 @@ export function createOfflineBrain(): OfflineBrainEngine {
     }
 
     // Buonanotte calda (corta, senza «comoda» fisso!)
-    if (/(?:buonanotte|buona\s+notte|vado\s+a\s+dormire|vado\s+a\s+letto|mi\s+metto\s+a\s+letto|ora\s+di\s+dormire|andiamo\s+a\s+dormire)/i.test(userText) && userText.length < 95) {
+    if (/(?:buonanotte|buona\s+notte|vado\s+a\s+dormire|vado\s+a\s+letto|mi\s+metto\s+a\s+letto|ora\s+di\s+dormire|andiamo\s+a\s+dormire)/i.test(userText) && userText.length < 95 || SAYS_NIGHT.test(norm)) {
       storyJustTold = false;
       const nightReplies = pet.kind === "nina"
         ? [

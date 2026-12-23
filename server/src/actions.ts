@@ -20,6 +20,8 @@ import { toStatePure } from "./domain/petStateView";
 import { buildChatSystemPrompt } from "./prompts/buildChatSystemPrompt";
 import { PET_PERSONA_BIOS } from "./personas/petMessages";
 import type { ChatRequestDto, ChatReplyDto } from "./domain/chatTypes";
+import { chatOffers, offersHint } from "../chat-offers";
+import { CHAT_MAX_CHARS, CHAT_OFFERS } from "../../shared/gameCatalog";
 import type { PetRepository } from "./domain/petRepositoryPort";
 
 export { stateSchema, DEFAULT_PET_NAMES };
@@ -187,7 +189,7 @@ export const Actions = {
     description:
       "Chat affettuosa con il personaggio attivo del profilo: usa il ChatProvider con ChatRequestDto tipizzato (specie, nome, genere e ricordi dal DTO, non da regex sul prompt) e salva solo i ricordi nuovi sulla riga fresca riletta dopo la risposta, senza bloccare le cure.",
     request: z.object({
-      message: z.string().trim().min(1).max(2000),
+      message: z.string().trim().min(1).max(CHAT_MAX_CHARS),
       history: z.array(z.object({
         role: z.enum(["user", "nina"]),
         text: z.string().max(2000),
@@ -198,6 +200,8 @@ export const Actions = {
     response: z.object({
       reply: z.string(),
       action: z.enum(["testatina", "fusa", "impastamento", "miagolio", "stiracchiamento", "salto", "nessuna"]),
+      /** pulsanti da mostrare sotto la risposta: solo voci dell'elenco chiuso, scelte dal messaggio e mai dal testo dell'AI */
+      offers: z.array(z.enum(CHAT_OFFERS)).max(2),
     }),
     async handler(ctx, args) {
       // 1) Lettura breve del contesto sotto lock del solo profilo (poi NESSUN lock per il tempo di attesa della rete LLM!)
@@ -212,13 +216,14 @@ export const Actions = {
       const petName = petNameOf(row, row.character);
       const character = row.character;
       const persona = PET_PERSONA_BIOS[character];
+      const offers = chatOffers(args.message, character, { energy: state.energy, sleeping: state.sleeping });
       const system = buildChatSystemPrompt({
         character,
         fields: row,
         brain,
         localHour: args.localHour,
         weekday: args.weekday,
-      });
+      }) + offersHint(offers);
       const prevTurns = args.history.slice(-12).map((m) => ({
         role: (m.role === "user" ? "user" : "assistant") as "user" | "assistant",
         text: m.text.slice(0, 1400),
@@ -325,6 +330,7 @@ export const Actions = {
           : isCookie ? "Squittio… non ho trovato le parole. Riprova a chiedermelo, dai."
           : "Miao… non ho trovato le parole. Riprova a chiedermelo, dai."),
         action,
+        offers,
       };
     },
   }),

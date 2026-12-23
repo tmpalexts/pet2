@@ -31,10 +31,10 @@ Ognuno ha pose, voce e battute sue. Nome, carattere e dimensione si cambiano nel
 ## Cosa si può fare
 
 - **Vivere nella stanza.** Il peluche passeggia sul tappeto, salta sulle panche, guarda il mare e dorme. Si accarezza, si solleva e si lancia con il dito o con il mouse.
-- **Giocare.** Nove giochi guidati da te: agguato, pallina, scatola, corda, farfalla, percorsi, riporto, acqua e capricciosa. Con Buddy, che non fa dispetti, al posto della capricciosa c'è *Rosicchia*: gli scambi la pantofola con il suo osso. Si vince con 5 punti prima di perdere i 3 cuori.
+- **Giocare.** Nove giochi guidati da te: agguato, pallina, scatola, corda, farfalla, percorsi, riporto, acqua e capricciosa. Con Buddy, che non fa dispetti, al posto della capricciosa c'è *Rosicchia*: gli scambi la pantofola con il suo osso. Si vince con 5 punti prima di perdere i 3 cuori. La prima volta due figure piccole mostrano il gesto da fare.
 - **Prendersene cura.** Quattro barre mostrano pappa, cuore, energia e rabbia. Tenerlo in aria lo fa arrabbiare, una carezza lo calma e un dolcetto gliela fa passare subito.
 - **Costruire il Legame.** Pappe, coccole e giochi vinti sbloccano tre regali da usare nella stanza: un cuscino, un giocattolo preferito e un angolo per riposare.
-- **Chiacchierare.** Il peluche ricorda ciò che gli racconti, inventa indovinelli e racconta storie ambientate nella stanza.
+- **Chiacchierare.** Il peluche ricorda ciò che gli racconti, inventa indovinelli e racconta storie ambientate nella stanza. Se gli scrivi «Giochiamo?» propone i suoi giochi con un pulsante che li apre.
 - **Giocare in famiglia.** Ogni persona ha il suo profilo, con ricordi, progressi e chat separati.
 
 <div align="center">
@@ -44,6 +44,14 @@ Ognuno ha pose, voce e battute sue. Nome, carattere e dimensione si cambiano nel
 <br><br>
 <img src="./docs/immagini/cookie-corda.jpg" alt="Cookie gioca al tiro alla fune" width="700">
 </div>
+
+## Come si gioca, in due figure
+
+<div align="center">
+<img src="./docs/immagini/come-si-gioca.jpg" alt="Tre telefoni: Nina, Buddy e Cookie iniziano un gioco e in alto due piccole figure mostrano che cosa fare" width="860">
+</div>
+
+Le figure compaiono da sole nei giochi che non conosci ancora, senza fermare la partita. Se ne vanno al primo punto o dopo 12 secondi, e tornano con il pulsante «?». [Le figure di tutti i giochi](./docs/immagini/figure-dei-giochi.jpg).
 
 ## Installazione
 
@@ -67,13 +75,12 @@ La [guida completa](./README-LOCALE.md) spiega salvataggi, profili, impostazioni
 | Installazione | Nessuna | Node.js |
 | Stanza, giochi e regali | Sì | Sì |
 | Salvataggi | Nel browser | Database SQLite sul computer |
-| Chat | Motore integrato; a scelta AI online gratuita, Gemini, Groq o Ollama | AI online gratuita, motore integrato o altri servizi |
+| Chat | AI online gratuita; a scelta motore integrato, Gemini, Groq o Ollama | AI online gratuita; a scelta motore integrato, Gemini, Groq, Ollama o altri servizi |
 
 ## Chat e privacy
 
-- **Demo:** si parte dal motore integrato, che funziona nel browser e non invia i messaggi in rete. Finché non scegli, la chat propone l'AI gratuita e spiega dove vanno i messaggi; gli altri motori sono nelle Impostazioni. Scelta e chiave restano nel browser.
-- **App:** il motore predefinito è un'AI online gratuita. Messaggi, nome e ricordi usati per rispondere arrivano a servizi esterni (OVHcloud e Kilo Gateway), e alcuni fornitori possono registrarli. Quando non sono raggiungibili risponde il motore integrato.
-- **Per tenere tutto sul computer,** per esempio con i bambini, scegli il motore offline in **Impostazioni → Motore AI della chat**.
+- **Demo e app** usano subito un'AI online gratuita, senza chiavi e senza domande. Messaggi, nome e ricordi usati per rispondere arrivano a servizi esterni (OVHcloud e Kilo Gateway), e alcuni fornitori possono registrarli: non scrivere dati privati. Quando non sono raggiungibili risponde il motore integrato.
+- **Per non usare la rete,** per esempio con i bambini, scegli il motore offline in **Impostazioni → Motore AI della chat**: i messaggi restano nel browser (demo) o sul computer (app).
 
 Il peluche non sostituisce una persona. Se qualcuno scrive di volersi fare del male, la risposta è preparata in anticipo, non passa dall'AI online e invita a parlare con una persona fidata o a chiamare il **112** (per i più giovani anche il **Telefono Azzurro, 19696**).
 

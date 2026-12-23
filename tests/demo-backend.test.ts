@@ -39,9 +39,9 @@ await run(a, "chooseCharacter", { character: "buddy" }, bruno);
 assert.equal((await run<State>(a, "getState", {}, anna)).state.character, "nina");
 assert.equal((await run<State>(a, "getState", {}, bruno)).state.character, "buddy");
 
-/* chat: risponde il motore integrato, senza rete */
+/* chat senza rete: risponde il motore integrato */
 const realFetch = globalThis.fetch;
-globalThis.fetch = (() => { throw new Error("la demo non deve usare la rete"); }) as typeof fetch;
+globalThis.fetch = (() => { throw new TypeError("Failed to fetch"); }) as typeof fetch;
 const chat = await run<{ reply: string }>(a, "chatNina", { message: "Ciao, come stai?", history: [] }, bruno);
 globalThis.fetch = realFetch;
 assert.ok(chat.reply.trim().length > 2);
@@ -68,12 +68,18 @@ const online = async <T>(answer: (url: string) => string | null, fn: () => Promi
   try { return { out: await fn(), calls }; } finally { globalThis.fetch = realFetch; }
 };
 
-/* senza una scelta non parte nessun messaggio, e lo stato lo dice */
+/* senza una scelta si usa l'AI gratuita, come nell'app: nessuna domanda e nessuna chiave */
 const atStart = await status();
-assert.equal(atStart.provider, "offline");
-assert.equal(atStart.updatedAt, 0, "nessuno ha ancora scelto: la chat può proporre l'AI gratuita");
+assert.equal(atStart.provider, "free");
+assert.ok(atStart.updatedAt === 0 && !atStart.hasKey);
 assert.equal(atStart.providers.length, 6, "ci sono tutti i motori dell'app");
 for (const p of atStart.providers) assert.ok(!/sul PC|predefinita/.test(`${p.label} ${p.hint}`), `${p.id}: testo dell'app nella demo`);
+const firstTalk = await online(() => "Ciao Dora, eccomi!", () => talk("Ciao!"));
+assert.match(firstTalk.out.reply, /eccomi/);
+assert.equal(firstTalk.calls.length, 1);
+/* chi sceglie il motore integrato non manda più niente, anche riaprendo la pagina */
+await settings({ provider: "offline" });
+assert.equal((await status(createBrowserBackend(aiStore))).provider, "offline");
 assert.equal((await online(() => "no", () => talk("Ciao!"))).calls.length, 0);
 
 /* AI gratuita: se un servizio non accetta richieste dai siti si passa subito all'altro, e poi non lo si riprova */
@@ -110,7 +116,7 @@ assert.ok(!gem.calls[0]!.body.includes(KEY));
 await settings({ provider: "offline" });
 assert.ok(![...aiStore.raw.values()].some((v) => v.includes(KEY)));
 assert.equal((await online(() => "no", () => talk("Ciao di nuovo"))).calls.length, 0);
-assert.ok((await status()).updatedAt > 0, "chi ha scelto non riceve più l'invito");
+assert.ok((await status()).updatedAt > 0, "la scelta è salvata");
 
 /* salvataggio bloccato: la scelta vale finché la pagina resta aperta */
 const noStore = createBrowserBackend({ getItem: () => { throw new Error("no"); }, setItem: () => { throw new Error("no"); } });

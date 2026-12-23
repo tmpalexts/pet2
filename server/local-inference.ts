@@ -750,8 +750,8 @@ export function createLocalChatProvider(hooks: { aiManager?: AiManager; storageD
         }
 
         let parsedJson = tryParseOnlineJson(content);
-        if (!parsedJson) {
-          const trimmed = content.trim();
+        if (!parsedJson || !cleanChatReply(String(parsedJson.reply ?? ""))) {
+          const trimmed = parsedJson ? "" : content.trim();
           let plain = "";
           const fieldMatch = trimmed.match(/"reply"\s*:\s*"((?:\\.|[^"\\])*)"/);
           if (fieldMatch) {

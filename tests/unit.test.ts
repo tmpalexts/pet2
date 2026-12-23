@@ -236,18 +236,16 @@ for (const kind of ALL_KINDS) {
   assert(!lines.annoyed!.some((l) => /sono (?:proprio )?arrabbiat/.test(l)), `${kind}: chi viene ripreso in braccio avvisa, non si dichiara già arrabbiato`);
 }
 
-console.log(`\nUnit test risultato: ${passed} asserzioni superate, ${failed} fallite.`);
-if (failed > 0) process.exit(1);
 
 /* «Giochiamo?» ha una risposta vera, e nessuna storia finisce per parlare di RAM */
 for (const kind of ALL_KINDS) {
   for (const ask of ["Giochiamo?", "Giochiamo a palla?", "Ti va di giocare con me?", "Ehi, vuoi giocare?", "A cosa giochiamo?", "ho voglia di giocare"]) {
     const r = makeCaller(kind, "Marta").ask(ask);
-    assert(r.reply.includes("«Gioca»") && r.reply.includes("Marta") && r.action === "salto", `${kind} «${ask}»: ${r.reply}`);
+    assert(/qui sotto/.test(r.reply) && r.reply.includes("Marta") && r.action === "salto", `${kind} «${ask}»: ${r.reply}`);
     checkCleanTone(r.reply, ask, kind);
   }
   assert(/stanche/.test(makeCaller(kind, "Marta", { energy: 12 }).ask("Giochiamo?").reply), `${kind}: con poca energia lo dice`);
-  assert(!makeCaller(kind).ask("Giochiamo a indovinelli?").reply.includes("«Gioca»"), `${kind}: gli indovinelli restano in chat`);
+  assert(!makeCaller(kind).ask("Giochiamo a indovinelli?").reply.includes("qui sotto"), `${kind}: gli indovinelli restano in chat`);
   assert(makeCaller(kind).ask("Quanta RAM serve?").reply.includes("SSD"), `${kind}: la domanda vera sulla RAM funziona ancora`);
   for (let i = 0; i < 12; i++) {
     const c = makeCaller(kind, "Marta");
@@ -257,3 +255,6 @@ for (const kind of ALL_KINDS) {
   }
 }
 console.log("✓ Voglia di giocare in chat OK");
+
+console.log(`\nUnit test risultato: ${passed} asserzioni superate, ${failed} fallite.`);
+if (failed > 0) process.exit(1);

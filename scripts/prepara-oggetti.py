@@ -344,6 +344,7 @@ def objects():
     # --- giochi della scena
     stella = photo("stella", "blu")
     save(fit(stella, 300), "oggetti/stella.webp")
+    save(fit(photo("manina", "blu"), 150), "oggetti/manina.webp")  # indica il gesto nelle figure «come si gioca»
     p = src("sprite-src-oggetti", "piuma.webp")
     piuma = cutout(p, "blu", lo=0.22, hi=0.98, rim=9)
     ys, xs = np.where(piuma[..., 3] > 60); bottom, cx = ys.max(), int(np.median(xs))

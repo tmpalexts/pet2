@@ -196,6 +196,22 @@
 .hud-pop { animation: hud-pop 0.3s ease-out; transform-origin: left center; }
 .hud-shake { animation: hud-shake 0.3s ease-out; }
 
+/* «Come si gioca»: la manina ripete il gesto, con calma; con movimento ridotto resta ferma e parla la freccia */
+@keyframes guide-sides { 0%, 100% { translate: calc(var(--go) * -1) 0; } 50% { translate: var(--go) 0; } }
+@keyframes guide-up { 0%, 20% { translate: 0 var(--go); } 70%, 100% { translate: 0 calc(var(--go) * -0.4); } }
+@keyframes guide-down { 0%, 20% { translate: 0 calc(var(--go) * -1); } 70%, 100% { translate: 0 calc(var(--go) * 0.2); } }
+@keyframes guide-away { 0%, 25% { translate: calc(var(--go) * -1) 0; } 65%, 100% { translate: calc(var(--go) * 0.7) 0; } }
+@keyframes guide-throw { 0%, 25% { translate: 0 0; } 65%, 100% { translate: calc(var(--go) * 1.6) calc(var(--go) * -1); } }
+@keyframes guide-tap { 0%, 55%, 100% { scale: 1; } 75% { scale: 0.86; } }
+.guide-hand { transform-origin: 27% 0; }
+.guide-sides { animation: guide-sides 1.3s ease-in-out infinite; }
+.guide-up { animation: guide-up 1.8s ease-in-out infinite; }
+.guide-down { animation: guide-down 1.8s ease-in-out infinite; }
+.guide-away { animation: guide-away 1.8s ease-in-out infinite; }
+.guide-throw { animation: guide-throw 1.9s ease-in-out infinite; }
+.guide-tap { animation: guide-tap 1.3s ease-in-out infinite; }
+.guide-shake { animation: box-shake 0.16s linear infinite; transform-origin: 50% 100%; }
+
 /* Accessibilità: movimento ridotto — in fondo al file e con !important, così vince
    su ogni animazione dichiarata sopra (ciotola, giocattolo, fusa, chat, cuoricini). */
 @media (prefers-reduced-motion: reduce) {
@@ -206,7 +222,7 @@
   .particle, .zzz, .bubble-pop, .frame-in, .low-pulse, .twinkle,
   .toy-halo,
   .chat-bob, .chat-headbutt, .chat-purr, .chat-jump,
-  .box-pet > img, .box-empty, .splash-burst, .puddle-ripple, .star-hover, .hud-pop, .hud-shake,
+  .box-pet > img, .box-empty, .splash-burst, .puddle-ripple, .star-hover, .hud-pop, .hud-shake, .guide-hand, .guide-tap, .guide-shake,
   .animate-pulse, .animate-bounce, .animate-spin {
     animation: none !important;
   }

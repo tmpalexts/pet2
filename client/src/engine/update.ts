@@ -18,6 +18,7 @@ import { pointerTease } from "./tease";
 import { displayedBodyMotion } from "./bodyMotion";
 import { mealPetX, mealStep, placeMeal } from "./meal";
 import { TREAT_CHEW_MS, treatBites } from "./treat";
+import { temperPause } from "./temperActs";
 import { createWorld, bisogniArrabbiato, tickAngerDamage } from "../../../shared/homeWorld";
 import { readMind, writeMind } from "./mind";
 
@@ -308,13 +309,10 @@ export function updateScene(simState: SimState, dt: number, now: number, input: 
 
 
     /* --- energia v12: in nanna sale di 20 punti/minuto (piena in ~5
-       minuti), riposino/pagnotta +6/minuto, pappa e coccole ricaricano
-       subito. Quando e' piena dopo una vera nanna si sveglia da sola. --- */
+       minuti), pappa e coccole ne danno un po'; il resto lo dice il server. Quando e' piena dopo una vera nanna si sveglia da sola. --- */
     if (s.ready) {
         if (s.sleeping)
             s.energy = clampN(s.energy + dt * (20 / 60), 0, 100);
-        else if (s.mode === "loaf" || s.mode === "crouch" || s.mode === "sad")
-            s.energy = clampN(s.energy + dt * (6 / 60), 0, 100);
         else
             s.energy = clampN(s.energy - dt * (3 / 3600), 0, 100);
         if (s.sleeping && s.energy >= 100 && s.sleepSince && now - s.sleepSince > 90000 && s.mode === "sleep") {
@@ -667,7 +665,7 @@ export function updateScene(simState: SimState, dt: number, now: number, input: 
                             }
                         }
                         else if (impact > 620 && !s.sleeping)
-                            sayRef.current(pickLine("land"), 1900);
+                            if (!rt.temperAct || rand(0, 1) < 0.25) sayRef.current(pickLine("land"), 1900);
                         if (soundRef.current)
                             playSound("land", s.character);
                     }
@@ -804,7 +802,6 @@ export function updateScene(simState: SimState, dt: number, now: number, input: 
                 s.emotionOverride = "felice";
                 s.emotionUntil = now + 3000;
                 // La noia scende RAPIDAMENTE solo giocando davvero col giocattolo (non col bottone e non da seduto fermo).
-                s.happiness = clampN(s.happiness + dt * 2.4, 0, 100);
                 s.lastInteract = now;
                 const gs = gameContactScale(W, H, s.sizeScale);
                 const dxToy = b.x - s.x;
@@ -1397,7 +1394,7 @@ export function updateScene(simState: SimState, dt: number, now: number, input: 
                     s.mode = "sit";
                     s.modeEnd = now + 8000;
                     s.nextThink = now + rand(9000, 14000);
-                    sayRef.current(curDef().askCuddleFallbackSay, 2400);
+                    if (!rt.temperAct || rand(0, 1) < 0.35) sayRef.current(curDef().askCuddleFallbackSay, 2400); /* chi le chiede spesso non lo ripete ogni volta */
                 }
                 break;
             }
@@ -1494,6 +1491,12 @@ export function updateScene(simState: SimState, dt: number, now: number, input: 
     }
 
 
+    /* finita una cosa scelta dal carattere, la prossima arriva con i suoi tempi */
+    if (rt.temperAct && s.mode === "sit" && s.lastMode !== "sit") {
+        rt.temperAct = false;
+        const pause = temperPause(s, rand);
+        if (pause !== null) s.nextThink = Math.min(s.nextThink, now + pause);
+    }
     if (s.giftUse && s.mode !== "knead" && s.mode !== "nap") s.giftUse = null; /* fa altro: il regalo non è più in uso */
     if (s.route && s.mode !== "walk") s.route = null; /* ha cambiato idea: la meta non vale più */
     /* integrazione a terra: attrito morbido quando non guida */

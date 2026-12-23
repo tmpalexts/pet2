@@ -1,9 +1,11 @@
 import { GIFT_PURPOSE } from "../../../../shared/roomGifts";
-import { useEffect, useState, type Dispatch, type SetStateAction } from "react";
+import { useEffect, useState, type Dispatch, type ReactNode, type SetStateAction } from "react";
 import { useQuery } from "@tanstack/react-query";
 import RingStylePicker from "../../RingPreview";
 import { SoundCredits } from "../../components/SoundCredits";
 import { RoomGiftPreview } from "../bond/RoomDecor";
+import { GamePrizes, NextPrize, ObjectPrizes } from "../bond/PrizePath";
+import { NEUTRAL_TRAITS, TEMPER_COLOR, TEMPER_ORDER, TEMPER_PRESETS, temperName, temperOf, temperSeen, type TemperId } from "../../../../shared/temperament";
 import { prettyFactLabel } from "../../companionText";
 import { cleanChatText } from "../chat/cleanChatText";
 import type { CharacterId, Sim } from "../../engine/types";
@@ -190,14 +192,18 @@ export interface CharacterSectionProps {
   onUseBondGift: (gift: BondGiftId) => void;
   specialToyActive: boolean;
   onChooseSpecialToy: (active: boolean) => void;
+  /** giochi vinti prima dei premi, che restano aperti */
+  keptGames: readonly string[];
+  /** in questa stanza i cuscini a terra ci sono */
+  cushions: boolean;
 }
 
 export function CharacterSection({
   charDef, characterUi, characterCards, petNamesUi, switchCharacter,
   petNameDrafts, setPetNameDrafts, petNameErrors, setPetNameErrors, submitPetName, savePetName, resetNames,
   state, confirmClearMem, setConfirmClearMem, clearMemory, ringUi, toggleRing, ringStyleUi, chooseRingStyle,
-  emotionUi, energyUi, petIdleImg, onUseBondGift, specialToyActive, onChooseSpecialToy,
-}: CharacterSectionProps) {
+  emotionUi, energyUi, petIdleImg, onUseBondGift, specialToyActive, onChooseSpecialToy, keptGames, cushions, children,
+}: CharacterSectionProps & { /** il carattere: subito sotto al personaggio */ children?: ReactNode }) {
   const petLabel = petNamesUi[characterUi] || charDef.name;
   return (
     <div>
@@ -223,7 +229,9 @@ export function CharacterSection({
                       })}
                     </div>
 
-                    <h3 className="mt-6 font-display text-[16px] font-extrabold text-[#33202e]">Nomi dei personaggi</h3>
+                    {children}
+
+                    <h3 className="mt-7 font-display text-[16px] font-extrabold text-[#33202e]">Nomi dei personaggi</h3>
                     <p className="mt-0.5 text-[13px] font-medium text-[#8a6a7d]">Rinomina chi vuoi: il nuovo nome viene usato ovunque, in selettore, saluti, nuvolette, chip e chat.</p>
                     <div className="mt-3 space-y-3">
                       {(characterCards).map((baseDef) => (
@@ -284,7 +292,6 @@ export function CharacterSection({
       const unlocked = (bEntry.unlockedIds || []) as BondGiftId[];
       const lvl = bondLevel(pts);
       const gifts: BondGiftId[] = ["cushion", "toy", "rest"];
-      const nextGift = gifts.find((g) => !unlocked.includes(g));
       return (
       <>
       <div className="flex flex-wrap items-center justify-between gap-2">
@@ -299,21 +306,11 @@ export function CharacterSection({
       ))}
       <span className="ml-2 text-[12.5px] font-bold text-[#7c4a63]">{pts} punti di Legame</span>
       </div>
-      <div
-      role="progressbar"
-      aria-label="Progresso Legame"
-      aria-valuemin={0}
-      aria-valuemax={BOND_THRESHOLDS.rest}
-      aria-valuenow={pts}
-      className="mt-2 h-2.5 w-full overflow-hidden rounded-full bg-pink-100"
-      >
-      <div className="h-full rounded-full bg-pink-400 transition-all" style={{ width: `${Math.min(100, Math.round((pts / BOND_THRESHOLDS.rest) * 100))}%` }} />
-      </div>
-      <p className="mt-1.5 text-[12px] font-medium leading-snug text-[#8a6a7d]">
-      {nextGift
-      ? `Prossimo regalo nella stanza a ${BOND_THRESHOLDS[nextGift]} punti: giocando 5 prese insieme, esaudendo i desideri o con le coccole (l'Amicizia non si perde mai!).`
-      : "Avete sbloccato tutti i regali della stanza! L'Amicizia resta per sempre, anche se cancelli la memoria."}
-      </p>
+      <div className="mt-2"><NextPrize pet={characterUi} points={bEntry.points || 0} won={keptGames} /></div>
+      <p className="mt-1.5 text-[12px] font-medium leading-snug text-[#8a6a7d]">I punti arrivano giocando, con la pappa, le coccole e i desideri. Non si perdono mai, neanche se cancelli la memoria.</p>
+      <h5 className="mt-3 font-display text-[13px] font-extrabold text-[#5c3650]">Giochi</h5>
+      <GamePrizes pet={characterUi} points={bEntry.points || 0} won={keptGames} />
+      <h5 className="mt-3 font-display text-[13px] font-extrabold text-[#5c3650]">Regali per la stanza</h5>
       <ul className="mt-2.5 space-y-2" aria-label="Regali dell'Amicizia">
       {gifts.map((gift) => {
       const isOpen = unlocked.includes(gift);
@@ -370,6 +367,8 @@ export function CharacterSection({
       );
       })}
       </ul>
+      <h5 className="mt-3 font-display text-[13px] font-extrabold text-[#5c3650]">Oggetti da toccare</h5>
+      <ObjectPrizes cushions={cushions} />
       </>
       );
       })()}
@@ -439,7 +438,6 @@ export interface TraitsSectionProps {
   draftSize: number;
   setDraftSize: (size: number) => void;
   queueSaveCharacter: (traits: Sim["traits"], size: number) => void;
-  say: (text: string, ms?: number) => void;
   nameDraft: string;
   setNameDraft: (value: string) => void;
   setNameError: (value: string) => void;
@@ -449,32 +447,33 @@ export interface TraitsSectionProps {
 }
 
 export function TraitsSection({
-  charDef, characterUi, draftTraits, setDraftTraits, draftSize, setDraftSize, queueSaveCharacter, say,
+  charDef, characterUi, draftTraits, setDraftTraits, draftSize, setDraftSize, queueSaveCharacter,
   nameDraft, setNameDraft, setNameError, nameError, submitName, saveName,
 }: TraitsSectionProps) {
+  const temper = temperOf(draftTraits).id;
   return (
     <div>
                     <h3 className="mt-7 font-display text-[16px] font-extrabold text-[#33202e]">Carattere</h3>
-                    <p className="mt-0.5 text-[13px] font-medium text-[#8a6a7d]">I cursori cambiano subito comportamento, emozioni, nuvolette e tono in chat. Si salvano da soli.</p>
-                    <div className="mt-3 flex flex-wrap gap-2" role="group" aria-label="Preset di carattere">
-                      {([
-                        ["Dolce", { coccolona: 92, curiosa: 45, dispettosa: 18, arrabbiata: 12, giocosa: 55, pigra: 60 }],
-                        [charDef.masc ? "Esploratore" : "Esploratrice", { coccolona: 50, curiosa: 95, dispettosa: 45, arrabbiata: 25, giocosa: 78, pigra: 22 }],
-                        [characterUi === "buddy" ? "Rosicchione" : charDef.masc ? "Monello" : "Monella", { coccolona: 55, curiosa: 72, dispettosa: 95, arrabbiata: 45, giocosa: 90, pigra: 25 }],
-                        [charDef.masc ? "Principino" : "Principessa", { coccolona: 78, curiosa: 38, dispettosa: 55, arrabbiata: 82, giocosa: 42, pigra: 85 }],
-                      ] as [string, Sim["traits"]][]).map(([label, preset]) => (
-                        <button key={label} type="button" aria-label={`Preset carattere ${label}`}
-                          onClick={() => { setDraftTraits(preset); queueSaveCharacter(preset, draftSize); say(`Carattere cambiato, {nome}! Ora sono ${label.toLowerCase()}.`, 2200); }}
-                          className="rounded-full bg-[var(--shell)] px-4 py-2 font-display text-[13.5px] font-extrabold text-white shadow active:scale-95">
-                          {label}
-                        </button>
-                      ))}
-                      <button type="button" aria-label="Ripristina il carattere equilibrato"
-                        onClick={() => { const d = { giocosa: 50, coccolona: 50, curiosa: 50, pigra: 50, dispettosa: 50, arrabbiata: 35 }; setDraftTraits(d); queueSaveCharacter(d, draftSize); }}
-                        className="rounded-full bg-black/10 px-4 py-2 font-display text-[13.5px] font-extrabold text-[#33202e] active:scale-95">
-                        Ripristina
-                      </button>
+                    <p className="mt-0.5 text-[13px] font-medium text-[#8a6a7d]">Cambia quello che fa da {charDef.masc ? "solo" : "sola"}, dove si mette, che cosa dice, quante coccole vuole e come cambiano le barre. Quando chiudi le impostazioni te lo fa vedere subito.</p>
+                    <div className="mt-3 grid grid-cols-1 gap-2 min-[420px]:grid-cols-2" role="group" aria-label="Scegli il carattere">
+                      {([...TEMPER_ORDER, "equilibrata"] as TemperId[]).map((id) => {
+                        const on = temper === id;
+                        const traits = id === "equilibrata" ? { ...NEUTRAL_TRAITS } : { ...TEMPER_PRESETS[id] };
+                        return (
+                          <button key={id} type="button" data-testid={`temper-${id}`} aria-pressed={on}
+                            onClick={() => { setDraftTraits(traits); queueSaveCharacter(traits, draftSize); }}
+                            className={`rounded-2xl px-3.5 py-2.5 text-left transition active:scale-[0.98] ${on ? "bg-[#fff1f6] ring-2 ring-[#db2777]" : "bg-white ring-1 ring-pink-200"}`}>
+                            <span className="flex items-center gap-2 font-display text-[15px] font-extrabold text-[#33202e]">
+                              <span className="h-3 w-3 shrink-0 rounded-full" style={{ backgroundColor: TEMPER_COLOR[id] }} aria-hidden="true" />
+                              {temperName(id, characterUi)}
+                              {on && <span className="ml-auto rounded-full bg-[#a3195b] px-2 py-0.5 text-[11px] text-white">Adesso</span>}
+                            </span>
+                            <span className="mt-0.5 block text-[12.5px] font-medium leading-snug text-[#5c3650]">{temperSeen(id, characterUi)}</span>
+                          </button>
+                        );
+                      })}
                     </div>
+                    <p className="mt-5 text-[13px] font-medium leading-snug text-[#8a6a7d]">Oppure regola i singoli tratti: comanda quello che spicca di più sugli altri. Si salvano da soli.</p>
                     <div className="mt-4 space-y-4">
                       {([
                         ["coccolona", `💗 Affettuos${charDef.masc ? "o" : "a"}`, characterUi === "cookie" ? "Testatine, fusa dolci e flop vicino a te" : charDef.masc ? "Testate, leccatine e richieste di coccole" : "Testate, fusa e richieste di coccole"],
@@ -1097,6 +1096,10 @@ export interface SettingsPanelProps {
   onUseBondGift: (gift: BondGiftId) => void;
   specialToyActive: boolean;
   onChooseSpecialToy: (active: boolean) => void;
+  /** giochi vinti prima dei premi, che restano aperti */
+  keptGames: readonly string[];
+  /** in questa stanza i cuscini a terra ci sono */
+  cushions: boolean;
   profiles: ProfilesSectionProps;
   traits: TraitsSectionProps;
   onClose: () => void;
@@ -1123,7 +1126,7 @@ export default function SettingsPanel(props: SettingsPanelProps) {
   const traitsProps = props.traits;
   const {
     draftTraits, setDraftTraits, draftSize, setDraftSize, queueSaveCharacter,
-    say, nameDraft, setNameDraft, setNameError, nameError, submitName, saveName,
+    nameDraft, setNameDraft, setNameError, nameError, submitName, saveName,
   } = traitsProps;
   return (
     <section data-ui aria-label={`Impostazioni di ${charDef.name}`} className="absolute inset-0 z-30 flex flex-col bg-[#fff7fb]">
@@ -1145,16 +1148,17 @@ export default function SettingsPanel(props: SettingsPanelProps) {
           confirmClearMem={props.confirmClearMem} setConfirmClearMem={props.setConfirmClearMem} clearMemory={props.clearMemory}
           ringUi={props.ringUi} toggleRing={props.toggleRing} ringStyleUi={props.ringStyleUi} chooseRingStyle={props.chooseRingStyle}
           emotionUi={props.emotionUi} energyUi={props.energyUi} petIdleImg={props.petIdleImg}
-          onUseBondGift={props.onUseBondGift} specialToyActive={props.specialToyActive} onChooseSpecialToy={props.onChooseSpecialToy}
-        />
+          onUseBondGift={props.onUseBondGift} specialToyActive={props.specialToyActive} onChooseSpecialToy={props.onChooseSpecialToy} keptGames={props.keptGames} cushions={props.cushions}
+        >
+          <TraitsSection
+            charDef={charDef} characterUi={traitsProps.characterUi} draftTraits={draftTraits} setDraftTraits={setDraftTraits}
+            draftSize={draftSize} setDraftSize={setDraftSize} queueSaveCharacter={queueSaveCharacter}
+            nameDraft={nameDraft} setNameDraft={setNameDraft} setNameError={setNameError} nameError={nameError}
+            submitName={submitName} saveName={saveName}
+          />
+        </CharacterSection>
         {__NINA_DEMO__ && <DemoSection />}
         <AiSection />
-        <TraitsSection
-          charDef={charDef} characterUi={traitsProps.characterUi} draftTraits={draftTraits} setDraftTraits={setDraftTraits}
-          draftSize={draftSize} setDraftSize={setDraftSize} queueSaveCharacter={queueSaveCharacter} say={say}
-          nameDraft={nameDraft} setNameDraft={setNameDraft} setNameError={setNameError} nameError={nameError}
-          submitName={submitName} saveName={saveName}
-        />
 
         <section aria-label="Ricomincia la giornata" className="mt-7 rounded-3xl bg-white p-4 shadow-sm ring-2 ring-emerald-100" data-testid="reset-day-section">
           <h3 className="font-display text-[16px] font-extrabold text-[#33202e]">Ricomincia la giornata</h3>

@@ -7,7 +7,7 @@
 
 export type TappableRoomId = "basket" | "window" | "cushions";
 /** mete raggiungibili: gli oggetti dipinti nella stanza e i regali del Legame su cui si sale */
-export type RoomGoal = TappableRoomId | "giftCushion" | "giftRest" | "treat";
+export type RoomGoal = TappableRoomId | "giftCushion" | "giftRest" | "treat" | "cup" | "vase";
 
 export interface RoomIntent {
   kind: RoomGoal;
@@ -56,7 +56,7 @@ export function makeRoomIntent(kind: RoomGoal, walkX: number, stageW: number, no
 }
 
 export interface RoomIntentDecision {
-  kind: "keep_walking" | "start_watch" | "start_play" | "start_sleep" | "start_cushion" | "start_nap" | "start_treat" | "none";
+  kind: "keep_walking" | "start_watch" | "start_play" | "start_sleep" | "start_cushion" | "start_nap" | "start_treat" | "start_sip" | "start_sniff" | "none";
   dir?: 1 | -1;
 }
 
@@ -83,6 +83,8 @@ export function decideRoomIntentProgress(
     if (intent.kind === "giftCushion") return { kind: "start_cushion" };
     if (intent.kind === "giftRest") return { kind: "start_nap" };
     if (intent.kind === "treat") return { kind: "start_treat" };
+    if (intent.kind === "cup") return { kind: "start_sip", dir: intent.lookDir };
+    if (intent.kind === "vase") return { kind: "start_sniff", dir: intent.lookDir };
     return { kind: "start_play" };
   }
   return { kind: "keep_walking" };

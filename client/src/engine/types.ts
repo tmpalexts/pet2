@@ -71,6 +71,10 @@ export interface Sim {
     visits: number; returns: number; facts: string[] } | null;
   needs: { curiosita: number; noia: number; coccole: number };
   annoyance: number; liftTimes: number[]; tapTimes: number[];
+  /** coccole dell'ultimo minuto: ogni carattere ha la sua pazienza */
+  cuddleTimes?: number[];
+  /** carattere appena cambiato: alla prima occasione fa vedere com'è */
+  temperShow?: boolean;
   /** regalo del Legame in uso: dove si siede e quanto è alta la seduta */
   giftUse?: { id: UsableGift; x: number; seat: number } | null;
   /** rabbia 0–100, fin dove sta salendo (0 = niente la spinge), se tiene il muso, se in questa presa si è già arrabbiato, altezza del dito all'inizio */
@@ -142,6 +146,9 @@ export interface SimRuntime {
   teaseLast?: { x: number; y: number; t: number };
   teasePath?: number;
   nextTeaseAt?: number;
+  /** Carattere: l'ultima azione l'ha scelta lui, e quando può dire la prossima frase. */
+  temperAct?: boolean;
+  nextTemperLineAt?: number;
 }
 
 export function createSimRuntime(): SimRuntime {

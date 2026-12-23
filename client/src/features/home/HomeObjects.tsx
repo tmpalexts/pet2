@@ -14,6 +14,7 @@ import vasoImg from "../../assets/mondo/vaso.webp";
 import vasoRottoImg from "../../assets/mondo/vaso-rotto.webp";
 import pupuImg from "../../assets/mondo/pupu.webp";
 import pipiImg from "../../assets/mondo/pipi.webp";
+import scintillaImg from "../../assets/effetti/scintilla.webp";
 
 /* rovesciata, la tazza è vuota: la cioccolata è sul tappeto; la foto «rotta» ha le stesse misure di quella intera */
 const OBJ_IMG: Record<ObjId, { up: string; down: string; broken: string }> = {
@@ -70,9 +71,11 @@ interface HomeObjectsProps {
   places: readonly ObjectPlace[];
   onClean: () => void;
   onRepair: (id: ObjId) => void;
+  /** l'oggetto che servirebbe adesso: luccica */
+  hint?: ObjId | null;
 }
 
-export function HomeObjects({ world, stageW, groundPx, petW, places, onClean, onRepair }: HomeObjectsProps) {
+export function HomeObjects({ world, stageW, groundPx, petW, places, onClean, onRepair, hint = null }: HomeObjectsProps) {
   return (
     <>
       {WORLD_OBJECTS.map((def) => {
@@ -135,7 +138,10 @@ export function HomeObjects({ world, stageW, groundPx, petW, places, onClean, on
                   transition: still ? "none" : `transform 620ms ${FALL_EASE} ${fallen && drop ? 120 : 0}ms`,
                 }}
               >
-                <img src={broken ? img.broken : fallen ? img.down : img.up} alt="" draggable={false} data-testid={`home-obj-${def.id}`} data-state={state} className="block h-full w-full" />
+                <img src={broken ? img.broken : fallen ? img.down : img.up} alt="" draggable={false} data-testid={`home-obj-${def.id}`} data-state={state} data-hint={hint === def.id && !fallen ? "true" : undefined} className={`block h-full w-full ${hint === def.id && !fallen ? "gift-hint" : ""}`} />
+                {hint === def.id && !fallen && [["-8%", "2%", 16, "0s"], ["82%", "-10%", 13, "0.8s"]].map(([l, t, s, delay]) => (
+                  <img key={String(l)} src={scintillaImg} alt="" draggable={false} className="twinkle absolute max-w-none" style={{ left: l, top: t, width: s, height: s, animationDelay: String(delay) }} />
+                ))}
               </div>
             </div>
             {broken && (

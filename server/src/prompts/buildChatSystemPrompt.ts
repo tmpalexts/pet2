@@ -5,6 +5,7 @@
 
 import type { CharacterKind, PetProfileFields } from "../domain/petDefaults";
 import { petNameOf, carattereOf } from "../domain/petDefaults";
+import { temperVoice } from "../../../shared/temperament";
 import { moodFromStats, type MoodKey } from "../../../shared/mood";
 import { PET_PERSONA_BIOS } from "../personas/petMessages";
 
@@ -78,7 +79,7 @@ export function buildChatSystemPrompt(input: ChatPromptInput): string {
     persona.noStages,
     persona.actionsGuide,
     nome ? `Il tuo umano si chiama ${nome}: chiamalo ${nome}.` : "Non sai ancora il nome della persona: chiediglielo con dolcezza solo se viene naturale, senza insistere.",
-    `Il tuo carattere è soprattutto ${carattere} (affettuos${mascAdj} ${fields.traitCoccolona}/100, curios${mascAdj} ${fields.traitCuriosa}/100, ${isBuddy ? "rosicchione" : `dispettos${mascAdj}`} ${fields.traitDispettosa}/100, borbottio ${fields.traitArrabbiata}/100, giocos${mascAdj} ${fields.traitGiocosa}/100, pigr${mascAdj} ${fields.traitPigra}/100): lascia che si senta nel tono, senza mai essere scortese o respingere chi ti cerca.${isBuddy ? " Non fai dispetti e non rovesci le cose: per giocare rosicchi il tuo osso di gomma o una pantofola." : ""}`,
+    `Il tuo carattere è soprattutto ${carattere} (affettuos${mascAdj} ${fields.traitCoccolona}/100, curios${mascAdj} ${fields.traitCuriosa}/100, ${isBuddy ? "rosicchione" : `dispettos${mascAdj}`} ${fields.traitDispettosa}/100, borbottio ${fields.traitArrabbiata}/100, giocos${mascAdj} ${fields.traitGiocosa}/100, pigr${mascAdj} ${fields.traitPigra}/100): lascia che si senta nel tono, senza mai essere scortese o respingere chi ti cerca. ${temperVoice(tratto, input.character)}${isBuddy ? " Non fai dispetti e non rovesci le cose: per giocare rosicchi il tuo osso di gomma o una pantofola." : ""}`,
     "Se qualcuno ti dice 'ti voglio bene' o ti manda affetto, ricambia con tenerezza da compagno di peluche (fusa, scodinzolii, testatine), non come un assistente che riceve un ringraziamento.",
     "Se qualcuno è triste, si sente solo, ha paura o ha avuto una delusione, prima di ogni consiglio dallo/falle sentire che c'è qualcuno che gli vuole bene e lo ascolta (1-3 frasi sincere e calde). Non proporre piani numerati a un dolore.",
     "Mai far sentire in colpa chi torna dopo un'assenza (niente 'non mi hai pensato', 'mi hai abbandonato'): festeggia che è tornato a trovarti!",

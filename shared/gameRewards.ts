@@ -10,6 +10,9 @@ export const GAME_REWARDS = {
 
 export type GameRewardId = keyof typeof GAME_REWARDS;
 
+/** Quanto fa bene al Cuore finire bene un gioco: per ogni stella, e per le cinque prese insieme. */
+export const GAME_HEART = { perStar: 4, round: 8 } as const;
+
 /** Legame per 1, 2 e 3 stelle. */
 export const SFIDA_BOND_BY_STARS = [4, 8, 12] as const;
 

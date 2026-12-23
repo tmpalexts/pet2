@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type RefObject } from "react";
+import { useEffect, useRef, useState, type ReactNode, type RefObject } from "react";
 import { NeedsBars, type NeedsBarsProps } from "./NeedsBars";
 import { StarIcon } from "../features/play/SessionHud";
 
@@ -11,7 +11,7 @@ export interface PetHudProps extends NeedsBarsProps {
   needsCare: boolean;
   masc: boolean;
   /** null finché non è arrivato lo stato */
-  growth: { day: number; stage: string; stars: number; done: number; goal: number } | null;
+  growth: { day: number; stage: string; stars: number; done: number; goal: number; temper: string; prize: ReactNode } | null;
   ownerName: string | null;
   onRename: () => void;
   /** gioco in corso con poco spazio in altezza: restano solo nome e umore */
@@ -19,12 +19,14 @@ export interface PetHudProps extends NeedsBarsProps {
   /** durante un gioco i dettagli restano chiusi */
   playing: boolean;
   cardRef: RefObject<HTMLDivElement | null>;
+  /** che cosa è appena cambiato: «Cuore +6» */
+  gain: { text: string; id: number } | null;
 }
 
 const stageFor = (stage: string, masc: boolean) => (masc ? stage : stage.replace(/o$/, "a"));
 
 /** La scheda in alto: nome, umore e quattro barre. Un tocco apre il resto: giorni insieme, stelline, cure di oggi e il tuo nome. */
-export function PetHud({ petName, mood, moodColor, needsCare, masc, growth, ownerName, onRename, slim, playing, cardRef, ...bars }: PetHudProps) {
+export function PetHud({ petName, mood, moodColor, needsCare, masc, growth, ownerName, onRename, slim, playing, cardRef, gain, ...bars }: PetHudProps) {
   const [wanted, setOpen] = useState(false);
   const boxRef = useRef<HTMLDivElement | null>(null);
   const open = wanted && !playing && growth !== null;
@@ -63,9 +65,15 @@ export function PetHud({ petName, mood, moodColor, needsCare, masc, growth, owne
           />
         )}
       </div>
+      {/* sempre presente: così chi usa un lettore di schermo sente il cambiamento */}
+      <p role="status" className="pointer-events-none absolute left-2 top-full mt-1">
+        {gain && !open && <span key={gain.id} data-testid="stat-gain" className="bubble-pop block whitespace-nowrap rounded-full bg-white/95 px-3 py-1 font-display text-[13px] font-extrabold text-[#0c6b4e] shadow-sm ring-1 ring-emerald-200">{gain.text}</span>}
+      </p>
       {open && growth && (
         <div id="pet-hud-details" data-avoid data-testid="pet-hud-details" className="bubble-pop pointer-events-auto absolute inset-x-0 top-full mt-1.5 rounded-2xl bg-white/97 px-3 py-2.5 text-[13px] font-semibold leading-snug text-[#4b2a3d] shadow-md ring-1 ring-pink-200/70">
           <p><b className="font-extrabold">Giorno {growth.day}</b> insieme · {stageFor(growth.stage, masc)}</p>
+          <p className="mt-1">Carattere: <b data-testid="pet-temper" className="font-extrabold">{growth.temper}</b></p>
+          <div className="mt-1.5">{growth.prize}</div>
           <p className="mt-1.5 flex items-center gap-2">
             Cure di oggi
             <span className="flex items-center gap-1" role="img" aria-label={`${growth.done} su ${growth.goal}`}>

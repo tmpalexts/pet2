@@ -135,10 +135,25 @@ Quando rientri con un profilo che ha già un nome, non trovi schermate intermedi
 
 ## 4. Come funziona l’amore senza colpa (bisogni e tempo lontano)
 
-Le statistiche di gioco sono tre: **sazietà** (fame/pancia piena), **felicità** e **energia**.
+Le statistiche di gioco sono tre: **Pappa** (sazietà), **Cuore** (felicità) ed **Energia**. Un profilo nuovo parte da **58 / 60 / 72**: c’è subito qualcosa da fare.
 
-- **In veglia** scendono lentamente col passare delle ore lontano dal gioco (taratura indicativa: circa `-2,5` sazietà, `-1,5` felicità e `-2` energia all’ora) e **si fermano a un pavimento di tranquillità**: rispettivamente **sazietà 35**, **felicità 55** ed **energia 42**.
-  - Chi ha statistiche già più basse non viene *curato gratis* solo perché è passato del tempo: il tempo non porta mai magicamente da 10 a 50 una statistica bassa, ferma semplicemente la discesa!
+**Come salgono** (`shared/petStats.ts`, `CARE_VALUES` in `server/src/domain/needs.ts`): una cura vale per intero fino a 50, poi sempre meno. Così le barre dicono la verità, e non si arriva a 100 in tre tocchi.
+
+| Cura | Pappa | Cuore | Energia |
+|---|---|---|---|
+| Pappa | +26 | +5 | +6 |
+| Coccole | | +14 | +2 |
+| Gioco | −8 | +12 | −10 |
+| Vittoria in un gioco | | +4 per stella | |
+
+Il Cuore è il più lento a riempirsi, e con la Pappa o l’Energia sotto 55 non può arrivare al massimo. Da 92 in su il peluche è sazio e rifiuta la ciotola. Dopo ogni cura una piccola scritta sotto la scheda dice che cosa è cambiato davvero (*«Cuore +6»*, `data-testid="stat-gain"`).
+
+**Come scendono:**
+
+- **Insieme**, ogni minuto: circa `-1,5` Pappa, `-0,7` Cuore e `-1,1` Energia, senza passare sotto **34 / 46 / 32**. A pancia vuota o con il sonno il Cuore scende più in fretta.
+- **Lontano dal gioco**, ogni ora: circa `-4` Pappa, `-3` Cuore e `-3` Energia, con un pavimento di tranquillità a **22 / 32 / 26**.
+  - Chi ha statistiche già più basse non viene *curato gratis* solo perché è passato del tempo: il tempo ferma semplicemente la discesa.
+- Il **carattere** e i **regali** cambiano questi numeri (`shared/careProfile.ts`): per esempio Dolce guadagna di più con le coccole ma resta senza Cuore prima.
 - **Durante la nanna** l’energia sale di circa **20 punti al minuto** (1200 all’ora) fino a **100**. Dopo una breve nanna il compagno è di nuovo pieno di energie.
 - Nella nanna compare la **luna illuminata e la notte stellata (`SleepSkyArt`)**, tre **`Z` che salgono (`.zzz`)** e la barra di ricarica energia; il bottone Nanna diventa **«Sveglia»**.
   - Mentre il peluche dorme davvero non riceve animazioni contraddittorie di pasto o gioco in piedi: i comandi mostrano una risposta coerente col riposo, mentre il bottone **«Sveglia»** lo risveglia con calma. (Scegliendo **Gioca** parte invece una partita vera, che se serve sveglia dolcemente il compagno iniziando con una palla da inseguire.)
@@ -202,11 +217,48 @@ La stanza ha il **tappeto**, una **panca bassa** e una **panca alta** sotto la f
 
 | Regalo | Come si usa | Effetto |
 |---|---|---|
-| **Cuscino** (18 punti) | Toccalo nella stanza, o Impostazioni → «Fallo salire» | Ci sale a fare le fusa: **Cuore +18**, Energia +4 e **fate subito pace**. Di nuovo efficace dopo 1 minuto. |
-| **Giocattolo speciale** (54 punti) | È attivo da solo; si cambia nelle Impostazioni | **Portafortuna**: in ogni gioco a punti il primo cuore perso torna da te (gettone accanto ai cuori). |
-| **Angolino del riposo** (108 punti) | Toccalo nella stanza, o Impostazioni → «Fagli fare un riposino» | Riposino di 8 secondi: **Energia +30**, Cuore +4, senza la nanna completa. Di nuovo efficace dopo 3 minuti. |
+| **Cuscino** (18 punti) | Toccalo nella stanza, o Impostazioni → «Fallo salire» | Ci sale a fare le fusa: **Cuore +20**, Energia +4 e **fate subito pace**. Di nuovo efficace dopo 1 minuto. Da quando c’è, il Cuore scende di un quarto più piano. |
+| **Giocattolo speciale** (54 punti) | È attivo da solo; si cambia nelle Impostazioni | **Portafortuna**: in ogni gioco a punti il primo cuore perso torna da te (gettone accanto ai cuori), e giocare stanca meno. |
+| **Angolino del riposo** (108 punti) | Toccalo nella stanza, o Impostazioni → «Fagli fare un riposino» | Riposino di 8 secondi: **Energia +32**, Cuore +4, senza la nanna completa. Di nuovo efficace dopo 3 minuti. Da quando c’è, l’Energia scende di un quarto più piano. |
 
-Il regalo utile in quel momento **luccica**. Se lo usi durante l’attesa il peluche ci va lo stesso, ma senza effetto e senza perdere niente. Effetti e attese sono in `shared/roomGifts.ts`; li applica il server (azione `useGift`), che conserva l’ora nel campo `lastByReason` già esistente: il formato dei salvataggi non cambia.
+Il regalo utile in quel momento **luccica**. Se lo usi durante l’attesa il peluche ci va lo stesso, ma senza effetto e senza perdere niente. Anche qui i valori si riducono verso il massimo. Effetti e attese sono in `shared/roomGifts.ts`; li applica il server (azione `useGift`), che conserva l’ora nel campo `lastByReason` già esistente: il formato dei salvataggi non cambia.
+
+### 5.4 Premi: un gioco alla volta
+
+Ogni peluche parte con i suoi **due giochi preferiti** e il suo giocattolo a mano libera. Gli altri si aprono con i **punti di Legame**, che si contano sul server per ogni peluche e non scendono mai (`shared/gameUnlocks.ts`):
+
+| Punti | Nina | Buddy | Cookie |
+|---|---|---|---|
+| 0 | Agguato, Farfalla | Riporto, Rosicchia | Percorsi, Scatola |
+| 10 | Pallina | Pallina | Farfalla |
+| 18 | *Cuscino* | *Cuscino* | *Cuscino* |
+| 28 | Scatola | Corda | Pallina |
+| 42 | Corda | Acqua | Corda |
+| 54 | *Giocattolo speciale* | *Giocattolo speciale* | *Giocattolo speciale* |
+| 70 | Capricciosa | Agguato | Capricciosa |
+| 90 | Percorsi | Farfalla | Acqua |
+| 108 | *Angolino del riposo* | *Angolino del riposo* | *Angolino del riposo* |
+| 126 | Acqua | Scatola | Agguato |
+| 150 | Riporto | Percorsi | Riporto |
+
+- Nel menu «Gioca» i giochi chiusi hanno il lucchetto e il loro punteggio (`data-locked="true"`). Il prossimo premio, con quanto manca, si vede nel menu, nella scheda in alto, a fine partita e nella carta Amicizia delle Impostazioni.
+- All’apertura compare `data-testid="game-unlock-toast"` con «Giochiamo». Non copre mai una partita in corso.
+- **Chi giocava già** non perde niente: i giochi vinti prima dei premi restano aperti. L’elenco si salva una volta sola per profilo nel `localStorage` (`nina-giochi-aperti-v1`) e arriva alla chat con ogni messaggio.
+- In chat il peluche non propone un gioco chiuso: se glielo chiedi, dice a quanti punti si apre.
+
+### 5.5 Oggetti della stanza
+
+Toccando un oggetto il peluche ci va, lo usa e la barra sale. I numeri sono in `shared/roomObjects.ts`; li applica il server (azione `useObject`) e l’attesa è conservata in `lastByReason` con chiave `obj:<nome>`.
+
+| Oggetto | Effetto | Di nuovo efficace dopo |
+|---|---|---|
+| **Tazza** | Pappa +11, Cuore +2 | 4 minuti |
+| **Fiore** | Cuore +7, Energia +3 | 3 minuti |
+| **Finestra** | Cuore +9 | 2 minuti |
+| **Cuscini a terra** (solo nella stanza larga) | Cuore +10, Energia −3 | 90 secondi |
+| **Rimettere a posto o pulire** | Cuore +6 | 1 minuto |
+
+Durante l’attesa si possono usare lo stesso, senza effetto. Tazza e fiore luccicano quando servirebbero. Se sono caduti prima vanno rimessi a posto.
 
 ---
 
@@ -283,8 +335,21 @@ Nelle Impostazioni trovi, sempre visibili senza dover aprire sottomenù nascosti
   - Le **6 scelte** (`role="radio"`, `aria-label` che inizia per `Scegli motore: …` seguito da `shortLabel`, per esempio `AI gratis online` per il `free` predefinito, `Motore locale` per l’offline integrato, poi `Gemini`, `Groq`, `Ollama` e `Personalizzato`):
   - Lo stato del motore usato di recente (`data-testid="last-engine-status"`) con onestà se l’ultima risposta arriva dal servizio online o dal fallback integrato sul computer.
   - Campi specifici per modello/chiave (`ai-model-input` dove previsto) e test connessione solo per i motori che li prevedono.
-- **Carattere** (`I cursori cambiano subito comportamento, emozioni, nuvolette e tono in chat. Si salvano da soli.`):
-  - Preset con `aria-label` che iniziano per `Preset carattere ` (per esempio `Preset carattere Dolce`, `Preset carattere Esploratore` o `Esploratrice`, `Preset carattere Monello` o `Monella`, `Preset carattere Principino` o `Principessa` concordati con la specie) e `aria-label="Ripristina il carattere equilibrato"`.
+- **Carattere**, subito sotto al personaggio (`shared/temperament.ts` per nomi, frasi ed effetti; `client/src/engine/temperActs.ts` per quello che fa):
+  - Sette scelte (`data-testid="temper-<id>"`, `aria-pressed` su quella attiva), ognuna con una riga che dice che cosa si vede. Appena chiudi le impostazioni il peluche te lo mostra.
+
+    | Carattere | Che cosa fa da solo | Coccole di fila | Barre |
+    |---|---|---|---|
+    | **Dolce** | Viene al centro, chiede coccole, fa la pasta e le fusa | 9 | Coccole più efficaci, il Cuore scende prima |
+    | **Esploratrice / Esploratore** | Gira, sale alla finestra, si nasconde agli angoli | 3 | Consuma più Energia |
+    | **Monella / Monello** (Buddy: **Rosicchione**) | Dispetti (Buddy rosicchia), agguati, nascondigli | 3 | Più fame |
+    | **Principessa / Principino** | Sta sulla panca alta, si pulisce, sbuffa | 2 | La Pappa vale molto di più per il Cuore, le coccole meno |
+    | **Giocherellona / Giocherellone** | Corre, rotola, rincorre il suo giocattolo | 4 | I giochi riempiono di più il Cuore, ma stancano |
+    | **Dormigliona / Dormiglione** | Si accuccia, sonnecchia, cammina piano | 7 | Meno fame, si stanca prima giocando |
+    | **Equilibrata / Equilibrato** | Un po’ di tutto | 5 | Nella media |
+
+  - Finita la pazienza dice «basta» e se ne va a modo suo, senza togliere niente. Dopo un minuto ne vuole ancora.
+  - Giocando insieme i tratti crescono da soli, ma non oltre 68: il carattere scelto resta il più forte.
   - Sei slider 0–100 con `id` stabili: `#trait-coccolona`, `#trait-curiosa`, `#trait-dispettosa`, `#trait-arrabbiata`, `#trait-giocosa`, `#trait-pigra`.
 - **Dimensione** (`#nina-size`, da 70% a 135%, con testo neutro *«Più piccolo o più grande sul monitor»* per non dire «più piccola» quando il compagno è Buddy o Cookie).
 
@@ -339,4 +404,4 @@ Se scrivi o esegui test automatici con browser reale:
 
 **Sessioni di gioco (v23).** «Gioca» apre la scelta tra nove modalità: pallina, agguato, scatola, corda, farfalla, percorsi, riporto, acqua e capricciosa. Nel riporto (e in pallina) **trascini la palla e la lasci: parte alla velocità del dito**; un tocco semplice la lancia piano, e parte da sola dopo 5 secondi solo se non stai giocando. Il peluche la riporta in bocca e te la offre: prendila e rilanciala. La modalità capricciosa (Nina e Cookie) fa dispetti, come far cadere la tazza. Buddy al suo posto ha **Rosicchia**: quando annusa la pantofola la tocchi e gliela scambi con il suo osso di gomma, mentre l'osso va lasciato a lui; i tocchi a raffica non valgono. Quando la vescica è piena il peluche va in bagno da solo, in un angolo con il tappetino, e torna libero.
 
-**Limiti noti.** Il toast della sorpresa di Legame compare solo quando il client vede uno sblocco durante un'azione propria, per esempio completando un round: lo sblocco lato server è verificato, ma il percorso visivo completo non è ancora coperto da un test end-to-end.
+**Limiti noti.** Il cartoncino di un premio compare solo quando la pagina vede salire i punti: quelli già raggiunti quando apri il gioco o cambi profilo non si festeggiano di nuovo.

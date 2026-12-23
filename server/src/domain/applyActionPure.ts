@@ -16,7 +16,8 @@ import {
 } from "./bond";
 import { recordInteractionJson } from "./brain";
 import { messagesForRow, fillNameIn, withPetNameIn } from "../personas/petMessages";
-import type { PetRow, CharacterKind } from "./petDefaults";
+import { careProfileOf, traitsOf, type PetRow, type CharacterKind } from "./petDefaults";
+import { learnTrait, temperLines, temperOf, type TemperLine } from "../../../shared/temperament";
 
 export type CareActionKind = "feed" | "cuddle" | "play" | "sleep" | "wake" | "tap";
 export type CareReactionKind = CareActionKind | "blocked";
@@ -28,7 +29,12 @@ export interface CareActionResult {
   outcome: string;
 }
 
-const clamp = (v: number) => Math.max(0, Math.min(100, v));
+/** Due volte su tre risponde con le parole del suo carattere, la terza con quelle di sempre. */
+function inCharacter(row: PetRow, key: TemperLine, seed: number, usual: string): string {
+  const { id } = temperOf(traitsOf(row));
+  const own = temperLines(id, row.character, key);
+  return own.length && seed % 3 !== 0 ? own[(seed - Math.floor(seed / 3) - 1) % own.length]! : usual;
+}
 
 function pick(list: readonly string[], seed: number): string {
   return list[Math.abs(seed) % list.length] ?? list[0] ?? "";
@@ -53,6 +59,7 @@ export function applyActionPure(row: PetRow, action: CareActionKind, now: Date):
   const care = applyCareEffectPure(
     { satiety: row.satiety, happiness: row.happiness, energy: row.energy, sleeping: row.sleeping },
     action,
+    careProfileOf(row),
   );
   const outcome = care.outcome;
 
@@ -70,8 +77,8 @@ export function applyActionPure(row: PetRow, action: CareActionKind, now: Date):
           message = pick(MSG.feedFull, row.meals);
         } else {
           next.meals = row.meals + 1;
-          next.traitPigra = clamp(row.traitPigra + 0.6);
-          message = pick(MSG.feed, next.meals);
+          next.traitPigra = learnTrait(row.traitPigra, 0.6);
+          message = inCharacter(row, "feed", next.meals, pick(MSG.feed, next.meals));
           addBond(next, next.character, CARE_BOND.feed, {
             nowMs: now.getTime(), feed: true, cooldownMs: FEED_REWARD_MIN_GAP_MS,
           });
@@ -79,13 +86,13 @@ export function applyActionPure(row: PetRow, action: CareActionKind, now: Date):
         break;
       case "cuddle":
         next.cuddles = row.cuddles + 1;
-        next.traitCoccolona = clamp(row.traitCoccolona + 1.2);
-        message = pick(MSG.cuddle, next.cuddles);
+        next.traitCoccolona = learnTrait(row.traitCoccolona, 1.2);
+        message = inCharacter(row, "cuddle", next.cuddles, pick(MSG.cuddle, next.cuddles));
         addBond(next, next.character, CARE_BOND.cuddle, { nowMs: now.getTime(), cuddle: true });
         break;
       case "tap":
         next.taps = row.taps + 1;
-        next.traitCuriosa = clamp(row.traitCuriosa + 0.5);
+        next.traitCuriosa = learnTrait(row.traitCuriosa, 0.5);
         message = pick(MSG.tap, row.cuddles + row.plays + row.meals);
         break;
       case "play":
@@ -94,8 +101,8 @@ export function applyActionPure(row: PetRow, action: CareActionKind, now: Date):
           message = pick(MSG.playTired, row.plays);
         } else {
           next.plays = row.plays + 1;
-          next.traitGiocosa = clamp(row.traitGiocosa + 1.2);
-          message = pick(MSG.play, next.plays);
+          next.traitGiocosa = learnTrait(row.traitGiocosa, 1.2);
+          message = inCharacter(row, "play", next.plays, pick(MSG.play, next.plays));
         }
         break;
       case "sleep":
@@ -104,7 +111,7 @@ export function applyActionPure(row: PetRow, action: CareActionKind, now: Date):
           message = pick(MSG.sleepingBlocked, row.sleeps);
         } else {
           next.sleeps = row.sleeps + 1;
-          next.traitPigra = clamp(row.traitPigra + 0.8);
+          next.traitPigra = learnTrait(row.traitPigra, 0.8);
           message = pick(MSG.sleep, next.sleeps);
         }
         break;

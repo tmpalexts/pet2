@@ -59,7 +59,7 @@ function assert(cond: unknown, message: string): void {
 
 /* ---------------- Bisogni puri non punitivi ---------------- */
 {
-  assert(BASE_NEEDS.satiety === 70 && BASE_NEEDS.happiness === 75 && BASE_NEEDS.energy === 80, "BASE_NEEDS centralizzati 70/75/80");
+  assert(BASE_NEEDS.satiety === 58 && BASE_NEEDS.happiness === 60 && BASE_NEEDS.energy === 72, "BASE_NEEDS centralizzati 58/60/72: si parte con qualcosa da fare");
   assert(TOGETHER_FLOORS.satiety >= 30 && TOGETHER_FLOORS.happiness >= 30 && TOGETHER_FLOORS.energy >= 30, "pavimenti together >=30 (mai crudeli)");
 
   for (const hours of [5, 24, 24 * 7]) {
@@ -95,19 +95,20 @@ function assert(cond: unknown, message: string): void {
   // Modalità di decadimento server: attivo -> together, tab lasciata ferma -> away protetto.
   assert(decayModeForRead(0.25, true) === "together" && decayModeForRead(0.25, false) === "away" && decayModeForRead(90, true) === "away", "decayModeForRead distingue sessione viva da scheda abbandonata");
 
+  const near = (a: number, b: number) => Math.abs(a - b) < 0.1;
   // applyCareEffectPure: stessa formula usata da server e client.
   const f = applyCareEffectPure({ satiety: 50, happiness: 60, energy: 40, sleeping: false }, "feed");
-  assert(f.satiety === 78 && f.happiness === 66 && f.energy === 54 && f.outcome === "applied", "feed pure +28/+6/+14");
+  assert(near(f.satiety, 70.7) && near(f.happiness, 63.1) && f.energy === 46 && f.outcome === "applied", "feed pure: 26 di Pappa, sempre meno sopra 50");
   const full = applyCareEffectPure({ satiety: 96, happiness: 60, energy: 40, sleeping: false }, "feed");
-  assert(full.satiety === 96 && full.happiness === 62 && full.outcome === "full", "feed a sazietà >=95 dà solo +2 felicità");
+  assert(full.satiety === 96 && full.happiness === 60 && full.outcome === "full", "a pancia piena la pappa non dà niente");
   const pl = applyCareEffectPure({ satiety: 50, happiness: 50, energy: 40, sleeping: false }, "play");
-  assert(pl.satiety === 40 && pl.happiness === 72 && pl.energy === 31, "play pure +22 felicità, -9 energia, -10 sazietà");
+  assert(pl.satiety === 42 && near(pl.happiness, 59.9) && pl.energy === 30, "play pure: Cuore su, Pappa -8 ed Energia -10");
   const tired = applyCareEffectPure({ satiety: 50, happiness: 50, energy: 6, sleeping: false }, "play");
   assert(tired.outcome === "tired" && tired.energy === 6 && tired.happiness === 50, "play con energia <8 -> tired gentile senza penalità");
   const blk = applyCareEffectPure({ satiety: 50, happiness: 50, energy: 50, sleeping: true }, "feed");
   assert(blk.outcome === "blocked_sleep" && blk.sleeping && blk.satiety === 50, "azione durante nanna bloccata senza risvegliare");
   const wk = applyCareEffectPure({ satiety: 50, happiness: 50, energy: 50, sleeping: true }, "wake");
-  assert(!wk.sleeping && wk.outcome === "applied" && wk.happiness === 55, "wake pure sveglia e +5 felicità");
+  assert(!wk.sleeping && wk.outcome === "applied" && near(wk.happiness, 52.9), "wake pure sveglia e +3 felicità");
   const sl = applyCareEffectPure({ satiety: 50, happiness: 50, energy: 50, sleeping: false }, "sleep");
   assert(sl.sleeping && sl.outcome === "applied", "sleep pure mette in nanna");
   assert(advanceImportCheck === advanceNeedsPure, "unica funzione bisogni importabile");

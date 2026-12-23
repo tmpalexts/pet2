@@ -26,14 +26,15 @@ La demo non richiede installazione né account. I progressi restano salvati nel 
 | **Buddy** | Cagnolino golden, festoso e leale |
 | **Cookie** | Coniglietto bianco e marrone, timido ma affettuoso |
 
-Ognuno ha pose, voce e battute sue. Nome, carattere e dimensione si cambiano nelle Impostazioni.
+Ognuno ha pose, voce e battute sue. Nome e dimensione si cambiano nelle Impostazioni, e lì si sceglie anche il carattere: Dolce, Esploratrice, Monella (per Buddy, che non fa dispetti, Rosicchione), Principessa, Giocherellona, Dormigliona o Equilibrata. Cambia quello che fa da solo, dove si mette, quello che dice, quante coccole vuole e come si muovono le barre.
 
 ## Cosa si può fare
 
 - **Vivere nella stanza.** Il peluche passeggia sul tappeto, salta sulle panche, guarda il mare e dorme. Si accarezza, si solleva e si lancia con il dito o con il mouse.
-- **Giocare.** Nove giochi guidati da te: agguato, pallina, scatola, corda, farfalla, percorsi, riporto, acqua e capricciosa. Con Buddy, che non fa dispetti, al posto della capricciosa c'è *Rosicchia*: gli scambi la pantofola con il suo osso. Si vince con 5 punti prima di perdere i 3 cuori. La prima volta due figure piccole mostrano il gesto da fare.
-- **Prendersene cura.** Quattro barre mostrano pappa, cuore, energia e rabbia. Tenerlo in aria lo fa arrabbiare, una carezza lo calma e un dolcetto gliela fa passare subito.
-- **Costruire il Legame.** Pappe, coccole e giochi vinti sbloccano tre regali da usare nella stanza: un cuscino, un giocattolo preferito e un angolo per riposare.
+- **Giocare.** Nove giochi guidati da te: agguato, pallina, scatola, corda, farfalla, percorsi, riporto, acqua e capricciosa. Si parte con i due preferiti del peluche e gli altri si aprono uno alla volta. Con Buddy, che non fa dispetti, al posto della capricciosa c'è *Rosicchia*: gli scambi la pantofola con il suo osso. Si vince con 5 punti prima di perdere i 3 cuori. La prima volta due figure piccole mostrano il gesto da fare.
+- **Prendersene cura.** Quattro barre mostrano pappa, cuore, energia e rabbia. Tenerlo in aria lo fa arrabbiare, una carezza lo calma e un dolcetto gliela fa passare subito. Le barre salgono sempre meno verso il massimo: per un Cuore pieno serve un po' di tutto, non venti carezze.
+- **Usare la stanza.** Toccando la tazza, il fiore, la finestra o i cuscini il peluche ci va, e la barra giusta sale. Vale anche rimettere a posto quello che è caduto.
+- **Costruire il Legame.** Pappe, coccole, desideri e giochi vinti danno punti che non si perdono mai. A ogni traguardo arriva un premio: un gioco nuovo, oppure un regalo per la stanza (cuscino, giocattolo portafortuna, angolo per riposare). Si vede sempre qual è il prossimo e quanto manca.
 - **Chiacchierare.** Il peluche ricorda ciò che gli racconti, inventa indovinelli e racconta storie ambientate nella stanza. Se gli scrivi «Giochiamo?» propone i suoi giochi con un pulsante che li apre.
 - **Giocare in famiglia.** Ogni persona ha il suo profilo, con ricordi, progressi e chat separati.
 

@@ -5,17 +5,15 @@
 //   di pet_profile_state): clearMemory che azzera brainJson NON tocca mai Legame né regali!
 // - NON salvato in brainJson per quel preciso motivo.
 
+import { GIFT_IDS, GIFT_POINTS } from "../../../shared/roomGifts";
+
 export type BondCharacter = "nina" | "buddy" | "cookie";
 export type BondGiftId = "cushion" | "toy" | "rest";
 
-export const BOND_GIFT_IDS: readonly BondGiftId[] = ["cushion", "toy", "rest"];
+export const BOND_GIFT_IDS: readonly BondGiftId[] = GIFT_IDS;
 
 /** Soglie generose: il primo round dei 5 punti completato (+18) sblocca subito il primo cuscino sul tappeto! */
-export const BOND_THRESHOLDS: Readonly<Record<BondGiftId, number>> = Object.freeze({
-  cushion: 18,
-  toy: 54,
-  rest: 108,
-});
+export const BOND_THRESHOLDS: Readonly<Record<BondGiftId, number>> = GIFT_POINTS;
 
 /** Briciole quotidiane (oltre ai bonus grossi di round e desideri esauditi). */
 export const CARE_BOND = Object.freeze({ feed: 4, cuddle: 2 });

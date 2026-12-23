@@ -21,8 +21,9 @@ import {
   selectRelevantFacts,
   summarizeItalianText,
 } from "./offline-tools";
-import { asks, chatOffers, chatWish, LIVELY_ABOVE, SAYS_NIGHT, TIRED_BELOW } from "./chat-offers";
-import { offerLabel } from "../shared/gameCatalog";
+import { asks, chatOffers, chatWish, lockedGameAsked, lockedText, LIVELY_ABOVE, SAYS_NIGHT, TIRED_BELOW } from "./chat-offers";
+import { offerLabel, type GameId } from "../shared/gameCatalog";
+import { temperLines, temperName, temperSeen, type TemperId } from "../shared/temperament";
 import { findKnowledgeAnswer, getEntryById, type PersonaTone, type OfflineAction } from "./offline-knowledge";
 
 export interface OfflineTurn {
@@ -46,6 +47,8 @@ export interface OfflineBrainInput {
   satiety?: number;
   happiness?: number;
   energy?: number;
+  /** giochi già aperti (assente = tutti) */
+  openGames?: readonly GameId[];
 }
 
 export interface OfflineBrainResult {
@@ -833,7 +836,21 @@ export function isCrisisMessage(text: string): boolean {
   return CRISIS_RE.test(text);
 }
 
+/** Il carattere si sente dove si parla di lui o di voi due: mai su tristezza, buonanotte, conti e spiegazioni. */
+const TOPICS_IN_CHARACTER: ReadonlySet<string> = new Set(["chi sono", "umore del peluche", "energia del peluche", "pappa del peluche", "affetto vero", "belle notizie", "come sta il peluche", "saluti", "grazie e affetto"]);
+const temperIdOf = (v: string): TemperId => (["giocosa", "coccolona", "curiosa", "pigra", "dispettosa", "arrabbiata"].includes(v) ? (v as TemperId) : "equilibrata");
+/** La descrizione delle impostazioni detta in prima persona. */
+const ownWords = (seen: string) => `Dicono di me: «${seen}»`;
+function withTemper(reply: string, topic: string, pet: OfflineBrainInput["profile"], seed: number): string {
+  const lines = TOPICS_IN_CHARACTER.has(topic) ? temperLines(temperIdOf(pet.carattere), pet.kind, "chat") : [];
+  if (!lines.length) return reply;
+  const line = lines[seed % lines.length]!;
+  /* una domanda va in fondo, al posto di quella di sempre; il resto apre la risposta */
+  return line.endsWith("?") ? `${reply.replace(/\s*E tu, come stai\?$/, "")} ${line}` : `${line} ${reply}`;
+}
+
 const ASKS_WHO = asks("chi sei|cosa sei|che cosa sei|come ti chiami|qual e il tuo nome|che animale sei|presentati|parlami di te");
+const ASKS_NATURE = asks("che carattere hai|com e il tuo carattere|come sei fatt[oa]|che tipo sei|(?:descrivi|parlami del) (?:il )?(?:tuo )?carattere");
 const ASKS_ANGRY = asks("(?:perche )?(?:sei|ti senti|non sei) (?:un po |ancora |molto )?(?:arrabbiat[oa]|offes[oa]|nervos[oa]|scocciat[oa])|ce l hai|ti sei (?:arrabbiat[oa]|offes[oa])|(?:mi )?(?:tieni|hai) il muso");
 const ASKS_HUNGRY = asks("hai (?:un po di |ancora )?fame|sei (?:un po )?affamat[oa]|vuoi (?:mangiare|la pappa)");
 const ASKS_HAPPY = asks("(?:sei|ti senti|non sei) (?:un po )?(?:felice|content[oa]|triste|giu(?: di morale)?)");
@@ -857,6 +874,13 @@ function petSelfAnswer(norm: string, input: OfflineBrainInput, name: string): Of
       action: "testatina",
       topic: "chi sono",
     };
+  }
+  if (ASKS_NATURE.test(norm)) {
+    const id = temperIdOf(input.profile.carattere);
+    const reply = id === "equilibrata"
+      ? `Un po' di tutto, ${name}: mi piace giocare, farmi coccolare e curiosare in giro. Se vuoi un carattere più deciso, lo scegli nelle impostazioni.`
+      : `Io sono ${masc ? "un" : "una"} ${temperName(id, kind).toLowerCase()}, ${name}! ${ownWords(temperSeen(id, kind))}`;
+    return { reply, action: "testatina", topic: "il mio carattere" };
   }
   if (ASKS_ANGRY.test(norm)) {
     return {
@@ -889,12 +913,16 @@ function petSelfAnswer(norm: string, input: OfflineBrainInput, name: string): Of
     return { reply, action: "miagolio", topic: "pappa del peluche" };
   }
   if (wish === "calma") {
-    return { reply: `Volentieri, ${name}: mi piacciono anche le cose tranquille. Due coccole, oppure mi porti piano piano fino alla stella? Tocca qui sotto.`, action: "fusa", topic: "qualcosa di tranquillo" };
+    const walk = !input.openGames || input.openGames.includes("percorsi");
+    return { reply: `Volentieri, ${name}: mi piacciono anche le cose tranquille. ${walk ? "Due coccole, oppure mi porti piano piano fino alla stella?" : "Ti va una coccola?"} Tocca qui sotto.`, action: "fusa", topic: "qualcosa di tranquillo" };
   }
   if (wish === "gioco") {
-    const offers = chatOffers(norm, kind, { energy: input.energy }).map((id) => `«${offerLabel(id)}»`);
+    const offers = chatOffers(norm, kind, { energy: input.energy, open: input.openGames }).map((id) => `«${offerLabel(id)}»`);
+    const locked = lockedGameAsked(norm, kind, input.openGames);
     const reply = input.energy !== undefined && input.energy < TIRED_BELOW
       ? `Mi piacerebbe, ${name}, ma ho le zampe un po' stanche: prima una nanna, poi si gioca! Se vuoi restare in chat scrivi «indovinello».`
+      : locked
+        ? `${lockedText(locked, kind)} Intanto, ${name}, tocca ${offers.join(" o ")} qui sotto e si comincia!`
       : `Sì, ${name}, giochiamo! Tocca ${offers.join(" o ")} qui sotto e si comincia. Se invece vuoi restare qui, scrivi «indovinello».`;
     return { reply, action: "salto", topic: "voglia di giocare" };
   }
@@ -953,7 +981,7 @@ export function createOfflineBrain(): OfflineBrainEngine {
     };
 
     const finish = (reply: string, action: OfflineAction, topic?: string): OfflineBrainResult => ({
-      reply: reply.replace(/\*/g, "").replace(/[ \t]{2,}/g, " ").replace(/\n{3,}/g, "\n\n").trim(),
+      reply: withTemper(reply.replace(/\*/g, "").replace(/[ \t]{2,}/g, " ").replace(/\n{3,}/g, "\n\n").trim(), topic ?? "", pet, hashText(`${userText}-${input.turns.length}`)),
       action,
       topic: (topic || computeTopic(userText)).slice(0, 50),
     });

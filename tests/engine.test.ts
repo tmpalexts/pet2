@@ -16,6 +16,8 @@ import { footY, levelOf, roomLevels, seaSeatX } from "../client/src/engine/roomL
 import { angerLevel, FASTIDIO_PRESA, giveTreat, isAngry, isLift, makePeace, MUSO_DA, PACE_SOTTO, provoke, RABBIA_AL_SECONDO, soothe, stepAnger } from "../client/src/engine/anger";
 import { readMind } from "../client/src/engine/mind";
 import { applyMindEvent } from "../shared/animalMind";
+import { cuddledEnough, leaveAfterCuddles } from "../client/src/engine/temperActs";
+import { NEUTRAL_TRAITS, PATIENCE, TEMPER_ORDER, TEMPER_PRESETS, temperLines } from "../shared/temperament";
 
 const fakeFrame: FrameDef = {
   src: "test-placeholder", w: 1, ar: 400 / 472, img: null, broken: false, retries: 0, nextRetry: 0,
@@ -714,3 +716,77 @@ console.log("✓ Test dolcetto nel motore OK: morsi, contentezza, un minuto di c
   }
 }
 console.log("✓ Test tre piani OK: gradini, discesa, pappa sul tappeto, posarsi sulle panche, tempo su ogni piano.");
+
+/* ---------------- Carattere: si riconosce guardando, su tutti e tre ---------------- */
+{
+  const PW = 126, levels = roomLevels(390, 844, false, PW), IDS = ["equilibrata", ...TEMPER_ORDER] as const;
+  const traitsFor = (id: (typeof IDS)[number]) => ({ ...(id === "equilibrata" ? NEUTRAL_TRAITS : TEMPER_PRESETS[id]) });
+  type Life = { modes: Record<string, number>; high: number; walked: number };
+  const live = (ch: CharacterId, id: (typeof IDS)[number]): Life => {
+    const out: Life = { modes: {}, high: 0, walked: 0 };
+    let n = 0;
+    for (const seed of [1, 2, 3]) {
+      const s = makeSim(ch); s.traits = traitsFor(id);
+      const makeInput = makeInputFactory(ch, seed, false, PW, true);
+      for (let i = 0; i < 30 * 480; i++) {
+        const now = 60000 + i * (1000 / 30), x = s.x;
+        s.satiety = 70; s.happiness = 75; s.energy = 80;
+        const input = makeInput(now); input.ninaW = PW * (s.depth ?? 1);
+        updateScene(s, 1 / 30, now, input);
+        out.modes[s.mode] = (out.modes[s.mode] ?? 0) + 1; n++;
+        if (s.level === 2) out.high++;
+        out.walked += Math.abs(s.x - x);
+      }
+    }
+    for (const k of Object.keys(out.modes)) out.modes[k] = out.modes[k]! / n;
+    out.high /= n;
+    return out;
+  };
+  for (const ch of ["nina", "buddy", "cookie"] as const) {
+    const all = Object.fromEntries(IDS.map((id) => [id, live(ch, id)])) as Record<(typeof IDS)[number], Life>;
+    for (const a of IDS) for (const b of IDS) if (a < b) {
+      const keys = new Set([...Object.keys(all[a].modes), ...Object.keys(all[b].modes)]);
+      const apart = [...keys].reduce((d, k) => d + Math.abs((all[a].modes[k] ?? 0) - (all[b].modes[k] ?? 0)), 0) / 2;
+      assert.ok(apart > 0.25, `${ch}: ${a} e ${b} fanno cose diverse almeno un quarto del tempo (${Math.round(apart * 100)}%)`);
+    }
+    const share = (id: (typeof IDS)[number], ...modes: string[]) => modes.reduce((t, m) => t + (all[id].modes[m] ?? 0), 0);
+    /* quello che le impostazioni promettono di ogni carattere si vede davvero */
+    assert.ok(share("coccolona", "purr", "knead", "askCuddle", "headbutt") > 0.3, `${ch}: Dolce cerca le coccole`);
+    assert.ok(all.curiosa.high > 0.15 && share("curiosa", "watch", "explore", "hide") > 0.35, `${ch}: chi esplora sta alla finestra e gira`);
+    assert.ok(share("dispettosa", "mischief", "stalk", "hide") > 0.2, `${ch}: dispetti o osso, agguati, nascondigli`);
+    assert.ok(all.arrabbiata.high > 0.4 && share("arrabbiata", "angry") > 0.02, `${ch}: sta in alto e sbuffa`);
+    assert.ok(all.giocosa.walked > 6 * all.pigra.walked, `${ch}: chi ama giocare corre, il dormiglione no`);
+    assert.ok(share("pigra", "loaf", "nap", "crouch", "yawn") > 0.45, `${ch}: accucciato o assopito`);
+  }
+
+  /* cambiato nelle impostazioni: alla prima occasione fa la sua cosa e la dice */
+  for (const ch of ["nina", "buddy", "cookie"] as const) for (const id of TEMPER_ORDER) {
+    const s = makeSim(ch); s.traits = traitsFor(id); s.temperShow = true; s.satiety = 58; s.happiness = 60; s.energy = 72;
+    s.nextThink = 60100; s.modeEnd = 0; s.lastInteract = 60000;
+    const makeInput = makeInputFactory(ch, 5, false, PW, true);
+    const said: string[] = [];
+    let changed = false;
+    for (let i = 0; i < 60; i++) {
+      const input = makeInput(60000 + i * (1000 / 30));
+      updateScene(s, 1 / 30, 60000 + i * (1000 / 30), input);
+      changed ||= s.mode !== "sit";
+      for (const e of input.events) if (e.type === "say") said.push(e.text);
+    }
+    assert.ok(changed && !s.temperShow, `${ch} ${id}: entro due secondi fa qualcosa di suo`);
+    assert.ok(temperLines(id, ch, "idle").some((l) => said.includes(l)), `${ch} ${id}: e lo dice (${said.join(" | ")})`);
+  }
+
+  /* pazienza per le coccole: ognuno la sua, e quando basta se ne va senza perdere niente */
+  for (const id of IDS) {
+    const s = makeSim("nina"); s.traits = traitsFor(id);
+    let n = 0;
+    while (!cuddledEnough(s, 1000 + n * 500)) n++;
+    assert.equal(n, PATIENCE[id], `${id}: ${PATIENCE[id]} coccole al minuto`);
+    const before = [s.satiety, s.happiness, s.energy, s.anger];
+    assert.ok(leaveAfterCuddles(s, 9000, { w: 390, levels, wide: false, reduced: false }).length > 10);
+    assert.deepEqual([s.satiety, s.happiness, s.energy, s.anger], before, `${id}: dire basta non toglie niente`);
+    assert.ok(!cuddledEnough(s, 9000 + 61000), `${id}: dopo un minuto ne vuole ancora`);
+  }
+  assert.ok(PATIENCE.arrabbiata < PATIENCE.equilibrata && PATIENCE.equilibrata < PATIENCE.coccolona);
+}
+console.log("✓ Test carattere OK: sette modi di fare diversi su tutti e tre, si vede appena lo cambi, pazienza per le coccole.");

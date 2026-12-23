@@ -94,7 +94,7 @@ export interface SessionResultView {
   gained: number | null; capReached: boolean;
 }
 
-export function SessionResult({ result, petName, style, onAgain, onClose }: { result: SessionResultView; petName: string; style?: CSSProperties; onAgain: () => void; onClose: () => void }) {
+export function SessionResult({ result, petName, prize, style, onAgain, onClose }: { result: SessionResultView; petName: string; /** quanto manca al prossimo premio */ prize?: ReactNode; style?: CSSProperties; onAgain: () => void; onClose: () => void }) {
   const { id, esito, stars, serie, gained, capReached } = result;
   const title = esito === "vinta" ? "Hai vinto tu!" : esito === "persa" ? `Stavolta vince ${petName}` : "Pari e patta";
   const note = esito === "vinta"
@@ -109,6 +109,7 @@ export function SessionResult({ result, petName, style, onAgain, onClose }: { re
         </div>
       )}
       <p className="text-[12.5px] font-semibold leading-snug text-[#6d4a5e]">{note}{esito === "vinta" && serie >= 2 ? ` ${serie} vittorie di fila!` : ""}</p>
+      {prize && <div className="mt-1.5">{prize}</div>}
       <div className="mt-2 flex justify-center gap-2">
         <button type="button" data-testid="session-again" onClick={onAgain} aria-label={`Gioca ancora a ${modeOf(id)?.label ?? "questo gioco"}`} className="min-h-9 rounded-full bg-[#0c7f5b] px-4 font-display text-[13px] font-extrabold text-white shadow-sm active:scale-95">Ancora</button>
         <button type="button" data-testid="session-close" onClick={onClose} className="min-h-9 rounded-full bg-[#fff1f6] px-4 text-[13px] font-bold text-[#5a2b47] ring-1 ring-pink-200 active:scale-95">Chiudi</button>

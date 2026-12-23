@@ -636,14 +636,15 @@ async function postAiJson(url: string, body: Record<string, unknown>) {
   return { ok: res.ok, data: data as Record<string, unknown> };
 }
 
-/** Al posto della scelta del motore: nella demo online non c'è un server a cui collegarsi. */
+/** Dove finiscono scelta e chiave: un file privato sul PC, oppure il browser nella demo online. */
+const SAVED_WHERE = __NINA_DEMO__ ? "in questo browser" : "sul PC";
+
 function DemoSection() {
   return (
-    <section id="ai-online-panel" data-testid="demo-panel" aria-label="Demo online" className="mt-5 rounded-3xl border-2 border-emerald-100 bg-white p-4 shadow-sm">
+    <section data-testid="demo-panel" aria-label="Demo online" className="mt-5 rounded-3xl border-2 border-emerald-100 bg-white p-4 shadow-sm">
       <h3 className="font-display text-[17px] font-extrabold text-[#33202e]">Questa è la demo online</h3>
       <p className="mt-0.5 text-[12.5px] font-medium leading-snug text-[#6c4b5f]">
-        Nella chat risponde il motore integrato: nessun messaggio lascia questo browser. Anche nomi, ricordi e progressi restano
-        salvati solo qui, e si perdono se cancelli i dati del sito. Per usare l'AI gratuita online scarica l'app e avviala sul computer.
+        Nomi, ricordi e progressi restano salvati solo in questo browser, e si perdono se cancelli i dati del sito.
       </p>
     </section>
   );
@@ -725,16 +726,16 @@ export function AiSection() {
           text: aiProviderDraft === "offline" && !override
             ? "Salvato: la chat usa il motore offline integrato, senza internet e senza chiavi."
             : aiProviderDraft === "free" && !override
-            ? "Salvato con il tuo consenso: la chat prova i modelli online gratuiti (usa Internet). Se in quel momento non rispondono, risponde il motore offline sul PC."
+            ? "Salvato con il tuo consenso: la chat prova i modelli online gratuiti (usa Internet). Se in quel momento non rispondono, risponde il motore offline."
             : override && override.clearKey
-              ? "Chiave API cancellata dal file sul PC."
-              : `Impostazioni AI salvate sul PC.${warn}`,
+              ? `Chiave API cancellata: non è più salvata ${SAVED_WHERE}.`
+              : `Impostazioni AI salvate ${SAVED_WHERE}.${warn}`,
         });
         setAiKeyDraft("");
         await aiStatusQuery.refetch();
       }
     } catch {
-      setAiFeedback({ ok: false, text: "Non riesco a raggiungere il server locale per salvare le impostazioni AI." });
+      setAiFeedback({ ok: false, text: "Non riesco a salvare le impostazioni AI. Riprova." });
     } finally {
       setAiBusy("");
     }
@@ -756,7 +757,7 @@ export function AiSection() {
         text: cleanChatText(String(r.data.message || (r.data.ok ? "Connessione riuscita." : "Connessione non riuscita."))),
       });
     } catch {
-      setAiFeedback({ ok: false, text: "Prova non riuscita: il server locale non risponde." });
+      setAiFeedback({ ok: false, text: "Prova non riuscita. Riprova tra poco." });
     } finally {
       setAiBusy("");
     }
@@ -806,8 +807,9 @@ export function AiSection() {
       <div>
         <h3 className="font-display text-[17px] font-extrabold text-[#33202e]">Motore AI della chat</h3>
         <p className="mt-0.5 text-[12.5px] font-medium leading-snug text-[#6c4b5f]">
-          Qui scegli tu chi risponde nella chat. Senza fare niente risponde l'AI gratuita online: i messaggi viaggiano su Internet.
-          Se preferisci che tutto resti sul tuo computer, per esempio con bambine e bambini, scegli il motore offline.
+          {__NINA_DEMO__
+            ? "Qui scegli tu chi risponde nella chat. Senza fare niente risponde il motore offline, dentro questa pagina. Con i motori online i messaggi viaggiano su Internet: con bambine e bambini resta sul motore offline."
+            : "Qui scegli tu chi risponde nella chat. Senza fare niente risponde l'AI gratuita online: i messaggi viaggiano su Internet. Se preferisci che tutto resti sul tuo computer, per esempio con bambine e bambini, scegli il motore offline."}
         </p>
       </div>
 
@@ -829,13 +831,13 @@ export function AiSection() {
             </p>
             <p className="mt-0.5 text-[11.5px] font-medium text-[#8a6a7d]">
               {aiStatus.provider === "offline"
-                ? "Attivo sul tuo computer: non è un errore né un ripiego, funziona senza internet."
+                ? __NINA_DEMO__ ? "Attivo in questa pagina: i messaggi non escono dal browser." : "Attivo sul tuo computer: non è un errore né un ripiego, funziona senza internet."
                 : aiStatus.provider === "free"
-                  ? "Usa Internet (servizi gratuiti senza chiave). Se in quel momento sono occupati, risponde il motore offline sul PC."
+                  ? "Usa Internet (servizi gratuiti senza chiave). Se in quel momento sono occupati, risponde il motore offline."
                   : aiStatus.provider === "ollama"
                     ? "Usa Ollama sul tuo computer (non invia messaggi su Internet). Se Ollama non è avviato, risponde il motore offline."
                     : aiStatus.onlineConfigured
-                      ? aiStatus.needsKey ? "Chiave salvata sul PC (••••••••). Usa Internet." : "Pronto all'uso su Internet (non richiede chiave)."
+                      ? aiStatus.needsKey ? `Chiave salvata ${SAVED_WHERE} (••••••••). Usa Internet.` : "Pronto all'uso su Internet (non richiede chiave)."
                       : "Online configurato ma manca la chiave API: intanto risponde il motore offline."}
             </p>
             {aiStatus.lastEngine && (
@@ -845,7 +847,7 @@ export function AiSection() {
                   ? "cervello offline integrato (ripiego automatico perché il servizio online non ha risposto)"
                   : aiStatus.lastEngine.online
                     ? `AI online (${aiStatus.lastEngine.label || aiStatus.provider})`
-                    : "motore offline integrato sul tuo computer"}
+                    : "motore offline integrato"}
               </p>
             )}
           </>
@@ -882,6 +884,11 @@ export function AiSection() {
           <p className="mt-1">
             Installa Ollama da <b>ollama.com</b>, apri il Terminale ed esegui <code className="rounded bg-white/80 px-1 font-mono">ollama pull {selectedAiPreset.defaultModel || "llama3.2"}</code>. Lascia Ollama aperto mentre giochi: nessun messaggio esce dal PC.
           </p>
+          {__NINA_DEMO__ && (
+            <p className="mt-1">
+              Dalla demo serve anche il permesso per questo sito: avvia Ollama con la variabile <code className="rounded bg-white/80 px-1 font-mono">OLLAMA_ORIGINS={window.location.origin}</code> e, se il browser chiede di accedere ai dispositivi locali, accetta. Con Safari può non funzionare.
+            </p>
+          )}
         </div>
       )}
 
@@ -892,7 +899,7 @@ export function AiSection() {
             <li>Non serve incollare chiavi né creare un account.</li>
             <li>I messaggi scritti nella chat (e il nome/ricordi usati nella risposta) vengono inviati a servizi esterni su Internet.</li>
             <li>Il secondo servizio della rotazione (Kilo) può registrare i testi e usarli per migliorare i modelli: non scrivere dati privati.</li>
-            <li>Se in quel momento i servizi gratuiti sono occupati, risponde il motore offline integrato sul PC.</li>
+            <li>Se in quel momento i servizi gratuiti sono occupati, risponde il motore offline integrato.</li>
           </ul>
           <div className="flex flex-wrap gap-2 pt-1">
             <button type="button" disabled={Boolean(aiBusy)} onClick={() => void testAiConnection()} className="rounded-full bg-sky-600 px-4 py-2 font-display text-[13px] font-extrabold text-white shadow active:scale-95 disabled:opacity-50">
@@ -967,7 +974,7 @@ export function AiSection() {
                 {selectedAiPreset.keyHint}{" "}
                 <b>
                   {aiStatus?.provider === aiProviderDraft && aiStatus?.hasKey
-                    ? "Chiave già salvata sul PC (••••••••): lascia vuoto questo campo per tenerla."
+                    ? `Chiave già salvata ${SAVED_WHERE} (••••••••): lascia vuoto questo campo per tenerla.`
                     : "Nessuna chiave salvata per questo provider."}
                 </b>
               </p>
@@ -979,11 +986,13 @@ export function AiSection() {
                 spellCheck={false}
                 value={aiKeyDraft}
                 onChange={(e) => setAiKeyDraft(e.target.value)}
-                placeholder={aiStatus?.provider === aiProviderDraft && aiStatus?.hasKey ? "•••••••• (già salvata sul PC)" : "Incolla la chiave API qui…"}
+                placeholder={aiStatus?.provider === aiProviderDraft && aiStatus?.hasKey ? `•••••••• (già salvata ${SAVED_WHERE})` : "Incolla la chiave API qui…"}
                 className="mt-1.5 w-full rounded-2xl border-2 border-[var(--border)] bg-[#fffaff] px-3.5 py-2 font-mono text-[13px] text-[#33202e] outline-none focus:border-[var(--shell)]"
               />
               <p className="mt-1 text-[11px] text-[#8a6a7d]">
-                Per privacy non viene mai mostrata intera e non viene salvata nel browser (localStorage), ma solo in un file privato del PC.
+                {__NINA_DEMO__
+                  ? "Resta salvata solo in questo browser e viene inviata solo al servizio scelto, mai a noi. Su un computer condiviso cancellala quando hai finito."
+                  : "Per privacy non viene mai mostrata intera e non viene salvata nel browser (localStorage), ma solo in un file privato del PC."}
               </p>
               {selectedAiPreset.keyUrl && (
                 <a href={selectedAiPreset.keyUrl} target="_blank" rel="noopener noreferrer" className="mt-1.5 inline-block font-display text-[12.5px] font-extrabold text-[#0284c7] underline">
@@ -1139,7 +1148,8 @@ export default function SettingsPanel(props: SettingsPanelProps) {
           emotionUi={props.emotionUi} energyUi={props.energyUi} petIdleImg={props.petIdleImg}
           onUseBondGift={props.onUseBondGift} specialToyActive={props.specialToyActive} onChooseSpecialToy={props.onChooseSpecialToy}
         />
-        {__NINA_DEMO__ ? <DemoSection /> : <AiSection />}
+        {__NINA_DEMO__ && <DemoSection />}
+        <AiSection />
         <TraitsSection
           charDef={charDef} characterUi={traitsProps.characterUi} draftTraits={draftTraits} setDraftTraits={setDraftTraits}
           draftSize={draftSize} setDraftSize={setDraftSize} queueSaveCharacter={queueSaveCharacter} say={say}

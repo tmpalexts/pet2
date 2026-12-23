@@ -1,4 +1,5 @@
 import { useEffect, useState, type RefObject } from "react";
+import { useQueryClient } from "@tanstack/react-query";
 import type { CharacterId, FrameDef } from "../../engine/types";
 import { COMPANION_PERSONAS } from "../../companionText";
 import { cleanChatText } from "./cleanChatText";
@@ -118,13 +119,32 @@ export default function ChatPanel({
 }: ChatPanelProps) {
   const [showDuckBox, setShowDuckBox] = useState(false);
   const [duckPaste, setDuckPaste] = useState("");
-  /* Il motore predefinito è online: chi scrive deve saperlo, anche senza aprire le Impostazioni. */
+  /* Quando il motore è online chi scrive deve saperlo, anche senza aprire le Impostazioni. */
   const [onlineAi, setOnlineAi] = useState(false);
+  /* Nella demo si parte dal motore integrato: qui si può scegliere l'AI online sapendo dove vanno i messaggi. */
+  const [offerAi, setOfferAi] = useState(false);
+  const queryClient = useQueryClient();
+  /* l'invito sta in cima alla chat vuota: quando compare deve vedersi, anche sul telefono in orizzontale */
+  useEffect(() => { if (offerAi && chatScrollRef.current && !messages.length) chatScrollRef.current.scrollTop = 0; }, [offerAi]); // eslint-disable-line react-hooks/exhaustive-deps
+  const chooseEngine = (provider: "free" | "offline") => {
+    fetch("/api/ai-settings", { method: "POST", headers: { "Content-Type": "application/json", "x-nina-client": "1" }, body: JSON.stringify({ provider }) })
+      .then((r) => {
+        if (!r.ok) return;
+        setOfferAi(false);
+        setOnlineAi(provider === "free");
+        void queryClient.invalidateQueries({ queryKey: ["ai-status"] });
+      })
+      .catch(() => { /* l'invito resta lì: si può riprovare */ });
+  };
   useEffect(() => {
     let alive = true;
     fetch("/api/ai-status")
       .then((r) => (r.ok ? r.json() : null))
-      .then((d: { provider?: string } | null) => { if (alive && d) setOnlineAi(["free", "gemini", "groq"].includes(d.provider ?? "")); })
+      .then((d: { provider?: string; updatedAt?: number } | null) => {
+        if (!alive || !d) return;
+        setOnlineAi(["free", "gemini", "groq"].includes(d.provider ?? ""));
+        setOfferAi(d.provider === "offline" && !d.updatedAt); /* nell'app chi è offline l'ha scelto: niente invito */
+      })
       .catch(() => { /* server locale non raggiungibile: nessuna nota */ });
     return () => { alive = false; };
   }, []);
@@ -174,10 +194,10 @@ export default function ChatPanel({
         <button
           type="button"
           onClick={onOpenAiSettings}
-          aria-label="Apri Impostazioni, Motore AI"
+          aria-label={offerAi ? "Prova l'AI gratuita: apri Impostazioni, Motore AI" : "Apri Impostazioni, Motore AI"}
           className="rounded-full bg-white px-2.5 py-1 text-[11px] font-bold text-slate-700 shadow-sm ring-1 ring-slate-200"
         >
-          Motore AI…
+          {offerAi && messages.length > 0 ? "Prova l'AI gratuita…" : "Motore AI…"}
         </button>
       </div>
 
@@ -222,6 +242,19 @@ export default function ChatPanel({
       )}
 
       <div ref={chatScrollRef} className="flex-1 space-y-2.5 overflow-y-auto touch-pan-y px-3 py-3" style={{ touchAction: "pan-y pinch-zoom" }} aria-live="polite">
+        {offerAi && messages.length === 0 && !isPending && (
+          <section data-testid="chat-ai-offer" aria-label="Scegli chi risponde nella chat" className="rounded-2xl border-2 border-emerald-200 bg-white px-3.5 py-3">
+            <p className="font-display text-[14px] font-extrabold text-[#33202e]">Vuoi risposte più libere?</p>
+            <p className="mt-0.5 text-[12.5px] font-medium leading-snug text-[#6c4b5f]">
+              Ora risponde il motore integrato e i messaggi restano nel browser. Con l'AI gratuita messaggi, nome e ricordi vanno a servizi su Internet
+              (OVHcloud e Kilo), che possono registrarli: non scrivere dati privati.
+            </p>
+            <div className="mt-2 flex flex-wrap gap-2">
+              <button type="button" data-testid="chat-ai-accept" onClick={() => chooseEngine("free")} className="min-h-11 rounded-full bg-emerald-700 px-4 font-display text-[13px] font-extrabold text-white active:scale-95">Usa l'AI gratuita</button>
+              <button type="button" data-testid="chat-ai-decline" onClick={() => chooseEngine("offline")} className="min-h-11 rounded-full bg-white px-4 font-display text-[13px] font-extrabold text-slate-700 ring-1 ring-slate-300 active:scale-95">Resta nel browser</button>
+            </div>
+          </section>
+        )}
         {messages.length === 0 && !isPending && (
           <div className="mx-auto max-w-[340px] py-2 text-center" data-testid="chat-empty-welcome">
             <div className="mx-auto flex h-20 w-20 items-center justify-center rounded-full bg-white shadow-sm ring-2 ring-pink-100">

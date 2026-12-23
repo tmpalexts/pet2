@@ -624,6 +624,15 @@ console.log("✓ Test dolcetto nel motore OK: morsi, contentezza, un minuto di c
     for (let i = 0; i < 60 * 9; i++) { step(); if (s.mode === "eat" && !s.hop) { eating++; assert.ok(s.level === 0 && Math.abs(s.y - gY) < 1.5, `${tag}: mangia sul tappeto`); } }
     assert.ok(eating / 60 > 5.3, `${tag}: la pappa non si accorcia per il salto (${(eating / 60).toFixed(1)} s)`);
 
+    /* scaduta l'emozione del primo morso continua a mangiare: è contento, non «affamato», anche se aveva fame */
+    for (const satiety of [90, 30]) {
+      s.mode = "eat"; s.modeTime = 0; s.modeEnd = now + 3000; s.bowlUntil = now + 3000; s.emotionOverride = null; s.satiety = satiety; s.anger = 0; s.annoyance = 0;
+      for (let i = 0; i < 60; i++) { step(); assert.equal(s.emotion, "felice", `${tag}: mentre mangia, sazietà ${satiety}`); }
+      s.mode = "sit"; s.modeEnd = now + 3000; s.satiety = satiety; step();
+      assert.equal(s.emotion === "affamata", satiety === 30, `${tag}: finita la pappa conta la fame vera (${satiety}, ${s.emotion})`);
+    }
+    s.satiety = 80;
+
     /* lasciato sopra la panca ci si posa sopra; lasciato sopra il tappeto arriva a terra */
     for (const [x, from, want] of [[90, 60, 1], [Math.round((levels[1]!.min + levels[1]!.max) / 2), 60, 2]] as const) {
       const bench = levelOf(levels, want);

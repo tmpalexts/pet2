@@ -6,6 +6,7 @@ import { ProfileActions } from "../../../server/src/profileActions";
 import type { Ctx } from "../../../server/src/domain/actionKit";
 import { freshPetProfileFields, sanitizeFields, type PetRow } from "../../../server/src/domain/petDefaults";
 import type { PetRepository } from "../../../server/src/domain/petRepositoryPort";
+import { createBrowserAi } from "./browserAi";
 import { clearOfflineSession, createLocalChatProvider } from "../../../server/local-inference";
 import { cleanChat, cleanPersonName, type ChatEntry, type ProfilesStore } from "../../../server/profiles";
 
@@ -41,7 +42,7 @@ function revive(raw: string | null): Saved {
   }
 }
 
-export function createBrowserBackend(storage: KeyValue | null) {
+export function createBrowserBackend(storage: KeyValue | null, webOrigin = "https://tmpalexts.github.io") {
   /* se il browser blocca il salvataggio (navigazione privata, spazio finito) si gioca lo stesso, finché la pagina resta aperta */
   let memory: string | null = null;
   const read = (): Saved => {
@@ -92,13 +93,8 @@ export function createBrowserBackend(storage: KeyValue | null) {
     saveForProfile: (id, data) => petRepository.save(id, data),
   };
 
-  /* solo il motore integrato: nella demo nessun messaggio lascia il browser */
-  const chatProvider = createLocalChatProvider({
-    aiManager: {
-      loadStored: () => ({ provider: "offline", model: "", baseUrl: "", apiKey: "", updatedAt: 0 }),
-      recordEngine: () => undefined,
-    } as unknown as NonNullable<Parameters<typeof createLocalChatProvider>[0]>["aiManager"],
-  });
+  const ai = createBrowserAi(storage, webOrigin);
+  const chatProvider = createLocalChatProvider({ aiManager: ai });
 
   function summarize() {
     ensureInitialProfile();
@@ -205,7 +201,7 @@ export function createBrowserBackend(storage: KeyValue | null) {
     return def.response.parse(out);
   }
 
-  return { executeAction };
+  return { executeAction, ai };
 }
 
 const json = (status: number, body: unknown) => new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json; charset=utf-8" } });
@@ -214,15 +210,15 @@ const json = (status: number, body: unknown) => new Response(JSON.stringify(body
 export function installBrowserBackend(): void {
   let storage: Storage | null = null;
   try { storage = window.localStorage; } catch { /* salvataggio bloccato dal browser */ }
-  const backend = createBrowserBackend(storage);
+  const backend = createBrowserBackend(storage, window.location.origin);
   const network = window.fetch.bind(window);
 
   window.fetch = async (input, init) => {
     const url = new URL(input instanceof Request ? input.url : String(input), window.location.href);
     if (url.origin !== window.location.origin) return network(input, init);
     if (url.pathname.startsWith("/api/ai-")) {
-      if ((init?.method ?? "GET") !== "GET") return json(400, { ok: false, message: "Nella demo online risponde solo il motore integrato." });
-      return json(200, { ok: true, provider: "offline", model: "", baseUrl: "", hasKey: false, keyPreview: "", needsKey: false, onlineConfigured: false, updatedAt: 0, lastEngine: null, providers: [] });
+      const reply = await backend.ai.handleJson(init?.method ?? "GET", url.pathname, JSON.parse(String(init?.body ?? "{}")) as Record<string, unknown>);
+      return json(reply.status, reply.body);
     }
     if (url.pathname !== "/actions") return network(input, init);
     try {

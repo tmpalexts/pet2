@@ -717,7 +717,7 @@ export function AiSection() {
       );
       const r = await postAiJson("/api/ai-settings", body);
       if (!r.ok || r.data.ok === false) {
-        setAiFeedback({ ok: false, text: String(r.data.message || "Non sono riuscito a salvare le impostazioni AI.") });
+        setAiFeedback({ ok: false, text: String(r.data.message || "Impostazioni AI non salvate. Riprova.") });
       } else {
         const warn = typeof r.data.warning === "string" ? ` (${r.data.warning})` : "";
         setAiFeedback({
@@ -1150,7 +1150,7 @@ export default function SettingsPanel(props: SettingsPanelProps) {
         <section aria-label="Ricomincia la giornata" className="mt-7 rounded-3xl bg-white p-4 shadow-sm ring-2 ring-emerald-100" data-testid="reset-day-section">
           <h3 className="font-display text-[16px] font-extrabold text-[#33202e]">Ricomincia la giornata</h3>
           <p className="mt-1 text-[12.5px] font-medium leading-snug text-[#8a6a7d]">
-            Ricomincia la giornata con lo stesso peluche ({petNamesUi[characterUi] || charDef.name} resta lui/lei, con gli stessi nomi, tratti, ricordi e Legame conquistato): riparte solo il conto delle pappe, coccole, giochi e nanne di oggi. Il motore AI non cambia.
+            Ricomincia la giornata con lo stesso peluche ({petNamesUi[characterUi] || charDef.name} resta {charDef.masc ? "lui" : "lei"}, con gli stessi nomi, tratti, ricordi e Legame conquistato): riparte solo il conto delle pappe, coccole, giochi e nanne di oggi. Il motore AI non cambia.
           </p>
           {!confirmResetDay ? (
             <button type="button" data-testid="open-reset-day-btn" onClick={() => setConfirmResetDay(true)} className="mt-3 w-full rounded-full bg-emerald-50 py-2.5 font-display text-[14px] font-extrabold text-emerald-800 ring-1 ring-emerald-200 active:scale-95">

@@ -1355,7 +1355,7 @@ export function App() {
       queryClient.setQueryData(["pet"], { state: data.state });
       setSettingsNotice(`Carattere salvato: ${curDef().name} si comporta già così.`);
     },
-    onError: () => setSettingsNotice("Non sono riuscita a salvare: riprova tra un attimo."),
+    onError: () => setSettingsNotice("Salvataggio non riuscito: riprova tra un attimo."),
   });
   const queueSaveCharacter = (traits: Sim["traits"], sizeScale: number) => {
     sim.current.traits = { ...traits };
@@ -1383,7 +1383,7 @@ export function App() {
       queryClient.setQueryData(["pet"], { state: data.state });
       say(data.reaction.message, 3400);
     },
-    onError: () => setNotice("Non sono riuscito a cambiare personaggio. Riprova."),
+    onError: () => setNotice("Non si riesce a cambiare personaggio. Riprova."),
   });
   const switchCharacter = (character: CharacterId) => {
     if (character === sim.current.character) return;
@@ -1420,7 +1420,7 @@ export function App() {
   const setRing = useMutation({
     mutationFn: (enabled: boolean) => api.setEmotionRing({ enabled }),
     onSuccess: (data) => queryClient.setQueryData(["pet"], { state: data.state }),
-    onError: () => setSettingsNotice("Non sono riuscito a salvare il cerchio emozione: riprova."),
+    onError: () => setSettingsNotice("Cerchio emozione non salvato: riprova."),
   });
   const toggleRing = (enabled: boolean) => {
     ringPinnedRef.current = true;
@@ -1447,7 +1447,7 @@ export function App() {
       setSettingsNotice(`Nome salvato: ora si chiama ${args.name}.`);
       if (sim.current.character === args.character) say(data.reaction.message, 3200);
     },
-    onError: (_e, args) => setPetNameErrors((e) => ({ ...e, [args.character]: "Non sono riuscito a salvare il nome. Riprova." })),
+    onError: (_e, args) => setPetNameErrors((e) => ({ ...e, [args.character]: "Nome non salvato. Riprova." })),
   });
   const submitPetName = (character: CharacterId) => {
     const name = petNameDrafts[character].trim();
@@ -1465,7 +1465,7 @@ export function App() {
       setPetNameDrafts(data.state.petNames);
       setSettingsNotice("Nomi originali ripristinati: Nina, Buddy e Cookie.");
     },
-    onError: () => setSettingsNotice("Non sono riuscito a ripristinare i nomi. Riprova."),
+    onError: () => setSettingsNotice("Nomi non ripristinati. Riprova."),
   });
   const clearMemory = useMutation({
     mutationFn: () => api.clearMemory({}),
@@ -1480,7 +1480,7 @@ export function App() {
       // Il nome resta: NON riattivare mai mustGiveName qui!
       setSettingsNotice("Ricordi e vecchi messaggi della chat cancellati. Il tuo nome resta: non l'ho dimenticato!");
     },
-    onError: () => setSettingsNotice("Non sono riuscito a cancellare la memoria. Riprova."),
+    onError: () => setSettingsNotice("Memoria non cancellata. Riprova."),
   });
 
   const reset = useMutation({
@@ -1542,7 +1542,7 @@ export function App() {
       mustGiveNameRef.current = true;
       setMustGiveName(true);
     },
-    onError: () => setNotice("Non sono riuscito a ricominciare. Riprova."),
+    onError: () => setNotice("Non si riesce a ricominciare. Riprova."),
   });
 
   const chat = useMutation({
@@ -1828,7 +1828,7 @@ export function App() {
       s.mode = "sit"; s.modeEnd = now + 1800;
       s.emotionOverride = "triste"; s.emotionUntil = now + 2200;
       s.vx = 0;
-      say(kind === "feed" ? "Sono pienissimo! Basta, grazie." : "Ora basta coccole, ho già il cuore pieno!", 2400);
+      say(kind === "feed" ? `Sono pienissim${curDef().masc ? "o" : "a"}! Basta, grazie.` : "Ora basta coccole, ho già il cuore pieno!", 2400);
     }
   }
 
@@ -2464,7 +2464,7 @@ export function App() {
           burstRef.current("star", 3);
           if (!out.completed) {
             const phrases = s.character === "buddy"
-              ? ["Bravo! Un punto per noi, {nome}!", "Bau! Ne abbiamo fatto un altro!"]
+              ? ["Evviva! Un punto per noi, {nome}!", "Bau! Ne abbiamo fatto un altro!"]
               : s.character === "cookie"
                 ? ["Squittio! Ne ho preso una!", "Carotina acchiappata, {nome}!"]
                 : ["Miao! Preso, {nome}!", "Prendo, prendo!"];
@@ -2511,7 +2511,7 @@ export function App() {
         say("È un nuovo giorno insieme, {nome}! Cosa facciamo di bello?", 3600);
       }
     },
-    onError: () => setSettingsNotice("Non sono riuscito a ricominciare la giornata. Riprova."),
+    onError: () => setSettingsNotice("Non si riesce a ricominciare la giornata. Riprova."),
   });
 
   const closeSettings = () => {
@@ -2620,6 +2620,10 @@ export function App() {
   function applyProfileSwitchResult(res: { profiles: ProfileSummaryItem[]; activeId: string; chat?: { role: "user" | "nina"; text: string; viaDuck?: boolean }[]; state?: unknown }, targetId: string) {
     const curPid = activeProfileIdRef.current;
     if (curPid && curPid !== targetId) chatCacheRef.current[curPid] = chatMsgsRef.current;
+    /* gli ultimi cambi d'umore sono ancora di chi si sta lasciando: si salvano adesso, finché la scheda porta il suo id.
+       Se quel profilo è stato eliminato non si scrive niente, altrimenti la sua riga rinascerebbe. */
+    if (curPid && curPid !== targetId && res.profiles.some((pr) => pr.id === curPid)) flushMindRef.current();
+    mindDirtyRef.current = false;
     mindLoadedRef.current = false; /* la mente del nuovo profilo si carica e conta come visita */
     endSession(sim.current); /* il gioco in corso appartiene al profilo che si sta lasciando */
     setSessionView(null);
@@ -2721,7 +2725,7 @@ export function App() {
       const p = res.profiles.find((pr) => pr.id === targetId);
       setProfileNotice(`Profilo attivo: ${p?.name || "tuo"} (ricordi, nome e chat separati).`);
     } catch {
-      setProfileNotice("Non sono riuscito a cambiare profilo. Riprova.");
+      setProfileNotice("Non si riesce a cambiare profilo. Riprova.");
     } finally {
       setProfileBusy(false);
     }
@@ -2739,7 +2743,7 @@ export function App() {
       setNewProfileName("");
       setProfileNotice(`Creato il profilo di ${clean}: nome, ricordi e chat sono solo suoi!`);
     } catch (err) {
-      setProfileNotice((err as Error)?.message || "Non sono riuscito a creare il profilo.");
+      setProfileNotice((err as Error)?.message || "Profilo non creato. Riprova.");
     } finally {
       setProfileBusy(false);
     }
@@ -2765,7 +2769,7 @@ export function App() {
       setRenameDraft("");
       setProfileNotice(`Profilo rinominato in ${clean}.`);
     } catch (err) {
-      setProfileNotice((err as Error)?.message || "Non sono riuscito a rinominare il profilo.");
+      setProfileNotice((err as Error)?.message || "Profilo non rinominato. Riprova.");
     } finally {
       setProfileBusy(false);
     }
@@ -2791,7 +2795,7 @@ export function App() {
       }
       setProfileNotice("Profilo eliminato. Gli altri profili non sono stati toccati.");
     } catch (err) {
-      setProfileNotice((err as Error)?.message || "Non sono riuscito a eliminare il profilo.");
+      setProfileNotice((err as Error)?.message || "Profilo non eliminato. Riprova.");
       setDeleteConfirmId(null);
     } finally {
       setProfileBusy(false);
@@ -3156,7 +3160,7 @@ export function App() {
         else if (what === "mischief") { s.mode = "mischief"; s.modeEnd = now + 3800; sayRef.current(pickLine("mischief"), 2400); }
         else if (what === "proposal") { s.game = null; const fl = s.x > W / 2; s.ball = { x: fl ? 56 : W - 56, y: groundY(), vx: fl ? 180 : -180, vy: -240, until: now + 3600 }; setBallOn(true); s.mode = "playtime"; s.modeStartWall = now; s.modeTime = 0; s.modeEnd = now + 3600; s.nextThink = now + 6200; }
         else if (what === "memory") { s.mode = "watch"; s.modeEnd = now + 4200; s.thought = { icon: "🧠", text: "mi ricordo…", until: now + 4200 }; sayRef.current(s.brainInfo?.facts.length ? `{nome}, mi ricordo: ${s.brainInfo.facts[0]}` : pickLine("memory"), 3600); }
-        else if (what === "return") { s.targetX = W / 2; s.speed = 330; s.mode = "walk"; s.emotionOverride = "amore"; s.emotionUntil = now + 6000; sayRef.current(`Ero qui ad aspettarti, {nome}! Mi sei mancato.`, 3800); burstRef.current("heart", 10); }
+        else if (what === "return") { s.targetX = W / 2; s.speed = 330; s.mode = "walk"; s.emotionOverride = "amore"; s.emotionUntil = now + 6000; sayRef.current(`Ero qui ad aspettarti, {nome}! Che bello rivederti.`, 3800); burstRef.current("heart", 10); }
         else if (what.startsWith("emotion:")) { const e = what.slice(8) as Emotion; s.mode = "sit"; s.nextThink = now + 30000; s.emotionOverride = e; s.emotionUntil = now + 30000; if (e === "affamata") s.satiety = 18; if (e === "assonnata") s.energy = 20; if (e === "triste") s.happiness = 18; if (e === "annoiata") s.needs.noia = 90; if (e === "arrabbiata") s.annoyance = 90; }
         return s.mode;
       },
@@ -3708,7 +3712,7 @@ if (zzzRef.current) {
     const p = pointerPos(e);
     const s = sim.current;
     if (!acceptsPointerDown(s.finger, e.pointerId, e.isPrimary)) return;
-    setSessionResult(null);
+    if (!bondCelebration) setSessionResult(null); /* coperto dalla festa del regalo non si è ancora visto: resta lì */
     if (s.session && s.session.id !== "bagno") {
       /* durante un gioco il dito appartiene al gioco: niente presa, coccole, passeggiate o mobili della stanza */
       sessionPidRef.current = e.pointerId;

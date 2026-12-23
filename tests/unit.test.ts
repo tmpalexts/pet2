@@ -10,6 +10,7 @@ import {
   prettyFactLabel,
   recallBubbleLine,
 } from "../client/src/companionText";
+import { linesForCharacter } from "../client/src/engine/lines";
 
 let passed = 0;
 let failed = 0;
@@ -30,7 +31,7 @@ const META: Record<Kind, { petName: string; masc: boolean; species: "gattina" | 
   cookie: { petName: "Cookie", masc: true, species: "coniglietto" },
 };
 
-function makeCaller(kind: Kind, ownerName?: string) {
+function makeCaller(kind: Kind, ownerName?: string, stats: Partial<Pick<OfflineBrainInput, "satiety" | "happiness" | "energy">> = {}) {
   const brain = createOfflineBrain();
   const meta = META[kind];
   let turns: OfflineBrainInput["turns"] = [];
@@ -49,6 +50,7 @@ function makeCaller(kind: Kind, ownerName?: string) {
         satiety: 78,
         happiness: 74,
         energy: 82,
+        ...stats,
       });
       turns = [...turns.slice(-12), { role: "pet", text: res.reply }];
       return res;
@@ -181,6 +183,57 @@ assert(factToSecondPerson("non ama il rumore") === "non ti piace il rumore", "fa
       }
     }
   }
+}
+
+// 9. Domande rivolte al peluche: parla di sé, con i suoi valori, e non consola la persona per sbaglio
+for (const kind of ALL_KINDS) {
+  const { petName, masc, species } = META[kind];
+  const s = makeCaller(kind, "Alex");
+  for (const before of ["sono triste", "ti voglio bene", "Ciao, come stai?"]) {
+    s.ask(before);
+    const who = s.ask("chi sei?");
+    assert(who.topic === "chi sono" && who.reply.includes(petName) && who.reply.includes(species), `${kind}: «chi sei?» dopo «${before}» si presenta (${who.topic}: ${who.reply.slice(0, 60)})`);
+    checkCleanTone(who.reply, `${kind}-chi-sei`, kind);
+  }
+  const fresh = s.ask("sei stanco?");
+  assert(fresh.topic === "energia del peluche" && fresh.reply.includes(masc ? "pieno di energia" : "piena di energia"), `${kind}: con energia alta non è stanco (${fresh.reply})`);
+  const tired = makeCaller(kind, "Alex", { energy: 15 }).ask("ma sei stanca oggi?");
+  assert(tired.topic === "energia del peluche" && /^Un po' sì/.test(tired.reply), `${kind}: con energia bassa ammette di essere stanco (${tired.reply})`);
+  const hungry = makeCaller(kind, "Alex", { satiety: 12 }).ask("hai fame?");
+  assert(hungry.topic === "pappa del peluche" && /^Sì/.test(hungry.reply), `${kind}: con pancia vuota ha fame (${hungry.reply})`);
+  assert(/pancia bella piena/.test(s.ask("Hai fame?").reply), `${kind}: con pancia piena non chiede pappa`);
+  for (const q of ["sei arrabbiato con me?", "ti sei offesa?", "perché sei arrabbiata?", "mi tieni il muso?"]) {
+    const angry = s.ask(q);
+    assert(angry.topic === "umore del peluche" && /Ti voglio bene/.test(angry.reply) && !/colpa|per causa tua/i.test(angry.reply), `${kind}: «${q}» rassicura senza dare la colpa (${angry.reply})`);
+  }
+  assert(s.ask("sei triste?").topic === "umore del peluche", `${kind}: «sei triste?» parla di lui, non della persona`);
+  assert(/un po' giù/.test(makeCaller(kind, "Alex", { happiness: 10 }).ask("sei felice?").reply), `${kind}: se il Cuore è basso lo dice`);
+  /* le frasi sulla persona restano sue, e la sicurezza viene sempre prima */
+  assert(s.ask("sono stanco").topic === "stanchezza e riposo", `${kind}: «sono stanco» resta della persona`);
+  assert(s.ask("sono triste").topic === "momento difficile", `${kind}: «sono triste» riceve conforto`);
+  assert(s.ask("sei un robot?").topic === "chi sei davvero", `${kind}: «sei un robot?» resta la risposta onesta`);
+  assert(/112/.test(s.ask("chi sei? voglio farmi del male").reply), `${kind}: la sicurezza passa davanti a tutto`);
+}
+
+// 10. «ad Alex», «a Marta»: la d eufonica nelle storie, e niente frasi storte
+{
+  for (const [owner, wrong] of [["Alex", /\ba Alex\b/], ["Marta", /\bad Marta\b/]] as const) {
+    const s = makeCaller("nina", owner);
+    let named = 0;
+    for (let i = 0; i < 8; i++) {
+      const story = s.ask("raccontami una storia").reply;
+      assert(!wrong.test(story) && !story.includes("{SALUTO}"), `storia ${i + 1} con «${owner}» scritta bene: ${story.match(wrong)?.[0] ?? ""}`);
+      if (new RegExp(`\\ba(?:d)? ${owner}\\b`).test(story)) named += 1;
+    }
+    assert(named > 0, `almeno una storia si rivolge «a» ${owner}`);
+  }
+}
+
+// 11. Le frasi in stanza non danno un genere a chi gioca e non dicono «sono arrabbiato» quando la barra è ancora vuota
+for (const kind of ALL_KINDS) {
+  const lines = linesForCharacter(kind) as unknown as Record<string, readonly string[]>;
+  assert(!lines.proposal!.some((l) => /Pront[oa]\?/.test(l)), `${kind}: la proposta di gioco è neutra`);
+  assert(!lines.annoyed!.some((l) => /sono (?:proprio )?arrabbiat/.test(l)), `${kind}: chi viene ripreso in braccio avvisa, non si dichiara già arrabbiato`);
 }
 
 console.log(`\nUnit test risultato: ${passed} asserzioni superate, ${failed} fallite.`);

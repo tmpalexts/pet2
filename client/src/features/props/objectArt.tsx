@@ -9,6 +9,7 @@ import cioccolataImg from "../../assets/mondo/cioccolata.webp";
 import acquaVasoImg from "../../assets/mondo/acqua-vaso.webp";
 import cocciTazzaImg from "../../assets/mondo/cocci-tazza.webp";
 import cocciVasoImg from "../../assets/mondo/cocci-vaso.webp";
+import tappetinoImg from "../../assets/oggetti/bagno-tappetino.webp";
 
 function Photo({ src, className = "" }: { src: string; className?: string }) {
   return <img src={src} alt="" draggable={false} aria-hidden="true" className={`block h-full w-full ${className}`} />;
@@ -25,6 +26,12 @@ export function ContactShadow({ className = "" }: { className?: string }) {
       <div className="absolute inset-x-[14%] inset-y-[26%] rounded-full bg-[radial-gradient(ellipse_at_center,rgba(58,24,18,0.5)_0%,rgba(58,24,18,0.26)_50%,rgba(58,24,18,0)_74%)]" />
     </div>
   );
+}
+
+/** Tappetino del bagno, disteso per terra: lo stesso mentre lo usa e finché non si pulisce. `at` = quota dal pavimento. */
+export const BATH_MAT = { w: 1.2, h: 0.4, at: 0.2 };
+export function BathMat({ petW }: { petW: number }) {
+  return <img src={tappetinoImg} alt="" draggable={false} className="block max-w-none" style={{ width: petW * BATH_MAT.w, height: petW * BATH_MAT.h }} />;
 }
 
 /** Pozzanghera del gioco «Acqua», con l'onda che si allarga quando ci si avvicina. */

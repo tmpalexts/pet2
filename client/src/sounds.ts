@@ -2,7 +2,7 @@
 // Zero OscillatorNode / suoni sintetici: ogni effetto passa da AudioBufferSourceNode + GainNode.
 // - Pool di varianti per specie senza ripetere mai l'ultimo campione scelto.
 // - Leggera variazione di velocita' (+-3.5%) per evitare effetto "ripetitivo".
-// - Fusa vere di Nina in loop continuo durante la modalita' "purr" (Coccole), con fade dolci.
+// - Fusa vere di Nina in loop continuo durante la modalita' "purr" (Coccole) e i grattini sulla pancia, con fade dolci.
 // - Rispetta soundOn (interruttore suoni) e sblocco AudioContext al primo gesto dell'utente.
 
 import meowNina1 from "./assets/sounds/meow_nina_1.wav";
@@ -403,7 +403,7 @@ class PetSoundEngine {
   // Chiamato dal loop rAF: sincronizza fusa in loop di Nina e nient'altro (leggero, nessuna allocazione se non cambia stato).
   syncLoop(character: PetCharacter, mode: string, sleeping: boolean, enabled: boolean): void {
     this.setCharacter(character);
-    const should = enabled && this.enabled && character === "nina" && mode === "purr" && !sleeping;
+    const should = enabled && this.enabled && character === "nina" && (mode === "purr" || mode === "belly") && !sleeping;
     this.wantPurrLoop = should;
     this.wantPurrKind = "purrLoop_nina";
     if (should && !this.purrHandle) {

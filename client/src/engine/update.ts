@@ -12,12 +12,15 @@ import { decideNextBehavior, pickLineFor } from "./behavior";
 import { gameContactScale } from "./scale";
 import type { SayKey } from "./lines";
 import { advanceMind } from "../../../shared/animalMind";
-import { startSession, stepSession, tickBladder, BLADDER_TRIP_AT } from "../features/play/playSession";
+import { startSession, stepSession } from "../features/play/playSession";
+import { bathroomSpot, tickBladder, BLADDER_TRIP_AT } from "../../../shared/bathroom";
 import { CHEW_CARRY_S, enforceSessionMode, startMischief } from "./modes";
 import { pointerTease } from "./tease";
 import { displayedBodyMotion } from "./bodyMotion";
 import { mealPetX, mealStep, placeMeal } from "./meal";
 import { TREAT_CHEW_MS, treatBites } from "./treat";
+import { temperPause } from "./temperActs";
+import { BELLY_HALF } from "./belly";
 import { createWorld, bisogniArrabbiato, tickAngerDamage } from "../../../shared/homeWorld";
 import { readMind, writeMind } from "./mind";
 
@@ -25,7 +28,7 @@ import { readMind, writeMind } from "./mind";
 const WAKE_SIM_S = 2.4;
 
 /** Quello che si fa solo sul tappeto. Riposare, guardare, pulirsi, fare le fusa e dormire vanno bene anche sulle panche. */
-const ON_THE_RUG: ReadonlySet<Mode> = new Set<Mode>(["chase", "stalk", "eat", "ball", "playtime", "roll", "zoomies", "hide", "askFood", "askCuddle", "explore", "mischief", "game"]);
+const ON_THE_RUG: ReadonlySet<Mode> = new Set<Mode>(["chase", "stalk", "eat", "ball", "playtime", "roll", "zoomies", "hide", "askFood", "askCuddle", "explore", "mischief", "game", "belly"]);
 
 export function updateScene(simState: SimState, dt: number, now: number, input: SimInput): SimEvent[] {
   const s = simState;
@@ -107,12 +110,27 @@ export function updateScene(simState: SimState, dt: number, now: number, input: 
 
     s.modeTime += dt;
     s.simElapsed = (s.simElapsed ?? 0) + dt;
-    /* v23: vescica: cresce da sveglio; quando è alta e non sta facendo altro, va in bagno (sessione «bagno») */
+    /* Bagno: gli scappa da sveglio (shared/bathroom.ts). Ci va quando non sta facendo altro, nessuno gli ha appena chiesto
+       qualcosa e la stanza è in vista: è una cosa da vedere, non da trovare già fatta. */
     s.bladder = tickBladder(s.bladder ?? 0, dt, !s.sleeping);
-    if (!s.session && (s.bladder ?? 0) >= BLADDER_TRIP_AT && !s.sleeping
-        && (s.mode === "sit" || s.mode === "watch" || s.mode === "walk")) {
-        s.session = startSession("bagno", W, s.x);
-        s.mode = "session"; s.modeTime = 0; s.modeStartWall = now;
+    if (!s.session && !s.hop && s.bladder >= BLADDER_TRIP_AT && !s.sleeping
+        && (s.mode === "sit" || s.mode === "watch" || s.mode === "walk" || s.mode === "loaf") && !(s.route && s.route.level > 0)
+        && now - s.lastInteract > 6000 && !chatOpenRef.current && !settingsOpenRef.current && !mustGiveNameRef.current) {
+        const world = s.mindMeta.mondo, petW = input.ninaW;
+        const spot = bathroomSpot(world ? [
+            ...world.messes.map((m) => m.x * W),
+            ...objectPlaces(W, ground, petW0, levels, input.wide ?? false)
+                .filter((p) => world.objects.some((o) => o.id === p.id && o.state !== "up"))
+                .flatMap((p) => [p.pivot + p.dir * petW * 0.3, p.pivot + p.dir * petW]),
+        ] : [], s.x, W, Math.max(W * 0.06, petW * 0.78), petW * 0.95);
+        if (s.level) {
+            /* è su un mobile: prima scende */
+            if (!s.route) { s.mode = "walk"; s.modeTime = 0; s.speed = 100; s.targetX = s.x; s.route = { level: 0, x: clampN(spot, 60, W - 60) }; }
+        }
+        else {
+            s.session = { ...startSession("bagno", W, s.x), prop: { kind: "none", x: spot, y: 0 } };
+            s.mode = "session"; s.modeTime = 0; s.modeStartWall = now; s.route = null;
+        }
     }
 
 
@@ -308,13 +326,10 @@ export function updateScene(simState: SimState, dt: number, now: number, input: 
 
 
     /* --- energia v12: in nanna sale di 20 punti/minuto (piena in ~5
-       minuti), riposino/pagnotta +6/minuto, pappa e coccole ricaricano
-       subito. Quando e' piena dopo una vera nanna si sveglia da sola. --- */
+       minuti), pappa e coccole ne danno un po'; il resto lo dice il server. Quando e' piena dopo una vera nanna si sveglia da sola. --- */
     if (s.ready) {
         if (s.sleeping)
             s.energy = clampN(s.energy + dt * (20 / 60), 0, 100);
-        else if (s.mode === "loaf" || s.mode === "crouch" || s.mode === "sad")
-            s.energy = clampN(s.energy + dt * (6 / 60), 0, 100);
         else
             s.energy = clampN(s.energy - dt * (3 / 3600), 0, 100);
         if (s.sleeping && s.energy >= 100 && s.sleepSince && now - s.sleepSince > 90000 && s.mode === "sleep") {
@@ -350,7 +365,7 @@ export function updateScene(simState: SimState, dt: number, now: number, input: 
             emo = "arrabbiata";
         else if (s.mode === "scared")
             emo = "spaventata";
-        else if (s.mode === "headbutt" || s.mode === "purr" || s.mode === "knead" || s.mode === "askCuddle")
+        else if (s.mode === "headbutt" || s.mode === "purr" || s.mode === "knead" || s.mode === "askCuddle" || s.mode === "belly")
             emo = "amore";
         else if (s.mode === "eat")
             emo = "felice"; /* sta già mangiando: «Affamata» a pappa quasi finita non avrebbe senso */
@@ -453,7 +468,7 @@ export function updateScene(simState: SimState, dt: number, now: number, input: 
             if (soundRef.current) playSound("land", s.character);
         }
     }
-    else if (fingerActive && s.finger && s.mode !== "air" && s.mode !== "eat" && s.mode !== "treat" && s.mode !== "purr") {
+    else if (fingerActive && s.finger && s.mode !== "air" && s.mode !== "eat" && s.mode !== "treat" && s.mode !== "purr" && s.mode !== "belly") {
         const f = s.finger;
         const dx = f.x - s.x;
         const fingerHigh = f.y < gY - 118;
@@ -667,7 +682,7 @@ export function updateScene(simState: SimState, dt: number, now: number, input: 
                             }
                         }
                         else if (impact > 620 && !s.sleeping)
-                            sayRef.current(pickLine("land"), 1900);
+                            if (!rt.temperAct || rand(0, 1) < 0.25) sayRef.current(pickLine("land"), 1900);
                         if (soundRef.current)
                             playSound("land", s.character);
                     }
@@ -804,7 +819,6 @@ export function updateScene(simState: SimState, dt: number, now: number, input: 
                 s.emotionOverride = "felice";
                 s.emotionUntil = now + 3000;
                 // La noia scende RAPIDAMENTE solo giocando davvero col giocattolo (non col bottone e non da seduto fermo).
-                s.happiness = clampN(s.happiness + dt * 2.4, 0, 100);
                 s.lastInteract = now;
                 const gs = gameContactScale(W, H, s.sizeScale);
                 const dxToy = b.x - s.x;
@@ -1214,6 +1228,23 @@ export function updateScene(simState: SimState, dt: number, now: number, input: 
                 }
                 break;
             }
+            case "belly": {
+                clip = "belly";
+                const b = s.belly ??= { at: null, careAt: 0 };
+                if (!b.asked) { b.asked = true; sayRef.current(pickLine("bellyAsk"), 3000); }
+                /* disteso occupa il doppio: rotolando si sposta quanto basta per starci tutto */
+                const edge = Math.min(W / 2, petW0 * BELLY_HALF + 6);
+                s.x += (clampN(s.x, edge, W - edge) - s.x) * damp(9, dt);
+                const flop = reduced ? 0 : 1 - clampN(s.modeTime / 0.35, 0, 1);
+                const wriggle = !reduced && b.at !== null && s.modeTime - b.at < 0.5;
+                rot = flop * 9 + (wriggle ? Math.sin(s.modeTime * 17) * 0.9 : 0);
+                scaleY = 1 + Math.sin(s.modeTime * 2.1) * 0.014;
+                if (now >= s.modeEnd) {
+                    s.mode = "sit";
+                    s.nextThink = now + rand(6000, 9000);
+                }
+                break;
+            }
             case "stalk": {
                 clip = "stalk";
                 rot = Math.sin(s.modeTime * 6) * 1.0;
@@ -1397,7 +1428,7 @@ export function updateScene(simState: SimState, dt: number, now: number, input: 
                     s.mode = "sit";
                     s.modeEnd = now + 8000;
                     s.nextThink = now + rand(9000, 14000);
-                    sayRef.current(curDef().askCuddleFallbackSay, 2400);
+                    if (!rt.temperAct || rand(0, 1) < 0.35) sayRef.current(curDef().askCuddleFallbackSay, 2400); /* chi le chiede spesso non lo ripete ogni volta */
                 }
                 break;
             }
@@ -1494,7 +1525,13 @@ export function updateScene(simState: SimState, dt: number, now: number, input: 
     }
 
 
+    /* finita una cosa scelta dal carattere, la prossima arriva con i suoi tempi */
+    if (rt.temperAct && s.mode === "sit" && s.lastMode !== "sit") {
+        rt.temperAct = false;
+        s.nextThink = Math.min(s.nextThink, now + temperPause(s, rand));
+    }
     if (s.giftUse && s.mode !== "knead" && s.mode !== "nap") s.giftUse = null; /* fa altro: il regalo non è più in uso */
+    if (s.belly && s.mode !== "belly") s.belly = null;
     if (s.route && s.mode !== "walk") s.route = null; /* ha cambiato idea: la meta non vale più */
     /* integrazione a terra: attrito morbido quando non guida */
     if (!s.hop && s.mode !== "held" && s.mode !== "air") {

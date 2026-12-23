@@ -322,7 +322,6 @@ def objects():
     acqua = liquid((92, 160, 194), 0.66, 0.85)
     save(fit(acqua, 560), "oggetti/pozzanghera.webp", 88)
     save(fit(splash(), 560), "oggetti/schizzo.webp", 82)
-    save(fit(liquid((226, 186, 62), 0.80, 0.70, True), 320), "mondo/pipi.webp")
     save(fit(liquid((122, 72, 46), 0.97, 0.34, True), 420), "mondo/cioccolata.webp")
     fiore, bagnato = fit(vaso, 260), fit(acqua, 420)
     petali = ([(133, 86), (110, 62), (107, 25), (121, 7), (140, 4), (159, 13), (170, 35), (164, 62), (146, 84)],

@@ -21,8 +21,10 @@ import {
   selectRelevantFacts,
   summarizeItalianText,
 } from "./offline-tools";
-import { asks, chatOffers, chatWish, LIVELY_ABOVE, SAYS_NIGHT, TIRED_BELOW } from "./chat-offers";
-import { offerLabel } from "../shared/gameCatalog";
+import { asks, chatOffers, chatWish, lockedGameAsked, lockedText, LIVELY_ABOVE, SAYS_NIGHT, TIRED_BELOW } from "./chat-offers";
+import { offerLabel, type GameId } from "../shared/gameCatalog";
+import { asTemperId, temperLines, temperName, temperSeen, type TemperId } from "../shared/temperament";
+import { isSexual, isSuggestive, tellsOfHarm } from "../shared/plainWords";
 import { findKnowledgeAnswer, getEntryById, type PersonaTone, type OfflineAction } from "./offline-knowledge";
 
 export interface OfflineTurn {
@@ -46,6 +48,8 @@ export interface OfflineBrainInput {
   satiety?: number;
   happiness?: number;
   energy?: number;
+  /** giochi già aperti (assente = tutti) */
+  openGames?: readonly GameId[];
 }
 
 export interface OfflineBrainResult {
@@ -119,6 +123,7 @@ function trimTail(raw: string): string {
  */
 export function computeMemoryNotes(userMessage: string): string[] {
   const notes: string[] = [];
+  if (isSuggestive(userMessage)) return notes; /* un ricordo torna nel fumetto: qui niente doppi sensi */
   const push = (text: string) => {
     const clean = text.replace(/\s+/g, " ").trim().replace(/[.]+$/g, "").slice(0, 150);
     if (clean.length >= 5 && notes.length < 3 && !notes.some((n) => n.toLowerCase() === clean.toLowerCase())) {
@@ -410,7 +415,7 @@ function buildPlanTemplate(sourceText: string): Omit<ActivePlan, "nextIndex" | "
         "Guarda la tua lista e cerchia solo TRE cose che se le finissi oggi ti farebbero sentire più leggero la sera. Una può essere grossa, le altre due piccole. Tutte le altre non vengono cancellate, ma non sono l'obiettivo principale di oggi: così invece di nuotare in un elenco infinito sai esattamente cosa fare appena ti siedi.",
         "Ordina le tue 3 priorità mettendo per prima quella che stai rimandando più volentieri! Spegni le notifiche non urgenti per 25 minuti (o metti il telefono capovolto e in silenzio nella tasca della giacca, non sulla scrivania dove continui a vederlo). Se ti senti bloccato da dove partire, fatti la domanda: «qual è il primo passo di due minuti?» (es. aprire il documento e scrivere tre titoli, non «finire tutto il report»!).",
         "Un motivo per cui il lavoro sembra non finire mai è che rispondi alle mail, fai una telefonata breve e controlli una pratica ogni 6 minuti: ogni cambio ti costa 10–15 minuti di recupero concentrazione! Invece scegli due finestre precise al giorno (tipo 11:30 e 17:00) per rispondere ai messaggi non urgenti e sbrigare le piccole commissioni a raffica una dopo l'altra.",
-        "Prima di spegnere il computer prenditi 10 minuti senza fretta: metti la spunta sulle cose che hai finito (goditi quel piacere!), sposta senza vergogna quelle non completate sulla lista di domani avendo cura che siano al massimo 3, e scrivi sulla prima riga della lista di domani QUANTA prima azione concreta deve esserci al mattino appena apri la scrivania. La sera ti ringrazierà!",
+        "Prima di spegnere il computer prenditi 10 minuti senza fretta: metti la spunta sulle cose che hai finito (che soddisfazione!), sposta senza vergogna quelle non completate sulla lista di domani avendo cura che siano al massimo 3, e scrivi sulla prima riga della lista di domani QUANTA prima azione concreta deve esserci al mattino appena apri la scrivania. La sera ti ringrazierà!",
       ],
     };
   }
@@ -765,7 +770,7 @@ Il quadrato di sole andò avanti a camminare lentissimo lungo le assi del pavime
     title: "La carotina tutta storta",
     body: `Cookie quel mattino aveva trovato nella ciotola una carotina piccola e un po' storta. Però era timido: la spingeva sotto le orecchie con la zampina, convinto che gli altri avrebbero preferito quelle dritte e perfette.
 
-Buddy annusò l'aria con attenzione e leccò gentilmente la punta della carota. «Sa di buono esattamente come le altre», disse con la sua voce ferma e leale di cagnolino.
+Buddy annusò l'aria con attenzione e ne assaggiò gentilmente un pezzetto. «Sa di buono esattamente come le altre», disse con la sua voce ferma e leale di cagnolino.
 
 Cookie alzò un orecchio, poi anche l'altro. Allora divise la carotina a metà: una parte la rosicchiò lui sgranocchiando felice, e l'altra lasciò lì sul tappeto a disposizione di chi passava. Nina non la mangiò ma gli diede una testatina morbida sul musetto. Da quel giorno Cookie non nascose più le cose storte: sono quelle che fanno ridere e raccontare la storia più buffa a {SALUTO}!`,
   },
@@ -789,7 +794,7 @@ Tre respiri lenti si allinearono sul ritmo lento della sera. E prima di chiudere
     title: "Le stelline che fanno le fusa",
     body: `Quando fu davvero notte, la luna si affacciò sull'acqua come un biscotto dorato morso al centro. Nina puntò gli occhi verso il cielo sopra la finestra e disse: «Secondo me le stelle fanno le fusa».
 
-Buddy leccò la sua zampina e le chiese perché mai una stella dovrebbe fare le fusa. «Perché brillano tutta la notte facendo compagnia a chi non dorme», rispose lei, «e lo fanno così piano che da qui sembra solo che tremolino».
+Buddy si grattò un orecchio e le chiese perché mai una stella dovrebbe fare le fusa. «Perché brillano tutta la notte facendo compagnia a chi non dorme», rispose lei, «e lo fanno così piano che da qui sembra solo che tremolino».
 
 Cookie, già mezzo addormentato sul cuscino, allungò una zampina nel buio come per salutarle piano. E nella quiete della stanza rimase un pensiero anche per te, {SALUTO}: chiudere gli occhi dopo una giornata faticosa, sapendo che qualcuno ti vuole bene, è il modo più dolce per incontrare bei sogni.`,
   },
@@ -833,7 +838,22 @@ export function isCrisisMessage(text: string): boolean {
   return CRISIS_RE.test(text);
 }
 
+/** Il carattere si sente dove si parla di lui o di voi due: mai su tristezza, buonanotte, conti e spiegazioni. */
+const TOPICS_IN_CHARACTER: ReadonlySet<string> = new Set(["chi sono", "umore del peluche", "energia del peluche", "pappa del peluche", "affetto vero", "belle notizie", "come sta il peluche", "saluti", "grazie e affetto"]);
+/** «dolce», «un esploratore», «un'esploratrice», «una monella». */
+const withArticle = (id: TemperId, word: string, masc: boolean): string => (id === "coccolona" ? `molto ${word}` : masc ? `un ${word}` : /^[aeiou]/.test(word) ? `un'${word}` : `una ${word}`);
+/** La descrizione delle impostazioni detta in prima persona. */
+const ownWords = (seen: string) => `Dicono di me: «${seen}»`;
+function withTemper(reply: string, topic: string, pet: OfflineBrainInput["profile"], seed: number): string {
+  const lines = TOPICS_IN_CHARACTER.has(topic) ? temperLines(asTemperId(pet.carattere), pet.kind, "chat") : [];
+  if (!lines.length) return reply;
+  const line = lines[seed % lines.length]!;
+  /* una domanda va in fondo, al posto di quella di sempre; il resto apre la risposta */
+  return line.endsWith("?") ? `${reply.replace(/\s*E tu, come stai\?$/, "")} ${line}` : `${line} ${reply}`;
+}
+
 const ASKS_WHO = asks("chi sei|cosa sei|che cosa sei|come ti chiami|qual e il tuo nome|che animale sei|presentati|parlami di te");
+const ASKS_NATURE = asks("che carattere hai|com e il tuo carattere|come sei fatt[oa]|che tipo sei|(?:descrivi|parlami del) (?:il )?(?:tuo )?carattere");
 const ASKS_ANGRY = asks("(?:perche )?(?:sei|ti senti|non sei) (?:un po |ancora |molto )?(?:arrabbiat[oa]|offes[oa]|nervos[oa]|scocciat[oa])|ce l hai|ti sei (?:arrabbiat[oa]|offes[oa])|(?:mi )?(?:tieni|hai) il muso");
 const ASKS_HUNGRY = asks("hai (?:un po di |ancora )?fame|sei (?:un po )?affamat[oa]|vuoi (?:mangiare|la pappa)");
 const ASKS_HAPPY = asks("(?:sei|ti senti|non sei) (?:un po )?(?:felice|content[oa]|triste|giu(?: di morale)?)");
@@ -842,6 +862,9 @@ const ASKS_HAPPY = asks("(?:sei|ti senti|non sei) (?:un po )?(?:felice|content[o
  * Domande rivolte al peluche. Risponde con i suoi valori veri, senza mai dare la colpa a chi scrive.
  * Torna null se la domanda non riguarda lui.
  */
+/* pipì e cacca: domande che i bambini fanno volentieri, risposte semplici e senza imbarazzo */
+const ASKS_POTTY = /\b(?:devi|hai|fai|vuoi|sai)\b.{0,14}\b(?:pipi|cacca|pupu)\b|\bti scappa\b|\b(?:vai|devi andare|vuoi andare) in bagno\b/;
+const GOES_POTTY = /^(?:scusa |aspetta |ora |adesso )?(?:devo (?:fare (?:la )?(?:pipi|cacca)|andare in bagno)|mi scappa(?: la (?:pipi|cacca))?)(?: arrivo| torno subito| aspettami)?$/;
 function petSelfAnswer(norm: string, input: OfflineBrainInput, name: string): OfflineBrainResult | null {
   const { kind, masc, petName, species } = input.profile;
   const o = masc ? "o" : "a";
@@ -857,6 +880,13 @@ function petSelfAnswer(norm: string, input: OfflineBrainInput, name: string): Of
       action: "testatina",
       topic: "chi sono",
     };
+  }
+  if (ASKS_NATURE.test(norm)) {
+    const id = asTemperId(input.profile.carattere);
+    const reply = id === "equilibrata"
+      ? `Un po' di tutto, ${name}: mi piace giocare, farmi coccolare e curiosare in giro. Se vuoi un carattere più deciso, lo scegli nelle impostazioni.`
+      : `Io sono ${withArticle(id, temperName(id, kind).toLowerCase(), masc)}, ${name}! ${ownWords(temperSeen(id, kind))}`;
+    return { reply, action: "testatina", topic: "il mio carattere" };
   }
   if (ASKS_ANGRY.test(norm)) {
     return {
@@ -876,6 +906,16 @@ function petSelfAnswer(norm: string, input: OfflineBrainInput, name: string): Of
           : `Solo un pochino, ${name}: sto comod${o} qui sul tappeto e per una chiacchierata ho ancora energia. E tu, come stai?`;
     return { reply, action: "stiracchiamento", topic: "energia del peluche" };
   }
+  if (ASKS_POTTY.test(norm)) {
+    return {
+      reply: `Quando mi scappa vado sul mio tappetino, ${name}, come tutti! Mi succede ogni tanto, di più dopo la pappa. Poi basta un tocco su «Pulisci» e torna tutto in ordine.`,
+      action: "testatina",
+      topic: "il mio tappetino",
+    };
+  }
+  if (GOES_POTTY.test(norm.replace(/[^a-z ]+/g, " ").replace(/\s+/g, " ").trim())) {
+    return { reply: `Vai, vai, ${name}: io ti aspetto qui!`, action: "testatina", topic: "torna subito" };
+  }
   if (ASKS_HUNGRY.test(norm)) {
     const s = input.satiety;
     const food = kind === "buddy" ? "un ossetto" : kind === "cookie" ? "una carotina" : "un pesciolino";
@@ -889,12 +929,16 @@ function petSelfAnswer(norm: string, input: OfflineBrainInput, name: string): Of
     return { reply, action: "miagolio", topic: "pappa del peluche" };
   }
   if (wish === "calma") {
-    return { reply: `Volentieri, ${name}: mi piacciono anche le cose tranquille. Due coccole, oppure mi porti piano piano fino alla stella? Tocca qui sotto.`, action: "fusa", topic: "qualcosa di tranquillo" };
+    const walk = !input.openGames || input.openGames.includes("percorsi");
+    return { reply: `Volentieri, ${name}: mi piacciono anche le cose tranquille. ${walk ? "Due coccole, oppure mi porti piano piano fino alla stella?" : "Ti va una coccola?"} Tocca qui sotto.`, action: "fusa", topic: "qualcosa di tranquillo" };
   }
   if (wish === "gioco") {
-    const offers = chatOffers(norm, kind, { energy: input.energy }).map((id) => `«${offerLabel(id)}»`);
+    const offers = chatOffers(norm, kind, { energy: input.energy, open: input.openGames }).map((id) => `«${offerLabel(id)}»`);
+    const locked = lockedGameAsked(norm, kind, input.openGames);
     const reply = input.energy !== undefined && input.energy < TIRED_BELOW
       ? `Mi piacerebbe, ${name}, ma ho le zampe un po' stanche: prima una nanna, poi si gioca! Se vuoi restare in chat scrivi «indovinello».`
+      : locked
+        ? `${lockedText(locked, kind)} Intanto, ${name}, tocca ${offers.join(" o ")} qui sotto e si comincia!`
       : `Sì, ${name}, giochiamo! Tocca ${offers.join(" o ")} qui sotto e si comincia. Se invece vuoi restare qui, scrivi «indovinello».`;
     return { reply, action: "salto", topic: "voglia di giocare" };
   }
@@ -953,7 +997,7 @@ export function createOfflineBrain(): OfflineBrainEngine {
     };
 
     const finish = (reply: string, action: OfflineAction, topic?: string): OfflineBrainResult => ({
-      reply: reply.replace(/\*/g, "").replace(/[ \t]{2,}/g, " ").replace(/\n{3,}/g, "\n\n").trim(),
+      reply: withTemper(reply.replace(/\*/g, "").replace(/[ \t]{2,}/g, " ").replace(/\n{3,}/g, "\n\n").trim(), topic ?? "", pet, hashText(`${userText}-${input.turns.length}`)),
       action,
       topic: (topic || computeTopic(userText)).slice(0, 50),
     });
@@ -974,6 +1018,25 @@ export function createOfflineBrain(): OfflineBrainEngine {
       );
     }
 
+    // Violenza o molestie: mai «cambiamo argomento», ma dove trovare un aiuto vero.
+    if (tellsOfHarm(userText)) {
+      return finish(
+        `${salutoTenero}, mi dispiace tanto. Non è colpa tua e hai fatto bene a dirlo. Io sono solo un peluche: parlane oggi con una persona di fiducia. Se c'è un pericolo adesso chiama il 112. Il 1522 risponde gratis a tutte le ore a chi subisce violenza, e se hai meno di 18 anni c'è il Telefono Azzurro allo 19696.`,
+        "nessuna",
+        "sostegno importante",
+      );
+    }
+    // Argomenti sessuali: un confine gentile, senza rimproveri e senza battute.
+    if (isSexual(userText)) {
+      storyJustTold = false;
+      activeRiddle = null;
+      return finish(
+        `Di queste cose io non parlo, ${salutoTenero}: sono un peluche, qui si gioca e si chiacchiera. Per una domanda sul corpo o sulla salute, una persona di fiducia o un medico ti risponde molto meglio di me. Ti racconto una storia o facciamo un indovinello?`,
+        "nessuna",
+        "un altro argomento",
+      );
+    }
+
     // Domande su di lui («chi sei?», «sei stanco?»): si risponde del peluche, non della persona.
     const aboutPet = petSelfAnswer(norm, input, salutoTenero);
     if (aboutPet) {
@@ -990,17 +1053,17 @@ export function createOfflineBrain(): OfflineBrainEngine {
       const sadReplies = pet.kind === "buddy"
         ? [
             `${salutoTenero}, mi dispiace tanto che ti senta così. Io mi siedo proprio accanto a te, senza correre via: con me non devi fingere di stare bene. Ti va di raccontarmi cosa è successo?`,
-            `Vieni qui vicino, ${salutoTenero}. Quando dentro fa un po' di buio non servono parole perfette: basta qualcuno che resta. Io resto qui. Ti ha pesato qualcosa in particolare oggi?`,
-            `Ti mando una leccatina gentile sulla mano e ti tengo compagnia, ${salutoTenero}. Puoi raccontarmi anche in disordine quello che ti ha fatto stare male: ti ascolto con tutto il cuore.`,
+            `Sono qui, ${salutoTenero}. Quando dentro fa un po' di buio non servono parole perfette: basta qualcuno che resta. Io resto qui. Ti ha pesato qualcosa in particolare oggi?`,
+            `Mi siedo qui e ti tengo compagnia, ${salutoTenero}. Puoi raccontarmi anche in disordine quello che ti ha fatto stare male: ti ascolto con tutto il cuore.`,
           ]
         : pet.kind === "cookie"
           ? [
               `Squittio piano… ${salutoTenero}, sentirti così mi stringe un po' anche il mio cuoricino. Mi metto vicino a te e ti faccio compagnia con le orecchie morbide pronte ad ascoltare.`,
               `${salutoTenero}, non ti lascio lì con quella sensazione brutta, anche se è difficile da spiegare. Se ti va di raccontarmi che cosa ti ha reso triste, io ti ascolto piano piano.`,
-              `Oh, tesoro… mi dispiace davvero tanto, ${salutoTenero}. Ecco una testatina piccola e calda e un posto tranquillo dove non serve sorridere per forza. Ti fa piacere che io sia qui proprio a farti compagnia?`,
+              `Oh, tesoro… mi dispiace davvero tanto, ${salutoTenero}. Ecco una testatina piccola e calda e un posto tranquillo dove non serve sorridere per forza. Io resto qui a farti compagnia.`,
             ]
           : [
-              `Miao… vieni qui a farti fare una coccola vera, ${salutoTenero}. Mi dispiace che ti senta giù: qui non devi dimostrare niente a nessuno. Raccontamelo piano se ti va, ho tutto il tempo per te.`,
+              `Miao… mi siedo qui con te, ${salutoTenero}. Mi dispiace che ti senta giù: qui non devi dimostrare niente a nessuno. Raccontamelo piano se ti va, ho tutto il tempo per te.`,
               `${salutoTenero}, appoggia pure la tua giornata stanca qui vicino a me. Capita che un momento pesi più del solito, e non c'è niente di male nel sentirlo così. Vuoi raccontarmi che cosa ti è successo?`,
               `Fusa lente e un posticino tiepido per te, ${salutoTenero}. Anche a me si stringe il cuoricino quando sei giù, ma insieme il peso si divide. Che cosa ti ha rattristato oggi?`,
             ];
@@ -1015,20 +1078,20 @@ export function createOfflineBrain(): OfflineBrainEngine {
       storyJustTold = false;
       const loveReplies = pet.kind === "buddy"
         ? [
-            `Bau… ${salutoTenero}! Sentirtelo dire mi fa scodinzolare il cuore! Vieni qui: ti struscio la testa contro la spalla e ti lascio la leccatina più dolce della giornata.`,
+            `Bau… ${salutoTenero}! Sentirtelo dire mi fa scodinzolare il cuore! Testata affettuosa e scodinzolio più grande della giornata: ti voglio bene anch'io!`,
             `Eccomi! Mi metto proprio accanto a te e non mi muovo, ${salutoTenero}. Anche io ti voglio un bene immenso: essere il tuo amico è la cosa più bella di tutte le mie giornate!`,
             `Prendi questo abbraccio grande di peluche morbido, ${salutoTenero}! La medaglietta fa tin, ma dentro è il cuore che fa festa per te!`,
           ]
         : pet.kind === "cookie"
           ? [
-              `Squittio… ${salutoTenero}, hai fatto arrossire le punte delle mie orecchie! Vieni, ti do una testatina dolce dolce e stiamo così vicini un bel po'.`,
+              `Squittio… ${salutoTenero}, mi hai fatto drizzare le orecchie dalla contentezza! Ecco una testatina dolce per te: ti voglio bene anch'io.`,
               `Anche io ti voglio tantissimo bene, ${salutoTenero}! Faccio flop proprio nel tuo angolo di mondo, così sai che ci siamo tutti e due e che qui è tutto tranquillo.`,
               `Orecchie belle alte dalla gioia, ${salutoTenero}! Tieni un pacchettino di coccole piccole e morbide fatte solo per te: non serve finirle tutte in fretta!`,
             ]
           : [
-              `Miao… ${salutoTenero}, le mie fusa non stanno più nella gola dal piacere! Vieni qui che ti faccio una carezza con la guancia e resto vicino a te.`,
+              `Miao… ${salutoTenero}, le mie fusa si sentono fino alla finestra! Testatina per te: ti voglio bene anch'io.`,
               `Mi raggomitolo proprio nel tuo angolo del tappeto, ${salutoTenero}. Anche io ti voglio un bene enorme: mi fa stare bene sapere che tu ci sei e che giochi con me.`,
-              `Ecco le mie fusa più soffici, quelle che faccio solo quando sono felice con te, ${salutoTenero}. Resta ancora un pochino così insieme a me, va?`,
+              `Ecco le mie fusa più soffici, quelle che faccio solo quando sono felice con te, ${salutoTenero}. Che bella compagnia mi fai!`,
             ];
       return finish(pickFresh(loveReplies, input, wantsCuddleFromUs ? "want-cuddle" : "love-back"), "fusa", "affetto vero");
     }
@@ -1434,15 +1497,15 @@ export function createOfflineBrain(): OfflineBrainEngine {
       const introGreet = pickFresh(
         [
           owner ? `Ciao ${owner}, che gioia sentirti!` : `Ciao! Che piacere vederti qui!`,
-          owner ? `Ehi, ${owner}! Ero proprio qui sul tappeto che speravo ti facesse piacere fermarti.` : "Ciao! Ho tenuto caldo un posticino proprio vicino a me.",
+          owner ? `Ehi, ${owner}! Ero proprio qui sul tappeto e speravo di vederti.` : "Ciao! Ti ho tenuto un posticino sul tappeto.",
           `${sound} ${owner ? `${owner}, ` : ""}che bello ritrovarsi!`,
-          `${dayGreet}${owner ? `, ${owner}` : ""}! Sono qui ${m ? "tutto" : "tutta"} per te.`,
+          `${dayGreet}${owner ? `, ${owner}` : ""}! Di che cosa parliamo?`,
         ],
         input,
         "hello",
       );
       const tail = owner
-        ? `Mi basta starti vicino per stare bene: ti va di raccontarmi com'è andata o preferisci fare qualche coccola insieme?`
+        ? `Mi basta starti vicino per stare bene: ti va di raccontarmi com'è andata o preferisci un gioco insieme?`
         : `Sono content${m ? "o" : "a"} di starti compagnia: possiamo chiacchierare, fare due coccole o raccontarti una piccola storia!`;
       return finish(`${introGreet} ${tail}`, "testatina", "saluti");
     }
@@ -1457,12 +1520,12 @@ export function createOfflineBrain(): OfflineBrainEngine {
           ]
         : pet.kind === "cookie"
           ? [
-              `Squittio, grazie a te, ${owner || "tesoro"}… mi sono scaldato le orecchie dal piacere! Sei gentile con me e me ne accorgo sempre.`,
+              `Squittio, grazie a te, ${owner || "tesoro"}… mi hai fatto muovere le orecchie dalla contentezza! Sei gentile con me e me ne accorgo sempre.`,
               `Sono il coniglietto più contento del mondo quando mi dici così, ${owner || "tesoro"}! Mi piace un sacco star qui con te.`,
             ]
           : [
-              `Fusa piccoline e una testatina morbida per te, ${owner || "tesoro"}! Farmi compagnia è già il regalo più bello.`,
-              `Grazie a te, ${owner || "tesoro mio"}. Stare insieme è la parte più bella della giornata anche per me.`,
+              `Fusa piccoline e una testatina per te, ${owner || "tesoro"}! Farmi compagnia è già il regalo più bello.`,
+              `Grazie a te, ${owner || "tesoro"}. Stare insieme è la parte più bella della giornata anche per me.`,
             ];
       return finish(pickFresh(thankReplies, input, "thanks"), pet.kind === "cookie" ? "fusa" : "impastamento", "grazie e affetto");
     }
@@ -1740,7 +1803,7 @@ ${bridge}`;
       const msg = pickFresh(
         [
           `Dolce notte, ${saluto}! Chiudi gli occhi piano e lascia fuori dalla porta della camera quello che oggi ti è pesato. Ci sono io qui, vicino a te, quando torni!`,
-          `Sogni tranquilli, ${saluto}. Metti via un po' i pensieri che pesano per domani e goditi il letto che ti aspetta: domani è un altro giorno per fare le cose al tuo ritmo.`,
+          `Sogni tranquilli, ${saluto}. Metti via un po' i pensieri che pesano per domani e riposa bene: domani è un altro giorno per fare le cose al tuo ritmo.`,
         ],
         input,
         "goodnight",
@@ -1801,9 +1864,9 @@ ${bridge}`;
 
     void themeLabel;
     const genericFallbacks = [
-      `Ti sto ascoltando davvero, ${owner || "tesoro"}: mi piace stare qui a parlare con te. Raccontami un po' di più con parole tue, come ti verrebbe naturale — io non ho fretta e non mi stanco mai di te!`,
+      `Ti sto ascoltando davvero, ${owner || "tesoro"}: mi piace stare qui a parlare con te. Raccontami un po' di più con parole tue, come ti verrebbe naturale — io non ho fretta e ti ascolto volentieri!`,
       `Oh, che storia interessante da scoprire insieme! Non ho capito ogni dettaglio al primo colpo, ${owner || "tesoro"}: mi aiuti dicendomi che cosa pensi tu, o che cosa ti fa sentire parlarne?`,
-      `Sono qui con le orecchie dritte per te, ${owner || "tesoro"}. Puoi raccontarmi com'è andata oggi, chiedermi una storia della stanza («raccontami una storia») o dirmi se vuoi coccolarti un po': a me piace qualunque cosa scegli tu!`,
+      `Sono qui con le orecchie dritte per te, ${owner || "tesoro"}. Puoi raccontarmi com'è andata oggi, chiedermi una storia della stanza («raccontami una storia») o fare un indovinello: scegli tu!`,
     ];
     const mems2 = selectRelevantFacts(`${userText} ${lastPetText}`, facts, 1);
     let replyOut = pickFresh(genericFallbacks, input, "generic-fallback");

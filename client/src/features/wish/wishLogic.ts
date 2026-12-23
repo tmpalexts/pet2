@@ -43,7 +43,7 @@ export interface WishPickContext {
 /** Modalità in cui il peluche sta facendo qualcosa di fisico/gioco: il fumetto non deve disturbare. */
 const BUSY_MODES = new Set([
   "held", "air", "land", "eat", "game", "playtime", "sleep", "sleepRitual", "wake",
-  "zoomies", "mischief", "scared", "angry", "chase", "stalk", "ball", "nap", "treat",
+  "zoomies", "mischief", "scared", "angry", "chase", "stalk", "ball", "nap", "treat", "belly",
 ]);
 
 const KIND_LABEL_ARIA: Record<WishKind, string> = {
@@ -301,7 +301,7 @@ export function wishRewardPlan(kind: WishKind, character: WishCharacter): WishRe
         ? "Bau… che carezze belle, {nome}! Scodinzolo per te!"
         : character === "cookie"
           ? "Ti voglio bene, {nome}! Flop dolce vicino a te…"
-          : "Miao… fusa per te, {nome}, come piacciono a me!",
+          : "Miao… che belle coccole, {nome}! Fusa per te.",
       particle: "heart",
     };
   }

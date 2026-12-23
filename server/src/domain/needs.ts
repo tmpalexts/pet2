@@ -2,13 +2,17 @@
 // Filosofia «Amore senza sensi di colpa»:
 // - Nessuna morte, nessuna malattia, nessun ricatto da assenza.
 // - In assenza vera (`away`: pagina chiusa, scheda lasciata ferma, tempo lungo dall'ultimo contatto) le statistiche
-//   scendono lentissimamente e si fermano ai pavimenti di conforto 35 / 55 / 42 (MAI sotto 30).
+//   scendono lentissimamente e si fermano ai pavimenti di conforto (COMFORT_FLOORS).
 // - In presenza attiva (`together`: schermata viva e interazioni recenti) i bisogni si muovono in modo dolce ma
 //   finalmente percepibile nell'arco di 20–30 minuti insieme, così pappa/riposo hanno senso — senza mai far scendere
 //   il decadimento passivo sotto 34 sazietà / 46 felicità / 32 energia (niente stati di sofferenza).
 // - In nanna l'energia sale di 20 punti al minuto (piena in pochi minuti), esattamente come in RATES.asleep storico.
 //
-// Questo file NON importa nulla (né Node, né React, né Drizzle, né immagini): è importabile ovunque e testabile in ms.
+// - Le cure rallentano verso il massimo (`shared/petStats.ts`) e contano il carattere e i regali (`shared/careProfile.ts`).
+//
+// Importa solo moduli puri (né Node, né React, né Drizzle, né immagini): è importabile ovunque e testabile in ms.
+import { FULL_AT, heartLimit, raise, raiseHeart } from "../../../shared/petStats";
+import type { CareProfile } from "../../../shared/careProfile";
 
 export interface NeedsStats {
   satiety: number;
@@ -21,6 +25,8 @@ export interface NeedsAdvanceOptions {
   mode: "together" | "away";
   /** true mentre il bambino sta giocando davvero col giocattolo: consuma un po' più appetito/energia e dà gioia. */
   playing?: boolean;
+  /** carattere e regali: quanto in fretta scendono i bisogni (assente = nella media) */
+  profile?: Pick<CareProfile, "satietyRate" | "happinessRate" | "energyRate">;
 }
 
 export type CareActionKind = "feed" | "cuddle" | "play" | "sleep" | "wake" | "tap";
@@ -33,7 +39,16 @@ export type CareOutcome =
   | "already_awake"
   | "blocked_sleep";
 
-export const BASE_NEEDS: Readonly<NeedsStats> = Object.freeze({ satiety: 70, happiness: 75, energy: 80 });
+export const BASE_NEEDS: Readonly<NeedsStats> = Object.freeze({ satiety: 58, happiness: 60, energy: 72 });
+
+/** Quanto vale ogni cura quando il bisogno è basso; verso il massimo vale sempre meno. */
+export const CARE_VALUES = Object.freeze({
+  feed: { satiety: 26, happiness: 5, energy: 6 },
+  cuddle: { happiness: 14, energy: 2 },
+  tap: { happiness: 2 },
+  play: { happiness: 12, energy: -7, satiety: -8 },
+  wake: { happiness: 3 },
+});
 
 /** Pavimenti di assenza: non scende mai sotto queste soglie mentre sei via (le soglie "sofferenza" sono a 30). */
 export const COMFORT_FLOORS: Readonly<NeedsStats> = Object.freeze({ satiety: 22, happiness: 32, energy: 26 });
@@ -68,7 +83,8 @@ function towardFloor(val: number, delta: number, floor: number): number {
 
 /**
  * Fa avanzare i bisogni di `elapsedMinutes` minuti senza mutare l'oggetto in ingresso.
- * - together: sazietà -1,5/min (in riposo) o -2,2/min (giocando); partendo da 70 scende sotto 48 in ~15 min!
+ * - together: sazietà -1,5/min (in riposo) o -2,4/min (giocando); partendo da 70 scende sotto 48 in ~15 min!
+ *   Il Cuore scende di 0,7/min, più in fretta se ha fame o sonno: non può restare pieno a pancia vuota.
  * - away (v22): tassi orari -4/h sazietà, -3/h felicità, -3/h energia, fermati ai pavimenti di conforto
  *   22 / 32 / 26 (COMFORT_FLOORS): dopo una giornata lontano il bisogno si sente, ma non fa soffrire.
  *   La mente animale (shared/animalMind.ts) evolve in parallelo noia, nostalgia e irritazione.
@@ -88,6 +104,7 @@ export function advanceNeedsPure(
     energy: clampNeed(stats.energy),
   };
   if (minutes <= 0) return cur;
+  const rate = opts.profile ?? { satietyRate: 1, happinessRate: 1, energyRate: 1 };
 
   if (opts.sleeping) {
     return {
@@ -102,20 +119,21 @@ export function advanceNeedsPure(
     // v22: decadimento percepibile anche a pagina chiusa (≈ -4 sazietà, -3 felicità, -3 energia all'ora),
     // fino a pavimenti di conforto. Mai sotto 22: la fame/stanchezza è un invito, non una sofferenza.
     return {
-      satiety: towardFloor(cur.satiety, -(4 / 60) * minutes, COMFORT_FLOORS.satiety),
-      happiness: towardFloor(cur.happiness, -(3 / 60) * minutes, COMFORT_FLOORS.happiness),
-      energy: towardFloor(cur.energy, -(3 / 60) * minutes, COMFORT_FLOORS.energy),
+      satiety: towardFloor(cur.satiety, -(4 / 60) * minutes * rate.satietyRate, COMFORT_FLOORS.satiety),
+      happiness: towardFloor(cur.happiness, -(3 / 60) * minutes * rate.happinessRate, COMFORT_FLOORS.happiness),
+      energy: towardFloor(cur.energy, -(3 / 60) * minutes * rate.energyRate, COMFORT_FLOORS.energy),
     };
   }
 
   // Sessione attiva insieme: movimento gentile e visibile in 15–30 minuti, con pavimenti protetti >= 32.
-  const satietyRate = opts.playing ? -2.4 : -1.5;
-  const energyRate = opts.playing ? -2.4 : -1.1;
+  const satietyRate = (opts.playing ? -2.4 : -1.5) * rate.satietyRate;
+  const energyRate = (opts.playing ? -2.4 : -1.1) * rate.energyRate;
+  const uneasy = cur.happiness > heartLimit(cur.satiety, cur.energy) ? 1.2 : 0;
   return {
     satiety: towardFloor(cur.satiety, satietyRate * minutes, TOGETHER_FLOORS.satiety),
     happiness: opts.playing
       ? clampNeed(cur.happiness + 0.4 * minutes)
-      : towardFloor(cur.happiness, -0.45 * minutes, TOGETHER_FLOORS.happiness),
+      : towardFloor(cur.happiness, -(0.7 * rate.happinessRate + uneasy) * minutes, TOGETHER_FLOORS.happiness),
     energy: towardFloor(cur.energy, energyRate * minutes, TOGETHER_FLOORS.energy),
   };
 }
@@ -135,6 +153,7 @@ export function decayModeForRead(elapsedMinutes: number, userActiveNow: boolean)
 export function applyCareEffectPure(
   current: NeedsStats & { sleeping: boolean },
   action: CareActionKind,
+  profile?: Pick<CareProfile, "feedHeart" | "cuddleHeart" | "playHeart" | "playTires">,
 ): NeedsStats & { sleeping: boolean; outcome: CareOutcome } {
   const base = {
     satiety: clampNeed(current.satiety),
@@ -154,26 +173,30 @@ export function applyCareEffectPure(
     return done({}, "blocked_sleep");
   }
 
+  const who = profile ?? { feedHeart: 1, cuddleHeart: 1, playHeart: 1, playTires: 1 };
+  const V = CARE_VALUES;
   switch (action) {
-    case "feed":
-      if (base.satiety >= 95) return done({ happiness: base.happiness + 2 }, "full");
-      return done({ satiety: base.satiety + 28, happiness: base.happiness + 6, energy: base.energy + 14 }, "applied");
+    case "feed": {
+      if (base.satiety >= FULL_AT) return done({}, "full");
+      const satiety = raise(base.satiety, V.feed.satiety), energy = raise(base.energy, V.feed.energy);
+      return done({ satiety, energy, happiness: raiseHeart({ satiety, energy, happiness: base.happiness }, V.feed.happiness * who.feedHeart) }, "applied");
+    }
     case "cuddle":
-      return done({ happiness: base.happiness + 20, energy: base.energy + 4 }, "applied");
+      return done({ happiness: raiseHeart(base, V.cuddle.happiness * who.cuddleHeart), energy: raise(base.energy, V.cuddle.energy) }, "applied");
     case "tap":
-      return done({ happiness: base.happiness + 4 }, "applied");
+      return done({ happiness: raiseHeart(base, V.tap.happiness) }, "applied");
     case "play":
       if (base.energy < PLAY_MIN_ENERGY) return done({}, "tired");
       return done({
-        happiness: base.happiness + 22,
-        energy: Math.max(base.energy - 9, Math.min(base.energy, PLAY_FLOOR)),
-        satiety: Math.max(base.satiety - 10, Math.min(base.satiety, PLAY_FLOOR)),
+        happiness: raiseHeart(base, V.play.happiness * who.playHeart),
+        energy: Math.max(base.energy + V.play.energy * who.playTires, Math.min(base.energy, PLAY_FLOOR)),
+        satiety: Math.max(base.satiety + V.play.satiety, Math.min(base.satiety, PLAY_FLOOR)),
       }, "applied");
     case "sleep":
       if (base.sleeping) return done({}, "already_sleeping");
       return done({ sleeping: true }, "applied");
     case "wake":
       if (!base.sleeping) return done({}, "already_awake");
-      return done({ sleeping: false, happiness: base.happiness + 5 }, "applied");
+      return done({ sleeping: false, happiness: raiseHeart(base, V.wake.happiness) }, "applied");
   }
 }

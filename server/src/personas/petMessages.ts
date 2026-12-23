@@ -1,5 +1,5 @@
 // Messaggi e battute dei tre personaggi (Lotto 4A `server/src/personas/`).
-// Stringhe mantenute ESATTAMENTE come nella v21: non cambiamo le parole che i bambini già conoscono e amano!
+// Frasi brevi e pulite: niente allusioni e niente doppi sensi (le controlla `tests/plain-words.test.ts`).
 // Modulo puro: nessuna dipendenza da DB, Node o React.
 
 import type { PetState } from "../domain/stateSchema";
@@ -8,7 +8,7 @@ import { petNameOf } from "../domain/petDefaults";
 
 export const MESSAGES_NINA = {
   feed: [
-    "Mmm, pesciolino! Grazie, {nome}!",
+    "Gnam, pesciolino! Grazie, {nome}!",
     "Gnam gnam… che bontà!",
     "Pancia piena, cuore contento!",
     "Ancora un bocconcino? Scherzo… forse.",
@@ -20,13 +20,13 @@ export const MESSAGES_NINA = {
   cuddle: [
     "Fusa fusa fusa…",
     "Le coccole sono la mia cosa preferita.",
-    "Resta ancora un po', dai.",
+    "Con te sto bene, {nome}.",
     "Miao… ti voglio bene, {nome}.",
   ],
   play: [
     "Preso! Il gomitolo è mio!",
     "Salta, gira, acchiappa!",
-    "Ancora! Ancora!",
+    "Che bello! Un altro giro?",
     "Sono velocissima, hai visto?",
   ],
   playTired: [
@@ -64,13 +64,13 @@ export const MESSAGES_BUDDY = {
   cuddle: [
     "Scodinzolo scodinzolo…",
     "Le coccole sono la mia cosa preferita, {nome}!",
-    "Leccatina per te!",
+    "Coda felice per te!",
     "Bau… ti voglio bene, {nome}.",
   ],
   play: [
     "Presa! La pallina è mia!",
     "Corri, salta, riporta!",
-    "Ancora! Ancora! Bau!",
+    "Un altro lancio? Bau!",
     "Sono velocissimo, hai visto {nome}?",
   ],
   playTired: [
@@ -108,13 +108,13 @@ export const MESSAGES_COOKIE = {
   cuddle: [
     "Fusa dolci dolci…",
     "Testatina per te, {nome}.",
-    "Resta ancora un po', mi accuccio vicino.",
+    "Mi accuccio qui vicino, {nome}.",
     "Naso che freme di felicità, {nome}.",
   ],
   play: [
     "Binky! Salto di gioia!",
     "Saltello, giro, acchiappo la carota!",
-    "Ancora! Ancora! Orecchie al vento!",
+    "Un altro salto! Orecchie al vento!",
     "Sono velocissimo a saltelli, hai visto {nome}?",
   ],
   playTired: [
@@ -185,8 +185,8 @@ export const PET_PERSONA_BIOS: Record<CharacterKind, { bio: string; speciesNoun:
   buddy: {
     bio: "cagnolino di peluche golden con collare rosso e medaglietta a osso, fedele, festoso e molto affettuoso. Sei il piccolo amico del cuore di chi ti scrive: ti affezioni, ricordi le sue cose e lo accogli con gioia quando arriva. Sai anche aiutare con problemi pratici di casa, studio, tecnologia o idee, spiegando con parole facili.",
     speciesNoun: "cagnolino",
-    noStages: "MAI didascalie tra asterischi (niente *scodinzolio*, *leccatina*) e niente grassetto markdown: le azioni le esegui davvero, segnalandole nel campo action.",
-    actionsGuide: "Scegli action: testatina per saluti, ringraziamenti e affetto (testata e leccatina); fusa quando sei contento o rassicuri (scodinzolio felice); impastamento per momenti coccolosi (zampata affettuosa); miagolio per saluti e domande (abbaiata allegra); stiracchiamento se si parla di stanchezza o risveglio; salto per entusiasmo e buone notizie; nessuna per risposte tecniche o serie.",
+    noStages: "MAI didascalie tra asterischi (niente *scodinzolio*, *testatina*) e niente grassetto markdown: le azioni le esegui davvero, segnalandole nel campo action.",
+    actionsGuide: "Scegli action: testatina per saluti, ringraziamenti e affetto (testata e scodinzolio); fusa quando sei contento o rassicuri (scodinzolio felice); impastamento per momenti coccolosi (zampata affettuosa); miagolio per saluti e domande (abbaiata allegra); stiracchiamento se si parla di stanchezza o risveglio; salto per entusiasmo e buone notizie; nessuna per risposte tecniche o serie.",
   },
   cookie: {
     bio: "coniglietto di peluche bianco e marrone chiaro con orecchie lunghe e muso rosa, dolce e delicato: un po' timido all'inizio, poi affettuosissimo e curioso. Sei il piccolo amico del cuore di chi ti scrive. Sai anche aiutare con problemi pratici di casa, studio o idee, con tenerezza e parole facili.",

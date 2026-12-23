@@ -1,16 +1,19 @@
-import { GIFT_PURPOSE } from "../../../../shared/roomGifts";
-import { useEffect, useState, type Dispatch, type SetStateAction } from "react";
+import { GIFT_IDS, GIFT_POINTS, GIFT_PURPOSE } from "../../../../shared/roomGifts";
+import { BASE_NEEDS } from "../../../../server/src/domain/needs";
+import { useEffect, useState, type Dispatch, type ReactNode, type SetStateAction } from "react";
 import { useQuery } from "@tanstack/react-query";
 import RingStylePicker from "../../RingPreview";
 import { SoundCredits } from "../../components/SoundCredits";
 import { RoomGiftPreview } from "../bond/RoomDecor";
+import { BellyPrize, GamePrizes, NextPrize, ObjectPrizes } from "../bond/PrizePath";
+import { NEUTRAL_TRAITS, TEMPER_COLOR, TEMPER_ORDER, TEMPER_PRESETS, temperName, temperOf, temperSeen, type TemperId } from "../../../../shared/temperament";
 import { prettyFactLabel } from "../../companionText";
 import { cleanChatText } from "../chat/cleanChatText";
 import type { CharacterId, Sim } from "../../engine/types";
 import type { RingStyleId } from "../../rings";
 import type { ProfileSummaryItem } from "../../api";
 import type { PetState } from "../../../../server/src/domain/stateSchema";
-import { bondGiftName, bondLevel, bondTitleIt, BOND_THRESHOLDS, type BondGiftId } from "../../../../server/src/domain/bond";
+import { bondGiftName, bondLevel, bondTitleIt, type BondGiftId } from "../../../../server/src/domain/bond";
 
 export type SettingsCharacterId = CharacterId;
 
@@ -188,16 +191,21 @@ export interface CharacterSectionProps {
   energyUi: number | null | undefined;
   petIdleImg: string;
   onUseBondGift: (gift: BondGiftId) => void;
+  onTryBelly: () => void;
   specialToyActive: boolean;
   onChooseSpecialToy: (active: boolean) => void;
+  /** giochi vinti prima dei premi, che restano aperti */
+  keptGames: readonly string[];
+  /** in questa stanza i cuscini a terra ci sono */
+  cushions: boolean;
 }
 
 export function CharacterSection({
   charDef, characterUi, characterCards, petNamesUi, switchCharacter,
   petNameDrafts, setPetNameDrafts, petNameErrors, setPetNameErrors, submitPetName, savePetName, resetNames,
   state, confirmClearMem, setConfirmClearMem, clearMemory, ringUi, toggleRing, ringStyleUi, chooseRingStyle,
-  emotionUi, energyUi, petIdleImg, onUseBondGift, specialToyActive, onChooseSpecialToy,
-}: CharacterSectionProps) {
+  emotionUi, energyUi, petIdleImg, onUseBondGift, onTryBelly, specialToyActive, onChooseSpecialToy, keptGames, cushions, children,
+}: CharacterSectionProps & { /** il carattere: subito sotto al personaggio */ children?: ReactNode }) {
   const petLabel = petNamesUi[characterUi] || charDef.name;
   return (
     <div>
@@ -223,7 +231,9 @@ export function CharacterSection({
                       })}
                     </div>
 
-                    <h3 className="mt-6 font-display text-[16px] font-extrabold text-[#33202e]">Nomi dei personaggi</h3>
+                    {children}
+
+                    <h3 className="mt-7 font-display text-[16px] font-extrabold text-[#33202e]">Nomi dei personaggi</h3>
                     <p className="mt-0.5 text-[13px] font-medium text-[#8a6a7d]">Rinomina chi vuoi: il nuovo nome viene usato ovunque, in selettore, saluti, nuvolette, chip e chat.</p>
                     <div className="mt-3 space-y-3">
                       {(characterCards).map((baseDef) => (
@@ -283,8 +293,6 @@ export function CharacterSection({
       const pts = Math.max(0, Math.round(bEntry.points || 0));
       const unlocked = (bEntry.unlockedIds || []) as BondGiftId[];
       const lvl = bondLevel(pts);
-      const gifts: BondGiftId[] = ["cushion", "toy", "rest"];
-      const nextGift = gifts.find((g) => !unlocked.includes(g));
       return (
       <>
       <div className="flex flex-wrap items-center justify-between gap-2">
@@ -299,25 +307,15 @@ export function CharacterSection({
       ))}
       <span className="ml-2 text-[12.5px] font-bold text-[#7c4a63]">{pts} punti di Legame</span>
       </div>
-      <div
-      role="progressbar"
-      aria-label="Progresso Legame"
-      aria-valuemin={0}
-      aria-valuemax={BOND_THRESHOLDS.rest}
-      aria-valuenow={pts}
-      className="mt-2 h-2.5 w-full overflow-hidden rounded-full bg-pink-100"
-      >
-      <div className="h-full rounded-full bg-pink-400 transition-all" style={{ width: `${Math.min(100, Math.round((pts / BOND_THRESHOLDS.rest) * 100))}%` }} />
-      </div>
-      <p className="mt-1.5 text-[12px] font-medium leading-snug text-[#8a6a7d]">
-      {nextGift
-      ? `Prossimo regalo nella stanza a ${BOND_THRESHOLDS[nextGift]} punti: giocando 5 prese insieme, esaudendo i desideri o con le coccole (l'Amicizia non si perde mai!).`
-      : "Avete sbloccato tutti i regali della stanza! L'Amicizia resta per sempre, anche se cancelli la memoria."}
-      </p>
+      <div className="mt-2"><NextPrize pet={characterUi} points={bEntry.points || 0} won={keptGames} /></div>
+      <p className="mt-1.5 text-[12px] font-medium leading-snug text-[#8a6a7d]">I punti arrivano giocando, con la pappa, le coccole e i desideri. Non si perdono mai, neanche se cancelli la memoria.</p>
+      <h5 className="mt-3 font-display text-[13px] font-extrabold text-[#5c3650]">Giochi</h5>
+      <GamePrizes pet={characterUi} points={bEntry.points || 0} won={keptGames} />
+      <h5 className="mt-3 font-display text-[13px] font-extrabold text-[#5c3650]">Regali per la stanza</h5>
       <ul className="mt-2.5 space-y-2" aria-label="Regali dell'Amicizia">
-      {gifts.map((gift) => {
+      {GIFT_IDS.map((gift) => {
       const isOpen = unlocked.includes(gift);
-      const limit = BOND_THRESHOLDS[gift];
+      const limit = GIFT_POINTS[gift];
       return (
       <li key={gift} data-testid={`bond-gift-row-${gift}`} data-unlocked={isOpen ? "true" : "false"} className={`flex items-center gap-2.5 rounded-2xl p-2 ${isOpen ? "bg-white ring-1 ring-pink-100" : "bg-white/60 opacity-90"}`}>
       <div className="pointer-events-none flex h-[52px] w-[68px] shrink-0 items-center justify-center overflow-visible" aria-hidden="true">
@@ -338,7 +336,7 @@ export function CharacterSection({
       aria-pressed={specialToyActive}
       aria-label="Gioca con l'aspetto del giocattolo speciale"
       onClick={() => onChooseSpecialToy(true)}
-      className={`rounded-full px-2.5 py-1 font-display text-[11px] font-extrabold transition active:scale-95 ${specialToyActive ? "bg-emerald-600 text-white" : "bg-pink-100 text-pink-900"}`}
+      className={`min-h-11 rounded-full px-3.5 font-display text-[12px] font-extrabold transition active:scale-95 ${specialToyActive ? "bg-emerald-600 text-white" : "bg-pink-100 text-pink-900"}`}
       >
       {specialToyActive ? "In uso" : "Usa quello speciale"}
       </button>
@@ -347,7 +345,7 @@ export function CharacterSection({
       type="button"
       data-testid="bond-toy-default-btn"
       onClick={() => onChooseSpecialToy(false)}
-      className="rounded-full bg-black/8 px-2 py-1 font-display text-[10.5px] font-bold text-[#5c3650]"
+      className="min-h-11 rounded-full bg-black/8 px-3.5 font-display text-[12px] font-bold text-[#5c3650] active:scale-95"
       >
       Quello classico
       </button>
@@ -359,7 +357,7 @@ export function CharacterSection({
       data-testid={`bond-use-${gift}`}
       aria-label={`${GIFT_PURPOSE[gift].action}: ${bondGiftName(gift)}`}
       onClick={() => onUseBondGift(gift)}
-      className="mt-1.5 rounded-full bg-pink-100 px-3 py-1 font-display text-[11.5px] font-extrabold text-pink-900 transition active:scale-95"
+      className="mt-1.5 min-h-11 rounded-full bg-pink-100 px-4 font-display text-[12px] font-extrabold text-pink-900 transition active:scale-95"
       >
       {GIFT_PURPOSE[gift].action}
       </button>
@@ -370,6 +368,10 @@ export function CharacterSection({
       );
       })}
       </ul>
+      <h5 className="mt-3 font-display text-[13px] font-extrabold text-[#5c3650]">Coccole speciali</h5>
+      <BellyPrize pet={characterUi} petName={petLabel} points={bEntry.points || 0} onTry={onTryBelly} />
+      <h5 className="mt-3 font-display text-[13px] font-extrabold text-[#5c3650]">Oggetti da toccare</h5>
+      <ObjectPrizes cushions={cushions} />
       </>
       );
       })()}
@@ -419,9 +421,9 @@ export function CharacterSection({
                         onChange={chooseRingStyle}
                         petImgSrc={petIdleImg}
                         emotion={emotionUi}
-                        satiety={state?.satiety ?? 70}
-                        happiness={state?.happiness ?? 75}
-                        energy={energyUi ?? state?.energy ?? 80}
+                        satiety={state?.satiety ?? BASE_NEEDS.satiety}
+                        happiness={state?.happiness ?? BASE_NEEDS.happiness}
+                        energy={energyUi ?? state?.energy ?? BASE_NEEDS.energy}
                         foodIcon={charDef.foodIcon}
                         petName={charDef.name}
                       />
@@ -439,7 +441,6 @@ export interface TraitsSectionProps {
   draftSize: number;
   setDraftSize: (size: number) => void;
   queueSaveCharacter: (traits: Sim["traits"], size: number) => void;
-  say: (text: string, ms?: number) => void;
   nameDraft: string;
   setNameDraft: (value: string) => void;
   setNameError: (value: string) => void;
@@ -449,35 +450,36 @@ export interface TraitsSectionProps {
 }
 
 export function TraitsSection({
-  charDef, characterUi, draftTraits, setDraftTraits, draftSize, setDraftSize, queueSaveCharacter, say,
+  charDef, characterUi, draftTraits, setDraftTraits, draftSize, setDraftSize, queueSaveCharacter,
   nameDraft, setNameDraft, setNameError, nameError, submitName, saveName,
 }: TraitsSectionProps) {
+  const temper = temperOf(draftTraits).id;
   return (
     <div>
                     <h3 className="mt-7 font-display text-[16px] font-extrabold text-[#33202e]">Carattere</h3>
-                    <p className="mt-0.5 text-[13px] font-medium text-[#8a6a7d]">I cursori cambiano subito comportamento, emozioni, nuvolette e tono in chat. Si salvano da soli.</p>
-                    <div className="mt-3 flex flex-wrap gap-2" role="group" aria-label="Preset di carattere">
-                      {([
-                        ["Dolce", { coccolona: 92, curiosa: 45, dispettosa: 18, arrabbiata: 12, giocosa: 55, pigra: 60 }],
-                        [charDef.masc ? "Esploratore" : "Esploratrice", { coccolona: 50, curiosa: 95, dispettosa: 45, arrabbiata: 25, giocosa: 78, pigra: 22 }],
-                        [characterUi === "buddy" ? "Rosicchione" : charDef.masc ? "Monello" : "Monella", { coccolona: 55, curiosa: 72, dispettosa: 95, arrabbiata: 45, giocosa: 90, pigra: 25 }],
-                        [charDef.masc ? "Principino" : "Principessa", { coccolona: 78, curiosa: 38, dispettosa: 55, arrabbiata: 82, giocosa: 42, pigra: 85 }],
-                      ] as [string, Sim["traits"]][]).map(([label, preset]) => (
-                        <button key={label} type="button" aria-label={`Preset carattere ${label}`}
-                          onClick={() => { setDraftTraits(preset); queueSaveCharacter(preset, draftSize); say(`Carattere cambiato, {nome}! Ora sono ${label.toLowerCase()}.`, 2200); }}
-                          className="rounded-full bg-[var(--shell)] px-4 py-2 font-display text-[13.5px] font-extrabold text-white shadow active:scale-95">
-                          {label}
-                        </button>
-                      ))}
-                      <button type="button" aria-label="Ripristina il carattere equilibrato"
-                        onClick={() => { const d = { giocosa: 50, coccolona: 50, curiosa: 50, pigra: 50, dispettosa: 50, arrabbiata: 35 }; setDraftTraits(d); queueSaveCharacter(d, draftSize); }}
-                        className="rounded-full bg-black/10 px-4 py-2 font-display text-[13.5px] font-extrabold text-[#33202e] active:scale-95">
-                        Ripristina
-                      </button>
+                    <p className="mt-0.5 text-[13px] font-medium text-[#8a6a7d]">Cambia quello che fa da {charDef.masc ? "solo" : "sola"}, dove si mette, che cosa dice, quante coccole vuole e come cambiano le barre. Quando chiudi le impostazioni te lo fa vedere subito.</p>
+                    <div className="mt-3 grid grid-cols-1 gap-2 min-[420px]:grid-cols-2" role="group" aria-label="Scegli il carattere">
+                      {([...TEMPER_ORDER, "equilibrata"] as TemperId[]).map((id) => {
+                        const on = temper === id;
+                        const traits = id === "equilibrata" ? { ...NEUTRAL_TRAITS } : { ...TEMPER_PRESETS[id] };
+                        return (
+                          <button key={id} type="button" data-testid={`temper-${id}`} aria-pressed={on}
+                            onClick={() => { setDraftTraits(traits); queueSaveCharacter(traits, draftSize); }}
+                            className={`rounded-2xl px-3.5 py-2.5 text-left transition active:scale-[0.98] ${on ? "bg-[#fff1f6] ring-2 ring-[#db2777]" : "bg-white ring-1 ring-pink-200"}`}>
+                            <span className="flex items-center gap-2 font-display text-[15px] font-extrabold text-[#33202e]">
+                              <span className="h-3 w-3 shrink-0 rounded-full" style={{ backgroundColor: TEMPER_COLOR[id] }} aria-hidden="true" />
+                              {temperName(id, characterUi)}
+                              {on && <span className="ml-auto rounded-full bg-[#a3195b] px-2 py-0.5 text-[11px] text-white">Adesso</span>}
+                            </span>
+                            <span className="mt-0.5 block text-[12.5px] font-medium leading-snug text-[#5c3650]">{temperSeen(id, characterUi)}</span>
+                          </button>
+                        );
+                      })}
                     </div>
+                    <p className="mt-5 text-[13px] font-medium leading-snug text-[#8a6a7d]">Oppure regola i singoli tratti: comanda quello che spicca di più sugli altri. Si salvano da soli.</p>
                     <div className="mt-4 space-y-4">
                       {([
-                        ["coccolona", `💗 Affettuos${charDef.masc ? "o" : "a"}`, characterUi === "cookie" ? "Testatine, fusa dolci e flop vicino a te" : charDef.masc ? "Testate, leccatine e richieste di coccole" : "Testate, fusa e richieste di coccole"],
+                        ["coccolona", `💗 Affettuos${charDef.masc ? "o" : "a"}`, characterUi === "cookie" ? "Testatine, fusa dolci e flop vicino a te" : charDef.masc ? "Testate, scodinzolii e richieste di coccole" : "Testate, fusa e richieste di coccole"],
                         ["curiosa", `🔎 Curios${charDef.masc ? "o" : "a"}`, "Esplorazioni e nascondino"],
                         ["dispettosa", characterUi === "buddy" ? `${charDef.mischiefIcon} Rosicchione` : `${charDef.mischiefIcon} Dispettos${charDef.masc ? "o" : "a"}`, characterUi === "cookie" ? "Dispetti, carota-gioco rubata, agguati" : characterUi === "buddy" ? "Quanto spesso si mette a rosicchiare l'osso o la pantofola" : "Dispetti, gomitolo rubato, agguati"],
                         ["arrabbiata", `💢 Arrabbiat${charDef.masc ? "o" : "a"} / irritabile`, characterUi === "cookie" ? "Si scoccia prima e batte la zampa (thump)" : charDef.masc ? "Si scoccia prima e ringhia" : "Si scoccia prima e soffia"],
@@ -1095,8 +1097,13 @@ export interface SettingsPanelProps {
   energyUi: number | null | undefined;
   petIdleImg: string;
   onUseBondGift: (gift: BondGiftId) => void;
+  onTryBelly: () => void;
   specialToyActive: boolean;
   onChooseSpecialToy: (active: boolean) => void;
+  /** giochi vinti prima dei premi, che restano aperti */
+  keptGames: readonly string[];
+  /** in questa stanza i cuscini a terra ci sono */
+  cushions: boolean;
   profiles: ProfilesSectionProps;
   traits: TraitsSectionProps;
   onClose: () => void;
@@ -1123,7 +1130,7 @@ export default function SettingsPanel(props: SettingsPanelProps) {
   const traitsProps = props.traits;
   const {
     draftTraits, setDraftTraits, draftSize, setDraftSize, queueSaveCharacter,
-    say, nameDraft, setNameDraft, setNameError, nameError, submitName, saveName,
+    nameDraft, setNameDraft, setNameError, nameError, submitName, saveName,
   } = traitsProps;
   return (
     <section data-ui aria-label={`Impostazioni di ${charDef.name}`} className="absolute inset-0 z-30 flex flex-col bg-[#fff7fb]">
@@ -1145,16 +1152,17 @@ export default function SettingsPanel(props: SettingsPanelProps) {
           confirmClearMem={props.confirmClearMem} setConfirmClearMem={props.setConfirmClearMem} clearMemory={props.clearMemory}
           ringUi={props.ringUi} toggleRing={props.toggleRing} ringStyleUi={props.ringStyleUi} chooseRingStyle={props.chooseRingStyle}
           emotionUi={props.emotionUi} energyUi={props.energyUi} petIdleImg={props.petIdleImg}
-          onUseBondGift={props.onUseBondGift} specialToyActive={props.specialToyActive} onChooseSpecialToy={props.onChooseSpecialToy}
-        />
+          onUseBondGift={props.onUseBondGift} onTryBelly={props.onTryBelly} specialToyActive={props.specialToyActive} onChooseSpecialToy={props.onChooseSpecialToy} keptGames={props.keptGames} cushions={props.cushions}
+        >
+          <TraitsSection
+            charDef={charDef} characterUi={traitsProps.characterUi} draftTraits={draftTraits} setDraftTraits={setDraftTraits}
+            draftSize={draftSize} setDraftSize={setDraftSize} queueSaveCharacter={queueSaveCharacter}
+            nameDraft={nameDraft} setNameDraft={setNameDraft} setNameError={setNameError} nameError={nameError}
+            submitName={submitName} saveName={saveName}
+          />
+        </CharacterSection>
         {__NINA_DEMO__ && <DemoSection />}
         <AiSection />
-        <TraitsSection
-          charDef={charDef} characterUi={traitsProps.characterUi} draftTraits={draftTraits} setDraftTraits={setDraftTraits}
-          draftSize={draftSize} setDraftSize={setDraftSize} queueSaveCharacter={queueSaveCharacter} say={say}
-          nameDraft={nameDraft} setNameDraft={setNameDraft} setNameError={setNameError} nameError={nameError}
-          submitName={submitName} saveName={saveName}
-        />
 
         <section aria-label="Ricomincia la giornata" className="mt-7 rounded-3xl bg-white p-4 shadow-sm ring-2 ring-emerald-100" data-testid="reset-day-section">
           <h3 className="font-display text-[16px] font-extrabold text-[#33202e]">Ricomincia la giornata</h3>

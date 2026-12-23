@@ -43,6 +43,8 @@ function readAll(): Record<string, unknown> {
 export function loadRecords(profileId: string): GameRecords {
   return parseRecords(readAll()[profileId || "ospite"]);
 }
+/** «Ricomincia da capo»: niente stelle né serie di prima. */
+export function clearRecords(profileId: string): void { saveRecords(profileId, EMPTY_RECORDS); }
 export function saveRecords(profileId: string, r: GameRecords): void {
   try { window.localStorage.setItem(KEY, JSON.stringify({ ...readAll(), [profileId || "ospite"]: r })); } catch { /* memoria del browser non disponibile */ }
 }

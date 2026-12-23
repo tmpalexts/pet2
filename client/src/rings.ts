@@ -23,7 +23,7 @@ export const RING_STYLES: { id: RingStyleId; name: string; desc: string; emoji: 
   { id: "capodanno", name: "Capodanno & Fuochi", desc: "Anello dorato e viola festoso con fuochi d'artificio, coriandoli brillanti e scintille dorate.", emoji: "🎆" },
   { id: "halloween", name: "Halloween Notte", desc: "Lucine arancio e viola con zucche sorridenti, fantasmini simpatici e piccole stelle magiche.", emoji: "🎃" },
   { id: "pasqua", name: "Pasqua Primaverile", desc: "Pastelli rosa, celeste e giallo con uova decorate, tulipani e fiori delicati che orbitano piano.", emoji: "🐣" },
-  { id: "sanvalentino", name: "San Valentino", desc: "Anello cuore rosa corallo con cuoricini romantici, scintille dolci e un alone caldo e affettuoso.", emoji: "💘" },
+  { id: "sanvalentino", name: "San Valentino", desc: "Anello cuore rosa corallo con cuoricini morbidi, scintille dolci e un alone caldo e affettuoso.", emoji: "💘" },
   { id: "primavera", name: "Primavera in Fiore", desc: "Anello verde tenero e rosa ciliegia con fiorellini a cinque petali che sbocciano in cerchio.", emoji: "🌸" },
   { id: "estate", name: "Sole d'Estate", desc: "Giallo sole, turchese del mare e piccole stelle marine per un'estate luminosa e allegra.", emoji: "☀️" },
   { id: "autunno", name: "Foglie d'Autunno", desc: "Toni ambra, arancio e terracotta con foglioline che danzano dolcemente nella brezza.", emoji: "🍂" },

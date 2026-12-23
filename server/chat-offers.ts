@@ -1,7 +1,8 @@
 // Che cosa si può proporre con un pulsante sotto una risposta in chat. Puro.
 // Decide quello che ha scritto chi gioca, mai il testo di un'AI: vale uguale con qualsiasi motore
 // e le uniche voci possibili sono quelle dell'elenco chiuso `CHAT_OFFERS`.
-import { FAVORITE_GAMES, offerLabel, plays, type ChatOffer, type GameId, type PetId } from "../shared/gameCatalog";
+import { pointsFor } from "../shared/gameUnlocks";
+import { FAVORITE_GAMES, gameLabel, offerLabel, plays, type ChatOffer, type GameId, type PetId } from "../shared/gameCatalog";
 import { normalizeIt } from "./offline-tools";
 
 /** Aperture e code che non cambiano la domanda: «ma sei stanco oggi?», «ciao Nina, chi sei?». */
@@ -43,25 +44,43 @@ export function chatWish(norm: string): ChatWish | null {
   return ASKS_TIRED.test(norm) ? "stanco" : null;
 }
 
-export function chatOffers(message: string, pet: PetId, state: { energy?: number; sleeping?: boolean } = {}): ChatOffer[] {
+const saidGames = (norm: string, pet: PetId): GameId[] => SAID.find(([re]) => re.test(norm))?.[1].filter((id) => plays(pet, id)) ?? [];
+
+/** Ha chiesto per nome un gioco che questo peluche non ha ancora imparato. */
+export function lockedGameAsked(message: string, pet: PetId, open?: readonly GameId[]): GameId | null {
   const norm = normalizeIt(message);
+  if (!open || chatWish(norm) !== "gioco") return null;
+  const said = saidGames(norm, pet);
+  return said.length && !said.some((id) => open.includes(id)) ? said[0]! : null;
+}
+
+/** `open`: giochi già sbloccati (assente = tutti). Un gioco ancora chiuso non diventa mai un pulsante. */
+export function chatOffers(message: string, pet: PetId, state: { energy?: number; sleeping?: boolean; open?: readonly GameId[] } = {}): ChatOffer[] {
+  const norm = normalizeIt(message);
+  const isOpen = (id: GameId) => !state.open || state.open.includes(id);
   const { energy = 60, sleeping = false } = state;
   const nap: ChatOffer[] = sleeping ? [] : ["nanna"];
   switch (chatWish(norm)) {
-    case "calma": return ["coccole", "percorsi"];
+    case "calma": return isOpen("percorsi") ? ["coccole", "percorsi"] : ["coccole"];
     case "gioco": {
       if (energy < TIRED_BELOW) return nap;
-      const said = SAID.find(([re]) => re.test(norm))?.[1].filter((id) => plays(pet, id)) ?? [];
-      return said.length ? [...said] : [...FAVORITE_GAMES[pet]];
+      const said = saidGames(norm, pet).filter(isOpen);
+      return said.length ? said : FAVORITE_GAMES[pet].filter(isOpen);
     }
     case "notte": return nap;
-    case "stanco": return energy < TIRED_BELOW ? nap : energy > LIVELY_ABOVE ? [...FAVORITE_GAMES[pet]] : [];
+    case "stanco": return energy < TIRED_BELOW ? nap : energy > LIVELY_ABOVE ? FAVORITE_GAMES[pet].filter(isOpen) : [];
     default: return [];
   }
 }
 
 /** Per i motori online: quali pulsanti vedrà chi legge, così la risposta non ne promette altri. */
-export function offersHint(offers: readonly ChatOffer[]): string {
-  if (!offers.length) return "";
-  return ` Sotto la tua risposta l'app mostra ${offers.length > 1 ? "i pulsanti" : "il pulsante"} ${offers.map((o) => `«${offerLabel(o)}»`).join(" e ")}: invita a toccar${offers.length > 1 ? "ne uno" : "lo"} e non proporre altri giochi o attività.`;
+export function offersHint(offers: readonly ChatOffer[], locked: GameId | null = null): string {
+  const later = locked ? ` Il gioco «${gameLabel(locked)}» non è ancora aperto: si apre giocando insieme e facendo punti di Legame. Dillo con allegria.` : "";
+  if (!offers.length) return later;
+  return `${later} Sotto la tua risposta l'app mostra ${offers.length > 1 ? "i pulsanti" : "il pulsante"} ${offers.map((o) => `«${offerLabel(o)}»`).join(" e ")}: invita a toccar${offers.length > 1 ? "ne uno" : "lo"} e non proporre altri giochi o attività.`;
+}
+
+/** Che cosa risponde se gli chiedono un gioco ancora chiuso. */
+export function lockedText(id: GameId, pet: PetId): string {
+  return `«${gameLabel(id)}» non lo so ancora fare: lo imparo a ${pointsFor(pet, id)} punti di Legame, giocando e stando insieme.`;
 }

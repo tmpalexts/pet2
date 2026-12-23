@@ -75,9 +75,9 @@ async function runSuite() {
       const backend = createLocalBackend({ projectRoot: w.proj, dbPath: w.dbPath });
       try {
         const st = (await getSt(backend, undefined)) as { satiety: number; happiness: number; energy: number; character: string };
-        assert.equal(st.satiety, 70);
-        assert.equal(st.happiness, 75);
-        assert.equal(st.energy, 80);
+        assert.equal(st.satiety, 58);
+        assert.equal(st.happiness, 60);
+        assert.equal(st.energy, 72);
         assert.equal(st.character, "nina");
         assert.equal(backend.aiManager.loadStored().provider, "free", "Nuova installazione: AI gratuita online di default");
         // Chi ha già scelto resta dov'è; un file rovinato non manda online chi era offline.
@@ -217,7 +217,7 @@ async function runSuite() {
         // Regali del Legame: servono davvero, con l'attesa contata dal server; quelli bloccati e quelli di un altro profilo non funzionano
         raw.prepare("UPDATE pet_profile_state SET happiness = 40, energy = 50, sleeping = 0 WHERE profile_id = ?").run("p-anna");
         const soft = await backend.executeAction("useGift", { gift: "cushion" }, "p-anna") as any;
-        assert.ok(soft.applied && soft.state.happiness > 57 && soft.state.happiness < 59, `cuscino: Cuore +18 (${soft.state.happiness})`);
+        assert.ok(soft.applied && soft.state.happiness > 56 && soft.state.happiness < 60, `cuscino: Cuore da 40 a 58 circa (${soft.state.happiness})`);
         assert.equal(soft.state.bond.buddy.points, bondBefore, "usare un regalo non consuma il Legame");
         const again = await backend.executeAction("useGift", { gift: "cushion" }, "p-anna") as any;
         assert.ok(!again.applied && again.waitMs > 50_000 && again.state.happiness <= soft.state.happiness, "secondo uso immediato: nessun effetto e nessuna perdita");
@@ -292,7 +292,8 @@ async function runSuite() {
 
     const feed = applyActionPure(base, "feed", now);
     assert.equal(feed.kind, "feed");
-    assert.deepEqual([feed.next.satiety, feed.next.happiness, feed.next.energy, feed.next.meals], [98, 81, 94, 1]);
+    const whole = (...v: number[]) => v.map((x) => Math.round(x));
+    assert.deepEqual(whole(feed.next.satiety, feed.next.happiness, feed.next.energy, feed.next.meals), [76, 63, 75, 1]);
     assert.equal(feed.next.traitPigra, 50.6);
     assert.equal(feed.next.bunnyName, "Carota");
     assert.match(feed.message, /Clelia|verdura|pappa|gnam|carota|mangi/i);
@@ -301,15 +302,15 @@ async function runSuite() {
     assert.equal(stFeed.bond.cookie.points, 4);
     // Immutabilità della riga originale!
     assert.equal(base.meals, 0);
-    assert.equal(base.satiety, 70);
+    assert.equal(base.satiety, 58);
 
     const cuddle = applyActionPure(base, "cuddle", now);
-    assert.deepEqual([cuddle.next.satiety, cuddle.next.happiness, cuddle.next.energy, cuddle.next.cuddles], [70, 95, 84, 1]);
+    assert.deepEqual(whole(cuddle.next.satiety, cuddle.next.happiness, cuddle.next.energy, cuddle.next.cuddles), [58, 68, 73, 1]);
     assert.equal(cuddle.message, "Testatina per te, Clelia.");
     assert.equal(cuddle.next.bondJson.includes("cookie"), true);
 
     const play = applyActionPure(base, "play", now);
-    assert.deepEqual([play.next.satiety, play.next.happiness, play.next.energy, play.next.plays], [60, 97, 71, 1]);
+    assert.deepEqual(whole(play.next.satiety, play.next.happiness, play.next.energy, play.next.plays), [50, 67, 65, 1]);
 
     const slp = applyActionPure(base, "sleep", now);
     assert.equal(slp.next.sleeping, true);
@@ -320,7 +321,7 @@ async function runSuite() {
     assert.equal(applyActionPure(base, "wake", now).message, "Sono già sveglio, Clelia! Naso che freme!");
     assert.equal(applyActionPure({ ...base, sleeping: true }, "feed", now).kind, "blocked");
     assert.equal(applyActionPure({ ...base, energy: 5 }, "play", now).kind, "blocked");
-    assert.deepEqual([applyActionPure(base, "tap", now).next.happiness, applyActionPure(base, "tap", now).next.taps], [79, 1]);
+    assert.deepEqual(whole(applyActionPure(base, "tap", now).next.happiness, applyActionPure(base, "tap", now).next.taps), [61, 1]);
 
     // Backup SQLite WAL-safe (dati ancora nel file -wal non checkpointati!)
     const w = makeWorkspace("wal");

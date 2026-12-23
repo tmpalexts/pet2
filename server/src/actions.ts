@@ -1,27 +1,30 @@
 // Tamagotchi di Nina — stato persistente del peluche PER PROFILO (`pet_profile_state` per `profileId`).
 // Le statistiche avanzano con la stessa formula pura (`advanceNeedsPure`/`applyCareEffectPure`) del client:
-// dolce e visibile quando si gioca insieme, protetta ai pavimenti 35/55/42 quando si è via. Nessuna colpa.
+// dolce e visibile quando si gioca insieme, protetta dai pavimenti di conforto quando si è via. Nessuna colpa.
 // Il Legame vive nella colonna dedicata `bondJson` (non in `brainJson`: `clearMemory` non lo cancella mai!).
 
 import { defineAction, z, type ActionsModule, type Ctx } from "./domain/actionKit";
 import { applyActionPure } from "./domain/applyActionPure";
-import { freshPetProfileFields, petNameOf, DEFAULT_PET_NAMES, type CharacterKind, type PetRow } from "./domain/petDefaults";
+import { careProfileOf, freshPetProfileFields, petNameOf, DEFAULT_PET_NAMES, type CharacterKind, type PetRow } from "./domain/petDefaults";
 import { parseBrain } from "./domain/brain";
 import { createPetRepository } from "../pet-repository";
 import { stateSchema, animalMindSchema, type PetState } from "./domain/stateSchema";
 import { advanceMind, parseMind, resetDayMind, serializeMind } from "../../shared/animalMind";
 import { advanceNeedsPure, decayModeForRead } from "./domain/needs";
 import { REWARD_BOND_POINTS, REWARD_COOLDOWN_MS, applyBondGainPure, parseStoredBond, serializeStoredBond, unlockedGifts, type BondRewardReason } from "./domain/bond";
-import { GAME_REWARDS, sfidaBond } from "../../shared/gameRewards";
+import { GAME_HEART, GAME_REWARDS, sfidaBond } from "../../shared/gameRewards";
 import { applyGiftUse } from "../../shared/roomGifts";
+import { applyRoomObject, ROOM_OBJECT_IDS } from "../../shared/roomObjects";
+import { changeText, raiseHeart } from "../../shared/petStats";
+import { openGames } from "../../shared/gameUnlocks";
 
 import { toStatePure } from "./domain/petStateView";
 
 import { buildChatSystemPrompt } from "./prompts/buildChatSystemPrompt";
 import { PET_PERSONA_BIOS } from "./personas/petMessages";
 import type { ChatRequestDto, ChatReplyDto } from "./domain/chatTypes";
-import { chatOffers, offersHint } from "../chat-offers";
-import { CHAT_MAX_CHARS, CHAT_OFFERS } from "../../shared/gameCatalog";
+import { chatOffers, lockedGameAsked, offersHint } from "../chat-offers";
+import { CHAT_MAX_CHARS, CHAT_OFFERS, GAME_IDS } from "../../shared/gameCatalog";
 import type { PetRepository } from "./domain/petRepositoryPort";
 
 export { stateSchema, DEFAULT_PET_NAMES };
@@ -62,7 +65,7 @@ async function loadPet(ctx: Ctx): Promise<{ row: PetRow; now: Date; hoursAway: n
   const nextStats = advanceNeedsPure(
     { satiety: existing.satiety, happiness: existing.happiness, energy: existing.energy },
     elapsedMin,
-    { sleeping: existing.sleeping, mode },
+    { sleeping: existing.sleeping, mode, profile: careProfileOf(existing) },
   );
   // v22: la mente animale evolve anche a pagina chiusa, con le stesse regole di presenza/assenza dei bisogni.
   const mindNext = advanceMind(parseMind(existing.mindJson, now.getTime()), elapsedMin, {
@@ -196,6 +199,8 @@ export const Actions = {
       })).max(20).default([]),
       localHour: z.number().min(0).max(23).optional(),
       weekday: z.string().max(20).optional(),
+      /** giochi già aperti in questo browser perché vinti prima dei premi: si aggiungono a quelli dei punti */
+      wonGames: z.array(z.enum(GAME_IDS)).max(GAME_IDS.length).default([]),
     }),
     response: z.object({
       reply: z.string(),
@@ -216,14 +221,16 @@ export const Actions = {
       const petName = petNameOf(row, row.character);
       const character = row.character;
       const persona = PET_PERSONA_BIOS[character];
-      const offers = chatOffers(args.message, character, { energy: state.energy, sleeping: state.sleeping });
+      const open = openGames(character, parseStoredBond(row.bondJson).points[character], args.wonGames);
+      const offers = chatOffers(args.message, character, { energy: state.energy, sleeping: state.sleeping, open });
+      const locked = lockedGameAsked(args.message, character, open);
       const system = buildChatSystemPrompt({
         character,
         fields: row,
         brain,
         localHour: args.localHour,
         weekday: args.weekday,
-      }) + offersHint(offers);
+      }) + offersHint(offers, locked);
       const prevTurns = args.history.slice(-12).map((m) => ({
         role: (m.role === "user" ? "user" : "assistant") as "user" | "assistant",
         text: m.text.slice(0, 1400),
@@ -237,6 +244,7 @@ export const Actions = {
         species: persona.speciesNoun,
         speciesNoun: persona.speciesNoun,
         carattere: state.carattere,
+        openGames: open,
         ownerName: row.ownerName?.trim() || null,
         facts: brain.facts,
         topics: brain.topics,
@@ -525,23 +533,26 @@ export const Actions = {
     response: z.object({
       state: stateSchema,
       unlockedNow: z.array(z.enum(["cushion", "toy", "rest"])),
+      change: z.string(),
     }),
     async handler(ctx) {
       const { row, now } = await loadPet(ctx);
-      const next: PetRow = { ...row, updatedAt: now, happiness: clamp(row.happiness + 4) };
+      const next: PetRow = { ...row, updatedAt: now };
       const gain = withBondGain(next, next.character, REWARD_BOND_POINTS.round_complete, {
         nowMs: now.getTime(),
         reasonKey: "round_complete",
         cooldownMs: REWARD_COOLDOWN_MS.round_complete,
       });
       const b = parseBrain(next.brainJson);
+      /* una risposta doppia non premia due volte: né il Legame né il Cuore */
       if (gain.gained > 0) {
+        next.happiness = raiseHeart(row, GAME_HEART.round);
         b.lastSeenAt = now.getTime();
         b.events = [...b.events.slice(-39), { t: now.getTime(), kind: "round", detail: "Cinque punti insieme" }];
         next.brainJson = JSON.stringify(b);
       }
       await savePet(ctx, next);
-      return { state: toState(next, now), unlockedNow: gain.unlockedNow };
+      return { state: toState(next, now), unlockedNow: gain.unlockedNow, change: changeText(row, next) };
     },
   }),
 
@@ -554,6 +565,7 @@ export const Actions = {
       unlockedNow: z.array(z.enum(["cushion", "toy", "rest"])),
       gained: z.number().int().min(0),
       capReached: z.boolean(),
+      change: z.string(),
     }),
     async handler(ctx, args) {
       const { row, now } = await loadPet(ctx);
@@ -561,8 +573,9 @@ export const Actions = {
       const today = now.toDateString();
       const doneToday = b.events.filter((e) => e.kind === "premio" && e.detail === args.game && new Date(e.t).toDateString() === today).length;
       if (doneToday >= GAME_REWARDS[args.game].dailyCap) {
-        return { state: toState(row, now), unlockedNow: [], gained: 0, capReached: true };
+        return { state: toState(row, now), unlockedNow: [], gained: 0, capReached: true, change: "" };
       }
+      /* vincere fa bene al Cuore, ancora di più con tante stelle */
       const next: PetRow = { ...row, updatedAt: now };
       const reasonKey = args.game === "sfida" ? "game_sfida" : "game_palla";
       const points = args.game === "sfida" ? sfidaBond(args.stars ?? 1) : REWARD_BOND_POINTS.game_palla;
@@ -572,12 +585,13 @@ export const Actions = {
         cooldownMs: REWARD_COOLDOWN_MS[reasonKey],
       });
       if (gain.gained > 0) {
+        next.happiness = raiseHeart(row, GAME_HEART.perStar * (args.game === "sfida" ? args.stars ?? 1 : 1));
         b.lastSeenAt = now.getTime();
         b.events = [...b.events.slice(-39), { t: now.getTime(), kind: "premio", detail: args.game }];
         next.brainJson = JSON.stringify(b);
       }
       await savePet(ctx, next);
-      return { state: toState(next, now), unlockedNow: gain.unlockedNow, gained: gain.gained, capReached: false };
+      return { state: toState(next, now), unlockedNow: gain.unlockedNow, gained: gain.gained, capReached: false, change: changeText(row, next) };
     },
   }),
 
@@ -585,20 +599,38 @@ export const Actions = {
     description:
       "Usa un regalo del Legame già sbloccato dal personaggio attivo: il cuscino riempie il Cuore, l'angolino del riposo ridà Energia. L'effetto ha un'attesa contata dal server; durante l'attesa risponde senza cambiare niente.",
     request: z.object({ gift: z.enum(["cushion", "rest"]) }),
-    response: z.object({ state: stateSchema, applied: z.boolean(), waitMs: z.number().min(0) }),
+    response: z.object({ state: stateSchema, applied: z.boolean(), waitMs: z.number().min(0), change: z.string() }),
     async handler(ctx, args) {
       const { row, now } = await loadPet(ctx);
       const bond = parseStoredBond(row.bondJson);
       if (row.sleeping || !unlockedGifts(bond.points[row.character]).includes(args.gift)) {
-        return { state: toState(row, now), applied: false, waitMs: 0 };
+        return { state: toState(row, now), applied: false, waitMs: 0, change: "" };
       }
       const key = `use:${args.gift}`;
       const res = applyGiftUse(row, args.gift, bond.lastByReason[key] ?? 0, now.getTime());
-      if (!res.applied) return { state: toState(row, now), applied: false, waitMs: res.waitMs };
+      if (!res.applied) return { state: toState(row, now), applied: false, waitMs: res.waitMs, change: "" };
       bond.lastByReason[key] = now.getTime();
       const next: PetRow = { ...res.stats, bondJson: serializeStoredBond(bond), updatedAt: now };
       await savePet(ctx, next);
-      return { state: toState(next, now), applied: true, waitMs: 0 };
+      return { state: toState(next, now), applied: true, waitMs: 0, change: changeText(row, next) };
+    },
+  }),
+
+  useObject: defineAction({
+    description:
+      "Usa un oggetto della stanza (finestra, cuscini, tazza, vaso, oppure rimettere in ordine): migliora Pappa, Cuore o Energia secondo `shared/roomObjects.ts`. L'attesa la conta il server; durante l'attesa risponde senza cambiare niente.",
+    request: z.object({ object: z.enum(ROOM_OBJECT_IDS) }),
+    response: z.object({ state: stateSchema, applied: z.boolean(), waitMs: z.number().min(0), change: z.string() }),
+    async handler(ctx, args) {
+      const { row, now } = await loadPet(ctx);
+      const bond = parseStoredBond(row.bondJson);
+      const key = `obj:${args.object}`;
+      const res = row.sleeping ? null : applyRoomObject(row, args.object, bond.lastByReason[key] ?? 0, now.getTime());
+      if (!res?.applied) return { state: toState(row, now), applied: false, waitMs: res?.waitMs ?? 0, change: "" };
+      bond.lastByReason[key] = now.getTime();
+      const next: PetRow = { ...res.stats, bondJson: serializeStoredBond(bond), updatedAt: now };
+      await savePet(ctx, next);
+      return { state: toState(next, now), applied: true, waitMs: 0, change: changeText(row, next) };
     },
   }),
 

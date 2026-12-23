@@ -3,7 +3,9 @@
 // 5 copie diverse di `70/75/80` o dei tratti iniziali che poi divergono!
 
 import { BASE_NEEDS } from "./needs";
-import { createEmptyStoredBond, parseStoredBond, serializeStoredBond } from "./bond";
+import { createEmptyStoredBond, parseStoredBond, serializeStoredBond, unlockedGifts } from "./bond";
+import { temperOf, type TemperId, type Traits } from "../../../shared/temperament";
+import { careProfile, type CareProfile } from "../../../shared/careProfile";
 import { createMind, parseMind, serializeMind } from "../../../shared/animalMind";
 import { parseBrain } from "./brain";
 
@@ -232,17 +234,18 @@ export function petNameOf(
   return petNamesOf(row)[ch];
 }
 
-export type CharacterTraitKey = "giocosa" | "coccolona" | "curiosa" | "pigra" | "dispettosa" | "arrabbiata" | "equilibrata";
+export type CharacterTraitKey = TemperId;
+type TraitFields = Pick<PetProfileFields, "traitGiocosa" | "traitCoccolona" | "traitCuriosa" | "traitPigra" | "traitDispettosa" | "traitArrabbiata">;
+export const traitsOf = (row: TraitFields): Traits => ({
+  giocosa: row.traitGiocosa, coccolona: row.traitCoccolona, curiosa: row.traitCuriosa,
+  pigra: row.traitPigra, dispettosa: row.traitDispettosa, arrabbiata: row.traitArrabbiata,
+});
 
-export function carattereOf(row: Pick<PetProfileFields, "traitGiocosa" | "traitCoccolona" | "traitCuriosa" | "traitPigra" | "traitDispettosa" | "traitArrabbiata">): CharacterTraitKey {
-  const entries = [
-    ["giocosa", row.traitGiocosa], ["coccolona", row.traitCoccolona],
-    ["curiosa", row.traitCuriosa], ["pigra", row.traitPigra],
-    ["dispettosa", row.traitDispettosa], ["arrabbiata", row.traitArrabbiata],
-  ] as const;
-  const sorted = [...entries].sort((a, b) => b[1] - a[1]);
-  const top = sorted[0];
-  const second = sorted[1];
-  if (!top || !second || top[1] - second[1] < 6) return "equilibrata";
-  return top[0];
+/** Carattere e regali già ricevuti dal peluche attivo: decidono quanto valgono le cure e quanto scendono i bisogni. */
+export function careProfileOf(row: TraitFields & Pick<PetProfileFields, "bondJson" | "character">): CareProfile {
+  return careProfile(traitsOf(row), unlockedGifts(parseStoredBond(row.bondJson).points[row.character]));
+}
+
+export function carattereOf(row: TraitFields): CharacterTraitKey {
+  return temperOf(traitsOf(row)).id;
 }

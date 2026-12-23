@@ -8,6 +8,7 @@ import { clampN } from "./physics";
 import { askForMeal } from "./meal";
 import { startMischief } from "./modes";
 import { treatWait } from "./anger";
+import { actByTemper } from "./temperActs";
 import { objectPlaces, seaSeatX } from "./roomLevels";
 import type { SimState, SimInput, Mode } from "./types";
 import { GRUMPY_AT, sensitivity } from "../../../shared/animalMind";
@@ -64,6 +65,11 @@ export function decideNextBehavior(s: SimState, now: number, input: SimInput): v
     if (s.mode === "walk" && now < s.nextThink && Math.abs(s.targetX - s.x) > 18) {
         s.nextThink = now + 500;
         return;
+    }
+    /* carattere appena cambiato: si fa vedere subito com'è */
+    if (s.temperShow) {
+        s.temperShow = false;
+        if (actByTemper(s, now, input, true)) return;
     }
     /* Dopo che l'umano ha appena premuto Pappa, Gioca, Coccole o Nanna resta tranquillo:
        niente dispetti o modalità a sorpresa che gli rubano la scena! */
@@ -165,6 +171,9 @@ export function decideNextBehavior(s: SimState, now: number, input: SimInput): v
             say(pickLine("loaf"), 2600);
         return;
     }
+    /* 2a. il suo carattere: la maggior parte del tempo fa quello che piace a lui, anche se nessuno lo tocca
+       (chi è equilibrato, una volta su due) */
+    if (actByTemper(s, now, input)) return;
     /* Inattività vera dell'umano: il pet non organizza feste da solo che cancellano la noia;
        resta annoiato (posa bored se noia > 60, emotion 'annoiata') in attesa della persona! */
     if (now - s.lastInteract > 30000 || s.needs.noia > 65) {

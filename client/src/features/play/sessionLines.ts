@@ -4,7 +4,7 @@ import type { SessionEvent, SessionId, SessionState } from "./playSession";
 
 const POINT: Partial<Record<SessionId, string>> = {
   pallina: "Ehi, me l'hai soffiata!",
-  riporto: "Ecco a te! Ancora, ancora!",
+  riporto: "Ecco a te! La lanci di nuovo?",
   agguato: "Acc, che scatto!",
   scatola: "Uffa, che riflessi!",
   corda: "Ehi, quanta forza!",
@@ -26,7 +26,7 @@ const MISS: Partial<Record<SessionId, string>> = {
 
 /** Rosicchia: la frase dipende da com'è finito il giro. */
 const CHEW: Record<NonNullable<SessionState["giro"]>, string> = {
-  scambio: "Scambio! L'osso è più buono!",
+  scambio: "Scambio! Questo sì che si rosicchia!",
   lasciato: "Gnam gnam, il mio osso!",
   preso: "Gnam gnam… che pantofola morbida!",
   tirato: "Ehi, questo è il mio osso!",
@@ -43,11 +43,13 @@ export function sessionLine(id: SessionId, event: SessionEvent, sess: SessionSta
     case "heart": return "Tre di fila: ti torna un cuore!";
     case "knock": return `Ops! Giù ${obj}…`;
     case "nothing": return "È già tutto per terra! Rimettiamo in piedi qualcosa?";
-    case "bark": return "Grrr! Tira, tira!";
-    case "bathroom": return "Un attimo, torno subito…";
+    case "bark": return "Grrr! Che tiro alla fune!";
+    case "hurry": return "Mi scappa! Torno subito…";
+    case "bathroom": return "Fischietto e faccio finta di niente…";
+    case "relief": return "Fatto! Ci pensi tu con «Pulisci»?";
     case "grab":
       if (id === "rosicchia") return participated(sess) ? null : CHEW[sess.prop.kind === "bone" ? "lasciato" : "preso"];
-      if (id === "pallina" || id === "riporto") return "Ce l'ho in bocca!";
+      if (id === "pallina" || id === "riporto") return "Presa al volo!";
       return participated(sess) ? null : "Zac!";
     case "drop":
       return participated(sess) ? null : id === "riporto" ? "Ecco a te!" : "La lascio qui, me la lanci?";

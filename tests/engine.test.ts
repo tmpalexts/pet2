@@ -16,6 +16,9 @@ import { footY, levelOf, roomLevels, seaSeatX } from "../client/src/engine/roomL
 import { angerLevel, FASTIDIO_PRESA, giveTreat, isAngry, isLift, makePeace, MUSO_DA, PACE_SOTTO, provoke, RABBIA_AL_SECONDO, soothe, stepAnger } from "../client/src/engine/anger";
 import { readMind } from "../client/src/engine/mind";
 import { applyMindEvent } from "../shared/animalMind";
+import { cuddledEnough, leaveAfterCuddles } from "../client/src/engine/temperActs";
+import { BELLY_ASK_MS, BELLY_CARE_S, BELLY_HALF, BELLY_JOY_MS, bellyFrame, scratchBelly, startBelly } from "../client/src/engine/belly";
+import { NEUTRAL_TRAITS, PATIENCE, TEMPER_ORDER, TEMPER_PRESETS, temperLines } from "../shared/temperament";
 
 const fakeFrame: FrameDef = {
   src: "test-placeholder", w: 1, ar: 400 / 472, img: null, broken: false, retries: 0, nextRetry: 0,
@@ -47,7 +50,7 @@ function makeSim(character: CharacterId = "nina"): SimState {
     recentModes: [],
     game: null, brainInfo: { favorite: null, usualFeedHour: null, usualPlayHour: null, visits: 1, returns: 0, facts: [] },
     needs: { curiosita: 40, noia: 25, coccole: 30 },
-    annoyance: 10, liftTimes: [], tapTimes: [], anger: 0, angerGoal: 0, sulking: false, liftAngry: false, liftFromY: 0, level: 0, hop: null, route: null, depth: 1,
+    annoyance: 10, liftTimes: [], anger: 0, angerGoal: 0, sulking: false, liftAngry: false, liftFromY: 0, level: 0, hop: null, route: null, depth: 1,
     mindAcc: 0, lastAngryAt: 0,
     mindMeta: { fiducia: 60, abitudini: new Array<number>(24).fill(0), ultimaVisitaMs: 0, ultimaRabbiaMs: 0 },
     lastInteract: 0, lastCall: 0, noAutoSleepUntil: 0, hideSide: 1, zoomLegs: 0,
@@ -236,7 +239,7 @@ function startSessionSim(id: SessionId, seed = 5) {
 {
   // Bagno interrotto PRIMA di arrivare: il bisogno resta e riparte. Interrotto DOPO: fatto, nessun secondo pasticcio.
   const before = startSessionSim("bagno");
-  before.s.bladder = 95;
+  before.s.bladder = 95; before.s.lastInteract = -9000;
   before.step();
   before.s.mode = "walk";
   before.step();
@@ -245,13 +248,49 @@ function startSessionSim(id: SessionId, seed = 5) {
   const after = startSessionSim("bagno");
   after.s.bladder = 95;
   assert.ok(after.stepUntil(() => after.s.session?.phase === "pose", 20), "bagno: deve arrivare nell'angolo");
+  assert.ok(after.stepUntil(() => after.s.session?.phase === "away", 20), "bagno: ha fatto e si sposta");
   after.s.mode = "walk";
   after.s.targetX = 200; after.s.speed = 60;
   for (let i = 0; i < 60 * 20; i++) after.step();
   assert.ok(!after.s.session, "bagno già fatto: non riparte");
-  assert.equal(after.events.filter((e) => e === "bathroom").length, 1, "bagno già fatto: un solo pasticcio");
+  assert.equal(after.events.filter((e) => e === "relief").length, 1, "bagno già fatto: un solo pasticcio");
 }
-console.log("✓ Test sessioni nel motore OK: interruzioni, nanna, fine naturale, bagno senza doppio pasticcio.");
+for (const character of ["nina", "buddy", "cookie"] as const) {
+  /* da sopra un mobile: scende, va sul tappetino, si accuccia di lato con il muso verso la stanza e poi si sposta */
+  const s = makeSim(character);
+  const makeInput = makeInputFactory(character, 5, false, 126, true);
+  const levels = roomLevels(390, 844, false, 126);
+  s.level = 2; s.x = (levelOf(levels, 2)!.min + levelOf(levels, 2)!.max) / 2; s.y = footY(levelOf(levels, 2)!, s.x);
+  s.bladder = 95; s.mindMeta.mondo = createWorld(0);
+  const seen: string[] = [], events: string[] = [];
+  let now = 10_000, chat = true, faced = true;
+  const go = (seconds: number, until: () => boolean = () => false) => {
+    for (let i = 0; i < seconds * 60 && !until(); i++, now += DT * 1000) {
+      const input = { ...makeInput(now), chatOpen: chat };
+      updateScene(s, DT, now, input);
+      for (const e of input.events) if (e.type === "session") events.push(e.event);
+      if (s.simClip === "potty") { seen.push("potty"); faced &&= s.level === 0 && s.dir === (s.x < 195 ? 1 : -1); }
+    }
+  };
+  go(20);
+  assert.equal(events.length, 0, `${character}: con la chat aperta aspetta, non si vedrebbe`);
+  chat = false;
+  s.route = { level: 1, x: 80 }; s.mode = "walk"; s.lastInteract = now;
+  go(3);
+  assert.equal(events.length, 0, `${character}: chi gli ha appena chiesto qualcosa viene prima`);
+  go(60, () => events.includes("done"));
+  assert.deepEqual(events, ["hurry", "bathroom", "relief", "done"], `${character}: bagno completo`);
+  assert.ok(seen.length > 3.5 * 60 && faced, `${character}: la posa si vede per qualche secondo, sul tappeto e verso la stanza`);
+  assert.equal(s.bladder, 0);
+  assert.equal(readMind(s).mondo!.bisogno, 0, `${character}: il valore corrente finisce nel salvataggio`);
+  /* con tazza e vaso rovesciati negli angoli sceglie un posto libero, altrimenti non si vedrebbe */
+  s.mindMeta.mondo = knockObject(knockObject(createWorld(0), "tazza", "fallen"), "vaso", "fallen");
+  s.bladder = 95; s.level = 0; s.hop = null; s.route = null; s.mode = "sit"; s.y = groundYFor(390, 844, false); events.length = 0;
+  let mat = 0;
+  go(60, () => { if (s.session?.phase === "pose") mat = s.session.prop.x; return events.includes("done"); });
+  assert.ok(events.includes("relief") && mat > 390 * 0.3 && mat < 390 * 0.7, `${character}: angoli occupati, tappetino in mezzo (${mat.toFixed(0)})`);
+}
+console.log("✓ Test sessioni nel motore OK: interruzioni, nanna, fine naturale, bagno (anche da un mobile) senza doppio pasticcio.");
 
 // 4. Movimento del corpo: «riduci movimento» ferma ogni oscillazione, altrimenti il molleggio resta entro il limite
 const BODY_MODES = [
@@ -714,3 +753,115 @@ console.log("✓ Test dolcetto nel motore OK: morsi, contentezza, un minuto di c
   }
 }
 console.log("✓ Test tre piani OK: gradini, discesa, pappa sul tappeto, posarsi sulle panche, tempo su ogni piano.");
+
+/* ---------------- Grattini sulla pancia ---------------- */
+for (const ch of ["nina", "buddy", "cookie"] as const) for (const from of ["bordo", "panca"] as const) {
+  const PW = 86, s = makeSim(ch), makeInput = makeInputFactory(ch, 7, false, PW, true);
+  s.traits = { ...NEUTRAL_TRAITS };
+  let now = 60000; const said: string[] = [];
+  const run = (ms: number) => { for (const end = now + ms; now < end;) { now += 1000 / 60; const input = makeInput(now); updateScene(s, 1 / 60, now, input); for (const e of input.events) if (e.type === "say") said.push(e.text); } };
+  if (from === "bordo") s.x = 30;
+  else { const bench = roomLevels(390, 844, false, PW)[0]!; s.level = bench.id; s.x = (bench.min + bench.max) / 2; s.y = footY(bench, s.x, groundYFor(390, 844, false)); }
+  startBelly(s, now);
+  run(2500);
+  assert.equal(s.mode, "belly"); assert.equal(s.level, 0, "a pancia in su si sta sul tappeto");
+  assert.ok(s.x > PW * BELLY_HALF && s.x < 390 - PW * BELLY_HALF, `${ch}, ${from}: disteso ci sta tutto (${Math.round(s.x)})`);
+  assert.ok(said.length === 1, "lo chiede una volta sola"); assert.equal(bellyFrame(s, false), 0);
+  /* la mano va avanti e indietro: scalcia, e ogni due secondi e mezzo vale una coccola */
+  const frames = new Set<number>(); let cares = 0;
+  for (let i = 0; i < 100; i++) { if (scratchBelly(s, now)) cares++; run(100); frames.add(bellyFrame(s, false)); assert.equal(bellyFrame(s, true), 2, "con movimento ridotto la zampa resta ferma"); }
+  assert.deepEqual([...frames].sort(), [1, 2]);
+  assert.ok(cares >= 3 && cares <= Math.floor(12.5 / BELLY_CARE_S), `dieci secondi di grattini: ${cares} coccole`);
+  assert.ok(s.mode === "belly", "finché lo gratti resta lì");
+  run(1500); assert.equal(bellyFrame(s, false), 1, "tolta la mano resta beato");
+  run(BELLY_JOY_MS); assert.ok(s.mode !== "belly" && !s.belly && !scratchBelly(s, now), "poi si rialza da solo");
+  /* se nessuno lo gratta si rialza e non è successo niente */
+  const before = [s.happiness, s.anger]; s.mode = "sit"; startBelly(s, now); run(BELLY_ASK_MS + 200);
+  assert.ok((s.mode as string) !== "belly"); assert.deepEqual([s.happiness, s.anger], before);
+}
+/* di sua iniziativa lo fa solo dopo il premio, e solo chi ama farsi coccolare */
+for (const [id, open, does] of [["coccolona", true, true], ["coccolona", false, false], ["arrabbiata", true, false]] as const) {
+  const s = makeSim("nina"), makeInput = makeInputFactory("nina", 3, false, 86, true); s.traits = { ...TEMPER_PRESETS[id] }; s.bellyOpen = open;
+  let seen = false;
+  for (let i = 0; i < 30 * 400; i++) { s.satiety = 70; s.happiness = 75; s.energy = 80; const now = 60000 + i * (1000 / 30); updateScene(s, 1 / 30, now, makeInput(now)); seen ||= s.mode === "belly"; }
+  assert.equal(seen, does, `${id}, premio ${open ? "aperto" : "chiuso"}`);
+}
+
+/* ---------------- Carattere: si riconosce guardando, su tutti e tre ---------------- */
+{
+  const PW = 126, levels = roomLevels(390, 844, false, PW), IDS = ["equilibrata", ...TEMPER_ORDER] as const;
+  const traitsFor = (id: (typeof IDS)[number]) => ({ ...(id === "equilibrata" ? NEUTRAL_TRAITS : TEMPER_PRESETS[id]) });
+  type Life = { modes: Record<string, number>; high: number; walked: number; climbs: number };
+  const live = (ch: CharacterId, id: (typeof IDS)[number]): Life => {
+    const out: Life = { modes: {}, high: 0, walked: 0, climbs: 0 };
+    let n = 0;
+    for (const seed of [1, 2, 3]) {
+      const s = makeSim(ch); s.traits = traitsFor(id);
+      const makeInput = makeInputFactory(ch, seed, false, PW, true);
+      for (let i = 0; i < 30 * 480; i++) {
+        const now = 60000 + i * (1000 / 30), x = s.x, onRug = !s.level;
+        s.satiety = 70; s.happiness = 75; s.energy = 80;
+        const input = makeInput(now); input.ninaW = PW * (s.depth ?? 1);
+        updateScene(s, 1 / 30, now, input);
+        out.modes[s.mode] = (out.modes[s.mode] ?? 0) + 1; n++;
+        if (s.level === 2) out.high++;
+        if (onRug && s.level) out.climbs++;
+        out.walked += Math.abs(s.x - x);
+      }
+    }
+    for (const k of Object.keys(out.modes)) out.modes[k] = out.modes[k]! / n;
+    out.high /= n;
+    return out;
+  };
+  for (const ch of ["nina", "buddy", "cookie"] as const) {
+    const all = Object.fromEntries(IDS.map((id) => [id, live(ch, id)])) as Record<(typeof IDS)[number], Life>;
+    for (const a of IDS) for (const b of IDS) if (a < b) {
+      const keys = new Set([...Object.keys(all[a].modes), ...Object.keys(all[b].modes)]);
+      const apart = [...keys].reduce((d, k) => d + Math.abs((all[a].modes[k] ?? 0) - (all[b].modes[k] ?? 0)), 0) / 2;
+      assert.ok(apart > 0.25, `${ch}: ${a} e ${b} fanno cose diverse almeno un quarto del tempo (${Math.round(apart * 100)}%)`);
+    }
+    const share = (id: (typeof IDS)[number], ...modes: string[]) => modes.reduce((t, m) => t + (all[id].modes[m] ?? 0), 0);
+    /* i mobili sono di tutti: anche senza toccarlo ogni carattere ci sale, e poi scende (3 vite da 8 minuti) */
+    for (const id of IDS) assert.ok(all[id].climbs >= 3, `${ch} ${id}: sale sui mobili da solo (${all[id].climbs} volte in 24 minuti)`);
+    /* quello che le impostazioni promettono di ogni carattere si vede davvero */
+    const seen = Object.entries(all.equilibrata.modes).filter(([, part]) => part > 0.005).map(([mode]) => mode);
+    assert.ok(share("equilibrata", "sit") < 0.75 && seen.length >= 7, `${ch}: chi è equilibrato fa un po' di tutto (${seen.join(", ")})`);
+    assert.ok(share("coccolona", "purr", "knead", "askCuddle", "headbutt") > 0.3, `${ch}: Dolce cerca le coccole`);
+    assert.ok(all.curiosa.high > 0.15 && share("curiosa", "watch", "explore", "hide") > 0.35, `${ch}: chi esplora sta alla finestra e gira`);
+    assert.ok(share("dispettosa", "mischief", "stalk", "hide") > 0.2, `${ch}: dispetti o osso, agguati, nascondigli`);
+    assert.ok(all.arrabbiata.high > 0.4 && share("arrabbiata", "angry") > 0.02, `${ch}: sta in alto e sbuffa`);
+    assert.ok(all.giocosa.walked > 6 * all.pigra.walked, `${ch}: chi ama giocare corre, il dormiglione no`);
+    assert.ok(share("pigra", "loaf", "nap", "crouch", "yawn") > 0.45, `${ch}: accucciato o assopito`);
+  }
+
+  /* cambiato nelle impostazioni: alla prima occasione fa la sua cosa e la dice */
+  for (const ch of ["nina", "buddy", "cookie"] as const) for (const id of TEMPER_ORDER) {
+    const s = makeSim(ch); s.traits = traitsFor(id); s.temperShow = true; s.satiety = 58; s.happiness = 60; s.energy = 72;
+    s.nextThink = 60100; s.modeEnd = 0; s.lastInteract = 60000;
+    const makeInput = makeInputFactory(ch, 5, false, PW, true);
+    const said: string[] = [];
+    let changed = false;
+    for (let i = 0; i < 60; i++) {
+      const input = makeInput(60000 + i * (1000 / 30));
+      updateScene(s, 1 / 30, 60000 + i * (1000 / 30), input);
+      changed ||= s.mode !== "sit";
+      for (const e of input.events) if (e.type === "say") said.push(e.text);
+    }
+    assert.ok(changed && !s.temperShow, `${ch} ${id}: entro due secondi fa qualcosa di suo`);
+    assert.ok(temperLines(id, ch, "idle").some((l) => said.includes(l)), `${ch} ${id}: e lo dice (${said.join(" | ")})`);
+  }
+
+  /* pazienza per le coccole: ognuno la sua, e quando basta se ne va senza perdere niente */
+  for (const id of IDS) {
+    const s = makeSim("nina"); s.traits = traitsFor(id);
+    let n = 0;
+    while (!cuddledEnough(s, 1000 + n * 500)) n++;
+    assert.equal(n, PATIENCE[id], `${id}: ${PATIENCE[id]} coccole al minuto`);
+    const before = [s.satiety, s.happiness, s.energy, s.anger];
+    assert.ok(leaveAfterCuddles(s, 9000, { w: 390, levels, wide: false, reduced: false, pick: (l) => l[0]! }).length > 10);
+    assert.deepEqual([s.satiety, s.happiness, s.energy, s.anger], before, `${id}: dire basta non toglie niente`);
+    assert.ok(!cuddledEnough(s, 9000 + 61000), `${id}: dopo un minuto ne vuole ancora`);
+  }
+  assert.ok(PATIENCE.arrabbiata < PATIENCE.equilibrata && PATIENCE.equilibrata < PATIENCE.coccolona);
+}
+console.log("✓ Test carattere OK: sette modi di fare diversi su tutti e tre, si vede appena lo cambi, pazienza per le coccole.");

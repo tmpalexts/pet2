@@ -11,10 +11,11 @@ import { sessionLine } from "../client/src/features/play/sessionLines";
 {
   const base = { satiety: 50, happiness: 50, energy: 40, altro: "resta" };
   const c = applyGiftUse(base, "cushion", 0, 1_000_000);
-  assert.ok(c.applied && c.stats.happiness === 68 && c.stats.energy === 44 && c.stats.satiety === 50 && c.stats.altro === "resta", "cuscino: Cuore +18, il resto non si tocca");
+  assert.ok(c.applied && Math.abs(c.stats.happiness - 64.7) < 0.1 && c.stats.energy === 44 && c.stats.satiety === 50 && c.stats.altro === "resta", "cuscino: Cuore +15 partendo da metà, il resto non si tocca");
   const r = applyGiftUse(base, "rest", 0, 1_000_000);
-  assert.ok(r.applied && r.stats.energy === 70, "angolino: Energia +30");
-  assert.equal(applyGiftUse({ ...base, energy: 90 }, "rest", 0, 1).stats.energy, 100, "mai oltre 100");
+  assert.ok(r.applied && Math.abs(r.stats.energy - 68.2) < 0.1, "angolino: Energia +28 partendo da 40");
+  const top = applyGiftUse({ ...base, energy: 90 }, "rest", 0, 1).stats.energy;
+  assert.ok(top > 94 && top < 100, "già riposato: il riposino vale poco");
   const early = applyGiftUse(base, "rest", 1_000_000, 1_000_000 + 60_000);
   assert.ok(!early.applied && early.stats === base && early.waitMs === GIFT_USES.rest.cooldownMs - 60_000, "durante l'attesa non cambia niente e non toglie niente");
   assert.ok(applyGiftUse(base, "rest", 1_000_000, 1_000_000 + GIFT_USES.rest.cooldownMs).applied, "finita l'attesa funziona di nuovo");

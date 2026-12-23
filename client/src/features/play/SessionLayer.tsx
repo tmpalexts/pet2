@@ -8,11 +8,10 @@ import scatolaImg from "../../assets/oggetti/scatola.webp";
 import cordaImg from "../../assets/oggetti/corda.webp";
 import ossoImg from "../../assets/oggetti/osso.webp";
 import pantofolaImg from "../../assets/oggetti/pantofola.webp";
-import bagnoTappetinoImg from "../../assets/oggetti/bagno-tappetino.webp";
 import ninaScatolaImg from "../../assets/oggetti/nina-scatola.webp";
 import buddyScatolaImg from "../../assets/oggetti/buddy-scatola.webp";
 import cookieScatolaImg from "../../assets/oggetti/cookie-scatola.webp";
-import { ContactShadow, FeatherArt, PuddleArt, SplashArt, StarArt } from "../props/objectArt";
+import { BATH_MAT, BathMat, ContactShadow, FeatherArt, PuddleArt, SplashArt, StarArt } from "../props/objectArt";
 import { PROP_SIZE, placeProp } from "./propLayout";
 import { isBallInMouth, isChewing, isInsideBox, type SessionState } from "./playSession";
 
@@ -52,7 +51,7 @@ export const SessionLayer = forwardRef<SessionLayerHandle, SessionLayerProps>(fu
         for (const el of [prop, shadowRef.current, boxPetRef.current, matRef.current, splashRef.current]) if (el) el.style.transform = OFFSTAGE;
         return;
       }
-      if (matRef.current) matRef.current.style.transform = `translate3d(${(sess.prop.x - w * 0.6).toFixed(1)}px, ${(groundY - w * 0.2).toFixed(1)}px, 0)`;
+      if (matRef.current) matRef.current.style.transform = `translate3d(${(sess.prop.x - (w * BATH_MAT.w) / 2).toFixed(1)}px, ${(groundY - w * BATH_MAT.at).toFixed(1)}px, 0)`;
       if (!prop) return;
       const at = placeProp({ sess, petX, petW: w, dir, groundY, pointer: pointer && now - pointer.t < 4000 ? pointer : null, t: now / 1000, reduced });
       const hiddenByPet = isInsideBox(sess) || isBallInMouth(sess) || isChewing(sess);
@@ -88,8 +87,8 @@ export const SessionLayer = forwardRef<SessionLayerHandle, SessionLayerProps>(fu
   return (
     <>
       {bathroom && (
-        <div ref={matRef} aria-hidden="true" data-testid="bathroom-mat" className="pointer-events-none absolute left-0 top-0 z-[8]" style={{ width: petW * 1.2, transform: OFFSTAGE }}>
-          <img src={bagnoTappetinoImg} alt="" draggable={false} className="block w-full" />
+        <div ref={matRef} aria-hidden="true" data-testid="bathroom-mat" className="pointer-events-none absolute left-0 top-0 z-[3]" style={{ transform: OFFSTAGE }}>
+          <BathMat petW={petW} />
         </div>
       )}
       {rw > 0 && (

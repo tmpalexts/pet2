@@ -4,6 +4,8 @@
 // il cervello locale integrato NON ha più bisogno di ricavarli con espressioni regolari dal `system`!
 // `system` resta nel DTO (costruito da `buildChatSystemPrompt.ts`) solo per i provider online esterni.
 
+import type { GameId } from "../../../shared/gameCatalog";
+
 export type NinaChatActionKey =
   | "testatina" | "fusa" | "impastamento" | "miagolio" | "stiracchiamento" | "salto" | "nessuna";
 
@@ -41,6 +43,8 @@ export interface ChatRequestDto {
   localHour?: number;
   weekday?: string;
   timeoutSecs?: number;
+  /** giochi già aperti: il peluche propone solo questi (assente = tutti) */
+  openGames?: readonly GameId[];
 }
 
 export interface ChatReplyDto {

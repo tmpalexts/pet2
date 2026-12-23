@@ -15,7 +15,7 @@ export type ClipName =
   | "idle" | "walk" | "run" | "stalk" | "leap" | "fall" | "held" | "land" | "roll"
   | "eat" | "groom" | "purr" | "knead" | "stretch" | "sleep" | "sleepRitual" | "bat" | "meow" | "yawn" | "wake" | "crouch"
   | "zoomies" | "tail" | "hide" | "headbutt" | "watch"
-  | "angry" | "love" | "scared" | "sad" | "happy" | "bored" | "hungry" | "sleepy" | "calm" | "playbow" | "treat" | "chew";
+  | "angry" | "love" | "scared" | "sad" | "happy" | "bored" | "hungry" | "sleepy" | "calm" | "playbow" | "treat" | "chew" | "belly" | "potty";
 
 export type Mode =
   | "sit" | "walk" | "crouch" | "groom" | "stretch" | "roll" | "meow"
@@ -26,7 +26,9 @@ export type Mode =
   /** riposino sull'angolino sbloccato: dorme otto secondi senza che la stanza diventi notte */
   | "nap"
   /** mangia il dolcetto che calma (engine/treat.ts) */
-  | "treat";
+  | "treat"
+  /** a pancia in su per i grattini (engine/belly.ts) */
+  | "belly";
 
 /** Meta su un piano della stanza; `then` = cosa fa appena arrivato. */
 export interface Route { level: LevelId; x: number; then?: "watch" | "loaf"; dir?: 1 | -1; /** ci va di corsa */ hurry?: boolean }
@@ -70,7 +72,14 @@ export interface Sim {
   brainInfo: { favorite: string | null; usualFeedHour: number | null; usualPlayHour: number | null;
     visits: number; returns: number; facts: string[] } | null;
   needs: { curiosita: number; noia: number; coccole: number };
-  annoyance: number; liftTimes: number[]; tapTimes: number[];
+  annoyance: number; liftTimes: number[];
+  /** coccole dell'ultimo minuto: ogni carattere ha la sua pazienza */
+  cuddleTimes?: number[];
+  /** grattini sulla pancia sbloccati; e, mentre se li fa fare, quando sono arrivati (secondi di `modeTime`) */
+  bellyOpen?: boolean;
+  belly?: { /** ultimo grattino, null se aspetta ancora */ at: number | null; /** ultimo contato come coccola */ careAt: number; asked?: boolean } | null;
+  /** carattere appena cambiato: alla prima occasione fa vedere com'è */
+  temperShow?: boolean;
   /** regalo del Legame in uso: dove si siede e quanto è alta la seduta */
   giftUse?: { id: UsableGift; x: number; seat: number } | null;
   /** rabbia 0–100, fin dove sta salendo (0 = niente la spinge), se tiene il muso, se in questa presa si è già arrabbiato, altezza del dito all'inizio */
@@ -142,6 +151,9 @@ export interface SimRuntime {
   teaseLast?: { x: number; y: number; t: number };
   teasePath?: number;
   nextTeaseAt?: number;
+  /** Carattere: l'ultima azione l'ha scelta lui, e quando può dire la prossima frase. */
+  temperAct?: boolean;
+  nextTemperLineAt?: number;
 }
 
 export function createSimRuntime(): SimRuntime {

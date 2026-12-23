@@ -15,7 +15,8 @@ export function readMind(s: SimState): AnimalMind {
     abitudini: s.mindMeta.abitudini.slice(),
     ultimaVisitaMs: s.mindMeta.ultimaVisitaMs,
     ultimaRabbiaMs: s.mindMeta.ultimaRabbiaMs,
-    mondo: s.mindMeta.mondo,
+    /* il bisogno di bagno corre nella simulazione: si salva insieme al resto della casa */
+    mondo: s.mindMeta.mondo && { ...s.mindMeta.mondo, bisogno: Math.round(s.bladder ?? s.mindMeta.mondo.bisogno) },
   };
 }
 

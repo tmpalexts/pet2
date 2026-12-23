@@ -29,7 +29,7 @@ function chatClipsFor(set: ChatAvatarFrames, kind: CharacterId): Record<ChatPose
   return {
     saluto: { frames: [set.bat[0]!.src, set.bat[1]!.src, set.voice.src, set.idle[2]!.src], ms: 320, label: buddy ? "Bau! Ciao!" : cookie ? "Squittio! Ciao!" : "Ciao!", hearts: true, anim: "chat-bob" },
     pensando: { frames: [set.idle[0]!.src, set.idle[1]!.src, set.idle[2]!.src, set.idle[1]!.src, set.groom[0]!.src, set.groom[1]!.src], ms: 380, label: "sta pensando…", hearts: false, anim: "chat-bob" },
-    testatina: { frames: set.purr.map((f) => f.src), ms: 300, label: buddy ? "testata e leccatina" : cookie ? "testatina dolce" : "testatina", hearts: true, anim: "chat-headbutt" },
+    testatina: { frames: set.purr.map((f) => f.src), ms: 300, label: buddy ? "testata e scodinzolio" : cookie ? "testatina dolce" : "testatina", hearts: true, anim: "chat-headbutt" },
     fusa: { frames: set.purr.map((f) => f.src), ms: 420, label: buddy ? "scodinzolio felice" : cookie ? "fusa e naso che freme" : "fusa fusa", hearts: true, anim: "chat-purr" },
     impastamento: { frames: set.knead.map((f) => f.src), ms: 300, label: buddy ? "zampata affettuosa" : cookie ? "zampette che impastano" : "impasta impasta", hearts: true, anim: "chat-bob" },
     miagolio: { frames: [set.voice.src, set.idle[2]!.src, set.voice.src, set.idle[0]!.src], ms: 340, label: buddy ? "bau bau!" : cookie ? "squittio dolce" : "miao!", hearts: false, anim: "chat-bob" },

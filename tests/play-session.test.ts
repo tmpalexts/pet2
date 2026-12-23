@@ -7,8 +7,6 @@ import {
   isChewing,
   startSession,
   stepSession,
-  tickBladder,
-  BLADDER_TRIP_AT,
   PUNTI_META,
   VITE_MAX,
   sessionStars,
@@ -20,6 +18,7 @@ import { applyResult, parseRecords, EMPTY_RECORDS } from "../client/src/features
 import { sessionEndLine, sessionLine } from "../client/src/features/play/sessionLines";
 import { PROP_SIZE, placeProp, RUN_MOUTH } from "../client/src/features/play/propLayout";
 import { sfidaBond } from "../shared/gameRewards";
+import { BLADDER_TRIP_AT, tickBladder } from "../shared/bathroom";
 
 let passed = 0;
 let failed = 0;
@@ -195,9 +194,10 @@ function run(id: SessionId, seconds: number, petX0 = W * 0.2) {
 /* 6. Bagno: cammina nell'angolo, fa la pausa e finisce */
 {
   const r = run("bagno", 12, W * 0.5);
-  assert(r.events.includes("bathroom"), "bagno: arriva e fa la pausa");
-  assert(r.events.includes("done"), "bagno: finisce");
-  assert(Math.abs(r.petX - (W * 0.06)) < 40 || Math.abs(r.petX - W * 0.94) < 40, "bagno: va in un angolo");
+  assert(["hurry", "bathroom", "relief", "done"].every((e) => r.events.filter((x) => x === e).length === 1), `bagno: gli scappa, si accuccia, ha fatto, finisce (${r.events.join()})`);
+  const mat = r.sess.prop.x;
+  assert(mat > W * 0.7 && mat + 86 * 0.6 <= W, `bagno: in un angolo, con il tappetino tutto dentro lo schermo (${mat.toFixed(0)})`);
+  assert(Math.abs(r.petX - mat) > 86 * 1.1, "bagno: alla fine si sposta e quello che ha fatto resta in vista");
 }
 
 /* 7. Tutte le modalità: niente NaN, durata massima rispettata */
@@ -216,7 +216,7 @@ function run(id: SessionId, seconds: number, petX0 = W * 0.2) {
     v = tickBladder(v, 1, true);
     if (minutesToTrip < 0 && v >= BLADDER_TRIP_AT) minutesToTrip = i / 60;
   }
-  assert(minutesToTrip > 60 && minutesToTrip < 100, `vescica: scatta il bagno dopo circa 1h15 da svegli (${minutesToTrip.toFixed(0)} min)`);
+  assert(minutesToTrip >= 18 && minutesToTrip <= 22, `vescica: a digiuno scatta il bagno dopo circa 20 minuti da svegli (${minutesToTrip.toFixed(0)} min)`);
   assert(v <= 100, "vescica: resta ≤100");
   const asleep = tickBladder(10, 3600, false);
   assert(asleep === 10, "vescica: non cresce mentre dorme");

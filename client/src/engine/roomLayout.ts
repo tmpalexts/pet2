@@ -26,6 +26,29 @@ export interface ProjectedRoomPoint {
   oy: number;
 }
 
+/* quote del dipinto panoramico: dove poggiano le zampe sul tappeto, e il punto più alto della panca alta */
+const RUG_NY = 0.8, HIGH_SEAT_NY = 0.592;
+
+/**
+ * Quale fetta del dipinto si vede in altezza. Nella stanza panoramica, quando la finestra è più bassa del dipinto, si taglia
+ * il soffitto e non il pavimento: le zampe restano sul tappeto e le due panche restano abbastanza alte da salirci.
+ * Sopra la panca alta rimane comunque il posto per il peluche, sotto la testata.
+ */
+function roomPosY(W: number, H: number, wide: boolean): number {
+  if (!wide) return ROOM_PORTRAIT_IMAGE.posY;
+  const img = ROOM_WIDE_IMAGE;
+  const dispH = img.height * Math.max(W / img.width, H / img.height);
+  const hidden = dispH - H;
+  if (hidden < 1) return img.posY;
+  const cut = Math.min(RUG_NY * dispH - lowestGround(H, true), HIGH_SEAT_NY * dispH - (H < 560 ? Math.max(160, H * 0.36) : 265));
+  return Math.max(img.posY, Math.min(1, cut / hidden));
+}
+
+/** La linea del suolo più bassa che lascia libera la barra dei pulsanti. */
+function lowestGround(H: number, wide: boolean): number {
+  return H - (!wide ? 140 : H < 520 ? 126 : 132);
+}
+
 /** Formula esatta di CSS object-fit: cover con object-position (posX, posY) frazionari 0..1. */
 export function projectRoomPoint(
   nx: number,
@@ -41,13 +64,13 @@ export function projectRoomPoint(
   const dispW = img.width * scale;
   const dispH = img.height * scale;
   const ox = (cw - dispW) * img.posX;
-  const oy = (ch - dispH) * img.posY;
+  const oy = (ch - dispH) * roomPosY(cw, ch, wide);
   return { x: ox + nx * dispW, y: oy + ny * dispH, scale, dispW, dispH, ox, oy };
 }
 
-export function roomObjectPosition(wide: boolean): string {
+export function roomObjectPosition(containerW: number, containerH: number, wide: boolean): string {
   const img = wide ? ROOM_WIDE_IMAGE : ROOM_PORTRAIT_IMAGE;
-  return `${Math.round(img.posX * 100)}% ${Math.round(img.posY * 100)}%`;
+  return `${Math.round(img.posX * 100)}% ${Math.round(roomPosY(Math.max(1, containerW), Math.max(1, containerH), wide) * 10000) / 100}%`;
 }
 
 /**
@@ -56,10 +79,9 @@ export function roomObjectPosition(wide: boolean): string {
  */
 export function groundYFor(containerW: number, containerH: number, wide: boolean): number {
   const H = Math.max(1, containerH);
-  if (!wide) return H - 140;
-  if (H < 520) return H - 126;
+  if (!wide || H < 520) return lowestGround(H, wide);
   const tappeto = projectRoomPoint(0.51, 0.82, containerW, H, true).y;
-  return Math.round(Math.max(H - 176, Math.min(H - 132, tappeto)));
+  return Math.round(Math.max(H - 176, Math.min(lowestGround(H, true), tappeto)));
 }
 
 export type RoomHotspotId = "basket" | "window" | "cushions";

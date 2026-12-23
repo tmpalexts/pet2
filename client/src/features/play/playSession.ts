@@ -17,11 +17,11 @@ const RULES: Record<GameId, { hint: string; rule: string }> = {
   pallina: { hint: "Lanciala, poi riprendila", rule: "Trascina la palla e lasciala andare per lanciarla, poi tocca chi l'ha rubata!" },
   scatola: { hint: "Passa davanti e scappa", rule: "Passa davanti alla scatola e non farti prendere!" },
   corda: { hint: "Tiro alla fune con te", rule: "Quando la morde, muovi veloce avanti e indietro!" },
-  farfalla: { hint: "Guida la farfalla in salvo", rule: "Abbassa la farfalla per farlo saltare, poi falla volare via!" },
-  percorsi: { hint: "Portalo sulle stelle", rule: "Guidalo sulla stella prima che si spenga!" },
+  farfalla: { hint: "Guida la farfalla in salvo", rule: "Abbassa la farfalla: al salto, falla volare via!" },
+  percorsi: { hint: "Una corsa di stella in stella", rule: "Il dito fa da guida: sulla stella, prima che si spenga!" },
   riporto: { hint: "Lancia e riprendila", rule: "Trascina la palla e lanciala lontano. Quando te la riporta, prendigliela!" },
   acqua: { hint: "Schiva gli schizzi", rule: "Avvicinati alla pozzanghera, poi via prima dello schizzo!" },
-  capricciosa: { hint: "Ribalta tazza e vaso: fermala", rule: "Quando alza la zampa, passagli davanti per distrarre il dispetto!" },
+  capricciosa: { hint: "Salva la tazza e il vaso dai dispetti", rule: "Quando alza la zampa, passa lì davanti: il dispetto sfuma!" },
   rosicchia: { hint: "Scambia la pantofola con il suo osso", rule: "Quando annusa la pantofola, toccala: la scambi con il suo osso. L'osso invece lascialo a lui!" },
 };
 /** Modalità selezionabili dal giocatore (il bagno è automatico, non scelto). `rule` è la regola mostrata durante il gioco. */

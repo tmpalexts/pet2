@@ -1,7 +1,6 @@
 // Giochi già vinti prima che esistessero i premi: restano aperti a chi li giocava, per profilo e solo in questo browser.
 // Si fotografano una volta sola: da lì in poi un gioco si apre soltanto con i punti di Legame.
-import type { GameId } from "../../../../shared/gameCatalog";
-import { GAME_IDS } from "../../../../shared/gameCatalog";
+import { GAME_IDS, type GameId } from "../../../../shared/gameCatalog";
 import type { GameRecords } from "../play/gameRecords";
 
 const KEY = "nina-giochi-aperti-v1";
@@ -15,10 +14,20 @@ export function keptOpen(raw: unknown, profileId: string, records: GameRecords):
   return { ids, all: { ...all, [profileId]: ids }, fresh: true };
 }
 
+const readAll = (): unknown => JSON.parse(window.localStorage.getItem(KEY) ?? "{}");
+
+/** «Ricomincia da capo»: si riparte dai due giochi preferiti. */
+export function forgetKeptOpen(profileId: string): void {
+  try {
+    const { all } = keptOpen(readAll(), profileId, { stelle: {}, serie: 0, serieMax: 0 });
+    window.localStorage.setItem(KEY, JSON.stringify({ ...all, [profileId]: [] }));
+  } catch { /* memoria del browser non disponibile */ }
+}
+
 export function loadKeptOpen(profileId: string, records: GameRecords): GameId[] {
   if (!profileId) return []; /* profilo non ancora caricato */
   try {
-    const { ids, all, fresh } = keptOpen(JSON.parse(window.localStorage.getItem(KEY) ?? "{}"), profileId, records);
+    const { ids, all, fresh } = keptOpen(readAll(), profileId, records);
     if (fresh) window.localStorage.setItem(KEY, JSON.stringify(all));
     return ids;
   } catch { return []; }

@@ -1,4 +1,5 @@
-import { GIFT_PURPOSE } from "../../../../shared/roomGifts";
+import { GIFT_IDS, GIFT_POINTS, GIFT_PURPOSE } from "../../../../shared/roomGifts";
+import { BASE_NEEDS } from "../../../../server/src/domain/needs";
 import { useEffect, useState, type Dispatch, type ReactNode, type SetStateAction } from "react";
 import { useQuery } from "@tanstack/react-query";
 import RingStylePicker from "../../RingPreview";
@@ -12,7 +13,7 @@ import type { CharacterId, Sim } from "../../engine/types";
 import type { RingStyleId } from "../../rings";
 import type { ProfileSummaryItem } from "../../api";
 import type { PetState } from "../../../../server/src/domain/stateSchema";
-import { bondGiftName, bondLevel, bondTitleIt, BOND_THRESHOLDS, type BondGiftId } from "../../../../server/src/domain/bond";
+import { bondGiftName, bondLevel, bondTitleIt, type BondGiftId } from "../../../../server/src/domain/bond";
 
 export type SettingsCharacterId = CharacterId;
 
@@ -291,7 +292,6 @@ export function CharacterSection({
       const pts = Math.max(0, Math.round(bEntry.points || 0));
       const unlocked = (bEntry.unlockedIds || []) as BondGiftId[];
       const lvl = bondLevel(pts);
-      const gifts: BondGiftId[] = ["cushion", "toy", "rest"];
       return (
       <>
       <div className="flex flex-wrap items-center justify-between gap-2">
@@ -312,9 +312,9 @@ export function CharacterSection({
       <GamePrizes pet={characterUi} points={bEntry.points || 0} won={keptGames} />
       <h5 className="mt-3 font-display text-[13px] font-extrabold text-[#5c3650]">Regali per la stanza</h5>
       <ul className="mt-2.5 space-y-2" aria-label="Regali dell'Amicizia">
-      {gifts.map((gift) => {
+      {GIFT_IDS.map((gift) => {
       const isOpen = unlocked.includes(gift);
-      const limit = BOND_THRESHOLDS[gift];
+      const limit = GIFT_POINTS[gift];
       return (
       <li key={gift} data-testid={`bond-gift-row-${gift}`} data-unlocked={isOpen ? "true" : "false"} className={`flex items-center gap-2.5 rounded-2xl p-2 ${isOpen ? "bg-white ring-1 ring-pink-100" : "bg-white/60 opacity-90"}`}>
       <div className="pointer-events-none flex h-[52px] w-[68px] shrink-0 items-center justify-center overflow-visible" aria-hidden="true">
@@ -335,7 +335,7 @@ export function CharacterSection({
       aria-pressed={specialToyActive}
       aria-label="Gioca con l'aspetto del giocattolo speciale"
       onClick={() => onChooseSpecialToy(true)}
-      className={`rounded-full px-2.5 py-1 font-display text-[11px] font-extrabold transition active:scale-95 ${specialToyActive ? "bg-emerald-600 text-white" : "bg-pink-100 text-pink-900"}`}
+      className={`min-h-11 rounded-full px-3.5 font-display text-[12px] font-extrabold transition active:scale-95 ${specialToyActive ? "bg-emerald-600 text-white" : "bg-pink-100 text-pink-900"}`}
       >
       {specialToyActive ? "In uso" : "Usa quello speciale"}
       </button>
@@ -344,7 +344,7 @@ export function CharacterSection({
       type="button"
       data-testid="bond-toy-default-btn"
       onClick={() => onChooseSpecialToy(false)}
-      className="rounded-full bg-black/8 px-2 py-1 font-display text-[10.5px] font-bold text-[#5c3650]"
+      className="min-h-11 rounded-full bg-black/8 px-3.5 font-display text-[12px] font-bold text-[#5c3650] active:scale-95"
       >
       Quello classico
       </button>
@@ -356,7 +356,7 @@ export function CharacterSection({
       data-testid={`bond-use-${gift}`}
       aria-label={`${GIFT_PURPOSE[gift].action}: ${bondGiftName(gift)}`}
       onClick={() => onUseBondGift(gift)}
-      className="mt-1.5 rounded-full bg-pink-100 px-3 py-1 font-display text-[11.5px] font-extrabold text-pink-900 transition active:scale-95"
+      className="mt-1.5 min-h-11 rounded-full bg-pink-100 px-4 font-display text-[12px] font-extrabold text-pink-900 transition active:scale-95"
       >
       {GIFT_PURPOSE[gift].action}
       </button>
@@ -418,9 +418,9 @@ export function CharacterSection({
                         onChange={chooseRingStyle}
                         petImgSrc={petIdleImg}
                         emotion={emotionUi}
-                        satiety={state?.satiety ?? 70}
-                        happiness={state?.happiness ?? 75}
-                        energy={energyUi ?? state?.energy ?? 80}
+                        satiety={state?.satiety ?? BASE_NEEDS.satiety}
+                        happiness={state?.happiness ?? BASE_NEEDS.happiness}
+                        energy={energyUi ?? state?.energy ?? BASE_NEEDS.energy}
                         foodIcon={charDef.foodIcon}
                         petName={charDef.name}
                       />

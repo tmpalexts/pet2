@@ -49,7 +49,7 @@ function makeSim(character: CharacterId = "nina"): SimState {
     recentModes: [],
     game: null, brainInfo: { favorite: null, usualFeedHour: null, usualPlayHour: null, visits: 1, returns: 0, facts: [] },
     needs: { curiosita: 40, noia: 25, coccole: 30 },
-    annoyance: 10, liftTimes: [], tapTimes: [], anger: 0, angerGoal: 0, sulking: false, liftAngry: false, liftFromY: 0, level: 0, hop: null, route: null, depth: 1,
+    annoyance: 10, liftTimes: [], anger: 0, angerGoal: 0, sulking: false, liftAngry: false, liftFromY: 0, level: 0, hop: null, route: null, depth: 1,
     mindAcc: 0, lastAngryAt: 0,
     mindMeta: { fiducia: 60, abitudini: new Array<number>(24).fill(0), ultimaVisitaMs: 0, ultimaRabbiaMs: 0 },
     lastInteract: 0, lastCall: 0, noAutoSleepUntil: 0, hideSide: 1, zoomLegs: 0,
@@ -751,6 +751,8 @@ console.log("✓ Test tre piani OK: gradini, discesa, pappa sul tappeto, posarsi
     }
     const share = (id: (typeof IDS)[number], ...modes: string[]) => modes.reduce((t, m) => t + (all[id].modes[m] ?? 0), 0);
     /* quello che le impostazioni promettono di ogni carattere si vede davvero */
+    const seen = Object.entries(all.equilibrata.modes).filter(([, part]) => part > 0.005).map(([mode]) => mode);
+    assert.ok(share("equilibrata", "sit") < 0.75 && seen.length >= 7, `${ch}: chi è equilibrato fa un po' di tutto (${seen.join(", ")})`);
     assert.ok(share("coccolona", "purr", "knead", "askCuddle", "headbutt") > 0.3, `${ch}: Dolce cerca le coccole`);
     assert.ok(all.curiosa.high > 0.15 && share("curiosa", "watch", "explore", "hide") > 0.35, `${ch}: chi esplora sta alla finestra e gira`);
     assert.ok(share("dispettosa", "mischief", "stalk", "hide") > 0.2, `${ch}: dispetti o osso, agguati, nascondigli`);
@@ -783,7 +785,7 @@ console.log("✓ Test tre piani OK: gradini, discesa, pappa sul tappeto, posarsi
     while (!cuddledEnough(s, 1000 + n * 500)) n++;
     assert.equal(n, PATIENCE[id], `${id}: ${PATIENCE[id]} coccole al minuto`);
     const before = [s.satiety, s.happiness, s.energy, s.anger];
-    assert.ok(leaveAfterCuddles(s, 9000, { w: 390, levels, wide: false, reduced: false }).length > 10);
+    assert.ok(leaveAfterCuddles(s, 9000, { w: 390, levels, wide: false, reduced: false, pick: (l) => l[0]! }).length > 10);
     assert.deepEqual([s.satiety, s.happiness, s.energy, s.anger], before, `${id}: dire basta non toglie niente`);
     assert.ok(!cuddledEnough(s, 9000 + 61000), `${id}: dopo un minuto ne vuole ancora`);
   }

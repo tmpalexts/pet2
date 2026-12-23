@@ -533,23 +533,26 @@ export const Actions = {
     response: z.object({
       state: stateSchema,
       unlockedNow: z.array(z.enum(["cushion", "toy", "rest"])),
+      change: z.string(),
     }),
     async handler(ctx) {
       const { row, now } = await loadPet(ctx);
-      const next: PetRow = { ...row, updatedAt: now, happiness: raiseHeart(row, GAME_HEART.round) };
+      const next: PetRow = { ...row, updatedAt: now };
       const gain = withBondGain(next, next.character, REWARD_BOND_POINTS.round_complete, {
         nowMs: now.getTime(),
         reasonKey: "round_complete",
         cooldownMs: REWARD_COOLDOWN_MS.round_complete,
       });
       const b = parseBrain(next.brainJson);
+      /* una risposta doppia non premia due volte: né il Legame né il Cuore */
       if (gain.gained > 0) {
+        next.happiness = raiseHeart(row, GAME_HEART.round);
         b.lastSeenAt = now.getTime();
         b.events = [...b.events.slice(-39), { t: now.getTime(), kind: "round", detail: "Cinque punti insieme" }];
         next.brainJson = JSON.stringify(b);
       }
       await savePet(ctx, next);
-      return { state: toState(next, now), unlockedNow: gain.unlockedNow };
+      return { state: toState(next, now), unlockedNow: gain.unlockedNow, change: changeText(row, next) };
     },
   }),
 
@@ -562,6 +565,7 @@ export const Actions = {
       unlockedNow: z.array(z.enum(["cushion", "toy", "rest"])),
       gained: z.number().int().min(0),
       capReached: z.boolean(),
+      change: z.string(),
     }),
     async handler(ctx, args) {
       const { row, now } = await loadPet(ctx);
@@ -569,7 +573,7 @@ export const Actions = {
       const today = now.toDateString();
       const doneToday = b.events.filter((e) => e.kind === "premio" && e.detail === args.game && new Date(e.t).toDateString() === today).length;
       if (doneToday >= GAME_REWARDS[args.game].dailyCap) {
-        return { state: toState(row, now), unlockedNow: [], gained: 0, capReached: true };
+        return { state: toState(row, now), unlockedNow: [], gained: 0, capReached: true, change: "" };
       }
       /* vincere fa bene al Cuore, ancora di più con tante stelle */
       const next: PetRow = { ...row, updatedAt: now };
@@ -587,7 +591,7 @@ export const Actions = {
         next.brainJson = JSON.stringify(b);
       }
       await savePet(ctx, next);
-      return { state: toState(next, now), unlockedNow: gain.unlockedNow, gained: gain.gained, capReached: false };
+      return { state: toState(next, now), unlockedNow: gain.unlockedNow, gained: gain.gained, capReached: false, change: changeText(row, next) };
     },
   }),
 
@@ -616,17 +620,17 @@ export const Actions = {
     description:
       "Usa un oggetto della stanza (finestra, cuscini, tazza, vaso, oppure rimettere in ordine): migliora Pappa, Cuore o Energia secondo `shared/roomObjects.ts`. L'attesa la conta il server; durante l'attesa risponde senza cambiare niente.",
     request: z.object({ object: z.enum(ROOM_OBJECT_IDS) }),
-    response: z.object({ state: stateSchema, applied: z.boolean(), change: z.string() }),
+    response: z.object({ state: stateSchema, applied: z.boolean(), waitMs: z.number().min(0), change: z.string() }),
     async handler(ctx, args) {
       const { row, now } = await loadPet(ctx);
       const bond = parseStoredBond(row.bondJson);
       const key = `obj:${args.object}`;
       const res = row.sleeping ? null : applyRoomObject(row, args.object, bond.lastByReason[key] ?? 0, now.getTime());
-      if (!res?.applied) return { state: toState(row, now), applied: false, change: "" };
+      if (!res?.applied) return { state: toState(row, now), applied: false, waitMs: res?.waitMs ?? 0, change: "" };
       bond.lastByReason[key] = now.getTime();
       const next: PetRow = { ...res.stats, bondJson: serializeStoredBond(bond), updatedAt: now };
       await savePet(ctx, next);
-      return { state: toState(next, now), applied: true, change: changeText(row, next) };
+      return { state: toState(next, now), applied: true, waitMs: 0, change: changeText(row, next) };
     },
   }),
 

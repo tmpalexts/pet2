@@ -143,7 +143,7 @@ Le statistiche di gioco sono tre: **Pappa** (sazietà), **Cuore** (felicità) ed
 |---|---|---|---|
 | Pappa | +26 | +5 | +6 |
 | Coccole | | +14 | +2 |
-| Gioco | −8 | +12 | −10 |
+| Gioco | −8 | +12 | −7 |
 | Vittoria in un gioco | | +4 per stella | |
 
 Il Cuore è il più lento a riempirsi, e con la Pappa o l’Energia sotto 55 non può arrivare al massimo. Da 92 in su il peluche è sazio e rifiuta la ciotola. Dopo ogni cura una piccola scritta sotto la scheda dice che cosa è cambiato davvero (*«Cuore +6»*, `data-testid="stat-gain"`).
@@ -217,9 +217,9 @@ La stanza ha il **tappeto**, una **panca bassa** e una **panca alta** sotto la f
 
 | Regalo | Come si usa | Effetto |
 |---|---|---|
-| **Cuscino** (18 punti) | Toccalo nella stanza, o Impostazioni → «Fallo salire» | Ci sale a fare le fusa: **Cuore +20**, Energia +4 e **fate subito pace**. Di nuovo efficace dopo 1 minuto. Da quando c’è, il Cuore scende di un quarto più piano. |
+| **Cuscino** (18 punti) | Toccalo nella stanza, o Impostazioni → «Prova il cuscino» | Ci sale a fare le fusa: **Cuore +20**, Energia +4 e **fate subito pace**. Di nuovo efficace dopo 1 minuto. Da quando c’è, il Cuore scende di un quarto più piano. |
 | **Giocattolo speciale** (54 punti) | È attivo da solo; si cambia nelle Impostazioni | **Portafortuna**: in ogni gioco a punti il primo cuore perso torna da te (gettone accanto ai cuori), e giocare stanca meno. |
-| **Angolino del riposo** (108 punti) | Toccalo nella stanza, o Impostazioni → «Fagli fare un riposino» | Riposino di 8 secondi: **Energia +32**, Cuore +4, senza la nanna completa. Di nuovo efficace dopo 3 minuti. Da quando c’è, l’Energia scende di un quarto più piano. |
+| **Angolino del riposo** (108 punti) | Toccalo nella stanza, o Impostazioni → «Prova il riposino» | Riposino di 8 secondi: **Energia +32**, Cuore +4, senza la nanna completa. Di nuovo efficace dopo 3 minuti. Da quando c’è, l’Energia scende di un quarto più piano. |
 
 Il regalo utile in quel momento **luccica**. Se lo usi durante l’attesa il peluche ci va lo stesso, ma senza effetto e senza perdere niente. Anche qui i valori si riducono verso il massimo. Effetti e attese sono in `shared/roomGifts.ts`; li applica il server (azione `useGift`), che conserva l’ora nel campo `lastByReason` già esistente: il formato dei salvataggi non cambia.
 
@@ -304,7 +304,7 @@ I ricordi nascono da ciò che racconti in chat (preferenze, abitudini, cose che 
   - **Non è più a un solo click accidentale!** Al primo tocco compare il riquadro di conferma `data-testid="clear-memory-confirm-box"`.
   - Premendo **«No, tienili pure»** (`data-testid="confirm-clear-memory-no"`) non succede nulla e tutti i ricordi restano.
   - Premendo **«Sì, cancella i ricordi»** (`data-testid="confirm-clear-memory-yes"`) vengono dimenticati i ricordi (`facts`) e svuotati i messaggi della chat **di quel solo profilo**, insieme ai piani e indovinelli che erano solo in memoria temporanea di sessione (`clearSession()`). **Il tuo nome resta salvato e la finestra del primo nome NON ricompare.**
-- **Ricomincia da capo** (`data-testid="reset-section"`, bottone `data-testid="open-reset-btn"` e conferma `confirm-reset-yes`): azzera invece **tutto il profilo attivo** (nome di chi gioca, ricordi, statistiche, tratti, chat, carattere e nome dei personaggi, riportando anche il compagno selezionato a Nina come sul primo avvio). **Non** cancella gli altri profili e **non** cambia il motore della chat impostato nelle Impostazioni (che è una scelta condivisa sul dispositivo: si cambia solo da «Motore AI della chat»). Al termine ricompare la finestra del primo incontro dove scegli di nuovo il compagno e scrivi il tuo nome.
+- **Ricomincia da capo** (`data-testid="reset-section"`, bottone `data-testid="open-reset-btn"` e conferma `confirm-reset-yes`): azzera invece **tutto il profilo attivo** (nome di chi gioca, ricordi, statistiche, tratti, chat, giorni insieme e cure di oggi, Legame, stelle e giochi aperti, carattere e nome dei personaggi, riportando anche il compagno selezionato a Nina come sul primo avvio). **Non** cancella gli altri profili e **non** cambia il motore della chat impostato nelle Impostazioni (che è una scelta condivisa sul dispositivo: si cambia solo da «Motore AI della chat»). Al termine ricompare la finestra del primo incontro dove scegli di nuovo il compagno e scrivi il tuo nome.
 
 ---
 
@@ -349,7 +349,7 @@ Nelle Impostazioni trovi, sempre visibili senza dover aprire sottomenù nascosti
     | **Equilibrata / Equilibrato** | Un po’ di tutto | 5 | Nella media |
 
   - Finita la pazienza dice «basta» e se ne va a modo suo, senza togliere niente. Dopo un minuto ne vuole ancora.
-  - Giocando insieme i tratti crescono da soli, ma non oltre 68: il carattere scelto resta il più forte.
+  - Giocando insieme i tratti crescono da soli, ma non oltre 60: il carattere lo decide chi lo sceglie, giocare non lo cambia mai.
   - Sei slider 0–100 con `id` stabili: `#trait-coccolona`, `#trait-curiosa`, `#trait-dispettosa`, `#trait-arrabbiata`, `#trait-giocosa`, `#trait-pigra`.
 - **Dimensione** (`#nina-size`, da 70% a 135%, con testo neutro *«Più piccolo o più grande sul monitor»* per non dire «più piccola» quando il compagno è Buddy o Cookie).
 
@@ -364,7 +364,7 @@ Nelle Impostazioni trovi, sempre visibili senza dover aprire sottomenù nascosti
   - Le regole CSS dedicate sono **in fondo assoluto a `theme.css`** e usano `animation: none !important`, vincendo così anche l’animazione dell’alone del giocattolo (`.toy-halo`), più stelline, cuoricini, `Z` del sonno e animazioni della chat;
   - Anche il JavaScript controlla `matchMedia("(prefers-reduced-motion: reduce)")` in tempo reale per non generare scie di particelle animate e per regolare la velocità di passeggio.
 - **Scorrimento touch dei pannelli**: lo sfondo della stanza usa `touch-action: none` solo quando non ci sono modali aperte (per trascinare il peluche senza che la pagina scatti); quando apri **Impostazioni**, **Chat**, **Rinomina nome** o il **primo incontro**, lo sfondo passa a `touch-pan-y` e i contenitori scrollabili hanno `touch-pan-y` esplicito con `touch-action: pan-y pinch-zoom`.
-- **Una scheda sola in cima** (`client/src/components/PetHud.tsx`): nome, umore scritto una volta e quattro barre con icona e nome (l’ultima è la Rabbia). Un tocco, o Invio da tastiera, apre il resto: giorni insieme, crescita, cure di oggi, stelline e il tuo nome con «Cambia». Si chiude toccando fuori o con Esc. Quando i bisogni sono trascurati al posto dell’umore c’è «Vuole cure».
+- **Una scheda sola in cima** (`client/src/components/PetHud.tsx`): nome, umore scritto una volta e quattro barre con icona e nome (l’ultima è la Rabbia). Un tocco, o Invio da tastiera, apre il resto: giorni insieme, crescita, cure di oggi, stelline e il tuo nome con «Cambia». Si chiude toccando fuori o con Esc. Esc chiude anche impostazioni, chat, menu dei giochi e cartoncino di un premio, una cosa alla volta. Le **cure di oggi** contano solo ciò che accetta davvero: pappa, coccole (dal pulsante o col dito) e giochi cominciati. Quando i bisogni sono trascurati al posto dell’umore c’è «Vuole cure».
 - **Fumetti che non coprono niente** (`client/src/features/scene/bubbles.ts`): stanno sopra la testa e, se lì c’è già la scheda, un bottone o il riquadro del gioco, si spostano accanto al peluche. Durano in base alla lunghezza del testo (al massimo 9 secondi) e svaniscono sfumando. Un elemento nuovo da non coprire si segna con l’attributo `data-avoid`. Le istruzioni dei giochi stanno sempre nel loro riquadro in alto, mai nel fumetto.
 - I bottoni ⚙️ Impostazioni e Suoni sono bianchi morbidi da **44×44 px**. Il numero di versione non compare più sulla scena: sta solo in fondo alle Impostazioni (`BUILD_VERSION = "v19"`).
 - **Navigazione mobile fluida**: i cinque comandi in basso hanno larghezza flessibile (`flex-1`, `min-w-0`) e altezza minima comoda (58 px) — niente bottoni che sbordano a 320×568 px.
@@ -403,5 +403,7 @@ Se scrivi o esegui test automatici con browser reale:
 **Come si gioca.** La prima volta che apri un gioco, il cartoncino mostra due figure con il gesto da fare (`client/src/features/play/guide.ts` per le scene, `GameGuide.tsx` per il disegno). Non fermano la partita e non ricevono tocchi; si chiudono al primo punto o dopo 12 secondi e «?» le riapre. Il primo punto viene ricordato per profilo nel `localStorage` (`nina-come-si-gioca-v1`); con movimento ridotto la manina sta ferma.
 
 **Sessioni di gioco (v23).** «Gioca» apre la scelta tra nove modalità: pallina, agguato, scatola, corda, farfalla, percorsi, riporto, acqua e capricciosa. Nel riporto (e in pallina) **trascini la palla e la lasci: parte alla velocità del dito**; un tocco semplice la lancia piano, e parte da sola dopo 5 secondi solo se non stai giocando. Il peluche la riporta in bocca e te la offre: prendila e rilanciala. La modalità capricciosa (Nina e Cookie) fa dispetti, come far cadere la tazza. Buddy al suo posto ha **Rosicchia**: quando annusa la pantofola la tocchi e gliela scambi con il suo osso di gomma, mentre l'osso va lasciato a lui; i tocchi a raffica non valgono. Quando la vescica è piena il peluche va in bagno da solo, in un angolo con il tappetino, e torna libero.
+
+**Quando arriva un premio.** Il cartoncino aspetta che non ci siano giochi, menu o chat aperti e che la mano sia ferma da un secondo e mezzo: così chi sta accarezzando non preme «Giochiamo» per sbaglio. Più premi si vedono uno alla volta.
 
 **Limiti noti.** Il cartoncino di un premio compare solo quando la pagina vede salire i punti: quelli già raggiunti quando apri il gioco o cambi profilo non si festeggiano di nuovo.

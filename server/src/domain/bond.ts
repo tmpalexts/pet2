@@ -5,15 +5,10 @@
 //   di pet_profile_state): clearMemory che azzera brainJson NON tocca mai Legame né regali!
 // - NON salvato in brainJson per quel preciso motivo.
 
-import { GIFT_IDS, GIFT_POINTS } from "../../../shared/roomGifts";
+import { GIFT_IDS, GIFT_POINTS, type RoomGiftId } from "../../../shared/roomGifts";
 
 export type BondCharacter = "nina" | "buddy" | "cookie";
-export type BondGiftId = "cushion" | "toy" | "rest";
-
-export const BOND_GIFT_IDS: readonly BondGiftId[] = GIFT_IDS;
-
-/** Soglie generose: il primo round dei 5 punti completato (+18) sblocca subito il primo cuscino sul tappeto! */
-export const BOND_THRESHOLDS: Readonly<Record<BondGiftId, number>> = GIFT_POINTS;
+export type BondGiftId = RoomGiftId;
 
 /** Briciole quotidiane (oltre ai bonus grossi di round e desideri esauditi). */
 export const CARE_BOND = Object.freeze({ feed: 4, cuddle: 2 });
@@ -119,20 +114,12 @@ export function serializeStoredBond(stored: StoredBondData): string {
 }
 
 export function bondLevel(points: number): 1 | 2 | 3 | 4 {
-  const p = finiteNonNeg(points);
-  if (p >= BOND_THRESHOLDS.rest) return 4;
-  if (p >= BOND_THRESHOLDS.toy) return 3;
-  if (p >= BOND_THRESHOLDS.cushion) return 2;
-  return 1;
+  return (1 + unlockedGifts(points).length) as 1 | 2 | 3 | 4;
 }
 
 export function unlockedGifts(points: number): BondGiftId[] {
   const p = finiteNonNeg(points);
-  const list: BondGiftId[] = [];
-  if (p >= BOND_THRESHOLDS.cushion) list.push("cushion");
-  if (p >= BOND_THRESHOLDS.toy) list.push("toy");
-  if (p >= BOND_THRESHOLDS.rest) list.push("rest");
-  return list;
+  return GIFT_IDS.filter((id) => p >= GIFT_POINTS[id]);
 }
 
 export function bondViewFromStored(stored: StoredBondData): BondMapView {

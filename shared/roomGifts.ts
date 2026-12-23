@@ -23,8 +23,8 @@ export const GIFT_USES: Readonly<Record<UsableGift, { happiness: number; energy:
 };
 
 export const GIFT_PURPOSE: Readonly<Record<RoomGiftId, { does: string; action: string }>> = {
-  cushion: { does: "Ci sale a fare le fusa: più Cuore e pace fatta. Da quando c'è, il Cuore scende più piano.", action: "Fallo salire" },
-  rest: { does: "Un riposino di otto secondi ridà Energia. Da quando c'è, l'Energia scende più piano.", action: "Fagli fare un riposino" },
+  cushion: { does: "Ci sale a fare le fusa: più Cuore e pace fatta. Da quando c'è, il Cuore scende più piano.", action: "Prova il cuscino" },
+  rest: { does: "Un riposino di otto secondi ridà Energia. Da quando c'è, l'Energia scende più piano.", action: "Prova il riposino" },
   toy: { does: "Portafortuna: in ogni gioco il primo cuore perso torna da te, e giocare stanca meno.", action: "Scegli il giocattolo" },
 };
 

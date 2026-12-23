@@ -310,7 +310,7 @@ async function runSuite() {
     assert.equal(cuddle.next.bondJson.includes("cookie"), true);
 
     const play = applyActionPure(base, "play", now);
-    assert.deepEqual(whole(play.next.satiety, play.next.happiness, play.next.energy, play.next.plays), [50, 67, 62, 1]);
+    assert.deepEqual(whole(play.next.satiety, play.next.happiness, play.next.energy, play.next.plays), [50, 67, 65, 1]);
 
     const slp = applyActionPure(base, "sleep", now);
     assert.equal(slp.next.sleeping, true);

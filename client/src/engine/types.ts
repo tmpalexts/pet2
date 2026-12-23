@@ -70,7 +70,7 @@ export interface Sim {
   brainInfo: { favorite: string | null; usualFeedHour: number | null; usualPlayHour: number | null;
     visits: number; returns: number; facts: string[] } | null;
   needs: { curiosita: number; noia: number; coccole: number };
-  annoyance: number; liftTimes: number[]; tapTimes: number[];
+  annoyance: number; liftTimes: number[];
   /** coccole dell'ultimo minuto: ogni carattere ha la sua pazienza */
   cuddleTimes?: number[];
   /** carattere appena cambiato: alla prima occasione fa vedere com'è */

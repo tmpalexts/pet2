@@ -19,18 +19,22 @@ export const TEMPER_PRESETS: Readonly<Record<TraitKey, Traits>> = Object.freeze(
 });
 export const TEMPER_ORDER: readonly TraitKey[] = ["coccolona", "curiosa", "dispettosa", "arrabbiata", "giocosa", "pigra"];
 
-/** Giocando insieme i tratti crescono da soli, ma non oltre questo punto: il carattere scelto resta sempre il più forte. */
-export const LEARNED_MAX = 68;
+/** Di quanto un tratto deve superare la media per diventare il carattere. */
+const STANDS_OUT = 12;
+/** Vivendo insieme i tratti crescono da soli, ma restano sempre sotto quella soglia: il carattere lo sceglie solo chi gioca. */
+export const LEARNED_MAX = 60;
 export const learnTrait = (v: number, by: number): number => (v >= LEARNED_MAX ? v : Math.min(LEARNED_MAX, v + by));
 
 /** Il tratto che si allontana di più dalla media. `strength` va da 0 a 1: di quanto si fa notare. */
 export function temperOf(t: Traits): { id: TemperId; strength: number } {
   const devs = TEMPER_ORDER.map((id) => ({ id, dev: (Number.isFinite(t[id]) ? t[id] : NEUTRAL_TRAITS[id]) - NEUTRAL_TRAITS[id] })).sort((a, b) => b.dev - a.dev);
-  const [top, second] = [devs[0]!, devs[1]!];
-  /* sotto 12 punti, o due tratti alla pari cresciuti da soli, non c'è un carattere dominante */
-  if (top.dev < 12 || (top.dev <= LEARNED_MAX - 50 && top.dev - second.dev < 6)) return { id: "equilibrata", strength: 0 };
+  const top = devs[0]!;
+  if (top.dev < STANDS_OUT) return { id: "equilibrata", strength: 0 };
   return { id: top.id, strength: Math.min(1, Math.max(0.35, top.dev / 40)) };
 }
+
+/** Il carattere scritto in un salvataggio o in una richiesta: qualunque altra parola vale «equilibrata». */
+export const asTemperId = (v: string): TemperId => (v === "rosicchione" ? "dispettosa" : TEMPER_ORDER.find((id) => id === v) ?? "equilibrata"); /* «rosicchione»: la dispettosa di Buddy nel prompt */
 
 const NAMES: Record<TemperId, readonly [femm: string, masc: string]> = {
   equilibrata: ["Equilibrata", "Equilibrato"],
@@ -59,7 +63,7 @@ export function temperSeen(id: TemperId, pet: PetId): string {
     case "arrabbiata": return `Sta sulla panca alta, sbuffa e tiene le distanze: dopo due coccole dice basta. Con la Pappa ${pet === "nina" ? "la" : "lo"} conquisti.`;
     case "giocosa": return "Corre, rotola e rincorre il suo gioco anche senza di te. I giochi riempiono di più il Cuore, ma stancano.";
     case "pigra": return "Si accuccia, sbadiglia e cammina piano. Ha meno fame, ma si stanca prima quando gioca.";
-    default: return "Un po' di tutto, senza esagerare.";
+    default: return "Un po' di tutto: gira, guarda il mare, gioca, si pulisce e viene a cercarti. Senza esagerare.";
   }
 }
 
@@ -75,7 +79,7 @@ const LINES: Record<TraitKey, Lines> = {
     feed: ["Che buona! E dopo, una coccola?", "Me l'hai preparata tu? Ti voglio bene, {nome}!"],
     cuddle: ["Ancora, ancora! Non smettere, {nome}.", "Qui è il mio posto preferito.", "Ti voglio bene, {nome}. Tanto."],
     play: ["Con te gioco sempre volentieri, {nome}!"],
-    enough: ["Che bello… adesso ho il cuore pieno pieno, {nome}."],
+    enough: ["Che bello… adesso ho il cuore pieno pieno, {nome}.", "Restiamo vicini così, {nome}, senza fare niente?"],
     chat: ["Mi vieni un po' più vicino?", "Sai che ti voglio bene?"],
   },
   curiosa: {
@@ -83,15 +87,15 @@ const LINES: Record<TraitKey, Lines> = {
     feed: ["Che sapore nuovo! Che cosa c'è dentro?", "Annuso, assaggio… approvato!"],
     cuddle: ["Carezza ricevuta! Ora torno a esplorare.", "Hai un odore interessante oggi, {nome}: da dove arrivi?"],
     play: ["Un gioco? Fammi vedere come funziona!"],
-    enough: ["Basta coccole, {nome}: ho una stanza intera da esplorare!"],
+    enough: ["Basta coccole, {nome}: ho una stanza intera da esplorare!", "Un attimo, {nome}: laggiù si è mosso qualcosa!"],
     chat: ["E tu, che cosa hai scoperto oggi?", "Mi racconti qualcosa che non so?"],
   },
   dispettosa: {
     idle: ["Chissà che succede se tocco questo…", "Non sono stat{o} io!", "He he… non guardare, {nome}!"],
-    feed: ["Gnam! E adesso ne combino una.", "Quella nel sacchetto dov'è? L'ho già trovata, he he."],
+    feed: ["Gnam! E adesso ne combino una.", "Il sacchetto di riserva l'ho già trovato, he he."],
     cuddle: ["Una sola, che ho da fare!", "Mentre mi coccoli ti rubo una stringa, he he."],
     play: ["Si gioca! Però stavolta vinco io."],
-    enough: ["Basta, basta! Così mi spettini."],
+    enough: ["Basta, basta! Così mi spettini.", "Prova a prendermi, {nome}!"],
     chat: ["Io intanto ne ho combinata una, ma non ti dico quale.", "He he, non guardare sotto il tappeto."],
   },
   arrabbiata: {
@@ -99,7 +103,7 @@ const LINES: Record<TraitKey, Lines> = {
     feed: ["Finalmente! Ti aspettavo.", "Accettabile. Anzi, buonissima. Ma non dirlo in giro."],
     cuddle: ["E va bene. Una.", "Piano con il pelo, {nome}."],
     play: ["Gioco, ma le regole le faccio io."],
-    enough: ["Ho detto basta, {nome}. Ora voglio stare per conto mio."],
+    enough: ["Ho detto basta, {nome}. Ora voglio stare per conto mio.", "Le visite sono finite. Torna più tardi, {nome}."],
     chat: ["Hmpf. Però mi fa piacere che me lo chiedi.", "Non farci l'abitudine, eh."],
   },
   giocosa: {
@@ -107,7 +111,7 @@ const LINES: Record<TraitKey, Lines> = {
     feed: ["Pieno fatto! Si gioca?", "Gnam gnam, veloce che poi si corre!"],
     cuddle: ["Coccola veloce e poi si gioca!", "Mi fai il solletico, {nome}!"],
     play: ["Sììì! Non vedevo l'ora!"],
-    enough: ["Basta coccole, {nome}: adesso si corre!"],
+    enough: ["Basta coccole, {nome}: adesso si corre!", "Ferm{o} mi stanco! Guarda qui, {nome}!"],
     chat: ["Facciamo una corsa?", "Chi arriva ultimo porta la palla!"],
   },
   pigra: {
@@ -115,7 +119,7 @@ const LINES: Record<TraitKey, Lines> = {
     feed: ["Buona… e adesso un pisolino.", "Me la porti qui? Così non mi alzo."],
     cuddle: ["Mmm… così mi addormento.", "Continua piano piano, {nome}…"],
     play: ["Giochiamo, ma piano piano…"],
-    enough: ["Basta così, {nome}: ho gli occhi che si chiudono."],
+    enough: ["Basta così, {nome}: ho gli occhi che si chiudono.", "Adesso cinque minuti di silenzio, {nome}…"],
     chat: ["Uaaah… scusa, mi è scappato uno sbadiglio.", "Te lo dico da sdraiat{o}, che si pensa meglio."],
   },
 };
@@ -125,7 +129,7 @@ const CHEWER: Lines = {
   feed: ["Crocchette! E dopo, l'osso.", "Gnam! I denti si tengono in allenamento così."],
   cuddle: ["Una sola, {nome}, che ho l'osso che mi aspetta!", "Mentre mi coccoli posso rosicchiare?"],
   play: ["Si gioca! Porto io la pantofola."],
-  enough: ["Basta coccole, {nome}: torno al mio osso!"],
+  enough: ["Basta coccole, {nome}: torno al mio osso!", "Un momento, {nome}: devo controllare la pantofola!"],
   chat: ["Te lo dico con l'osso in bocca: gnam.", "Hai mica una pantofola che non usi più?"],
 };
 

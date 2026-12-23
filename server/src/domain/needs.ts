@@ -46,7 +46,7 @@ export const CARE_VALUES = Object.freeze({
   feed: { satiety: 26, happiness: 5, energy: 6 },
   cuddle: { happiness: 14, energy: 2 },
   tap: { happiness: 2 },
-  play: { happiness: 12, energy: -10, satiety: -8 },
+  play: { happiness: 12, energy: -7, satiety: -8 },
   wake: { happiness: 3 },
 });
 

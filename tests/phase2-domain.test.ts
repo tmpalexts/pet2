@@ -11,14 +11,13 @@ import {
   decayModeForRead,
 } from "../server/src/domain/needs";
 import {
-  BOND_THRESHOLDS,
-  BOND_GIFT_IDS,
   REWARD_BOND_POINTS,
   CUDDLE_MAX_REWARDED_IN_WINDOW,
   createEmptyStoredBond,
   parseStoredBond,
   serializeStoredBond,
   bondLevel,
+  unlockedGifts,
   bondViewFromStored,
   applyBondGainPure,
 } from "../server/src/domain/bond";
@@ -102,7 +101,7 @@ function assert(cond: unknown, message: string): void {
   const full = applyCareEffectPure({ satiety: 96, happiness: 60, energy: 40, sleeping: false }, "feed");
   assert(full.satiety === 96 && full.happiness === 60 && full.outcome === "full", "a pancia piena la pappa non dà niente");
   const pl = applyCareEffectPure({ satiety: 50, happiness: 50, energy: 40, sleeping: false }, "play");
-  assert(pl.satiety === 42 && near(pl.happiness, 59.9) && pl.energy === 30, "play pure: Cuore su, Pappa -8 ed Energia -10");
+  assert(pl.satiety === 42 && near(pl.happiness, 59.9) && pl.energy === 33, "play pure: Cuore su, Pappa -8 ed Energia -7");
   const tired = applyCareEffectPure({ satiety: 50, happiness: 50, energy: 6, sleeping: false }, "play");
   assert(tired.outcome === "tired" && tired.energy === 6 && tired.happiness === 50, "play con energia <8 -> tired gentile senza penalità");
   const blk = applyCareEffectPure({ satiety: 50, happiness: 50, energy: 50, sleeping: true }, "feed");
@@ -121,8 +120,7 @@ function assert(cond: unknown, message: string): void {
   const r1 = applyBondGainPure(s, "nina", REWARD_BOND_POINTS.round_complete, { nowMs: 1000 });
   assert(r1.gained === 18 && r1.unlockedNow.includes("cushion"), "primo round dei 5 punti sblocca il cuscino!");
   assert(bondViewFromStored(r1.stored).nina.unlockedIds.includes("cushion") && bondViewFromStored(r1.stored).buddy.points === 0 && bondViewFromStored(r1.stored).cookie.points === 0, "Legame solo di Nina, non di Buddy o Cookie!");
-  assert(!("nina" in BOND_GIFT_IDS || false) && BOND_GIFT_IDS.length === 3, "tre regali stanza/giocattolo (cuscino, giocattolo, angolino riposo)");
-  void BOND_THRESHOLDS;
+  assert(unlockedGifts(17).length === 0 && unlockedGifts(54).join() === "cushion,toy" && unlockedGifts(108).length === 3, "tre regali, uno per soglia");
 
   // Le coccole ravvicinate hanno tetto di accumulo rapido ma non tolgono MAI punti.
   let sc = createEmptyStoredBond();

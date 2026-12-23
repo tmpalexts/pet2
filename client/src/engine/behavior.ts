@@ -171,7 +171,8 @@ export function decideNextBehavior(s: SimState, now: number, input: SimInput): v
             say(pickLine("loaf"), 2600);
         return;
     }
-    /* 2a. il suo carattere: la maggior parte del tempo fa quello che piace a lui, anche se nessuno lo tocca */
+    /* 2a. il suo carattere: la maggior parte del tempo fa quello che piace a lui, anche se nessuno lo tocca
+       (chi è equilibrato, una volta su due) */
     if (actByTemper(s, now, input)) return;
     /* Inattività vera dell'umano: il pet non organizza feste da solo che cancellano la noia;
        resta annoiato (posa bored se noia > 60, emotion 'annoiata') in attesa della persona! */

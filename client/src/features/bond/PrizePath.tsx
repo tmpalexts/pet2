@@ -1,9 +1,11 @@
 // I premi del Legame, in ordine: giochi e regali aperti, il prossimo e quanto manca.
-import type { PetId } from "../../../../shared/gameCatalog";
-import { nextPrize, prizePath, type Prize } from "../../../../shared/gameUnlocks";
+import { offerLabel, type PetId } from "../../../../shared/gameCatalog";
+import { nextPrize, openGames, prizePath, type Prize } from "../../../../shared/gameUnlocks";
 import { ROOM_OBJECTS, ROOM_OBJECT_IDS, type RoomObjectId } from "../../../../shared/roomObjects";
 import { STAT_LABEL, type StatKey } from "../../../../shared/petStats";
+import { GIFT_PURPOSE } from "../../../../shared/roomGifts";
 import { GameIcon } from "../play/GameGuide";
+import { RoomGiftPreview } from "./RoomDecor";
 
 export const pointsWord = (n: number): string => `${n} ${n === 1 ? "punto" : "punti"}`;
 /** «Corda» o «il cuscino»: i giochi fra virgolette, i regali con il loro articolo. */
@@ -36,11 +38,32 @@ export function NextPrize({ pet, points, won, compact = false }: { pet: PetId; p
   );
 }
 
+/** Il cartoncino di un premio appena arrivato, uguale per giochi e regali. `hint`: come si gioca, in una riga. */
+export function PrizeToast({ prize, pet, petName, hint, onUse, onLater }: { prize: Prize; pet: PetId; petName: string; hint?: string; onUse: () => void; onLater: () => void }) {
+  const game = prize.kind === "game";
+  const what = game ? `${petName} l'ha imparato a ${pointsWord(prize.at)} di Legame.${hint ? ` ${hint}.` : ""}` : `${GIFT_PURPOSE[prize.id].does}${prize.id === "toy" ? "" : " Toccalo nella stanza quando vuoi."}`;
+  return (
+    <div data-ui data-testid={game ? "game-unlock-toast" : "bond-unlock-toast"} role="status" onPointerDown={(e) => e.stopPropagation()}
+      className="bubble-pop absolute left-1/2 top-[24%] [@media(max-height:480px)]:left-[58%] z-[35] flex w-[min(340px,90vw)] -translate-x-1/2 flex-col items-center rounded-[1.8rem] bg-white/96 px-5 py-4 text-center shadow-xl ring-2 ring-pink-200 [@media(max-height:480px)]:top-3">
+      <span className={`flex h-20 items-center justify-center ${game ? "w-20 rounded-3xl bg-[#fff1f6]" : "w-32 scale-[0.82]"}`} aria-hidden="true">
+        {game ? <span className="block scale-[1.9]"><GameIcon id={prize.id} character={pet} /></span> : <RoomGiftPreview gift={prize.id} character={pet} />}
+      </span>
+      <p className="mt-2 font-display text-[17px] font-extrabold leading-snug text-[#6b2f50]">{game ? "Nuovo gioco" : "Nuovo regalo"}: {prizeName(prize)}!</p>
+      <p className="mt-1 text-[13px] font-semibold leading-snug text-[#6d4a5e]">{what}</p>
+      <div className="mt-2.5 flex flex-wrap justify-center gap-2">
+        <button type="button" data-testid={game ? "game-unlock-play" : "bond-unlock-use"} onClick={onUse} className="min-h-11 rounded-full bg-pink-600 px-5 font-display text-[13px] font-extrabold text-white shadow active:scale-95">{game || prize.id === "toy" ? "Giochiamo" : "Provalo subito"}</button>
+        <button type="button" onClick={onLater} className="min-h-11 rounded-full bg-[#fff1f6] px-4 text-[13px] font-bold text-[#5a2b47] ring-1 ring-pink-200 active:scale-95">Più tardi</button>
+      </div>
+    </div>
+  );
+}
+
 /** Tutti i giochi con il loro punteggio: aperti, o con il lucchetto. */
 export function GamePrizes({ pet, points, won }: { pet: PetId; points: number; won: readonly string[] }) {
-  const games = prizePath(pet).filter((p): p is Extract<Prize, { kind: "game" }> => p.kind === "game");
+  const later = prizePath(pet).filter((p): p is Extract<Prize, { kind: "game" }> => p.kind === "game");
+  const games = [...openGames(pet, 0).map((id) => ({ id, label: offerLabel(id), at: 0 })), ...later];
   return (
-    <ul data-testid="game-prizes" aria-label="Giochi da sbloccare" className="mt-2 grid grid-cols-2 gap-1.5 min-[420px]:grid-cols-3">
+    <ul data-testid="game-prizes" aria-label="Giochi" className="mt-2 grid grid-cols-2 gap-1.5 min-[420px]:grid-cols-3">
       {games.map((p) => {
         const open = points >= p.at || won.includes(p.id);
         return (

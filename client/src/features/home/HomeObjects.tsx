@@ -156,7 +156,7 @@ export function HomeObjects({ world, stageW, groundPx, petW, places, onClean, on
                 data-avoid
                 data-testid={`repair-obj-${def.id}`}
                 onClick={() => onRepair(def.id)}
-                className="absolute z-[30] min-h-9 rounded-full bg-white/95 px-3 text-xs font-semibold text-[#5a2b47] shadow"
+                className="absolute z-[24] min-h-11 rounded-full bg-white/95 px-3 text-xs font-semibold text-[#5a2b47] shadow"
                 style={{ ...(left < stageW * 0.3 ? { left: left + 2 } : left > stageW * 0.7 ? { right: stageW - left - w + 2 } : { left: lyingMid, transform: "translateX(-50%)" }), /* sotto la linea del pavimento: non copre mai il muso del peluche */ top: groundPx + petW * 0.12 }}
               >
                 Rimetti {def.label.toLowerCase()}
@@ -177,7 +177,7 @@ export function HomeObjects({ world, stageW, groundPx, petW, places, onClean, on
           data-avoid
           data-testid="clean-btn"
           onClick={onClean}
-          className="absolute left-1/2 z-[30] min-h-9 -translate-x-1/2 rounded-full bg-white/95 px-4 text-xs font-semibold text-[#5a2b47] shadow"
+          className="absolute left-1/2 z-[24] min-h-11 -translate-x-1/2 rounded-full bg-white/95 px-4 text-xs font-semibold text-[#5a2b47] shadow"
           style={{ top: groundPx + petW * 0.12 }}
         >
           Pulisci

@@ -5,23 +5,24 @@ import { startMischief } from "./modes";
 import { treatWait } from "./anger";
 import { seaSeatX } from "./roomLevels";
 import type { Mode, SimInput, SimState } from "./types";
-import { temperLines, temperOf, PATIENCE, type TemperId, type TraitKey } from "../../../shared/temperament";
+import { temperLines, temperOf, PATIENCE, type TemperId } from "../../../shared/temperament";
 
 /** Quanto resta fermo fra una cosa e l'altra (ms). */
-const PAUSE: Record<TraitKey, readonly [number, number]> = {
+const PAUSE: Record<TemperId, readonly [number, number]> = {
+  equilibrata: [4000, 8000],
   coccolona: [2600, 5000], curiosa: [1800, 3800], dispettosa: [1600, 3400], arrabbiata: [2600, 5200], giocosa: [1200, 2800], pigra: [3500, 7000],
 };
 /** Passo: il dormiglione se la prende comoda, il giocherellone trotta. */
-const PACE: Record<TraitKey, number> = { coccolona: 0.95, curiosa: 1.2, dispettosa: 1.15, arrabbiata: 0.85, giocosa: 1.45, pigra: 0.62 };
+const PACE: Record<TemperId, number> = { equilibrata: 1, coccolona: 0.95, curiosa: 1.2, dispettosa: 1.15, arrabbiata: 0.85, giocosa: 1.45, pigra: 0.62 };
 
 export function temperPace(s: Pick<SimState, "traits">): number {
   const { id, strength } = temperOf(s.traits);
-  return id === "equilibrata" ? 1 : 1 + (PACE[id] - 1) * strength;
+  return 1 + (PACE[id] - 1) * strength;
 }
 
-export function temperPause(s: Pick<SimState, "traits">, rand: SimInput["rng"]): number | null {
-  const { id } = temperOf(s.traits);
-  return id === "equilibrata" ? null : rand(PAUSE[id][0], PAUSE[id][1]);
+export function temperPause(s: Pick<SimState, "traits">, rand: SimInput["rng"]): number {
+  const [min, max] = PAUSE[temperOf(s.traits).id];
+  return rand(min, max);
 }
 
 const pickTemperLine = (s: SimState, id: TemperId, key: "idle" | "enough", input: SimInput): string | null => {
@@ -39,18 +40,19 @@ interface Act { w: number; mode: Mode; run: () => void }
 const inTheMood = (s: SimState): boolean => s.happiness >= 30 && s.satiety >= 36 && s.energy >= 34 && s.anger <= 0 && s.annoyance < 60;
 
 /**
- * Sceglie un'azione tipica del carattere. Torna falso se il carattere non ha niente da aggiungere
- * (equilibrato, stanco, triste, arrabbiato) o se questa volta tocca alla vita di tutti i giorni.
+ * Sceglie un'azione tipica del carattere. Torna falso se non è il momento (stanco, triste, arrabbiato)
+ * o se questa volta tocca alla vita di tutti i giorni.
  * `show`: dopo aver cambiato carattere fa subito la cosa che lo distingue di più, e la dice.
  */
 export function actByTemper(s: SimState, now: number, input: SimInput, show = false): boolean {
   const { id, strength } = temperOf(s.traits);
-  if (id === "equilibrata" || (show ? s.anger > 0 : !inTheMood(s))) return false;
+  const even = id === "equilibrata";
+  if (show ? s.anger > 0 : !inTheMood(s)) return false;
   const rand = input.rng, rt = input.rt, W = input.w, petW = input.frontPetW ?? input.ninaW, reduced = input.reduced;
   const night = input.localHour >= 22 || input.localHour < 6;
   const quiet = id === "pigra" || id === "coccolona" || id === "arrabbiata";
   /* di notte e con poca energia anche i più vivaci si danno una calmata */
-  const share = (0.62 + 0.34 * strength) * (!quiet && (night || s.energy < 45) ? 0.55 : 1);
+  const share = (even ? 0.55 : 0.62 + 0.34 * strength) * (!quiet && (night || s.energy < 45) ? 0.55 : 1);
   if (!show && rand(0, 1) > share) return false;
 
   const levels = input.levels ?? [], here = s.level ?? 0;
@@ -93,7 +95,18 @@ export function actByTemper(s: SimState, now: number, input: SimInput, show = fa
   const zoomReady = !reduced && s.energy > 45 && now - rt.lastZoomiesAt > 16000;
 
   /* la prima voce è quella che lo distingue di più */
-  const ACTS: Record<TraitKey, Act[]> = {
+  const ACTS: Record<TemperId, Act[]> = {
+    /* un assaggio di tutto, mai agitato */
+    equilibrata: [
+      { w: bench && here !== 2 ? 16 : 0, mode: "walk", run: () => climb(2, "watch") },
+      { w: 18, mode: "explore", run: explore(54) },
+      { w: 14, mode: "groom", run: stay("groom", 5000, 8000) },
+      { w: 12, mode: "headbutt", run: love("headbutt", 3800) },
+      { w: 12, mode: "playtime", run: solo },
+      { w: 10, mode: "loaf", run: stay("loaf", 8000, 12000) },
+      { w: 8, mode: "roll", run: roll },
+      { w: 6, mode: "stretch", run: stay("stretch", 2500) },
+    ],
     coccolona: [
       { w: 18, mode: "askCuddle", run: () => { s.mode = "askCuddle"; s.targetX = clampN(W / 2 + rand(-30, 30), 60, W - 60); s.modeEnd = now + 6500; } },
       { w: 26, mode: "knead", run: love("knead", 7500) },
@@ -140,13 +153,15 @@ export function actByTemper(s: SimState, now: number, input: SimInput, show = fa
       { w: bench && !here ? 8 : 0, mode: "walk", run: () => climb(1, "loaf") },
     ],
   };
-  const acts = ACTS[id].map((a) => ({ ...a, w: s.recentModes.includes(a.mode) ? a.w * 0.3 : a.w }));
-  let roll01 = rand(0, 1) * acts.reduce((n, a) => n + a.w, 0);
-  const chosen = show ? ACTS[id].find((a) => a.w > 0)! : acts.find((a) => (roll01 -= a.w) <= 0) ?? acts[1]!;
+  /* solo quello che si può fare adesso; una cosa appena fatta capita di rado */
+  const acts = ACTS[id].filter((a) => a.w > 0);
+  const weight = (a: Act) => (s.recentModes.includes(a.mode) ? a.w * 0.3 : a.w);
+  let left = rand(0, 1) * acts.reduce((n, a) => n + weight(a), 0);
+  const chosen = show ? acts[0]! : acts.find((a) => (left -= weight(a)) <= 0) ?? acts[acts.length - 1]!;
   chosen.run();
   rt.temperAct = true;
   if (show || (now >= (rt.nextTemperLineAt ?? 0) && rand(0, 1) < 0.4)) {
-    const line = pickTemperLine(s, id, "idle", input);
+    const line = pickTemperLine(s, id, "idle", input) ?? (show ? "Un po' di questo, un po' di quello: così mi piace, {nome}!" : null);
     if (line) input.events.push({ type: "say", text: line, ms: 3000 });
     rt.nextTemperLineAt = now + rand(24000, 40000);
   }
@@ -162,7 +177,7 @@ export function cuddledEnough(s: SimState, now: number): boolean {
 }
 
 /** Dopo «basta coccole» se ne va a modo suo: nessuna perdita, solo il suo carattere. */
-export function leaveAfterCuddles(s: SimState, now: number, input: Pick<SimInput, "w" | "levels" | "wide" | "reduced">): string {
+export function leaveAfterCuddles(s: SimState, now: number, input: Pick<SimInput, "w" | "levels" | "wide" | "reduced" | "pick">): string {
   const { id } = temperOf(s.traits);
   const W = input.w, levels = input.levels ?? [];
   s.vx = 0; s.modeTime = 0; s.modeStartWall = now;
@@ -181,5 +196,5 @@ export function leaveAfterCuddles(s: SimState, now: number, input: Pick<SimInput
     default: act("groom", 6000);
   }
   const lines = temperLines(id, s.character, "enough");
-  return lines[0] ?? "Che belle coccole! Adesso basta così, {nome}.";
+  return lines.length ? input.pick(lines) : "Che belle coccole! Adesso basta così, {nome}.";
 }

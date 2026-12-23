@@ -1494,8 +1494,7 @@ export function updateScene(simState: SimState, dt: number, now: number, input: 
     /* finita una cosa scelta dal carattere, la prossima arriva con i suoi tempi */
     if (rt.temperAct && s.mode === "sit" && s.lastMode !== "sit") {
         rt.temperAct = false;
-        const pause = temperPause(s, rand);
-        if (pause !== null) s.nextThink = Math.min(s.nextThink, now + pause);
+        s.nextThink = Math.min(s.nextThink, now + temperPause(s, rand));
     }
     if (s.giftUse && s.mode !== "knead" && s.mode !== "nap") s.giftUse = null; /* fa altro: il regalo non è più in uso */
     if (s.route && s.mode !== "walk") s.route = null; /* ha cambiato idea: la meta non vale più */

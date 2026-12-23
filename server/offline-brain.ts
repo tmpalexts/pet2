@@ -23,7 +23,7 @@ import {
 } from "./offline-tools";
 import { asks, chatOffers, chatWish, lockedGameAsked, lockedText, LIVELY_ABOVE, SAYS_NIGHT, TIRED_BELOW } from "./chat-offers";
 import { offerLabel, type GameId } from "../shared/gameCatalog";
-import { temperLines, temperName, temperSeen, type TemperId } from "../shared/temperament";
+import { asTemperId, temperLines, temperName, temperSeen, type TemperId } from "../shared/temperament";
 import { findKnowledgeAnswer, getEntryById, type PersonaTone, type OfflineAction } from "./offline-knowledge";
 
 export interface OfflineTurn {
@@ -838,11 +838,12 @@ export function isCrisisMessage(text: string): boolean {
 
 /** Il carattere si sente dove si parla di lui o di voi due: mai su tristezza, buonanotte, conti e spiegazioni. */
 const TOPICS_IN_CHARACTER: ReadonlySet<string> = new Set(["chi sono", "umore del peluche", "energia del peluche", "pappa del peluche", "affetto vero", "belle notizie", "come sta il peluche", "saluti", "grazie e affetto"]);
-const temperIdOf = (v: string): TemperId => (["giocosa", "coccolona", "curiosa", "pigra", "dispettosa", "arrabbiata"].includes(v) ? (v as TemperId) : "equilibrata");
+/** «dolce», «un esploratore», «un'esploratrice», «una monella». */
+const withArticle = (id: TemperId, word: string, masc: boolean): string => (id === "coccolona" ? `molto ${word}` : masc ? `un ${word}` : /^[aeiou]/.test(word) ? `un'${word}` : `una ${word}`);
 /** La descrizione delle impostazioni detta in prima persona. */
 const ownWords = (seen: string) => `Dicono di me: «${seen}»`;
 function withTemper(reply: string, topic: string, pet: OfflineBrainInput["profile"], seed: number): string {
-  const lines = TOPICS_IN_CHARACTER.has(topic) ? temperLines(temperIdOf(pet.carattere), pet.kind, "chat") : [];
+  const lines = TOPICS_IN_CHARACTER.has(topic) ? temperLines(asTemperId(pet.carattere), pet.kind, "chat") : [];
   if (!lines.length) return reply;
   const line = lines[seed % lines.length]!;
   /* una domanda va in fondo, al posto di quella di sempre; il resto apre la risposta */
@@ -876,10 +877,10 @@ function petSelfAnswer(norm: string, input: OfflineBrainInput, name: string): Of
     };
   }
   if (ASKS_NATURE.test(norm)) {
-    const id = temperIdOf(input.profile.carattere);
+    const id = asTemperId(input.profile.carattere);
     const reply = id === "equilibrata"
       ? `Un po' di tutto, ${name}: mi piace giocare, farmi coccolare e curiosare in giro. Se vuoi un carattere più deciso, lo scegli nelle impostazioni.`
-      : `Io sono ${masc ? "un" : "una"} ${temperName(id, kind).toLowerCase()}, ${name}! ${ownWords(temperSeen(id, kind))}`;
+      : `Io sono ${withArticle(id, temperName(id, kind).toLowerCase(), masc)}, ${name}! ${ownWords(temperSeen(id, kind))}`;
     return { reply, action: "testatina", topic: "il mio carattere" };
   }
   if (ASKS_ANGRY.test(norm)) {

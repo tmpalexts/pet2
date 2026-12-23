@@ -5,7 +5,7 @@ import { GAME_ORDER, nextPrize, openGames, pointsFor, prizePath } from "../share
 import { FAVORITE_GAMES, GAME_IDS, plays } from "../shared/gameCatalog";
 import { applyRoomObject, ROOM_OBJECT_IDS, ROOM_OBJECTS } from "../shared/roomObjects";
 import { careProfile } from "../shared/careProfile";
-import { learnTrait, LEARNED_MAX, NEUTRAL_TRAITS, PATIENCE, TEMPER_ORDER, TEMPER_PRESETS, temperName, temperOf, temperSeen } from "../shared/temperament";
+import { asTemperId, learnTrait, LEARNED_MAX, NEUTRAL_TRAITS, PATIENCE, TEMPER_ORDER, TEMPER_PRESETS, temperName, temperOf, temperSeen } from "../shared/temperament";
 import { advanceNeedsPure, applyCareEffectPure, BASE_NEEDS } from "../server/src/domain/needs";
 import { besideObject, hitObject } from "../client/src/features/home/objectTap";
 import { decideRoomIntentProgress, makeRoomIntent } from "../client/src/features/room/roomLogic";
@@ -56,6 +56,12 @@ const near = (a: number, b: number, by: number, why: string) => assert.ok(Math.a
     for (const pet of PETS) assert.ok(temperName(id, pet).length > 3 && temperSeen(id, pet).length > 30);
   }
   assert.ok(LEARNED_MAX < 90);
+  /* da neutro, giocando sempre alla stessa cosa, il carattere non cambia da solo */
+  for (const id of TEMPER_ORDER) if (id !== "arrabbiata") { /* «Principessa» non si impara mai: si sceglie */
+    let v = NEUTRAL_TRAITS[id]; for (let i = 0; i < 400; i++) v = learnTrait(v, 0.6);
+    assert.equal(temperOf({ ...NEUTRAL_TRAITS, [id]: v }).id, "equilibrata", `${id}: imparato, non scelto`);
+  }
+  assert.deepEqual([asTemperId("rosicchione"), asTemperId("pigra"), asTemperId("boh")], ["dispettosa", "pigra", "equilibrata"]);
   assert.equal(temperName("dispettosa", "buddy"), "Rosicchione");
   assert.ok(!/dispett/i.test(temperSeen("dispettosa", "buddy")));
 }
@@ -109,6 +115,8 @@ for (const [W, H] of [[320, 640], [390, 844], [844, 390], [1280, 800], [1920, 10
     assert.equal(hitObject(p.x, p.y - 6, places, petW, up), p.id, `${tag}: toccando ${p.id}`);
     assert.equal(hitObject(p.x, p.y - 6, places, petW, () => false), null, `${tag}: caduto non si usa`);
     assert.equal(hitObject(p.x, p.y - 6, places, petW, up, { x: p.x, y: p.y, w: petW, h: petW }), null, `${tag}: il peluche davanti ha la precedenza`);
+    /* col margine del dito a zero (sopra a un regalo) conta solo l'oggetto vero */
+    assert.equal(hitObject(p.x, p.y - 6, places, petW, up, undefined, 0), p.id, `${tag}: ${p.id} resta toccabile`);
     const at = besideObject(p, levels, petW, W), bench = levelOf(levels, at.level);
     assert.ok(at.x > 20 && at.x < W - 20 && (!bench || (at.x >= bench.min && at.x <= bench.max)), `${tag}: posto raggiungibile per ${p.id} (${Math.round(at.x)})`);
     assert.ok(Math.sign(p.x - at.x) === at.dir || Math.abs(p.x - at.x) < petW * 0.3, `${tag}: guarda verso ${p.id}`);
@@ -144,6 +152,11 @@ for (const [W, H] of [[320, 640], [390, 844], [844, 390], [1280, 800], [1920, 10
   assert.ok(!shut.offers.includes("corda") && shut.reply.includes(String(pointsFor("nina", "corda"))), `gioco chiuso: dice a quanti punti si apre (${shut.reply})`);
   const won = await run<Talk>("chatNina", { message: "Giochiamo a corda?", history: [], wonGames: ["corda"] }, activeId);
   assert.ok(won.offers.includes("corda"), "già vinto prima dei premi: resta aperto");
+  type Win = { state: S; gained: number; change: string };
+  const win = await run<Win>("gameReward", { game: "sfida", stars: 3 }, activeId);
+  assert.ok(win.gained > 0 && /^Cuore \+\d+$/.test(win.change), `vincere si vede sulla barra: ${win.change}`);
+  const echo = await run<Win>("gameReward", { game: "sfida", stars: 3 }, activeId);
+  assert.deepEqual([echo.gained, echo.change], [0, ""], "una risposta doppia non premia due volte");
   assert.ok(mem.has(DEMO_STORAGE_KEY));
   near((await run<{ state: S }>("getState", {}, activeId)).state.traits.dispettosa!, 50, 1, "gli oggetti non cambiano il carattere");
 }

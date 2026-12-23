@@ -144,6 +144,8 @@
 .particle { animation: particle-float 1.85s cubic-bezier(0.22, 0.75, 0.35, 1) forwards; }
 .zzz { animation: zzz-float 2.8s ease-out infinite; }
 .bubble-pop { animation: bubble-pop 0.25s ease-out; }
+/* il desiderio messo di lato o sotto non ha la codina: punterebbe nel vuoto */
+[data-side="destra"] .wish-tail, [data-side="sinistra"] .wish-tail, [data-side="sotto"] .wish-tail { visibility: hidden; }
 .frame-in { animation: frame-in 0.12s ease-out; }
 .low-pulse { animation: low-pulse 1.1s ease-in-out infinite; }
 .twinkle { animation: twinkle 2.4s ease-in-out infinite; }

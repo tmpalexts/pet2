@@ -144,7 +144,7 @@ export function WishBubble({ kind, character, petName, posRef, onSatisfy, style 
             </span>
           </button>
           {/* Coda morbida del fumetto rivolta verso il pelo della testa */}
-          <div aria-hidden="true" className="mx-auto -mt-[7px] h-4 w-4 rotate-45 rounded-br-[4px] bg-[#fffdf9] ring-2 ring-[#f3c6d6]/85 [clip-path:polygon(0_0,100%_0,100%_100%)] [transform:rotate(45deg)_scaleX(-1)]" style={{ clipPath: "polygon(0 0, 100% 0, 100% 100%)", boxShadow: "3px 3px 5px rgba(110,60,80,0.06)" }} />
+          <div aria-hidden="true" className="wish-tail mx-auto -mt-[7px] h-4 w-4 rotate-45 rounded-br-[4px] bg-[#fffdf9] ring-2 ring-[#f3c6d6]/85 [clip-path:polygon(0_0,100%_0,100%_100%)] [transform:rotate(45deg)_scaleX(-1)]" style={{ clipPath: "polygon(0 0, 100% 0, 100% 100%)", boxShadow: "3px 3px 5px rgba(110,60,80,0.06)" }} />
         </div>
       )}
     </div>

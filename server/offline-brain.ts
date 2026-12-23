@@ -789,7 +789,7 @@ Tre respiri lenti si allinearono sul ritmo lento della sera. E prima di chiudere
 
 Buddy leccò la sua zampina e le chiese perché mai una stella dovrebbe fare le fusa. «Perché brillano tutta la notte facendo compagnia a chi non dorme», rispose lei, «e lo fanno così piano che da qui sembra solo che tremolino».
 
-Cookie, già mezzo addormentato sul cuscino, allungò una zampina nel buio come per salutarle piano. E nella quiete della stanza rimase il pensiero che chiudere gli occhi dopo una giornata faticosa, sapendo di essere voluti bene da qualcuno come {SALUTO}, è il modo più dolce per incontrare bei sogni.`,
+Cookie, già mezzo addormentato sul cuscino, allungò una zampina nel buio come per salutarle piano. E nella quiete della stanza rimase un pensiero anche per te, {SALUTO}: chiudere gli occhi dopo una giornata faticosa, sapendo che qualcuno ti vuole bene, è il modo più dolce per incontrare bei sogni.`,
   },
   {
     title: "La vela del vento marino",
@@ -1087,7 +1087,7 @@ export function createOfflineBrain(): OfflineBrainEngine {
     // Stanchezza: ascolto umano breve, non «Ti vedo stanco» fisso e non allarmismo!
     if (/(?:sono\s+stanco\b|sono\s+stanca\b|mi\s+sento\s+stanco|mi\s+sento\s+stanca|sono\s+esaust[oa]|sono\s+sfinit[oa]|ho\s+una\s+stanchezza|mi\s+sento\s+scaric[oa]|non\s+ho\s+piu\s+energie|non\s+ho\s+più\s+energie)/i.test(userText) && userText.length < 130) {
       const tiredWarm = [
-        `Anche le batterie più forti ogni tanto hanno bisogno di ricaricarsi, ${salutoTenero}. Non chiederti di rendere al massimo proprio adesso: concediti dieci minuti tranquilli, magari bevendo qualche sorso d'acqua o appoggiando la testa sul cuscino. Io resto qui vicino con fusa lente, senza fretta.`,
+        `Anche le batterie più forti ogni tanto hanno bisogno di ricaricarsi, ${salutoTenero}. Non chiederti di rendere al massimo proprio adesso: concediti dieci minuti tranquilli, magari bevendo qualche sorso d'acqua o appoggiando la testa sul cuscino. Io resto qui vicino${pet.kind === "nina" ? " con fusa lente" : pet.kind === "buddy" ? " con il muso sulle zampe" : " con le orecchie basse"}, senza fretta.`,
         `Si sente quanta stanchezza c'è nelle tue parole, ${salutoTenero}. Non metterti addosso altri doveri in questo momento: fai solo una cosa piccola e gentile per te, e lascia che il resto aspetti domani. Io me ne sto sedut${mPet ? "o" : "a"} qui accanto per farti compagnia.`,
       ];
       return finish(pickFresh(tiredWarm, input, "tired-warm"), "stiracchiamento", "stanchezza e riposo");

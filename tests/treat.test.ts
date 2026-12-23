@@ -2,11 +2,12 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import path from "node:path";
-import { CALMA_DOLCETTO_MS, dailyAnger, giveTreat, isAngry, stepAnger, treatWait } from "../client/src/engine/anger";
-import { isOnPet, TREAT_BITES, TREAT_CHEW_MS, TREAT_FLOOR, TREAT_MOUTH, TREAT_MS, treatBites, treatRange, treatSpot } from "../client/src/engine/treat";
+import { CALMA_DOLCETTO_MS, dailyAnger, giveTreat, isAngry, isUpset, makePeace, stepAnger, treatWait } from "../client/src/engine/anger";
+import { isOnPet, treatHidden, TREAT_BITES, TREAT_CHEW_MS, TREAT_FLOOR, TREAT_MOUTH, TREAT_MS, treatBites, treatRange, treatSpot } from "../client/src/engine/treat";
 import { linesForCharacter } from "../client/src/engine/lines";
 import { canTriggerRoomHotspot, decideRoomIntentProgress, makeRoomIntent } from "../client/src/features/room/roomLogic";
 import { createWorld } from "../shared/homeWorld";
+import { applyMindEvent, createMind } from "../shared/animalMind";
 
 const DT = 1 / 60;
 const furious = () => ({
@@ -43,6 +44,20 @@ const furious = () => ({
   assert.ok(Math.abs(s.anger - 20) < 0.5, `sollevarlo lo fa arrabbiare anche dopo il dolcetto (${s.anger.toFixed(1)})`);
   assert.ok(dailyAnger(s as never, 61_001) >= 60, "passato il minuto il bisogno torna a farsi sentire");
   assert.equal(giveTreat(s as never, 61_000), true, "e se ne può dare un altro");
+}
+
+// 2 bis. Le coccole calmano sempre, anche a Cuore pieno: irritazione accumulata compresa, non la fame
+{
+  const s = furious(); s.mindMeta.mondo.arrabbiatoBisogni = false; s.emotionOverride = null;
+  const tense = { ...s, anger: 0, angerGoal: 0, sulking: false, liftAngry: false };
+  assert.ok(isUpset(tense as never, 1_000), "solo irritazione, barra ancora vuota: una coccola serve lo stesso");
+  assert.ok(isUpset({ ...tense, annoyance: 0, anger: 3 } as never, 1_000), "la barra che scende conta ancora");
+  assert.ok(!isUpset({ ...tense, annoyance: 0 } as never, 1_000), "sereno: a Cuore pieno può dire basta");
+  assert.ok(!isUpset({ ...s, sleeping: true } as never, 1_000), "chi dorme non è arrabbiato");
+  makePeace(s as never);
+  s.annoyance = applyMindEvent(applyMindEvent({ ...createMind(0), irritazione: s.annoyance }, "angerPassed", 0), "gentle", 0).irritazione;
+  for (let i = 0; i < 60 * 11; i++) stepAnger(s as never, DT, dailyAnger(s as never, 1_000));
+  assert.ok(s.anger === 0 && !isUpset(s as never, 1_000), `da furioso a sereno in undici secondi (${s.anger})`);
 }
 
 // 3. Tre morsi in ordine, poi mastica, poi si lecca i baffi; il disegno del musetto è ben formato
@@ -90,4 +105,14 @@ for (const [device, W, petW, bl, br] of [["telefono", 390, 86, 0, 0], ["telefono
   assert.equal(decideRoomIntentProgress(go, { x: 300, mode: "walk", sleeping: false }, 100).kind, "keep_walking");
   assert.equal(decideRoomIntentProgress(go, { x: 96, mode: "walk", sleeping: false }, 100).kind, "start_treat");
 }
+// Il peluche si siede sul biscotto: si sposta dove si vede, e da lì non si muove più
+for (const [stageW, petW] of [[320, 66], [390, 80], [844, 66], [1280, 110], [1920, 130]] as const) {
+  const range = treatRange(stageW, petW);
+  for (let x = range.lo; x <= range.hi; x += 7) {
+    assert.ok(treatHidden(x + petW * 0.3, x, petW) && !treatHidden(x + petW * 0.7, x, petW));
+    const spot = treatSpot(range, x, petW);
+    assert.ok(!treatHidden(spot, x, petW), `${stageW}: con il peluche a ${Math.round(x)} il biscotto resta sotto di lui`);
+  }
+}
+
 console.log("✓ Test dolcetto OK: rabbia a zero di colpo, valori invariati, uno al minuto, posto, morsi e consegna.");

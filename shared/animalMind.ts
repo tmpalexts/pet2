@@ -49,6 +49,10 @@ export type MindEvent =
 
 export const ANGER_AT = 60;
 export const GRUMPY_AT = 35;
+/** Punti al minuto con cui sbollisce da solo finché è scontroso: da furioso a tranquillo in circa sei minuti. */
+export const COOL_PER_MIN = 8;
+/** Insistere con pappa e coccole quando è pieno lo fa arrabbiare, ma non oltre questo punto: gli passa in un paio di minuti. */
+export const OVERFILL_MAX = 70;
 /** Tetto di sicurezza per un singolo avanzamento (due settimane): evita salti assurdi da dati corrotti. */
 const MAX_ADVANCE_MIN = 60 * 24 * 14;
 export const MIND_TYPICAL_VISIT_GAP_MS = 2 * 60 * 60 * 1000;
@@ -65,6 +69,13 @@ function clamp100(v: number): number {
 function towards(v: number, target: number, delta: number): number {
   if (v < target) return Math.min(target, v + delta);
   return Math.max(target, v - delta);
+}
+
+/** L'irritazione scende in fretta finché è scontroso, poi con il passo lento della situazione (`slow`, punti al minuto). */
+function coolDown(irr: number, minutes: number, slow: number): number {
+  if (irr <= GRUMPY_AT || slow >= COOL_PER_MIN) return towards(irr, 0, slow * minutes);
+  const fast = Math.min(minutes, (irr - GRUMPY_AT) / COOL_PER_MIN);
+  return towards(irr - fast * COOL_PER_MIN, 0, slow * (minutes - fast));
 }
 
 function cloneHours(h: readonly number[]): number[] {
@@ -102,8 +113,9 @@ export function attesaOra(m: Pick<AnimalMind, "abitudini">, hour: number): numbe
 /**
  * Fa avanzare la mente di `minutes` minuti.
  * - dorme: noia e curiosità si calmano, l'irritazione si scarica in fretta, il desiderio di coccole cala piano.
- * - presente (schermata viva): bisogni salgono con calma; l'irritazione scende lentamente.
- * - assente: nostalgia e noia crescono fino a soffitti morbidi (80–85); l'irritazione passa col tempo.
+ * - presente (schermata viva): bisogni salgono con calma.
+ * - assente: nostalgia e noia crescono fino a soffitti morbidi (80–85).
+ * In ogni caso la rabbia sbollisce da sola in pochi minuti (vedi `coolDown`).
  */
 export function advanceMind(
   m: AnimalMind,
@@ -132,7 +144,7 @@ export function advanceMind(
       noia: towards(base.noia, 10, 0.8 * min),
       curiosita: towards(base.curiosita, 30, 0.3 * min),
       coccole: towards(base.coccole, 40, 0.2 * min),
-      irritazione: towards(base.irritazione, 0, 4 * min),
+      irritazione: coolDown(base.irritazione, min, 4),
     };
   } else if (opts.present) {
     next = {
@@ -140,7 +152,7 @@ export function advanceMind(
       noia: clamp100(base.noia + 0.5 * min),
       curiosita: clamp100(base.curiosita + 0.25 * min),
       coccole: clamp100(base.coccole + 0.35 * min),
-      irritazione: towards(base.irritazione, 0, 0.5 * min),
+      irritazione: coolDown(base.irritazione, min, 0.5),
       fiducia: towards(base.fiducia, 60, 0.01 * min),
     };
   } else {
@@ -156,7 +168,7 @@ export function advanceMind(
       noia: growNoia,
       curiosita: growCur,
       coccole: growCoc,
-      irritazione: towards(base.irritazione, 0, 1.0 * min),
+      irritazione: coolDown(base.irritazione, min, 1),
       fiducia: towards(base.fiducia, 60, 0.02 * min),
     };
   }
@@ -210,7 +222,7 @@ export function applyMindEvent(m: AnimalMind, ev: MindEvent, nowMs: number): Ani
       irr -= 4; fid += 2; break;
     case "overfill":
       /* insiste a dare pappa/coccole quando è già pieno: non è un danno, ma è fastidioso e perde fiducia */
-      irr += 16 * sens; fid -= 2 * sens; break;
+      irr = Math.max(irr, Math.min(OVERFILL_MAX, irr + 16 * sens)); fid -= 2 * sens; break;
     case "play":
       /* la noia e la curiosità calano giocando davvero (engine), qui solo serenità e fiducia */
       irr -= 5; fid += 1; break;

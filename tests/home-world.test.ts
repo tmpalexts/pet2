@@ -1,7 +1,7 @@
 // Test puri del mondo della casa (v23): oggetti che cadono, sporco, rabbia da bisogni, crescita.
 import {
   createWorld, parseWorld, bisogniArrabbiato, knockObject, repairObject, addMess, cleanMesses,
-  tickAngerDamage, registerCare, dayNumber, growthStage, goalToday, ANGER_ENTER_AT, ANGER_EXIT_AT,
+  tickAngerDamage, registerCare, dayNumber, growthStage, goalToday, careCard, ANGER_ENTER_AT, ANGER_EXIT_AT,
 } from "../shared/homeWorld";
 import { parseMind, createMind, serializeMind, advanceMind, resetDayMind } from "../shared/animalMind";
 
@@ -92,6 +92,18 @@ const DAY = 24 * 3600 * 1000;
   assert(junk.objects.every((o) => o.state === "up"), "dati corrotti: stato sconosciuto diventa in piedi");
   assert(junk.messes.length === 1 && junk.messes[0]!.x === 1, "dati corrotti: macchie non valide scartate, posizione limitata");
   assert(junk.cureOggi === 0, "dati corrotti: valori negativi azzerati");
+}
+
+/* 6 bis. La scheda: il giorno dopo mostra già oggi a zero e la stellina di ieri, senza cambiare quando si salva */
+{
+  let w = createWorld(NOW);
+  for (let i = 0; i < 3; i++) w = registerCare(w, NOW + i);
+  const same = (a: object, b: object) => JSON.stringify(a) === JSON.stringify(b);
+  assert(same(careCard(w, 1), { done: 3, goal: 3, stars: 0 }), "scheda: stesso giorno, tre cure e stellina ancora da arrivare");
+  assert(same(careCard(w, 2), { done: 0, goal: 3, stars: 1 }), "scheda: il giorno dopo si riparte da zero con la stellina di ieri");
+  const next = registerCare(w, NOW + DAY);
+  assert(next.stelle === 1 && same(careCard(next, 2), { done: 1, goal: 3, stars: 1 }), "scheda: con la prima cura il numero salvato è quello già mostrato");
+  assert(careCard(registerCare(createWorld(NOW), NOW), 2).stars === 0, "scheda: con una cura sola niente stellina");
 }
 
 /* 7. Regressione: il tempo e il reset giornaliero non devono cancellare la casa */

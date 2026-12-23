@@ -5,7 +5,7 @@ import { createRng } from "../client/src/engine/random";
 import { BLINK_MS, newRest, restPose, WINK_GAP_MS, type RestInput, type RestPose, type RestStyle } from "../client/src/engine/restPose";
 
 const MISSING: Record<string, ReadonlySet<RestPose>> = {
-  nina: new Set<RestPose>(["wink"]), buddy: new Set<RestPose>(["smile"]), cookie: new Set<RestPose>(["wink", "right"]),
+  nina: new Set<RestPose>(["wink"]), buddy: new Set<RestPose>(["smile"]), cookie: new Set<RestPose>(["wink"]),
 };
 let checks = 0;
 const ok = (cond: boolean, msg: string) => { checks++; assert.ok(cond, msg); };

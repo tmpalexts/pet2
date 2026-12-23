@@ -45,6 +45,7 @@ export function Treat({ character, petName, x, floorY, petW, wait, coming, onGra
     <button
       type="button"
       data-ui
+      data-avoid
       data-testid="treat"
       aria-label={wait > 0 ? `Dolcetto per ${petName}: il prossimo fra ${wait} secondi` : `Dai il dolcetto a ${petName}: la rabbia passa subito`}
       onPointerDown={(e) => {

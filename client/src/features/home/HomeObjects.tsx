@@ -1,10 +1,10 @@
 // Mondo della casa (v23): oggetti sempre presenti (tazza sulla panca bassa, vaso su quella alta), pipì/pupù da pulire,
-// pulsanti «Pulisci» e «Rimetti» per singolo oggetto, chip di rabbia e crescita.
+// pulsanti «Pulisci» e «Rimetti» per singolo oggetto.
 // Caduta animata dalla panca al tappeto; misure in proporzione al peluche, ombra a terra,
 // contenuto versato e cocci. Con «riduci movimento» tutte le transizioni sono istantanee.
 import { useEffect, useState } from "react";
 import type { WorldState, ObjId, MessKind } from "../../../../shared/homeWorld";
-import { WORLD_OBJECTS, WORLD_OBJECT_SIZE, goalToday, growthStage } from "../../../../shared/homeWorld";
+import { WORLD_OBJECTS, WORLD_OBJECT_SIZE } from "../../../../shared/homeWorld";
 import type { ObjectPlace } from "../../engine/roomLevels";
 import { ContactShadow, ShardsArt, SpillArt } from "../props/objectArt";
 import tazzaImg from "../../assets/mondo/tazza.webp";
@@ -68,19 +68,11 @@ interface HomeObjectsProps {
   petW: number;
   /** dove stanno tazza e vaso (panche o bordi del tappeto) e dove finiscono se cadono */
   places: readonly ObjectPlace[];
-  /** durante un gioco a punti il cartellino della crescita lascia il posto alle regole */
-  playing: boolean;
-  day: number;
-  stars: number;
-  /** Buddy e Cookie sono maschi, Nina è femmina */
-  masc: boolean;
   onClean: () => void;
   onRepair: (id: ObjId) => void;
 }
 
-export function HomeObjects({ world, stageW, groundPx, petW, places, playing, day, stars, masc, onClean, onRepair }: HomeObjectsProps) {
-  const goal = goalToday(world);
-  const stage = growthStage(day);
+export function HomeObjects({ world, stageW, groundPx, petW, places, onClean, onRepair }: HomeObjectsProps) {
   return (
     <>
       {WORLD_OBJECTS.map((def) => {
@@ -155,6 +147,7 @@ export function HomeObjects({ world, stageW, groundPx, petW, places, playing, da
               <button
                 type="button"
                 data-ui
+                data-avoid
                 data-testid={`repair-obj-${def.id}`}
                 onClick={() => onRepair(def.id)}
                 className="absolute z-[30] min-h-9 rounded-full bg-white/95 px-3 text-xs font-semibold text-[#5a2b47] shadow"
@@ -175,6 +168,7 @@ export function HomeObjects({ world, stageW, groundPx, petW, places, playing, da
         <button
           type="button"
           data-ui
+          data-avoid
           data-testid="clean-btn"
           onClick={onClean}
           className="absolute left-1/2 z-[30] min-h-9 -translate-x-1/2 rounded-full bg-white/95 px-4 text-xs font-semibold text-[#5a2b47] shadow"
@@ -183,24 +177,6 @@ export function HomeObjects({ world, stageW, groundPx, petW, places, playing, da
           Pulisci
         </button>
       )}
-
-      {world.arrabbiatoBisogni && !playing && (
-        <div
-          data-testid="anger-chip"
-          className="pointer-events-none absolute left-3 z-[30] rounded-full bg-red-100/95 px-2 py-0.5 text-[11px] font-semibold text-red-800 shadow"
-          style={{ top: 194 }}
-        >
-          {masc ? "Arrabbiato" : "Arrabbiata"}: ha bisogno di cure
-        </div>
-      )}
-
-      {!playing && <div
-        data-testid="home-growth"
-        className="pointer-events-none absolute left-3 z-[30] rounded-full bg-white/85 px-2 py-0.5 text-[11px] font-semibold text-[#5a2b47] shadow"
-        style={{ top: 166 }}
-      >
-        Giorno {day} · {stage} · ★ {stars} · cure {goal.done}/{goal.goal}
-      </div>}
     </>
   );
 }

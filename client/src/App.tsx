@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useRef, useState, type ReactNode } from "react";
+import { lazy, Suspense, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, apiProfile, getTabProfileId, setTabProfileId, type ApiResponse, type ProfileSummaryItem } from "./api";
 
@@ -187,6 +187,8 @@ import cIdle0 from "./assets/coniglio/idle-0.webp";
 import cIdle1 from "./assets/coniglio/idle-1.webp";
 
 import cIdle3 from "./assets/coniglio/idle-3.webp";
+import cLookL from "./assets/coniglio/look-l.webp";
+import cLookR from "./assets/coniglio/look-r.webp";
 
 
 import cHappy0 from "./assets/coniglio/happy-0.webp";
@@ -233,7 +235,6 @@ import { petSounds } from "./sounds";
 import { spriteBoxFor, spriteScaleK, spriteAnchorOffsetFor } from "./spriteBounds";
 import { computePetWidth, gameContactScale, isWideStage, WIDE_MEDIA_QUERY } from "./engine/scale";
 import { computeRoomHotspotRects, groundYFor, hitTestRoomHotspots, roomObjectPosition } from "./engine/roomLayout";
-import { moodFromStats } from "../../shared/mood";
 import { PLAY_SESSION_MODES, isBallInMouth, isInsideBox, sessionStars, startSession, type SessionEvent, type SessionId, type SessionState } from "./features/play/playSession";
 import { ContactShadow } from "./features/props/objectArt";
 import { SessionLayer, type SessionLayerHandle } from "./features/play/SessionLayer";
@@ -262,13 +263,13 @@ import bSazio from "./assets/pasto/buddy-sazio.webp";
 import cAnnusa from "./assets/pasto/cookie-annusa.webp";
 import cMangia from "./assets/pasto/cookie-mangia.webp";
 import cSazio from "./assets/pasto/cookie-sazio.webp";
-import { angerLevel, giveTreat, isAngry, isLift, makePeace as calmDown, provoke, soothe, treatWait } from "./engine/anger";
-import { isOnPet, treatRange, treatSpot, TREAT_CHEW_MS, TREAT_MS } from "./engine/treat";
+import { angerLevel, giveTreat, isAngry, isLift, isUpset, makePeace as calmDown, provoke, soothe, treatWait } from "./engine/anger";
+import { isOnPet, treatHidden, treatRange, treatSpot, TREAT_CHEW_MS, TREAT_MS } from "./engine/treat";
 import { Treat } from "./features/treat/Treat";
 import { drawTreatInMouth, TREAT_IMG } from "./features/treat/treatArt";
 import { footY, hitLevel, landingLevel, levelOf, objectPlaces, roomLevels, seaSeatX, type LevelId } from "./engine/roomLevels";
 import { BOWL_ONLY, MEAL_MS, MEAL_POSES, mealChew, mealScale, mealStep, placeMeal, type MealPose } from "./engine/meal";
-import { createWorld, knockObject, repairObject, addMess, cleanMesses, registerCare, dayNumber, homeObjectBlock, type WorldState, type ObjId } from "../../shared/homeWorld";
+import { createWorld, knockObject, repairObject, addMess, cleanMesses, registerCare, dayNumber, homeObjectBlock, careCard, growthStage, type WorldState, type ObjId } from "../../shared/homeWorld";
 import { WishBubble } from "./features/wish/WishBubble";
 import {
   createWishSlot, stepWishSlot, satisfyWishSlot, wishRewardPlan,
@@ -295,6 +296,7 @@ import { SPECIES_SIM_META } from "./engine/meta";
 import { endSession } from "./engine/modes";
 import { acceptsPointerDown } from "./features/scene/pointerGuard";
 import { gazeIdleIndex } from "./features/scene/gaze";
+import { bubbleMs, placeBubble, topPanel, type Box, type BubbleSide } from "./features/scene/bubbles";
 import { newRest, restPose, type RestPose, type RestStyle } from "./engine/restPose";
 import { MAX_BODY_STRETCH, posesClash } from "./engine/bodyMotion";
 import { createRng } from "./engine/random";
@@ -303,7 +305,7 @@ import {
 } from "./engine/types";
 export type Emotion = EngineEmotion;
 
-import { NeedsBars } from "./components/NeedsBars";
+import { PetHud } from "./components/PetHud";
 
 
 
@@ -627,10 +629,10 @@ const BUDDY_SET: FrameSet = {
 const C_SIT = 400 / 480;
 const COOKIE_SET: FrameSet = {
   meal: [cAnnusa, cMangia, cSazio].map((x) => F(x, 1, 1)),
-  /* base frontale a occhi aperti, allineata al battito (1 socchiusi, 2 chiusi). Sguardo: idle-3 è
-     girato a sinistra (5); a destra (4) resta frontale, perché non esiste una posa girata a destra. */
+  /* base frontale a occhi aperti, allineata al battito (1 socchiusi, 2 chiusi). Orecchio: idle-3.
+     Sguardo: nonostante il nome, look-l è girato a destra (4) e look-r a sinistra (5). */
   idle: [F(cConiglioFoto, 1, C_SIT), F(cIdle0, 1, C_SIT), F(cIdle1, 1, C_SIT), F(cIdle3, 1, C_SIT),
-         F(cConiglioFoto, 1, C_SIT), F(cIdle3, 1, C_SIT)],
+         F(cLookL, 1, C_SIT), F(cLookR, 1, C_SIT)],
   smile: F(cHappy0, 1, C_SIT),
   walk: [cWalk0, cWalk1, cWalk2, cWalk3, cWalk4, cWalk5, cWalk6, cWalk7].map((x) => F(x, 1, 460 / 370)),
   run: [cRun0, cRun1, cRun2, cRun3].map((x) => F(x, 1, 460 / 330)),
@@ -678,9 +680,9 @@ const REST_INDEX = { base: 0, half: 1, closed: 2, ear: 3, right: 4, left: 5 } as
 export function restFrameOf(set: FrameSet, pose: RestPose): FrameDef {
   return (pose === "smile" ? set.smile : pose === "wink" ? set.wink : set.idle[REST_INDEX[pose]]) ?? (set.idle[0] as FrameDef);
 }
-/** Gesti di riposo che un personaggio non può fare. Cookie non ha una posa girata a destra (idle 4 è quella frontale). */
+/** Gesti di riposo che un personaggio non può fare: manca l'immagine. */
 export const REST_MISSING: Record<CharacterId, ReadonlySet<RestPose>> = {
-  nina: new Set<RestPose>(["wink"]), buddy: new Set<RestPose>(["smile"]), cookie: new Set<RestPose>(["wink", "right"]),
+  nina: new Set<RestPose>(["wink"]), buddy: new Set<RestPose>(["smile"]), cookie: new Set<RestPose>(["wink"]),
 };
 /** Misure della posa di pappa di un fotogramma; undefined per tutte le altre pose. */
 const MEAL_OF = new Map<FrameDef, MealPose>(
@@ -847,7 +849,7 @@ interface SessionViewData { id: string; kind: string; punti: number; vite: numbe
 
 export function App() {
   const queryClient = useQueryClient();
-  const [message, setMessage] = useState<{ text: string; nonce: number } | null>(null);
+  const [message, setMessage] = useState<{ text: string; nonce: number; leaving?: boolean } | null>(null);
   const [particles, setParticles] = useState<Particle[]>([]);
   const [ballOn, setBallOn] = useState(false);
   /* v23: picker dei giochi, oggetto della sessione in corso, dispetti da rimettere a posto */
@@ -992,6 +994,18 @@ export function App() {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const bubbleRef = useRef<HTMLDivElement | null>(null);
   const zzzRef = useRef<HTMLDivElement | null>(null);
+  /* fumetti: misura, lato scelto e tutto quello che non devono coprire (`data-avoid`) */
+  const bubbleSpot = useRef<{ w: number; h: number; side: BubbleSide | null }>({ w: 0, h: 0, side: null });
+  const wishSpot = useRef<{ w: number; h: number; side: BubbleSide | null }>({ w: 0, h: 0, side: null });
+  const avoidRef = useRef<Box[]>([]);
+  const cardRef = useRef<HTMLDivElement | null>(null);
+  const buttonsRef = useRef<HTMLDivElement | null>(null);
+  const [topUi, setTopUi] = useState({ right: 316, bottom: 79, left: 282, under: 54 }); /* bordi della scheda e dei pulsanti in alto */
+  const measureUi = () => {
+    avoidRef.current = Array.from(document.querySelectorAll("[data-avoid]"), (el) => { const r = el.getBoundingClientRect(); return { x: r.left, y: r.top, w: r.width, h: r.height }; }).filter((b) => b.w > 0);
+    const r = cardRef.current?.getBoundingClientRect(), k = buttonsRef.current?.getBoundingClientRect();
+    if (r && k) setTopUi((c) => (c.right === r.right && c.bottom === r.bottom && c.left === k.left && c.under === k.bottom ? c : { right: r.right, bottom: r.bottom, left: k.left, under: k.bottom }));
+  };
   const ballRef = useRef<HTMLDivElement | null>(null);
   const ballToyRef = useRef<HTMLDivElement | null>(null);
   const ballShadowRef = useRef<HTMLDivElement | null>(null);
@@ -1208,7 +1222,11 @@ export function App() {
     lastSayTextRef.current = filled;
     setMessage({ text: filled, nonce: Date.now() });
     window.clearTimeout(msgTimer.current);
-    msgTimer.current = window.setTimeout(() => { lastSayTextRef.current = ""; setMessage(null); }, ms);
+    msgTimer.current = window.setTimeout(() => {
+      lastSayTextRef.current = "";
+      setMessage((m) => m && { ...m, leaving: true }); /* sfuma, poi se ne va */
+      msgTimer.current = window.setTimeout(() => setMessage(null), 220);
+    }, bubbleMs(filled, ms));
   };
   const sayRef = useRef(say);
   sayRef.current = say;
@@ -1674,10 +1692,10 @@ export function App() {
     s.dir = at.dir;
   }
 
-  /* pappa, coccole e giochi scelti dai pulsanti chiudono la rabbia da sollevamento */
-  function makePeace() {
+  /* pappa, coccole e giochi scelti dai pulsanti chiudono la rabbia da sollevamento; le coccole anche l'irritazione accumulata */
+  function makePeace(cuddled = false) {
     const s = sim.current;
-    if (!isAngry(s)) return;
+    if (!isAngry(s) && !(cuddled && isUpset(s, performance.now()))) return;
     calmDown(s); /* la barra finisce di scendere con il suo passo */
     applyMindLocal("angerPassed");
   }
@@ -1720,14 +1738,14 @@ export function App() {
     }
     /* Oltre il massimo: il peluche non ha più posto. Il primo tentativo viene rifiutato,
        insistere entro 20 s lo fa arrabbiare (evento mente «overfill»). */
-    if ((action === "feed" && s.satiety >= 99.5) || (action === "cuddle" && s.happiness >= 99.5 && !isAngry(s))) {
+    if ((action === "feed" && s.satiety >= 99.5) || (action === "cuddle" && s.happiness >= 99.5 && !isUpset(s, now))) {
       refuseOverfill(action, now);
       return;
     }
     if (action !== "feed" && action !== "cuddle") overfillRef.current = { kind: "", count: 0, at: 0 };
     /* v23: conta come cura solo ciò che viene davvero accettato (un rifiuto per sazietà non conta) */
     if (action === "feed" || action === "cuddle" || action === "play") homeMutate((w) => registerCare(w, Date.now()));
-    if (action === "feed" || action === "cuddle") makePeace();
+    if (action === "feed" || action === "cuddle") makePeace(action === "cuddle");
     if (action === "feed") {
       s.satiety = Math.min(100, s.satiety + 28);
       s.energy = Math.min(100, s.energy + 14);
@@ -2242,7 +2260,10 @@ export function App() {
       s.treatX = null; treatDragRef.current = false; pendingTreatRef.current = 0;
     } else {
       const reach = treatReach();
-      if (s.treatX == null) {
+      /* si è seduto o sdraiato proprio lì: il biscotto scivola più in là, così non gli copre il muso */
+      const under = s.treatX != null && !s.level && !s.hop && Math.abs(s.vx) < 5 && s.mode !== "walk" && s.mode !== "held" && s.mode !== "air" && treatHidden(s.treatX, s.x, frontPetW());
+      const settled = !treatDragRef.current && pendingTreatRef.current === 0 && roomIntentRef.current?.kind !== "treat";
+      if (s.treatX == null || (under && settled)) {
         const W = sizeRef.current.w, world = s.mindMeta.mondo;
         const busy = [
           ...(world?.messes ?? []).map((m) => m.x * W),
@@ -2835,9 +2856,10 @@ export function App() {
     }
     /* durante la prima presentazione (nome non ancora scelto) non dire frasi di risveglio contraddittorie */
     if (!s.name && r.kind === "wake") return;
+    const justStartedLocally = now - s.lastLocalActionAt < 6000;
+    if (r.kind === "play" && justStartedLocally) return; /* il gioco parla da sé, anche se è già finito («È già tutto per terra!») */
     say(r.message, 3200);
 
-    const justStartedLocally = now - s.lastLocalActionAt < 6000;
     if (r.kind === "feed") {
       if (s.sleeping || justStartedLocally || s.mode === "eat") return;
       positionBowlForMeal();
@@ -3090,6 +3112,7 @@ export function App() {
         };
       },
       bladder: (v: number) => { sim.current.bladder = v; },
+      say: (text: string, ms?: number) => sayRef.current(text, ms),
       /* v23 (debug E2E): mondo della casa — dispetto, macchia, rabbia, stato corrente */
       home: {
         knock: (id: ObjId) => { const s = sim.current; s.mindMeta.mondo = knockObject(s.mindMeta.mondo ?? createWorld(Date.now()), id, "fallen"); scheduleMindSync(); },
@@ -3531,19 +3554,17 @@ sessionLayerRef.current?.paint({ sess: s.session ?? null, petX: s.x, petW: ninaW
 s.lastRenderedDef = def;
 s.lastRenderedPrev = prevDrawnThisFrame;
 s.lastRenderedCh = s.character;
-if (bubbleRef.current) {
-        const bw = Math.min(272, Math.max(180, W * 0.84));
-        const bx = clampN(s.x - bw / 2, 8, Math.max(8, W - bw - 8));
-        const by = Math.max(152, s.y - h - 20);
-        bubbleRef.current.style.transform = `translate3d(${bx}px, ${by}px, 0) translateY(-100%)`;
+/* in mano dondola: il riquadro tiene conto dell'oscillazione da tutte e due le parti, così il fumetto sta fermo */
+const sway = w * 0.5 + Math.abs(Math.sin(s.theta)) * h * 0.6;
+const petBox: Box = s.mode === "held" ? { x: s.anchor.x - sway, y: s.anchor.y - 6, w: sway * 2, h: h + 6 } : { x: s.x - w * 0.4, y: s.y - h, w: w * 0.8, h };
+      for (const [el, spot] of [[bubbleRef.current, bubbleSpot.current], [wishPosRef.current, wishSpot.current]] as const) {
+        if (!el || !spot.w) continue;
+        const at = placeBubble({ stage: { w: W, h: H }, size: spot, pet: petBox, avoid: avoidRef.current, prev: spot.side });
+        spot.side = at.side;
+        if (el.dataset.side !== at.side) el.dataset.side = at.side;
+        el.style.transform = `translate3d(${at.x.toFixed(1)}px, ${at.y.toFixed(1)}px, 0)`;
       }
 if (thoughtRef.current) { thoughtRef.current.style.opacity = "0"; }
-      if (wishPosRef.current) {
-        const ww = Math.min(204, W - 16);
-        const wx = clampN(s.x - ww / 2, 8, Math.max(8, W - ww - 8));
-        const wy = Math.max(256, s.y - h - 92);
-        wishPosRef.current.style.transform = `translate3d(${wx.toFixed(1)}px, ${wy.toFixed(1)}px, 0) translateY(-100%)`;
-      }
 if (zzzRef.current) {
         zzzRef.current.style.transform = `translate3d(${s.x + w * 0.3}px, ${s.y - h * 0.62}px, 0)`;
         zzzRef.current.style.opacity = s.mode === "sleep" || (s.mode === "sleepRitual" && s.modeTime > 3.4) ? "1" : "0";
@@ -4172,9 +4193,26 @@ if (zzzRef.current) {
       setEnergyUi(Math.round(sim.current.energy));
       setStatsUi({ satiety: Math.round(sim.current.satiety), happiness: Math.round(sim.current.happiness), energy: Math.round(sim.current.energy), anger: angerLevel(sim.current) });
       syncTreatRef.current();
+      measureUi();
     }, 400);
     return () => window.clearInterval(id);
   }, []);
+
+  /* un gioco occupa il posto in alto: con il telefono girato la scheda si riduce a nome e umore */
+  const gameOn = Boolean(sessionView) || playUi || Boolean(sessionResult);
+  const slimHud = gameOn && wideRoomUi && sizeRef.current.h < 480;
+  const shownEmotion = sleepingUi ? "dorme" : statsUi.anger > 0 ? "arrabbiata" : emotionUi;
+  const hudPanel = (want: number) => topPanel(sizeRef.current.w, topUi, { left: topUi.left, bottom: topUi.under }, want);
+  const wishShown = sessionView || sessionResult || message || statsUi.anger > 0 ? null : wishUi; /* il desiderio aspetta la fine del gioco, del broncio e di quello che sta dicendo */
+  useLayoutEffect(measureUi, [gameOn, slimHud, sessionView?.id, sessionResult, statsUi.anger > 0, sleepingUi]);
+  useLayoutEffect(() => {
+    const el = bubbleRef.current;
+    bubbleSpot.current = { w: el?.offsetWidth ?? 0, h: el?.offsetHeight ?? 0, side: null };
+  }, [message?.nonce]);
+  useLayoutEffect(() => {
+    const el = wishPosRef.current;
+    wishSpot.current = { w: wishShown ? el?.offsetWidth ?? 0 : 0, h: el?.offsetHeight ?? 0, side: null };
+  }, [wishShown]);
 
   useEffect(() => {
     const el = chatScrollRef.current;
@@ -4256,14 +4294,14 @@ if (zzzRef.current) {
             id={sessionView.id} punti={sessionView.punti} vite={sessionView.vite} serie={sessionView.serie} gauge={sessionView.gauge}
             scudo={sessionView.scudo} toy={<ToyPropIllustration character={characterUi} variant="special" />}
             onStop={stopSessionUi}
-            style={wideRoomUi ? { left: "50%", top: 88, width: 380, transform: "translateX(-50%)" } : { left: 12, right: 12, top: 164 }}
+            style={hudPanel(wideRoomUi ? 400 : 440)}
           />
         )}
         {sessionResult && !sessionView && !bondCelebration && (
           <SessionResult
             result={sessionResult} petName={charDef.name}
             onAgain={() => startSessionUi(sessionResult.id)} onClose={() => setSessionResult(null)}
-            style={wideRoomUi ? { left: "calc(50% - 160px)", top: 88, width: 320 } : { left: 28, right: 28, top: 164 }}
+            style={hudPanel(330)}
           />
         )}
         {homeView && (
@@ -4273,10 +4311,6 @@ if (zzzRef.current) {
             groundPx={groundY()}
             petW={frontPetW()}
             places={placesNow()}
-            playing={(!!sessionView && sessionView.id !== "bagno") || !!sessionResult}
-            day={homeView.day}
-            stars={homeView.world.stelle}
-            masc={charDef.masc}
             onClean={homeClean}
             onRepair={homeRepair}
           />
@@ -4368,8 +4402,8 @@ if (zzzRef.current) {
         )}
 
         {message && (
-          <div ref={bubbleRef} className="pointer-events-none absolute left-0 top-0 z-[22] w-[min(272px,84vw)] will-change-transform" style={{ transform: "translate3d(-999px, -999px, 0)" }}>
-            <div key={message.nonce} className="bubble-pop mx-auto w-fit max-w-full rounded-2xl rounded-bl-md bg-white/96 px-3.5 py-2 shadow-lg ring-1 ring-pink-200/70" role="status" aria-live="polite">
+          <div ref={bubbleRef} className={`pointer-events-none absolute left-0 top-0 z-[22] w-max max-w-[min(84vw,max(272px,20vw),340px)] will-change-transform motion-safe:transition-opacity motion-safe:duration-200 ${message.leaving ? "opacity-0" : ""}`} style={{ transform: "translate3d(-999px, -999px, 0)" }}>
+            <div key={message.nonce} className="bubble-pop w-full rounded-2xl rounded-bl-md bg-white/96 px-3.5 py-2 shadow-lg ring-1 ring-pink-200/70" role="status" aria-live="polite">
               <p className="text-center font-display text-[14.5px] font-bold leading-snug text-[#33202e]">{message.text}</p>
             </div>
           </div>
@@ -4450,13 +4484,13 @@ if (zzzRef.current) {
             phase={roundUi.phase}
             timedOut={roundUi.timedOut}
             ownerName={localName || state?.ownerName || undefined}
-            style={{ left: "50%", top: wideRoomUi ? 92 : 142, transform: "translateX(-50%)" }}
+            style={(() => { const p = hudPanel(300); return { left: p.left + p.width / 2, top: p.top, transform: "translateX(-50%)" }; })()}
             onAgain={() => startFreshRound()}
           />
         )}
 
         <WishBubble
-          kind={sessionView || sessionResult || statsUi.anger > 0 ? null : wishUi /* il desiderio aspetta la fine del gioco e del broncio */}
+          kind={wishShown}
           character={characterUi}
           petName={charDef.name}
           posRef={wishPosRef}
@@ -4485,42 +4519,23 @@ if (zzzRef.current) {
           </div>
         )}
 
-        <header data-ui className="pointer-events-none absolute inset-x-0 top-0 flex flex-col gap-1.5 px-3 pt-[max(0.65rem,env(safe-area-inset-top))]">
-          <div className="flex w-full items-start justify-between gap-2">
-            <div className="min-w-0 max-w-[calc(100vw-8.5rem)] rounded-2xl bg-white/92 px-3 py-1.5 text-[#33202e] shadow-sm ring-1 ring-pink-200/60 backdrop-blur-sm">
-              <h1 className="font-display text-[19px] font-extrabold leading-none">{charDef.name}</h1>
-              <p className="mt-1 text-[11px] font-semibold leading-tight text-[#7c4a63]">
-                {state ? `${statsUi.anger > 0 ? emotionLabelFor("arrabbiata", charDef.masc) : moodLabelFor(moodFromStats({ satiety: statsUi.satiety, happiness: statsUi.happiness, energy: statsUi.energy, sleeping: sleepingUi }), charDef.masc)} · giorno ${state.dayTogether}` : "Sta arrivando…"}
-              </p>
-            </div>
-            <div className="pointer-events-auto flex shrink-0 items-center gap-2">
-              <button type="button" onClick={openSettings} aria-label={`Apri le impostazioni di ${charDef.name}: personaggio, carattere e cerchio emozione`} className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-white/92 text-[#6b2f50] shadow-sm ring-1 ring-pink-200/70 transition active:scale-95">
-                <GearIcon className="h-5 w-5" />
-              </button>
-              <button type="button" onClick={toggleSound} aria-label={soundOn ? "Spegni i suoni" : "Accendi i suoni"} aria-pressed={soundOn} className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-white/92 text-[#6b2f50] shadow-sm ring-1 ring-pink-200/70 transition active:scale-95">
-                <SoundIcon on={soundOn} className="h-5 w-5" />
-              </button>
-            </div>
-          </div>
-          <NeedsBars
-            satiety={statsUi.satiety}
-            happiness={statsUi.happiness}
-            energy={statsUi.energy}
-            anger={statsUi.anger}
-            sleeping={sleepingUi}
-            moodLabel={state ? moodLabelFor(moodFromStats({ satiety: statsUi.satiety, happiness: statsUi.happiness, energy: statsUi.energy, sleeping: sleepingUi }), charDef.masc) : ""}
-            character={characterUi}
+        <header data-ui className="pointer-events-none absolute inset-x-0 top-0 z-[25] flex items-start justify-between gap-2 px-3 pt-[max(0.6rem,env(safe-area-inset-top))]">
+          <PetHud
+            petName={charDef.name} character={characterUi} masc={charDef.masc} sleeping={sleepingUi} {...statsUi}
+            mood={!state ? "Sta arrivando…" : emotionLabelFor(shownEmotion, charDef.masc).replace(" di coccole", "") /* breve: intero sta nelle impostazioni */} moodColor={EMOTION_META[shownEmotion].ring}
+            needsCare={!sleepingUi && statsUi.anger > 0 && !!homeView?.world.arrabbiatoBisogni}
+            growth={homeView ? { day: homeView.day, stage: growthStage(homeView.day), ...careCard(homeView.world, homeView.day) } : null}
+            ownerName={localName ?? state?.ownerName ?? null}
+            onRename={() => { setNameDraft(localName ?? state?.ownerName ?? ""); setEditingName(true); }}
+            slim={slimHud} playing={gameOn} cardRef={cardRef}
           />
-          <div className="flex max-w-full flex-wrap items-center gap-1.5">
-            <span className="flex items-center gap-1.5 rounded-full bg-white/90 px-2.5 py-0.5 text-[11px] font-bold text-[#4b2a3d] shadow-sm ring-1 ring-pink-200/60" role="group" aria-label={`Emozione di ${charDef.name}: ${emotionLabelFor(emotionUi, charDef.masc)}`}>
-              <span className="h-2 w-2 rounded-full bg-pink-400" aria-hidden="true" />{emotionLabelFor(emotionUi, charDef.masc)}
-            </span>
-            {(localName ?? state?.ownerName) && (
-              <button type="button" onClick={() => { setNameDraft(localName ?? state?.ownerName ?? ""); setEditingName(true); }} aria-label={`${charDef.name} ti chiama ${localName ?? state?.ownerName}. Tocca per cambiare nome`} className="pointer-events-auto flex h-[26px] max-w-full shrink-0 items-center gap-1 rounded-full bg-[var(--shell)] px-2.5 font-display text-[11.5px] font-extrabold text-white shadow-sm transition active:scale-95">
-                <span aria-hidden="true">✎</span> <span className="truncate">{localName ?? state?.ownerName}</span>
-              </button>
-            )}
-            {sleepingUi && <span className="rounded-full bg-indigo-600/85 px-2.5 py-0.5 text-[11px] font-bold text-white shadow-sm">Energia che si ricarica…</span>}
+          <div ref={buttonsRef} data-avoid className="pointer-events-auto flex shrink-0 flex-col gap-2 min-[360px]:flex-row">
+            <button type="button" onClick={openSettings} aria-label={`Apri le impostazioni di ${charDef.name}: personaggio, carattere e cerchio emozione`} className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-white/92 text-[#6b2f50] shadow-sm ring-1 ring-pink-200/70 transition active:scale-95">
+              <GearIcon className="h-5 w-5" />
+            </button>
+            <button type="button" onClick={toggleSound} aria-label={soundOn ? "Spegni i suoni" : "Accendi i suoni"} aria-pressed={soundOn} className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-white/92 text-[#6b2f50] shadow-sm ring-1 ring-pink-200/70 transition active:scale-95">
+              <SoundIcon on={soundOn} className="h-5 w-5" />
+            </button>
           </div>
         </header>
 
@@ -4629,7 +4644,7 @@ if (zzzRef.current) {
           {notice ? (
             <p role="alert" className="rounded-full bg-black/55 px-4 py-1.5 text-xs font-semibold text-white">{notice}</p>
           ) : null}
-          <nav aria-label={`Cosa vuoi fare con ${charDef.name}`} className="flex w-full max-w-[440px] items-stretch gap-1.5 rounded-[1.8rem] bg-black/40 p-1.5 backdrop-blur-sm min-[360px]:gap-2 min-[360px]:p-2">
+          <nav data-avoid aria-label={`Cosa vuoi fare con ${charDef.name}`} className="flex w-full max-w-[440px] items-stretch gap-1.5 rounded-[1.8rem] bg-black/40 p-1.5 backdrop-blur-sm min-[360px]:gap-2 min-[360px]:p-2">
             {buttons.map((b) => (
               <button
                 key={b.action}

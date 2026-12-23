@@ -176,3 +176,12 @@ export function registerCare(w: WorldState, nowMs: number): WorldState {
 export function goalToday(w: WorldState): { done: number; goal: number } {
   return { done: Math.min(w.cureOggi, CARE_GOAL), goal: CARE_GOAL };
 }
+
+/**
+ * Cure e stelline da mostrare nel giorno `day`. `registerCare` chiude la giornata alla prima cura del giorno dopo: fino
+ * ad allora qui si vede già oggi a zero e la stellina di ieri contata, con gli stessi numeri che verranno salvati.
+ */
+export function careCard(w: WorldState, day: number): { done: number; goal: number; stars: number } {
+  const { done, goal } = goalToday(w);
+  return day === w.giornoCorrente ? { done, goal, stars: w.stelle } : { done: 0, goal, stars: w.stelle + (done >= goal ? 1 : 0) };
+}

@@ -3,6 +3,8 @@
 
 import {
   PLAY_SESSION_MODES,
+  modesFor,
+  isChewing,
   startSession,
   stepSession,
   tickBladder,
@@ -16,7 +18,7 @@ import {
 } from "../client/src/features/play/playSession";
 import { applyResult, parseRecords, EMPTY_RECORDS } from "../client/src/features/play/gameRecords";
 import { sessionEndLine, sessionLine } from "../client/src/features/play/sessionLines";
-import { placeProp, RUN_MOUTH } from "../client/src/features/play/propLayout";
+import { PROP_SIZE, placeProp, RUN_MOUTH } from "../client/src/features/play/propLayout";
 import { sfidaBond } from "../shared/gameRewards";
 
 let passed = 0;
@@ -54,12 +56,13 @@ function run(id: SessionId, seconds: number, petX0 = W * 0.2) {
   return { sess, petX, events, carryFrames, clip };
 }
 
-/* 1. Catalogo: 9 modalità scelte + bagno automatico, con etichette e suggerimenti */
+/* 1. Catalogo: 9 modalità per ogni peluche + bagno automatico. Buddy non ribalta la stanza: ha Rosicchia al posto di Capricciosa */
 {
-  assert(PLAY_SESSION_MODES.length === 9, `catalogo: 9 modalità (sono ${PLAY_SESSION_MODES.length})`);
-  const ids = new Set(PLAY_SESSION_MODES.map((m) => m.id));
-  for (const want of ["agguato", "pallina", "scatola", "corda", "farfalla", "percorsi", "riporto", "acqua", "capricciosa"]) {
-    assert(ids.has(want as SessionId), `catalogo contiene ${want}`);
+  for (const pet of ["nina", "buddy", "cookie"] as const) {
+    const ids = new Set(modesFor(pet).map((m) => m.id));
+    assert(modesFor(pet).length === 9 && ids.size === 9, `catalogo ${pet}: 9 modalità (sono ${modesFor(pet).length})`);
+    for (const want of ["agguato", "pallina", "scatola", "corda", "farfalla", "percorsi", "riporto", "acqua"]) assert(ids.has(want as SessionId), `catalogo ${pet} contiene ${want}`);
+    assert(ids.has("rosicchia") === (pet === "buddy") && ids.has("capricciosa") === (pet !== "buddy"), `catalogo ${pet}: dispetti o rosicchiate, secondo il carattere`);
   }
   assert(PLAY_SESSION_MODES.every((m) => m.label.length > 0 && m.hint.length > 0), "catalogo: etichette e suggerimenti presenti");
 }
@@ -248,6 +251,8 @@ function play(id: SessionId, bot: Bot, stageW: number, petW: number) {
       move(petX + dir * petW * 0.3 + wiggle * 12, petW * 0.6, 900);
       if (id === "capricciosa" || id === "corda") { px.x = stageW * 0.5 + wiggle; px.age = 0; }
       if (id === "percorsi") { px.x = stageW * 0.5 + wiggle; px.age = 0; }
+      /* tamburella sull'oggetto otto volte al secondo, qualunque cosa sia */
+      if (id === "rosicchia" && i % 7 === 0) sess.tap = { x: sess.prop.x, h: 8 };
       if (id === "acqua") { px.x = sess.prop.x + wiggle * 12; px.age = 0; }
       if (id === "pallina" || id === "riporto") { if (sess.phase === "throw" && inPhase > 0.6) sess.tap = { x: stageW * 0.7, h: 5 }; }
     } else {
@@ -277,6 +282,8 @@ function play(id: SessionId, bot: Bot, stageW: number, petW: number) {
       else if (id === "acqua") {
         if (sess.phase === "ready" && inPhase > 0.35) move(sess.prop.x < stageW / 2 ? stageW : 0, petW, 1100);
         else move(sess.prop.x + wiggle * 10, petW * 0.5, 1100);
+      } else if (id === "rosicchia") {
+        if (sess.phase === "sniff" && sess.prop.kind === "slipper" && seen) sess.tap = { x: sess.prop.x, h: 8 };
       } else if (id === "capricciosa") {
         const danger = sess.phase === "windup" && seen;
         move(danger ? petX + wiggle * 20 : stageW * 0.5, danger ? petW * 0.6 : petW * 3, 1100);
@@ -330,6 +337,32 @@ if (process.env.BILANCIO || failed > 0) console.log(rows.join("\n"));
   assert(alone.sess.vite === VITE_MAX && alone.sess.punti === 0, "scatola senza dito: gioca da solo, nessuna penalità");
 }
 
+/* 10b. Rosicchia: scambio, osso lasciato a lui, tocchi sbagliati. Niente oggetti della stanza in gioco */
+{
+  const at = (kind: "bone" | "slipper", timer: number): SessionState => ({ ...startSession("rosicchia", W, 150), phase: "sniff", timer, life: 1.5, t: 10, lastInput: 9, prop: { kind, x: 180, y: 0 } });
+  const go = (s: SessionState, tap?: { x: number; h: number }) => stepSession({ ...s, tap }, DT, W, 150, 1, { min: 58, max: W - 58 }, { petW: 86, objects: [{ id: "tazza", x: 180, up: true }] });
+  const swap = go(at("slipper", 1), { x: 185, h: 10 });
+  assert(swap.sess.punti === 1 && swap.sess.prop.kind === "bone" && isChewing(swap.sess) && sessionLine("rosicchia", "point", swap.sess)!.includes("Scambio"), "rosicchia: toccare la pantofola la scambia con l'osso");
+  const late = go(at("slipper", 0.001));
+  assert(late.sess.vite === VITE_MAX - 1 && late.sess.prop.kind === "slipper" && late.sess.phase === "chew", "rosicchia: troppo tardi, si gode la pantofola");
+  const mine = go(at("bone", 1), { x: 180, h: 10 });
+  assert(mine.sess.vite === VITE_MAX - 1 && sessionLine("rosicchia", "miss", mine.sess)!.includes("mio osso"), "rosicchia: l'osso è suo, non si tocca");
+  assert(go(at("bone", 0.001)).sess.punti === 1, "rosicchia: lasciargli l'osso vale un punto");
+  assert(go({ ...at("slipper", 1), tapAt: 9.8 }, { x: 180, h: 10 }).sess.phase === "sniff", "rosicchia: un tocco subito dopo un altro non vale");
+  assert(go(at("slipper", 1), { x: 340, h: 10 }).sess.phase === "sniff", "rosicchia: toccare altrove non fa niente");
+  const kinds: string[] = [];
+  let sess = startSession("rosicchia", W, 100), petX = 100, last = "";
+  for (let i = 0; i < 70 / DT && sess.phase !== "done"; i++) {
+    const tick = stepSession(sess, DT, W, petX, 1, { min: 58, max: W - 58 }, { petW: 86 });
+    sess = tick.sess; petX += Math.sign(tick.targetX - petX) * Math.min(Math.abs(tick.targetX - petX), tick.speed * DT);
+    if (sess.phase === "sniff" && last !== "sniff") kinds.push(sess.prop.kind);
+    if (sess.phase === "chew" && tick.clip === "chew") assert(Math.abs(petX - sess.prop.x) < 60, "rosicchia: l'oggetto è fra le sue zampe");
+    if (tick.events.includes("knock")) assert(false, "rosicchia: non ribalta niente");
+    last = sess.phase;
+  }
+  assert(kinds.length > 8 && kinds[0] === "slipper" && kinds.includes("bone") && !/bone,bone/.test(kinds.join()), `rosicchia: pantofole e ossi si alternano (${kinds.join()})`);
+}
+
 /* 11. Record e serie: la vittoria li alza, la sconfitta azzera solo la serie, dati rovinati non fanno danni */
 {
   let r = applyResult(EMPTY_RECORDS, "scatola", "vinta", 2);
@@ -361,6 +394,7 @@ if (process.env.BILANCIO || failed > 0) console.log(rows.join("\n"));
     let sess = startSession(id, W, 150);
     for (let i = 0; i < 20 / DT && sess.phase !== "done"; i++) {
       sess = stepSession(sess, DT, W, 150 + Math.sin(i / 20) * 60, 1, { min: 58, max: W - 58 }, { petW: 86 }).sess;
+      if (sess.prop.kind !== "none" && !PROP_SIZE[sess.prop.kind]) { assert(false, `${id}: manca la misura di ${sess.prop.kind}`); break; }
       const at = placeProp({ sess, petX: 150, petW: 86, dir: 1, groundY: 700, pointer: null, t: sess.t, reduced: i % 2 === 0 });
       if (/NaN|Infinity/.test(at.transform) || !Number.isFinite(at.shadowW + at.shadowX + at.shadowO)) { assert(false, `${id}: posizione non valida`); break; }
     }

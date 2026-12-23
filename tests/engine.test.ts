@@ -426,6 +426,44 @@ console.log("✓ Test motore engine OK: Mulberry32 + 10.000 step deterministici 
 }
 console.log("✓ Test interazione OK: dito che passa davanti, capricciosa con tazza e vaso veri.");
 
+// 6b. Buddy non ribalta e non rompe niente: rosicchia. Da solo, nel gioco e quando ha i bisogni bassi
+{
+  const live = (character: CharacterId, seconds: number, prepare: (s: SimState) => void) => {
+    const s = makeSim(character);
+    const makeInput = makeInputFactory(character, 9);
+    s.mindMeta.mondo = createWorld(0);
+    prepare(s);
+    let now = 1000, chewing = 0;
+    const events: string[] = [], items = new Set<string>();
+    for (let i = 0; i < 60 * seconds; i++) {
+      now += DT * 1000;
+      prepare(s);
+      const input = makeInput(now);
+      updateScene(s, DT, now, input);
+      if (s.simClip === "chew") { chewing += DT; items.add(s.session?.prop.kind ?? s.chewItem ?? "?"); }
+      for (const e of input.events) if (e.type === "session") events.push(e.event);
+    }
+    return { s, chewing, events, items, broken: s.mindMeta.mondo!.objects.filter((o) => o.state !== "up").length };
+  };
+  const calm = (s: SimState) => { s.satiety = 80; s.happiness = 80; s.energy = 80; s.needs.coccole = 10; s.lastInteract = Infinity; s.traits.dispettosa = 50; };
+  const alone = live("buddy", 600, calm);
+  assert.ok(alone.chewing > 6 && alone.broken === 0, `Buddy tranquillo: ogni tanto rosicchia (${alone.chewing.toFixed(0)} s in 10 minuti)`);
+  assert.ok(alone.chewing < 240, `Buddy tranquillo: non rosicchia sempre (${alone.chewing.toFixed(0)} s)`);
+  for (const other of ["nina", "cookie"] as const) assert.equal(live(other, 200, calm).chewing, 0, `${other}: non rosicchia mai`);
+
+  const low = (s: SimState) => { s.satiety = 60; s.happiness = 12; s.energy = 60; };
+  const cross = live("buddy", 150, low);
+  assert.ok(cross.broken === 0, "Buddy con i bisogni bassi: tazza e vaso restano interi");
+  assert.ok(cross.chewing > 3 && cross.items.has("slipper"), `Buddy con i bisogni bassi: si sfoga sulla pantofola (${cross.chewing.toFixed(0)} s)`);
+  assert.ok(live("nina", 150, low).broken > 0, "Nina con i bisogni bassi: come prima");
+
+  let started = false;
+  const game = live("buddy", 90, (s) => { calm(s); if (!started) { started = true; s.session = startSession("rosicchia", 390, s.x); s.mode = "session"; } });
+  assert.ok(game.items.has("bone") && game.items.has("slipper") && game.events.includes("done"), "Rosicchia nel motore: osso e pantofola, poi si chiude");
+  assert.ok(game.broken === 0 && !game.events.includes("knock"), "Rosicchia nel motore: la stanza resta in ordine");
+}
+console.log("✓ Test Buddy OK: rosicchia invece di ribaltare le cose.");
+
 // 7. Rabbia graduale: sale di 10 punti al secondo mentre è per aria, scende di 10 al secondo a terra, senza mai saltare.
 for (const character of ["nina", "buddy", "cookie"] as const) {
   const s = makeSim(character);

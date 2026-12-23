@@ -6,20 +6,22 @@ import palliniaImg from "../../assets/oggetti/pallina.webp";
 import farfallaImg from "../../assets/oggetti/farfalla.webp";
 import scatolaImg from "../../assets/oggetti/scatola.webp";
 import cordaImg from "../../assets/oggetti/corda.webp";
+import ossoImg from "../../assets/oggetti/osso.webp";
+import pantofolaImg from "../../assets/oggetti/pantofola.webp";
 import bagnoTappetinoImg from "../../assets/oggetti/bagno-tappetino.webp";
 import ninaScatolaImg from "../../assets/oggetti/nina-scatola.webp";
 import buddyScatolaImg from "../../assets/oggetti/buddy-scatola.webp";
 import cookieScatolaImg from "../../assets/oggetti/cookie-scatola.webp";
 import { ContactShadow, FeatherArt, PuddleArt, SplashArt, StarArt } from "../props/objectArt";
 import { PROP_SIZE, placeProp } from "./propLayout";
-import { isBallInMouth, isInsideBox, type SessionState } from "./playSession";
+import { isBallInMouth, isChewing, isInsideBox, type SessionState } from "./playSession";
 
 type PetId = "nina" | "buddy" | "cookie";
 
 /** Peluche dentro la scatola: immagine quadrata con scatola e animale insieme. */
 const BOX_IN_IMG: Record<PetId, string> = { nina: ninaScatolaImg, buddy: buddyScatolaImg, cookie: cookieScatolaImg };
 const PET_IN_BOX_W = 1.3;
-const PROP_IMG: Record<string, string> = { ball: palliniaImg, butterfly: farfallaImg, rope: cordaImg };
+const PROP_IMG: Record<string, string> = { ball: palliniaImg, butterfly: farfallaImg, rope: cordaImg, bone: ossoImg, slipper: pantofolaImg };
 const OFFSTAGE = "translate3d(-9999px, 0, 0)";
 
 export interface SessionPaint {
@@ -53,7 +55,7 @@ export const SessionLayer = forwardRef<SessionLayerHandle, SessionLayerProps>(fu
       if (matRef.current) matRef.current.style.transform = `translate3d(${(sess.prop.x - w * 0.6).toFixed(1)}px, ${(groundY - w * 0.2).toFixed(1)}px, 0)`;
       if (!prop) return;
       const at = placeProp({ sess, petX, petW: w, dir, groundY, pointer: pointer && now - pointer.t < 4000 ? pointer : null, t: now / 1000, reduced });
-      const hiddenByPet = isInsideBox(sess) || isBallInMouth(sess);
+      const hiddenByPet = isInsideBox(sess) || isBallInMouth(sess) || isChewing(sess);
       prop.style.transform = at.transform;
       prop.style.transformOrigin = at.origin;
       prop.style.visibility = hiddenByPet ? "hidden" : "visible";
@@ -61,7 +63,7 @@ export const SessionLayer = forwardRef<SessionLayerHandle, SessionLayerProps>(fu
       if (sh) {
         const sw = isInsideBox(sess) ? w * 0.95 : at.shadowW;
         sh.style.transform = `translate3d(${(at.shadowX - w).toFixed(1)}px, ${(groundY - w * 0.12).toFixed(1)}px, 0) scale(${(sw / (w * 2)).toFixed(3)}, ${Math.min(1, sw / w).toFixed(3)})`;
-        sh.style.opacity = isBallInMouth(sess) ? "0" : at.shadowO.toFixed(2);
+        sh.style.opacity = isBallInMouth(sess) || isChewing(sess) ? "0" : at.shadowO.toFixed(2);
       }
       const inside = boxPetRef.current;
       if (inside) {

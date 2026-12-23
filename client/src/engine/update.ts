@@ -13,7 +13,7 @@ import { gameContactScale } from "./scale";
 import type { SayKey } from "./lines";
 import { advanceMind } from "../../../shared/animalMind";
 import { startSession, stepSession, tickBladder, BLADDER_TRIP_AT } from "../features/play/playSession";
-import { enforceSessionMode } from "./modes";
+import { CHEW_CARRY_S, enforceSessionMode, startMischief } from "./modes";
 import { pointerTease } from "./tease";
 import { displayedBodyMotion } from "./bodyMotion";
 import { mealPetX, mealStep, placeMeal } from "./meal";
@@ -249,8 +249,11 @@ export function updateScene(simState: SimState, dt: number, now: number, input: 
                 const mm = readMind(s);
                 const base = mm.mondo ?? createWorld(now);
                 const latch = treatWait(s, now) === 0 && bisogniArrabbiato(base.arrabbiatoBisogni, { satiety: s.satiety, happiness: s.happiness, energy: s.energy });
-                const r = tickAngerDamage({ ...base, arrabbiatoBisogni: latch }, 5, () => rand(0, 1));
+                /* Buddy non rompe niente: con i bisogni bassi si consola con la pantofola */
+                const chews = s.character === "buddy";
+                const r = tickAngerDamage({ ...base, arrabbiatoBisogni: latch }, 5, () => rand(0, 1), !chews);
                 writeMind(s, { ...mm, mondo: r.world });
+                if (chews && r.due && !s.sleeping && !mustGiveNameRef.current && ["sit", "loaf", "watch", "crouch", "angry", "sad"].includes(s.mode)) startMischief(s, now, 0, W, petW0, "slipper");
                 if (latch && !s.sleeping) { s.emotionOverride = "arrabbiata"; s.emotionUntil = now + 6000; }
             }
         }
@@ -1437,6 +1440,24 @@ export function updateScene(simState: SimState, dt: number, now: number, input: 
                 break;
             }
             case "mischief": {
+                if (s.character === "buddy") {
+                    /* porta l'osso o la pantofola in un angolo tranquillo, si sdraia e rosicchia */
+                    if (s.modeTime < CHEW_CARRY_S && Math.abs(s.targetX - s.x) > 14) {
+                        steer(s.targetX, petW0 * 1.7, petW0 * 9, 3.4);
+                        clip = "run";
+                        gaitPose();
+                    }
+                    else {
+                        s.vx = moveToward(s.vx, 0, 1400 * dt);
+                        clip = "chew";
+                    }
+                    if (now >= s.modeEnd) {
+                        s.mode = "sit";
+                        s.modeEnd = now + 7000;
+                        s.nextThink = now + rand(8000, 12000);
+                    }
+                    break;
+                }
                 /* dispetto breve (3,8s): agguato giocoso a scatti e zampate; non lascia palline nuove in scena */
                 const fromLeft = s.x > W / 2;
                 const targetX = clampN(fromLeft ? 72 : W - 72, 48, W - 48);

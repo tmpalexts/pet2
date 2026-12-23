@@ -55,6 +55,10 @@ import bPenzola3 from "./assets/buddy/penzola-3.webp";
 import bRest0 from "./assets/buddy/rest-0.webp";
 import bRoll0 from "./assets/buddy/roll-0.webp";
 import bRoll1 from "./assets/buddy/roll-1.webp";
+import bRosicchiaOsso0 from "./assets/buddy/rosicchia-osso-0.webp";
+import bRosicchiaOsso1 from "./assets/buddy/rosicchia-osso-1.webp";
+import bRosicchiaPantofola0 from "./assets/buddy/rosicchia-pantofola-0.webp";
+import bRosicchiaPantofola1 from "./assets/buddy/rosicchia-pantofola-1.webp";
 import bRun0 from "./assets/buddy/run-0.webp";
 import bRun1 from "./assets/buddy/run-1.webp";
 import bRun2 from "./assets/buddy/run-2.webp";
@@ -291,6 +295,10 @@ const RAW_BOXES: Array<[string, Box]> = [
   [bSpaventata0, [2, 10, 455, 344]],
   [bStalk0, [33, 2, 393, 294]],
   [bStalk1, [3, 48, 450, 248]],
+  [bRosicchiaOsso0, [9, 9, 425, 378]],
+  [bRosicchiaOsso1, [9, 9, 425, 378]],
+  [bRosicchiaPantofola0, [9, 9, 425, 383]],
+  [bRosicchiaPantofola1, [9, 9, 425, 383]],
   [bStalk2, [7, 2, 443, 293]],
   [bStretch0, [46, 2, 368, 294]],
   [bStretch1, [15, 2, 429, 294]],
@@ -515,6 +523,10 @@ const RAW_AX: Array<[string, number]> = [
   [bSpaventata0, 215],
   [bStalk0, 204],
   [bStalk1, 261],
+  [bRosicchiaOsso0, 228],
+  [bRosicchiaOsso1, 228],
+  [bRosicchiaPantofola0, 228],
+  [bRosicchiaPantofola1, 228],
   [bStalk2, 230],
   [bStretch0, 175],
   [bStretch1, 215],
@@ -691,6 +703,10 @@ const RAW_SCALE_K: Array<[string, number]> = [
   [bPenzola1, 0.83],
   [bPenzola2, 0.83],
   [bPenzola3, 0.83],
+  [bRosicchiaOsso0, 1.1],
+  [bRosicchiaOsso1, 1.1],
+  [bRosicchiaPantofola0, 1.1],
+  [bRosicchiaPantofola1, 1.1],
   [bSpaventata0, 0.88],
   [bTriste0, 1.03],
   [bYawn0, 1.03],

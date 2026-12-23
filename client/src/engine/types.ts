@@ -10,11 +10,12 @@ import type { Hop, LevelId, RoomLevel } from "./roomLevels";
 import type { RestState } from "./restPose";
 export type CharacterId = "nina" | "buddy" | "cookie";
 
+export type ChewItem = "bone" | "slipper";
 export type ClipName =
   | "idle" | "walk" | "run" | "stalk" | "leap" | "fall" | "held" | "land" | "roll"
   | "eat" | "groom" | "purr" | "knead" | "stretch" | "sleep" | "sleepRitual" | "bat" | "meow" | "yawn" | "wake" | "crouch"
   | "zoomies" | "tail" | "hide" | "headbutt" | "watch"
-  | "angry" | "love" | "scared" | "sad" | "happy" | "bored" | "hungry" | "sleepy" | "calm" | "playbow" | "treat";
+  | "angry" | "love" | "scared" | "sad" | "happy" | "bored" | "hungry" | "sleepy" | "calm" | "playbow" | "treat" | "chew";
 
 export type Mode =
   | "sit" | "walk" | "crouch" | "groom" | "stretch" | "roll" | "meow"
@@ -99,6 +100,8 @@ export interface Sim {
   lastRenderedDef: FrameDef | null; lastRenderedPrev: FrameDef | null; lastRenderedCh: CharacterId;
   gameNextBinky: number; gameJumpAt: number; gameLastNudge: number;
   smoothW: number; smoothH: number;
+  /** cosa rosicchia Buddy fuori dai giochi (mode «mischief») */
+  chewItem?: ChewItem;
   /** fotogramma del balzo in corso */
   playLeapIdx?: number;
   ballAngle?: number; prevBallX?: number; simClip?: ClipName; visScaleY?: number; visSquashX?: number;

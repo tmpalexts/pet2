@@ -19,7 +19,7 @@ export const SPECIES_SIM_META: Record<CharacterId, PersonaMeta & {
   buddy: {
     masc: true,
     foodIcon: "🦴",
-    mischiefIcon: "🐶",
+    mischiefIcon: "🥿",
     ballParticle: "ball",
     voiceSound: "bark",
     askCuddleFallbackSay: "Va bene, mi accuccio da solo… per ora.",

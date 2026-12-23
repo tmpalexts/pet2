@@ -90,7 +90,7 @@ export const SAY_BUDDY: Record<keyof typeof SAY, string[]> = {
   scared: ["Che spavento, {nome}!", "Bau… tutto bene? Tremavo.", "Piano piano, {nome}…"],
   sad: ["Sono un po' giù, {nome}… coccole?", "Bau… mi manca qualcosa.", "Orecchie basse oggi, {nome}."],
   love: ["Ti voglio bene, {nome}! Bau!", "Cuore pieno di scodinzolii per te.", "Amore amore, {nome}!"],
-  mischief: ["Dispetto in arrivo, {nome}!", "He he… guarda cosa faccio!", "Sono un monello, lo so. Bau!"],
+  mischief: ["Gnam gnam… che bello rosicchiare!", "{nome}, guarda come rosicchio! Bau!", "Rosicchio un pochino, mi rilassa."],
   memory: ["Mi ricordo di te, {nome}: sei la mia persona preferita. Bau!", "Lo so io cosa ti piace: giocare con me!", "Ho buona memoria, {nome}: non scordo i momenti insieme."],
   proposal: ["{nome}, giochiamo a nascondino col dito? Tocca un angolo!", "Proposta: segui il dito, io ti acchiappo. Si parte? Bau!", "Ho un'idea, {nome}: riportami la pallina tre volte!"],
   routine: ["{nome}, è l'ora della pappa, come al solito! Bau!", "Lo sento col naso: è il nostro momento, {nome}.", "Puntuale come sempre, {nome}: ciotola?"],

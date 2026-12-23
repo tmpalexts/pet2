@@ -138,12 +138,14 @@ export function cleanMesses(w: WorldState): WorldState {
   return w.messes.length ? { ...w, messes: [] } : w;
 }
 
-/** Rabbia da bisogni: ogni ~20–30 s butta giù un oggetto ancora in piedi (oppure lo rompe). */
-export function tickAngerDamage(w: WorldState, dtSeconds: number, rnd: () => number): { world: WorldState; knocked: ObjId | null } {
+/** Rabbia da bisogni: ogni ~20–30 s butta giù un oggetto ancora in piedi (oppure lo rompe).
+ * Con `breaks` falso (Buddy) non tocca la stanza: `due` dice solo che è il momento di sfogarsi in un altro modo. */
+export function tickAngerDamage(w: WorldState, dtSeconds: number, rnd: () => number, breaks = true): { world: WorldState; knocked: ObjId | null; due?: boolean } {
   if (!w.arrabbiatoBisogni) return { world: w.dannoTimer === 0 ? w : { ...w, dannoTimer: 0 }, knocked: null };
   const timer = w.dannoTimer + dtSeconds;
   const threshold = 20 + rnd() * 10;
   if (timer < threshold) return { world: { ...w, dannoTimer: timer }, knocked: null };
+  if (!breaks) return { world: { ...w, dannoTimer: 0 }, knocked: null, due: true };
   const up = w.objects.filter((o) => o.state === "up");
   if (up.length === 0) return { world: { ...w, dannoTimer: 0 }, knocked: null };
   const pick = up[Math.min(up.length - 1, Math.floor(rnd() * up.length))]!;

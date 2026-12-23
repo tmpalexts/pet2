@@ -11,6 +11,8 @@ export const PROP_SIZE: Record<string, readonly [number, number]> = {
   box: [1.2, 1.06],
   puddle: [1.7, 0.595],
   marker: [0.66, 0.66],
+  bone: [0.56, 0.254],
+  slipper: [0.6, 0.273],
 };
 
 export interface PropPlacement {
@@ -74,6 +76,12 @@ export function placeProp({ sess, petX, petW, dir, groundY, pointer, t, reduced 
       return { transform: `translate3d(${px(x - w / 2)}, ${px(groundY - h * 0.5)}, 0)`, origin: "50% 50%", shadowX: x, shadowW: 0, shadowO: 0 };
     case "marker":
       return { transform: `translate3d(${px(x - w / 2)}, ${px(groundY - h - petW * 0.06)}, 0)`, origin: "50% 100%", ...shadow };
+    case "bone":
+    case "slipper": {
+      /* mentre l'annusa l'oggetto si muove sotto il naso: è il momento di toccarlo */
+      const nudge = reduced || sess.phase !== "sniff" ? 0 : Math.sin(t * 17) * 5;
+      return { transform: `translate3d(${px(x - w / 2)}, ${px(groundY - h + petW * 0.05)}, 0) rotate(${nudge.toFixed(1)}deg)`, origin: "50% 100%", ...shadow };
+    }
     default:
       return { transform: `translate3d(${px(x - w / 2)}, ${px(groundY - h)}, 0)`, origin: "50% 100%", ...shadow };
   }
@@ -85,5 +93,7 @@ export const RUN_MOUTH: Record<"nina" | "buddy" | "cookie", readonly (readonly [
   buddy: [[418, 180], [412, 162], [412, 179], [410, 176]],
   cookie: [[436, 262], [436, 256], [424, 166], [390, 196]],
 };
+/** Osso o pantofola in bocca mentre Buddy li porta in giro: larghezza in multipli della larghezza del peluche. */
+export const MOUTH_CHEW = 0.42;
 /** Diametro della pallina in bocca, in multipli della larghezza del peluche. */
 export const MOUTH_BALL = 0.27;

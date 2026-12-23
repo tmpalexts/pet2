@@ -64,6 +64,7 @@ try {
       timeout: 120_000,
     });
     if (r.status !== 0) {
+      console.error(`✗ ${file}: ${r.error?.message ?? `uscito con codice ${r.status ?? r.signal}`}`);
       exitCode = r.status ?? 1;
       break;
     }

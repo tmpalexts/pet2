@@ -4257,6 +4257,7 @@ if (zzzRef.current) {
             playing={(!!sessionView && sessionView.id !== "bagno") || !!sessionResult}
             day={homeView.day}
             stars={homeView.world.stelle}
+            masc={charDef.masc}
             onClean={homeClean}
             onRepair={homeRepair}
           />

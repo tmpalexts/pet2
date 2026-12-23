@@ -3,8 +3,8 @@
 import type { GameId } from "../../../../shared/gameCatalog";
 import type { GameRecords } from "./gameRecords";
 
-export type GuidePose = "sit" | "crouch" | "leap" | "run" | "walk" | "bat" | "bow" | "happy" | "chew" | "inBox" | "ballMouth";
-export type GuideProp = "ball" | "lure" | "rope" | "butterfly" | "star" | "puddle" | "splash" | "cup" | "bone" | "slipper";
+export type GuidePose = "sit" | "crouch" | "leap" | "run" | "walk" | "bat" | "bow" | "tug" | "happy" | "chew" | "inBox" | "ballMouth";
+export type GuideProp = "ball" | "lure" | "rope" | "butterfly" | "star" | "puddle" | "cloth" | "cup" | "bone" | "slipper";
 /** Il gesto da fare: la manina si muove così e una freccia lo dice anche da ferma. */
 export type GuideMove = "sides" | "up" | "down" | "away" | "throw" | "tap" | "still";
 
@@ -33,7 +33,7 @@ export const GUIDE: Record<GameId, readonly [GuideStep, GuideStep]> = {
   ],
   corda: [
     { caption: "Aspetta che la morda", pet: { pose: "crouch", x: -0.7 }, props: [{ kind: "rope", x: 0.46, w: 1.1 }], hand: { x: 1.02, y: 0.34, move: "still" } },
-    { caption: "Poi avanti e indietro!", pet: { pose: "bow", x: -0.62 }, props: [{ kind: "rope", x: 0.32, y: 0.12, w: 1.25, rot: -4 }], hand: { x: 0.94, y: 0.52, move: "sides" } },
+    { caption: "Poi avanti e indietro!", pet: { pose: "tug", x: -0.62 }, props: [{ kind: "rope", x: 0.6, y: 0.33, w: 1.35, rot: -5 }], hand: { x: 1.16, y: 0.54, move: "sides" } },
   ],
   farfalla: [
     { caption: "Falla scendere", pet: { pose: "sit", x: -0.72 }, props: [{ kind: "butterfly", x: 0.42, y: 0.5, w: 0.72 }], hand: { x: 0.62, y: 0.66, move: "down" } },
@@ -48,8 +48,8 @@ export const GUIDE: Record<GameId, readonly [GuideStep, GuideStep]> = {
     { caption: "Te la porta? Prendila!", pet: { pose: "ballMouth", x: -0.3 }, hand: { x: 0.06, y: 0.4, move: "tap" } },
   ],
   acqua: [
-    { caption: "Vai vicino all'acqua", pet: { pose: "crouch", x: -0.85 }, props: [{ kind: "puddle", x: 0.5, y: -0.12, w: 1.5 }], hand: { x: 0.52, y: 0.46, move: "down" } },
-    { caption: "Poi via, o ti bagna!", pet: { pose: "bat", x: -0.85 }, props: [{ kind: "puddle", x: 0.16, y: -0.12, w: 1.5 }, { kind: "splash", x: 0.1, y: 0.02, w: 1.15 }], hand: { x: 0.86, y: 0.9, move: "away" } },
+    { caption: "Strofina via l'acqua", pet: { pose: "bow", x: -0.92 }, props: [{ kind: "puddle", x: 0.5, y: -0.12, w: 1.5 }, { kind: "cloth", x: 0.5, y: -0.02, w: 0.8 }], hand: { x: 0.56, y: 0.42, move: "sides" } },
+    { caption: "Arriva? Un tocco!", pet: { pose: "walk", x: -0.5 }, props: [{ kind: "puddle", x: 0.82, y: -0.12, w: 1.3 }], hand: { x: -0.36, y: 0.5, move: "tap" } },
   ],
   capricciosa: [
     { caption: "Alza la zampa?", pet: { pose: "bat", x: -0.4 }, props: [{ kind: "cup", x: 0.62, w: 0.6 }] },
@@ -62,6 +62,9 @@ export const GUIDE: Record<GameId, readonly [GuideStep, GuideStep]> = {
 };
 
 const KEY = "nina-come-si-gioca-v1";
+/** giochi rifatti da capo: le figure nuove si rivedono una volta anche se il vecchio gioco si conosceva */
+const REDONE: readonly GameId[] = ["corda", "acqua"];
+const mark = (id: GameId) => (REDONE.includes(id) ? `${id}-2` : id);
 type Store = Pick<Storage, "getItem" | "setItem">;
 const local = (): Store | null => { try { return window.localStorage; } catch { return null; } };
 
@@ -71,17 +74,17 @@ function readAll(store: Store | null): Record<string, unknown> {
     return v && typeof v === "object" && !Array.isArray(v) ? (v as Record<string, unknown>) : {};
   } catch { return {}; }
 }
-const listOf = (all: Record<string, unknown>, profileId: string): GameId[] => {
+const listOf = (all: Record<string, unknown>, profileId: string): string[] => {
   const v = all[profileId || "ospite"];
-  return Array.isArray(v) ? v.filter((x): x is GameId => typeof x === "string" && x in GUIDE) : [];
+  return Array.isArray(v) ? v.filter((x): x is string => typeof x === "string") : [];
 };
 
 /** Le figure servono finché non si è segnato il primo punto in quel gioco; chi ha già vinto delle stelle lo conosce. */
 export function needsGuide(id: GameId, records: GameRecords, profileId: string, store: Store | null = local()): boolean {
-  return (records.stelle[id] ?? 0) === 0 && !listOf(readAll(store), profileId).includes(id);
+  return (REDONE.includes(id) || (records.stelle[id] ?? 0) === 0) && !listOf(readAll(store), profileId).includes(mark(id));
 }
 export function rememberGuide(id: GameId, profileId: string, store: Store | null = local()): void {
   const all = readAll(store), seen = listOf(all, profileId);
-  if (seen.includes(id)) return;
-  try { store?.setItem(KEY, JSON.stringify({ ...all, [profileId || "ospite"]: [...seen, id] })); } catch { /* memoria del browser non disponibile: si rivedono la prossima volta */ }
+  if (seen.includes(mark(id))) return;
+  try { store?.setItem(KEY, JSON.stringify({ ...all, [profileId || "ospite"]: [...seen, mark(id)] })); } catch { /* memoria del browser non disponibile: si rivedono la prossima volta */ }
 }

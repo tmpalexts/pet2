@@ -12,7 +12,7 @@ import corda from "../../assets/oggetti/corda.webp";
 import farfalla from "../../assets/oggetti/farfalla.webp";
 import stella from "../../assets/oggetti/stella.webp";
 import pozzanghera from "../../assets/oggetti/pozzanghera.webp";
-import schizzo from "../../assets/oggetti/schizzo.webp";
+import panno from "../../assets/oggetti/panno.webp";
 import osso from "../../assets/oggetti/osso.webp";
 import pantofola from "../../assets/oggetti/pantofola.webp";
 import scatola from "../../assets/oggetti/scatola.webp";
@@ -33,8 +33,8 @@ const WITH_BALL: Record<PetId, { src: string; ar: number }> = {
 };
 /** immagine e altezza/larghezza */
 const PROP: Record<GuideProp, readonly [string, number]> = {
-  ball: [pallina, 1], lure: [piuma, 521 / 260], rope: [corda, 288 / 480], butterfly: [farfalla, 177 / 240], star: [stella, 296 / 300],
-  puddle: [pozzanghera, 196 / 560], splash: [schizzo, 393 / 560], cup: [tazza, 297 / 320], bone: [osso, 163 / 360], slipper: [pantofola, 164 / 360],
+  ball: [pallina, 1], lure: [piuma, 521 / 260], rope: [corda, 163 / 760], butterfly: [farfalla, 177 / 240], star: [stella, 296 / 300],
+  puddle: [pozzanghera, 196 / 560], cloth: [panno, 194 / 420], cup: [tazza, 297 / 320], bone: [osso, 163 / 360], slipper: [pantofola, 164 / 360],
 };
 const HAND_W = 0.42, HAND_AR = 251 / 150, TIP = 0.27;
 
@@ -147,9 +147,9 @@ export function GameGuide({ id, character, frames, width, low, wide }: { id: Gam
 }
 
 const ICON: Record<Exclude<GameId, "riporto">, string> = {
-  agguato: piuma, pallina, scatola, corda, farfalla, percorsi: stella, acqua: schizzo, capricciosa: tazza, rosicchia: osso,
+  agguato: piuma, pallina, scatola, corda, farfalla, percorsi: stella, acqua: panno, capricciosa: tazza, rosicchia: osso,
 };
 /** Il disegno di un gioco nel menu: l'oggetto con cui si gioca. */
 export function GameIcon({ id, character }: { id: GameId; character: PetId }) {
-  return <img src={id === "riporto" ? WITH_BALL[character].src : ICON[id]} alt="" draggable={false} aria-hidden="true" className={`h-8 w-9 object-contain ${id === "acqua" ? "rounded-lg bg-[#7fb4d6]" : ""}`} />;
+  return <img src={id === "riporto" ? WITH_BALL[character].src : ICON[id]} alt="" draggable={false} aria-hidden="true" className="h-8 w-9 object-contain" />;
 }

@@ -1,9 +1,9 @@
-// Mondo della casa (v23): oggetti sempre presenti (tazza sulla panca bassa, vaso su quella alta), pipì/pupù da pulire,
+// Mondo della casa (v23): oggetti sempre presenti (tazza sulla panca bassa, vaso su quella alta), la pipì da pulire,
 // pulsanti «Pulisci» e «Rimetti» per singolo oggetto.
 // Caduta animata dalla panca al tappeto; misure in proporzione al peluche, ombra a terra,
 // contenuto versato e cocci. Con «riduci movimento» tutte le transizioni sono istantanee.
 import { useEffect, useState } from "react";
-import type { WorldState, ObjId, MessKind } from "../../../../shared/homeWorld";
+import type { WorldState, ObjId } from "../../../../shared/homeWorld";
 import { WORLD_OBJECTS, WORLD_OBJECT_SIZE } from "../../../../shared/homeWorld";
 import type { ObjectPlace } from "../../engine/roomLevels";
 import { BATH_MAT, BathMat, ContactShadow, ShardsArt, SpillArt } from "../props/objectArt";
@@ -12,7 +12,6 @@ import tazzaVuotaImg from "../../assets/mondo/tazza-vuota.webp";
 import tazzaRottaImg from "../../assets/mondo/tazza-rotta.webp";
 import vasoImg from "../../assets/mondo/vaso.webp";
 import vasoRottoImg from "../../assets/mondo/vaso-rotto.webp";
-import pupuImg from "../../assets/mondo/pupu.webp";
 import pipiImg from "../../assets/mondo/pipi.webp";
 import scintillaImg from "../../assets/effetti/scintilla.webp";
 
@@ -27,14 +26,14 @@ const FALL_EASE = "cubic-bezier(.22,1.45,.36,1)";
 const reduceMotion = (): boolean =>
   typeof window !== "undefined" && !!window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
-/* Pipì o cacca di peluche, sul suo tappetino: compare con un piccolo scatto invece di spuntare dal nulla. */
-function MessMark({ kind, x, groundPx, petW }: { kind: MessKind; x: number; groundPx: number; petW: number }) {
+/* Pipì di peluche, sul suo tappetino: compare con un piccolo scatto invece di spuntare dal nulla. */
+function MessMark({ x, groundPx, petW }: { x: number; groundPx: number; petW: number }) {
   const [shown, setShown] = useState(reduceMotion);
   useEffect(() => {
     const id = requestAnimationFrame(() => setShown(true));
     return () => cancelAnimationFrame(id);
   }, []);
-  const w = petW * (kind === "pupu" ? 0.42 : 0.6);
+  const w = petW * 0.6;
   return (
     <>
     <div aria-hidden="true" className="pointer-events-none absolute z-[3]" style={{ left: x - (petW * BATH_MAT.w) / 2, top: groundPx - petW * BATH_MAT.at }}>
@@ -52,12 +51,12 @@ function MessMark({ kind, x, groundPx, petW }: { kind: MessKind; x: number; grou
         transition: reduceMotion() ? "none" : `transform 360ms ${FALL_EASE}, opacity 200ms ease-out`,
       }}
     >
-      <ContactShadow className={`absolute -bottom-[8%] left-[-8%] w-[116%] ${kind === "pupu" ? "h-[26%]" : "h-[40%]"}`} />
+      <ContactShadow className="absolute -bottom-[8%] left-[-8%] h-[40%] w-[116%]" />
       <img
-        src={kind === "pupu" ? pupuImg : pipiImg}
+        src={pipiImg}
         alt=""
         draggable={false}
-        data-testid={`home-mess-${kind}`}
+        data-testid="home-mess-pipi"
         className="relative block w-full"
       />
     </div>
@@ -77,9 +76,11 @@ interface HomeObjectsProps {
   onRepair: (id: ObjId) => void;
   /** l'oggetto che servirebbe adesso: luccica */
   hint?: ObjId | null;
+  /** si sta giocando sul tappeto: i pulsanti tornano a fine partita */
+  busy?: boolean;
 }
 
-export function HomeObjects({ world, stageW, groundPx, petW, places, onClean, onRepair, hint = null }: HomeObjectsProps) {
+export function HomeObjects({ world, stageW, groundPx, petW, places, onClean, onRepair, hint = null, busy = false }: HomeObjectsProps) {
   /* «Pulisci» sta in mezzo; dove la stanza è larga scende sotto l'ultimo tappetino, lontano dalla barra dei pulsanti
      (non se c'è un oggetto a terra: lì sotto c'è già «Rimetti») */
   const last = world.messes[world.messes.length - 1];
@@ -157,7 +158,7 @@ export function HomeObjects({ world, stageW, groundPx, petW, places, onClean, on
                 <ShardsArt from={def.id} />
               </div>
             )}
-            {fallen && (
+            {fallen && !busy && (
               <button
                 type="button"
                 data-ui
@@ -175,10 +176,10 @@ export function HomeObjects({ world, stageW, groundPx, petW, places, onClean, on
       })}
 
       {world.messes.map((m) => (
-        <MessMark key={m.id} kind={m.kind} x={m.x * stageW} groundPx={groundPx} petW={petW} />
+        <MessMark key={m.id} x={m.x * stageW} groundPx={groundPx} petW={petW} />
       ))}
 
-      {world.messes.length > 0 && (
+      {world.messes.length > 0 && !busy && (
         <button
           type="button"
           data-ui

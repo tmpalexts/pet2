@@ -16,9 +16,9 @@ import {
 } from "../client/src/features/play/playSession";
 import { applyResult, parseRecords, EMPTY_RECORDS } from "../client/src/features/play/gameRecords";
 import { sessionEndLine, sessionLine } from "../client/src/features/play/sessionLines";
-import { PROP_SIZE, placeProp, RUN_MOUTH } from "../client/src/features/play/propLayout";
+import { PROP_SIZE, placeCloth, placeProp, RUN_MOUTH, TUG_MOUTH } from "../client/src/features/play/propLayout";
+import { createRope, ropeLength, ropeSlices, ROPE_LEN, stepRope } from "../client/src/features/play/ropeSim";
 import { sfidaBond } from "../shared/gameRewards";
-import { BLADDER_TRIP_AT, tickBladder } from "../shared/bathroom";
 
 let passed = 0;
 let failed = 0;
@@ -208,21 +208,6 @@ function run(id: SessionId, seconds: number, petX0 = W * 0.2) {
   }
 }
 
-/* 8. Vescica: cresce da sveglio, ferma da addormentato, limitata a 100 */
-{
-  let v = 0;
-  let minutesToTrip = -1;
-  for (let i = 0; i < 4 * 60 * 60; i++) {
-    v = tickBladder(v, 1, true);
-    if (minutesToTrip < 0 && v >= BLADDER_TRIP_AT) minutesToTrip = i / 60;
-  }
-  assert(minutesToTrip >= 18 && minutesToTrip <= 22, `vescica: a digiuno scatta il bagno dopo circa 20 minuti da svegli (${minutesToTrip.toFixed(0)} min)`);
-  assert(v <= 100, "vescica: resta ≤100");
-  const asleep = tickBladder(10, 3600, false);
-  assert(asleep === 10, "vescica: non cresce mentre dorme");
-  assert(tickBladder(99.9, 3600, true) === 100, "vescica: tetto a 100");
-}
-
 /* 9. Punti e cuori. Un giocatore simulato con riflessi umani contro uno che non reagisce, su telefono e su PC. */
 type Bot = "sveglio" | "imbambolato" | "assente";
 function play(id: SessionId, bot: Bot, stageW: number, petW: number) {
@@ -280,8 +265,9 @@ function play(id: SessionId, bot: Bot, stageW: number, petW: number) {
         else move(stageW * 0.5 + Math.sin(sess.t * 1.5) * stageW * 0.35, petW * 1.4, 700);
       } else if (id === "percorsi") move(sess.prop.x, petW * 0.4 + wiggle * 4, 1100);
       else if (id === "acqua") {
-        if (sess.phase === "ready" && inPhase > 0.35) move(sess.prop.x < stageW / 2 ? stageW : 0, petW, 1100);
-        else move(sess.prop.x + wiggle * 10, petW * 0.5, 1100);
+        /* strofina avanti e indietro; quando il peluche è vicino, un tocco per fermarlo */
+        if (sess.phase === "sneak" && seen && Math.abs(petX - sess.prop.x) < petW * 1.1 && (sess.wet ?? 1) > 0.3) sess.tap = { x: petX, h: petW * 0.4 };
+        else { if (Math.abs(px.x - sess.prop.x) > petW * 0.6) sweep = px.x > sess.prop.x ? -1 : 1; move(sess.prop.x + sweep * petW * 0.7, petW * 0.2, 900); }
       } else if (id === "rosicchia") {
         if (sess.phase === "sniff" && sess.prop.kind === "slipper" && seen) sess.tap = { x: sess.prop.x, h: 8 };
       } else if (id === "capricciosa") {
@@ -388,21 +374,79 @@ if (process.env.BILANCIO || failed > 0) console.log(rows.join("\n"));
   assert(sfidaBond(3) > sfidaBond(2) && sfidaBond(2) > sfidaBond(1) && sfidaBond(NaN) === sfidaBond(1) && sfidaBond(99) === sfidaBond(3), "premio: cresce con le stelle e resta nei limiti");
 }
 
-/* 13. Oggetti disegnati: numeri validi in ogni momento, corda tesa tra muso e dito, pallina in bocca per ogni fotogramma */
+/* 12b. Corda: comunque la si tiri resta lunga uguale (prima si stirava fino al doppio), e i due capi restano dove sono tenuti */
+{
+  for (const petW of [86, 160]) {
+    const len = petW * ROPE_LEN, floor = 700;
+    let rope = createRope({ x: 200, y: 700 - petW }, len, floor);
+    let worst = 0, off = 0, bend = 0;
+    const go = (n: number, pins: (i: number) => { mouth?: { x: number; y: number }; hand?: { x: number; y: number } }) => {
+      for (let i = 0; i < n; i++) {
+        const { mouth = null, hand = null } = pins(i);
+        rope = stepRope(rope, 1 / 60, { mouth, hand, floor, len });
+        worst = Math.max(worst, Math.abs(ropeLength(rope) / len - 1));
+        if (mouth && i > 20) off = Math.max(off, Math.hypot(rope.p[1]!.x - mouth.x, rope.p[1]!.y - mouth.y));
+        if (rope.p.some((q) => !Number.isFinite(q.x + q.y) || q.y > floor + len * 0.06)) throw new Error("corda fuori posto");
+      }
+    };
+    const mouth = { x: 200, y: 700 - petW * 0.5 };
+    go(60, () => ({ hand: { x: 260, y: 700 - petW } }));
+    assert(Math.max(...rope.p.map((q) => q.y)) > 700 - petW * 0.4, `corda ${petW}: penzola verso il tappeto`);
+    go(60, () => ({ mouth, hand: { x: 200 + petW * 6, y: 700 - petW * 0.6 } }));
+    const slices = ropeSlices(rope, 40);
+    for (const q of slices.slice(6, 33)) bend = Math.max(bend, Math.abs(q.rot));
+    assert(bend < 0.25, `corda ${petW}: tirata lontano è tesa e dritta (${bend.toFixed(2)})`);
+    go(300, (i) => ({ mouth, hand: { x: 200 + Math.sin(i / 3) * petW * 1.8, y: 700 - petW * (0.6 + Math.cos(i / 5) * 0.5) } }));
+    go(90, (i) => ({ mouth: { x: 200 + i * 3, y: mouth.y } }));
+    go(60, () => ({ hand: { x: 40, y: 600 } }));
+    go(1, () => ({}));
+    assert(worst < 0.001, `corda ${petW}: la lunghezza non cambia mai (scarto ${worst.toFixed(4)})`);
+    assert(off < 0.5, `corda ${petW}: resta fra i denti (${off.toFixed(2)} px)`);
+  }
+  const bigger = stepRope(createRope({ x: 100, y: 600 }, 129, 700), 1 / 60, { mouth: null, hand: { x: 100, y: 600 }, floor: 700, len: 240 });
+  assert(Math.abs(ropeLength(bigger) - 240) < 1, "corda: se il peluche cambia misura si rifà");
+  /* mentre tira guarda sempre la corda, anche se viene trascinato all'indietro */
+  let sess: SessionState = { ...startSession("corda", W, 195), phase: "tug", timer: 3, side: 1 };
+  const at = (x: number) => { const t = stepSession(sess, DT, W, 195, 1, { min: 58, max: W - 58 }, { petW: 86, pointer: { x, h: 60, age: 0 } }); sess = t.sess; return t; };
+  assert(at(300).hold === 1 && at(180).hold === 1 && at(100).hold === -1 && at(210).hold === -1 && at(290).hold === 1, "corda: si gira solo quando passa davvero dall'altra parte");
+}
+
+/* 12c. Zampe bagnate: tu asciughi, lui ci vuole passare sopra */
+{
+  const at = (over: Partial<SessionState>): SessionState => ({ ...startSession("acqua", W, 80), t: 5, lastInput: 5, phase: "sneak", timer: 2, prop: { kind: "puddle", x: 260, y: 0 }, ...over });
+  const go = (s: SessionState, petX: number, pointer: { x: number; h: number; age: number } | null, tap?: { x: number; h: number }) => stepSession({ ...s, tap }, DT, W, petX, 1, { min: 58, max: W - 58 }, { petW: 86, pointer });
+  let s = at({}), sweep = 0;
+  while ((s.wet ?? 1) > 0 && sweep < 200) { sweep += 1; s = go({ ...s, timer: 2 }, 80, { x: 260 + (sweep % 2 ? 30 : -30), h: 10, age: 0 }).sess; }
+  assert(s.punti === 1 && s.phase === "dry" && sweep > 12 && sweep < 40, `acqua: strofinando si asciuga e vale un punto (${sweep} passate)`);
+  assert(go(at({}), 80, { x: 260, h: 10, age: 0 }).sess.wet === 1, "acqua: tenere fermo il dito non asciuga");
+  let far = at({});
+  for (let i = 0; i < 20; i++) far = go({ ...far, timer: 2 }, 80, { x: 60 + (i % 2) * 60, h: 10, age: 0 }).sess;
+  assert(far.wet === 1, "acqua: strofinare altrove non asciuga");
+  const shoo = go(at({}), 150, { x: 150, h: 40, age: 0 }, { x: 150, h: 40 });
+  assert(shoo.events.includes("shoo") && shoo.sess.phase === "shooed" && shoo.targetX < 150, "acqua: un tocco su di lui e torna indietro");
+  assert(!go(at({}), 150, { x: 262, h: 10, age: 0 }, { x: 262, h: 10 }).events.includes("shoo"), "acqua: il dito che si appoggia sull'acqua non lo caccia via");
+  let wade = go(at({}), 260 - 86 * 0.45, null).sess, petX = 260 - 86 * 0.45;
+  assert(wade.phase === "cross" && wade.vite === VITE_MAX - 1, "acqua: se ci entra perdi un cuore");
+  for (let i = 0; i < 90 && wade.phase === "cross"; i++) { const t = go(wade, petX, null); wade = t.sess; petX += Math.sign(t.targetX - petX) * Math.min(Math.abs(t.targetX - petX), t.speed * DT); }
+  const marks = wade.prints ?? [];
+  assert(marks.length >= 3 && marks.some((p) => p.near) && marks.some((p) => !p.near) && wade.wet === 0, `acqua: lascia le impronte fuori dalla pozzanghera (${marks.length})`);
+  const wiped = go(wade, petX, { x: marks[0]!.x, h: 5, age: 0 }).sess.prints!.length;
+  assert(wiped < marks.length, "acqua: anche le impronte si puliscono");
+  assert(!/NaN/.test(placeCloth({ sess: wade, petW: 86, groundY: 700, W, pointer: null }) + placeCloth({ sess: wade, petW: 86, groundY: 700, W, pointer: { x: 10, y: 650 } })), "acqua: il panno ha sempre un posto");
+}
+
+/* 13. Oggetti disegnati: numeri validi in ogni momento, pallina in bocca per ogni fotogramma */
 {
   for (const { id } of PLAY_SESSION_MODES) {
     let sess = startSession(id, W, 150);
     for (let i = 0; i < 20 / DT && sess.phase !== "done"; i++) {
       sess = stepSession(sess, DT, W, 150 + Math.sin(i / 20) * 60, 1, { min: 58, max: W - 58 }, { petW: 86 }).sess;
-      if (sess.prop.kind !== "none" && !PROP_SIZE[sess.prop.kind]) { assert(false, `${id}: manca la misura di ${sess.prop.kind}`); break; }
-      const at = placeProp({ sess, petX: 150, petW: 86, dir: 1, groundY: 700, pointer: null, t: sess.t, reduced: i % 2 === 0 });
+      if (sess.prop.kind !== "none" && sess.prop.kind !== "rope" && !PROP_SIZE[sess.prop.kind]) { assert(false, `${id}: manca la misura di ${sess.prop.kind}`); break; }
+      const at = placeProp({ sess, petW: 86, groundY: 700, t: sess.t, reduced: i % 2 === 0 });
       if (/NaN|Infinity/.test(at.transform) || !Number.isFinite(at.shadowW + at.shadowX + at.shadowO)) { assert(false, `${id}: posizione non valida`); break; }
     }
   }
-  const tug: SessionState = { ...startSession("corda", W, 150), phase: "tug" };
-  const right = placeProp({ sess: tug, petX: 150, petW: 86, dir: 1, groundY: 700, pointer: { x: 320, y: 640 }, t: 0, reduced: false }).transform;
-  const left = placeProp({ sess: tug, petX: 150, petW: 86, dir: 1, groundY: 700, pointer: { x: 20, y: 640 }, t: 0, reduced: false }).transform;
-  assert(/rotate\(-?\d(\.\d)?deg\)/.test(right) && /rotate\(-?1[67]\d/.test(left), `corda: punta verso il dito (${right} / ${left})`);
+  assert(Object.values(TUG_MOUTH).every(([x, y]) => x > 380 && y > 100 && y < 220), "corda: il punto della bocca sta sul muso della posa «tira»");
   assert(Object.values(RUN_MOUTH).every((f) => f.length === 4), "pallina in bocca: un punto per ogni fotogramma di corsa");
 }
 

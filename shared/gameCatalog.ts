@@ -12,7 +12,7 @@ export const GAME_CATALOG = [
   { id: "farfalla", label: "Farfalla" },
   { id: "percorsi", label: "Percorsi" },
   { id: "riporto", label: "Riporto" },
-  { id: "acqua", label: "Acqua" },
+  { id: "acqua", label: "Zampe bagnate" },
   { id: "capricciosa", label: "Capricciosa", only: ["nina", "cookie"] },
   { id: "rosicchia", label: "Rosicchia", only: ["buddy"] },
 ] as const satisfies readonly { id: string; label: string; only?: readonly PetId[] }[];

@@ -2,7 +2,13 @@
 import assert from "node:assert/strict";
 import { applyEffect, changeText, FULL_AT, heartLimit, raise } from "../shared/petStats";
 import { BELLY_POINTS, GAME_ORDER, nextPrize, openGames, pointsFor, prizePath } from "../shared/gameUnlocks";
-import { FAVORITE_GAMES, GAME_IDS, plays } from "../shared/gameCatalog";
+import { FAVORITE_GAMES, GAME_IDS, plays, type PetId } from "../shared/gameCatalog";
+import { borrow, canBorrow, loanNow, parseLoan } from "../shared/gameLoan";
+import { createWorld, parseWorld } from "../shared/homeWorld";
+import { applyBondGainPure, bondViewFromStored, createEmptyStoredBond, DAILY_BOND_MAX, parseStoredBond, serializeStoredBond, toggleAllPrizes } from "../server/src/domain/bond";
+import { createHash } from "node:crypto";
+import { isTestCode, sha256 } from "../shared/testCode";
+import { GIFT_IDS } from "../shared/roomGifts";
 import { applyRoomObject, ROOM_OBJECT_IDS, ROOM_OBJECTS } from "../shared/roomObjects";
 import { careProfile } from "../shared/careProfile";
 import { asTemperId, learnTrait, LEARNED_MAX, NEUTRAL_TRAITS, PATIENCE, TEMPER_ORDER, TEMPER_PRESETS, temperName, temperOf, temperSeen } from "../shared/temperament";
@@ -66,15 +72,16 @@ const near = (a: number, b: number, by: number, why: string) => assert.ok(Math.a
   assert.ok(!/dispett/i.test(temperSeen("dispettosa", "buddy")));
 }
 
-/* 3. Un gioco alla volta: due subito, poi mai due premi insieme */
+/* 3. Un gioco alla volta: la pallina subito, poi mai due premi insieme */
 for (const pet of PETS) {
   const all = GAME_IDS.filter((id) => plays(pet, id));
   assert.deepEqual([...GAME_ORDER[pet]].sort(), [...all].sort(), `${pet}: ogni suo gioco ha un posto`);
-  assert.deepEqual([...openGames(pet, 0)].sort(), [...FAVORITE_GAMES[pet]].sort(), `${pet}: si parte con i due preferiti`);
+  assert.deepEqual(openGames(pet, 0), ["pallina"], `${pet}: si parte con la sola pallina`);
+  assert.deepEqual(GAME_ORDER[pet].slice(1, 3), FAVORITE_GAMES[pet], `${pet}: i due preferiti sono i primi da conquistare`);
   const path = prizePath(pet);
   assert.equal(new Set(path.map((p) => p.at)).size, path.length, `${pet}: un premio alla volta`);
   assert.deepEqual(path.filter((p) => p.kind === "belly").map((p) => p.at), [BELLY_POINTS], `${pet}: i grattini sulla pancia sono un premio`);
-  let open = 2;
+  let open = 1;
   for (let points = 0; points <= 160; points++) {
     const now = openGames(pet, points).length;
     assert.ok(now >= open && now - open <= 1, `${pet}: a ${points} punti se ne apre al massimo uno`);
@@ -84,6 +91,9 @@ for (const pet of PETS) {
   }
   assert.equal(open, all.length, `${pet}: alla fine sono tutti aperti`);
   assert.equal(nextPrize(pet, 200), null);
+  /* con il tetto del giorno arriva almeno un premio al giorno, e per averli tutti servono otto giorni */
+  for (let day = 1; day <= 8; day++) assert.ok(path.some((p) => p.at > (day - 1) * DAILY_BOND_MAX && p.at <= day * DAILY_BOND_MAX), `${pet}: un premio il giorno ${day}`);
+  assert.ok(path.at(-1)!.at > 7 * DAILY_BOND_MAX && path.at(-1)!.at <= 8 * DAILY_BOND_MAX);
   /* giochi già vinti: aperti, e non tornano come premio */
   const kept = GAME_ORDER[pet][2]!;
   assert.ok(openGames(pet, 0, [kept]).includes(kept) && nextPrize(pet, 0, [kept])!.prize.id !== kept);
@@ -96,6 +106,29 @@ for (const pet of PETS) {
   assert.deepEqual([again.ids, again.fresh], [["corda"], false], "la fotografia si fa una volta sola");
   assert.deepEqual(keptOpen(first.all, "bruno", EMPTY_RECORDS).ids, []);
   assert.deepEqual(keptOpen("rotto", "anna", EMPTY_RECORDS).ids, []);
+  assert.deepEqual(keptOpen({}, "anna", { ...EMPTY_RECORDS, stelle: { agguato: 1 } }, { anna: ["corda"] }).ids.sort(), ["agguato", "corda"], "passando alla sola pallina, chi giocava già tiene quello che ha vinto");
+}
+/* 3b. Il prestito: un gioco chiuso al giorno, a scelta, fino a mezzanotte */
+{
+  const at = (day: number, hour: number) => new Date(2026, 11, day, hour).getTime();
+  const loan = borrow("rosicchia", at(23, 9));
+  assert.ok(canBorrow(null, at(23, 9)) && !canBorrow(loan, at(23, 23)) && canBorrow(loan, at(24, 0)));
+  assert.deepEqual([loanNow(loan, "buddy", at(23, 23)), loanNow(loan, "buddy", at(24, 0)), loanNow(loan, "nina", at(23, 10))], ["rosicchia", null, null]);
+  assert.deepEqual(parseWorld(JSON.parse(JSON.stringify({ ...createWorld(0), prestito: loan })), 0).prestito, loan, "si salva con la casa");
+  for (const bad of [null, "x", { gioco: "divano", giorno: "2026-12-23" }, { gioco: "corda", giorno: 5 }, { gioco: "corda", giorno: "oggi" }]) assert.equal(parseLoan(bad), null);
+}
+/* 3c. Venti punti al giorno per peluche: oltre, il Legame aspetta domani e non si perde niente */
+{
+  const at = (day: number, hour: number) => new Date(2026, 11, day, hour).getTime();
+  let s = createEmptyStoredBond();
+  const give = (pet: PetId, points: number, when: number) => { const r = applyBondGainPure(s, pet, points, { nowMs: when }); s = r.stored; return r; };
+  assert.deepEqual([give("nina", 18, at(23, 9)).gained, give("nina", 12, at(23, 10)).gained], [18, 2]);
+  const over = give("nina", 12, at(23, 11));
+  assert.ok(over.gained === 0 && over.counted && s.points.nina === 20 && bondViewFromStored(s, at(23, 12)).nina.dayFull);
+  assert.equal(give("buddy", 12, at(23, 11)).gained, 12, "ognuno ha i suoi");
+  s = parseStoredBond(serializeStoredBond(s));
+  assert.equal(give("nina", 4, at(23, 20)).gained, 0, "anche dopo aver chiuso e riaperto");
+  assert.ok(!bondViewFromStored(s, at(24, 0)).nina.dayFull && give("nina", 4, at(24, 0)).gained === 4 && s.points.nina === 24);
 }
 
 /* 4. Gli oggetti: effetto, attesa, tocco e arrivo */
@@ -160,5 +193,22 @@ for (const [W, H] of [[320, 640], [390, 844], [844, 390], [1280, 800], [1920, 10
   assert.deepEqual([echo.gained, echo.change], [0, ""], "una risposta doppia non premia due volte");
   assert.ok(mem.has(DEMO_STORAGE_KEY));
   near((await run<{ state: S }>("getState", {}, activeId)).state.traits.dispettosa!, 50, 1, "gli oggetti non cambiano il carattere");
+}
+/* codice di prova: apre tutto a tutti e tre e poi rimette i punti di prima (il codice vero non si scrive qui) */
+{
+  for (const t of ["", "abc", "è già lunedì", "x".repeat(55), "x".repeat(56), "x".repeat(64), "x".repeat(200)]) assert.equal(sha256(t), createHash("sha256").update(t).digest("hex"));
+  for (const t of ["", "Nina", "Buddy", "Cookie", "1234", "0000"]) assert.ok(!isTestCode(t), t);
+  const start = { ...createEmptyStoredBond(), points: { nina: 12, buddy: 0, cookie: 400 } };
+  const up = toggleAllPrizes(start);
+  assert.ok(up.open && up.stored.points.cookie === 400);
+  const kept = parseStoredBond(serializeStoredBond(up.stored));
+  for (const pet of ["nina", "buddy", "cookie"] as const) {
+    assert.deepEqual([...openGames(pet, kept.points[pet], [])].sort(), [...GAME_ORDER[pet]].sort(), pet);
+    assert.equal(nextPrize(pet, kept.points[pet], []), null);
+    assert.equal(bondViewFromStored(kept)[pet].unlockedIds.length, GIFT_IDS.length);
+  }
+  const played = applyBondGainPure(kept, "nina", 8, { nowMs: 1_800_000_000_000 }).stored;
+  const down = toggleAllPrizes(parseStoredBond(serializeStoredBond(played)));
+  assert.deepEqual([down.open, down.stored.points, down.stored.veri], [false, start.points, undefined]);
 }
 console.log("✓ Test premi OK: barre che salgono piano, carattere, un gioco alla volta, oggetti utili, chat con i giochi chiusi.");

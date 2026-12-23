@@ -34,7 +34,7 @@ export function BathMat({ petW }: { petW: number }) {
   return <img src={tappetinoImg} alt="" draggable={false} className="block max-w-none" style={{ width: petW * BATH_MAT.w, height: petW * BATH_MAT.h }} />;
 }
 
-/** Pozzanghera del gioco «Acqua», con l'onda che si allarga quando ci si avvicina. */
+/** Pozzanghera del gioco «Zampe bagnate», con l'onda che si allarga. */
 export function PuddleArt() {
   return (
     <div className="relative h-full w-full">
@@ -49,6 +49,19 @@ export function PuddleArt() {
 /** Schizzo: l'acqua parte dalla pozzanghera, si apre e ricade. */
 export function SplashArt() {
   return <img src={schizzoImg} alt="" draggable={false} aria-hidden="true" className="splash-burst absolute inset-x-0 bottom-0 block w-full" />;
+}
+
+/** Impronta di zampa bagnata, muso a destra: quattro dita e cuscinetto; quella di Cookie è lunga e stretta. Già schiacciata dalla prospettiva. */
+export function PawPrintArt({ long = false }: { long?: boolean }) {
+  const toes = long ? [[70, 12], [79, 24], [79, 38], [69, 50]] : [[58, 7], [79, 19], [79, 41], [58, 53]];
+  return (
+    <svg viewBox="0 0 100 60" aria-hidden="true" className="block h-full w-full overflow-visible" fill="#6b4433" fillOpacity="0.62">
+      {long
+        ? <path d="M8 31C8 18 26 14 44 16C60 17 66 23 66 31C66 39 60 45 44 46C26 48 8 44 8 31Z" />
+        : <path d="M12 30C12 19 24 11 36 13C48 15 58 22 58 30C58 38 48 45 36 47C24 49 12 41 12 30Z" />}
+      {toes.map(([x, y]) => <ellipse key={`${x}-${y}`} cx={x} cy={y} rx={long ? 9 : 11} ry={long ? 5 : 6.5} />)}
+    </svg>
+  );
 }
 
 /** Stella di peluche da raggiungere in «Percorsi». */

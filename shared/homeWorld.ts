@@ -2,14 +2,13 @@
  * crescita giorno per giorno. Modulo PURO e condiviso (client e server): nessun DOM, nessun React.
  * Vive dentro la mente animale (campo opzionale `mondo`), quindi viene salvato con animalSync. */
 
-import { nextMess } from "./bathroom";
+import { parseLoan, type Loan } from "./gameLoan";
 
 export type ObjState = "up" | "fallen" | "broken";
 export type ObjId = "tazza" | "vaso";
-export type MessKind = "pipi" | "pupu";
 
 export interface WorldObject { id: ObjId; state: ObjState; }
-export interface Mess { id: number; kind: MessKind; x: number; }
+export interface Mess { id: number; kind: "pipi"; x: number; }
 
 export interface WorldState {
   objects: WorldObject[];
@@ -29,12 +28,10 @@ export interface WorldState {
   danniTotali: number;
   /** secondi accumulati dalla rabbia dall'ultimo danno. */
   dannoTimer: number;
-  /** quanto gli scappa, 0..100 (shared/bathroom.ts): resta salvato quando si chiude il gioco. */
-  bisogno: number;
-  /** ha mangiato dopo l'ultima cacca. */
-  mangiato: boolean;
-  /** che cosa ha fatto l'ultima volta. */
-  ultimo: MessKind | null;
+  /** epoch ms dell'ultima pipì (0 = mai): al massimo una al giorno (shared/bathroom.ts). */
+  ultimaPipi: number;
+  /** il gioco chiuso preso in prestito, e in che giorno (shared/gameLoan.ts). */
+  prestito: Loan | null;
 }
 
 /* Dove stanno (panca bassa, panca alta, o ai bordi del tappeto) lo decide `client/src/engine/roomLevels.ts`. */
@@ -58,10 +55,8 @@ export const ANGER_ENTER_AT = 20;
 export const ANGER_EXIT_AT = 25;
 export const CARE_GOAL = 3;
 const DAY_MS = 24 * 60 * 60 * 1000;
-/** Chi non pulisce non trova la stanza invasa: oltre, sparisce la più vecchia. */
-const MAX_MESSES = 3;
-/** La prima volta non si aspettano venti minuti per scoprirlo. */
-const FIRST_NEED = 40;
+/** Chi non pulisce non trova la stanza invasa: ne resta una sola. */
+const MAX_MESSES = 1;
 
 export function createWorld(nowMs: number): WorldState {
   return {
@@ -75,9 +70,8 @@ export function createWorld(nowMs: number): WorldState {
     stelle: 0,
     danniTotali: 0,
     dannoTimer: 0,
-    bisogno: FIRST_NEED,
-    mangiato: false,
-    ultimo: null,
+    ultimaPipi: 0,
+    prestito: null,
   };
 }
 
@@ -102,10 +96,9 @@ export function parseWorld(raw: unknown, nowMs: number): WorldState {
   const messes: Mess[] = messesRaw.flatMap((m) => {
     if (!m || typeof m !== "object") return [];
     const r = m as { id?: unknown; kind?: unknown; x?: unknown };
-    if (typeof r.id !== "number" || (r.kind !== "pipi" && r.kind !== "pupu") || typeof r.x !== "number" || !Number.isFinite(r.x)) return [];
-    const kind: MessKind = r.kind === "pupu" ? "pupu" : "pipi";
-    return [{ id: Math.max(1, Math.floor(r.id)), kind, x: Math.min(1, Math.max(0, r.x)) }];
-  }).slice(0, MAX_MESSES);
+    if (typeof r.id !== "number" || r.kind !== "pipi" || typeof r.x !== "number" || !Number.isFinite(r.x)) return [];
+    return [{ id: Math.max(1, Math.floor(r.id)), kind: "pipi" as const, x: Math.min(1, Math.max(0, r.x)) }];
+  }).slice(-MAX_MESSES);
   return {
     objects,
     messes,
@@ -117,9 +110,8 @@ export function parseWorld(raw: unknown, nowMs: number): WorldState {
     stelle: num("stelle", 0, 0, 100000),
     danniTotali: num("danniTotali", 0, 0, 100000),
     dannoTimer: num("dannoTimer", 0, 0, 1e6),
-    bisogno: num("bisogno", FIRST_NEED, 0, 100),
-    mangiato: obj.mangiato === true,
-    ultimo: obj.ultimo === "pipi" || obj.ultimo === "pupu" ? obj.ultimo : null,
+    ultimaPipi: num("ultimaPipi", 0),
+    prestito: parseLoan(obj.prestito),
   };
 }
 
@@ -146,15 +138,14 @@ export function repairObject(w: WorldState, id: ObjId): WorldState {
   return { ...w, objects: w.objects.map((o) => (o.id === id ? { ...o, state: "up" as ObjState } : o)) };
 }
 
-export function addMess(w: WorldState, kind: MessKind, x: number): WorldState {
-  const messes = [...w.messes, { id: w.nextMessId, kind, x: Math.min(1, Math.max(0, x)) }].slice(-MAX_MESSES);
+export function addMess(w: WorldState, x: number): WorldState {
+  const messes = [...w.messes, { id: w.nextMessId, kind: "pipi" as const, x: Math.min(1, Math.max(0, x)) }].slice(-MAX_MESSES);
   return { ...w, messes, nextMessId: w.nextMessId + 1 };
 }
 
-/** È andato in bagno: lascia quello che doveva e ricomincia da zero. */
-export function relieve(w: WorldState, x: number): WorldState {
-  const kind = nextMess(w);
-  return { ...addMess(w, kind, x), bisogno: 0, ultimo: kind, mangiato: kind === "pupu" ? false : w.mangiato };
+/** Gli è scappata: la lascia sul tappetino, e per oggi basta. */
+export function relieve(w: WorldState, x: number, nowMs: number): WorldState {
+  return { ...addMess(w, x), ultimaPipi: nowMs };
 }
 
 export function cleanMesses(w: WorldState): WorldState {

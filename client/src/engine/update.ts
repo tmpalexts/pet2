@@ -4,7 +4,7 @@
 // né import di immagini `.webp` (i metadati della specie arrivano da `input.meta`).
 // Tutti gli effetti esterni escono come eventi su `input.events` (applicati poi dal layer visivo).
 
-import { dailyAnger, isAngry, RABBIA_AL_SECONDO, stepAnger, treatWait } from "./anger";
+import { dailyAnger, isAngry, makePeace, RABBIA_AL_SECONDO, SPAVENTO_IMPATTO, stepAnger, stepBrim, treatWait } from "./anger";
 import { depthOf, footY, hopAt, landingLevel, levelOf, makeHop, objectPlaces, routeStep, type LevelId } from "./roomLevels";
 import type { SimState, SimInput, SimEvent, Mode, ClipName, Emotion, CharacterId } from "./types";
 import { clampN, moveToward, damp, GRAV, applyJump } from "./physics";
@@ -13,7 +13,7 @@ import { gameContactScale } from "./scale";
 import type { SayKey } from "./lines";
 import { advanceMind } from "../../../shared/animalMind";
 import { startSession, stepSession } from "../features/play/playSession";
-import { bathroomSpot, tickBladder, BLADDER_TRIP_AT } from "../../../shared/bathroom";
+import { bathroomSpot } from "../../../shared/bathroom";
 import { CHEW_CARRY_S, enforceSessionMode, startMischief } from "./modes";
 import { pointerTease } from "./tease";
 import { displayedBodyMotion } from "./bodyMotion";
@@ -110,12 +110,11 @@ export function updateScene(simState: SimState, dt: number, now: number, input: 
 
     s.modeTime += dt;
     s.simElapsed = (s.simElapsed ?? 0) + dt;
-    /* Bagno: gli scappa da sveglio (shared/bathroom.ts). Ci va quando non sta facendo altro, nessuno gli ha appena chiesto
-       qualcosa e la stanza è in vista: è una cosa da vedere, non da trovare già fatta. */
-    s.bladder = tickBladder(s.bladder ?? 0, dt, !s.sleeping);
-    if (!s.session && !s.hop && s.bladder >= BLADDER_TRIP_AT && !s.sleeping
-        && (s.mode === "sit" || s.mode === "watch" || s.mode === "walk" || s.mode === "loaf") && !(s.route && s.route.level > 0)
-        && now - s.lastInteract > 6000 && !chatOpenRef.current && !settingsOpenRef.current && !mustGiveNameRef.current) {
+    /* Pipì: gli è scappata per la troppa rabbia o per lo spavento (`stepBrim`). Corre sul tappetino appena ha le zampe
+       a terra e la stanza è in vista: è una cosa da vedere, non da trovare già fatta. */
+    if (s.sleeping) s.leak = false;
+    if (s.leak && !s.session && !s.hop && ["sit", "watch", "walk", "loaf", "angry", "scared"].includes(s.mode)
+        && !chatOpenRef.current && !settingsOpenRef.current && !mustGiveNameRef.current) {
         const world = s.mindMeta.mondo, petW = input.ninaW;
         const spot = bathroomSpot(world ? [
             ...world.messes.map((m) => m.x * W),
@@ -125,11 +124,12 @@ export function updateScene(simState: SimState, dt: number, now: number, input: 
         ] : [], s.x, W, Math.max(W * 0.06, petW * 0.78), petW * 0.95);
         if (s.level) {
             /* è su un mobile: prima scende */
-            if (!s.route) { s.mode = "walk"; s.modeTime = 0; s.speed = 100; s.targetX = s.x; s.route = { level: 0, x: clampN(spot, 60, W - 60) }; }
+            if (s.route?.level !== 0) { s.mode = "walk"; s.modeTime = 0; s.speed = 100; s.targetX = s.x; s.route = { level: 0, x: clampN(spot, 60, W - 60) }; }
         }
         else {
             s.session = { ...startSession("bagno", W, s.x), prop: { kind: "none", x: spot, y: 0 } };
             s.mode = "session"; s.modeTime = 0; s.modeStartWall = now; s.route = null;
+            makePeace(s); /* ha altro a cui pensare: il muso passa e la barra comincia a scendere */
         }
     }
 
@@ -245,6 +245,14 @@ export function updateScene(simState: SimState, dt: number, now: number, input: 
     }
     else if (isAngry(s) && s.mode === "sit")
         s.nextThink = Math.max(s.nextThink, now + (s.anger / RABBIA_AL_SECONDO) * 1000 + 600); /* il muso si tiene da fermi */
+
+
+    /* oltre il pieno: prima avvisa, e chi lo mette giù fa in tempo; se no gli scappa */
+    const brim = stepBrim(s, dt);
+    if (brim && input.leakAllowed && !s.leak) {
+        if (brim === "scappa") s.leak = true;
+        sayRef.current(pickLine(s.leak ? "tooLate" : "holdIt"), 3400);
+    }
 
 
     if (s.bowlUntil && now > s.bowlUntil) {
@@ -660,6 +668,7 @@ export function updateScene(simState: SimState, dt: number, now: number, input: 
                     s.y = gY;
                     if (gY === ground) s.level = 0;
                     const impact = s.vy;
+                    if (input.leakAllowed && impact > SPAVENTO_IMPATTO && s.anger >= 100 && !s.sleeping) s.leak = true; /* pieno di rabbia e pure un volo: che spavento */
                     if (impact > 1580) {
                         s.vy = -impact * 0.34;
                         s.vx *= 0.6;
@@ -696,10 +705,12 @@ export function updateScene(simState: SimState, dt: number, now: number, input: 
                 scaleY = 1 - k * 0.08;
                 squashX = 1 + k * 0.05;
                 s.landImpact = 0;
-                if (now >= s.modeEnd && isAngry(s)) {
+                if (now >= s.modeEnd && s.leak) { s.mode = "sit"; s.nextThink = now + 4000; } /* il bagno ha la precedenza sul muso */
+                else if (now >= s.modeEnd && isAngry(s)) {
                     /* di nuovo a terra: batte la zampa, si scosta un po' e poi tiene il muso */
                     s.mode = "angry"; s.modeEnd = now + Math.min(3000, (s.anger / RABBIA_AL_SECONDO) * 1000); s.lastAngryAt = now;
-                    sayRef.current(pickLine("putDown"), 2800);
+                    sayRef.current(pickLine(s.brim?.warned && input.leakAllowed ? "inTime" : "putDown"), 2800);
+                    if (s.brim) s.brim.warned = false;
                 }
                 else if (now >= s.modeEnd) {
                     s.mode = "sit";
@@ -981,10 +992,12 @@ export function updateScene(simState: SimState, dt: number, now: number, input: 
                     if (Math.abs(step) > 1e-6 && dt > 0) { s.vx = step / dt; gaitPose(); }
                     else s.vx = 0;
                 }
+                if (tick.hold) s.dir = tick.hold;
+                if (clip === "tug") rot = reduced ? 0 : Math.sin(tick.sess.t * 11) * 2 * s.dir;
                 s.face = s.dir;
                 for (const e of tick.events) events.push({ type: "session", id: tick.sess.id, event: e, sess: tick.sess });
                 if (tick.sess.phase === "done") {
-                    if (tick.sess.id === "bagno") s.bladder = 0;
+                    if (tick.sess.id === "bagno") s.leak = false;
                     s.session = null; s.mode = "sit"; s.modeTime = 0;
                     s.nextThink = now + rand(8000, 12000);
                 }

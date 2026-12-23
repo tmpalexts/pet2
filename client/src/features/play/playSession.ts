@@ -20,7 +20,7 @@ const RULES: Record<GameId, { hint: string; rule: string }> = {
   farfalla: { hint: "Guida la farfalla in salvo", rule: "Abbassa la farfalla: al salto, falla volare via!" },
   percorsi: { hint: "Una corsa di stella in stella", rule: "Il dito fa da guida: sulla stella, prima che si spenga!" },
   riporto: { hint: "Lancia e riprendila", rule: "Trascina la palla e lanciala lontano. Quando te la riporta, prendigliela!" },
-  acqua: { hint: "Schiva gli schizzi", rule: "Avvicinati alla pozzanghera, poi via prima dello schizzo!" },
+  acqua: { hint: "Asciuga prima che ci passi sopra", rule: "Strofina l'acqua finché sparisce. Se si avvicina, un tocco e scappa via!" },
   capricciosa: { hint: "Salva la tazza e il vaso dai dispetti", rule: "Quando alza la zampa, passa lì davanti: il dispetto sfuma!" },
   rosicchia: { hint: "Scambia la pantofola con il suo osso", rule: "Quando annusa la pantofola, toccala: la scambi con il suo osso. L'osso invece lascialo a lui!" },
 };
@@ -29,7 +29,7 @@ export const PLAY_SESSION_MODES: PlayMode[] = GAME_CATALOG.map((g) => ({ ...g, .
 /** I giochi di un personaggio: Buddy non ribalta le cose della stanza, rosicchia. */
 export const modesFor = (pet: PlayPet): PlayMode[] => PLAY_SESSION_MODES.filter((m) => !m.only || m.only.includes(pet));
 
-export type SessionClip = "walk" | "run" | "stalk" | "crouch" | "leap" | "bat" | "playbow" | "hide" | "idle" | "chew" | "potty";
+export type SessionClip = "walk" | "run" | "stalk" | "crouch" | "leap" | "bat" | "playbow" | "hide" | "idle" | "chew" | "potty" | "tug";
 
 export interface SessionProp {
   kind: "ball" | "lure" | "box" | "rope" | "butterfly" | "puddle" | "marker" | "bone" | "slipper" | "none";
@@ -56,6 +56,9 @@ export type SessionOutcome = "vinta" | "persa" | "pari";
 export const PUNTI_META = 5;
 export const VITE_MAX = 3;
 
+/** Impronta sul tappeto. `near`: le due file di zampe, una più vicina e una più lontana. */
+export interface PawPrint { x: number; dir: 1 | -1; near: boolean }
+
 interface Arc { x0: number; x1: number; h: number; t: number; dur: number; /** altezza di partenza (la palla lasciata dalla mano) */ y0?: number }
 
 export interface SessionState {
@@ -75,6 +78,14 @@ export interface SessionState {
   punti: number;
   vite: number;
   serie: number;
+  /** quanta acqua resta per terra, 1..0 (acqua) */
+  wet?: number;
+  /** impronte sporche lasciate in giro (acqua): posizione, verso del passo e zampa */
+  prints?: readonly PawPrint[];
+  /** istante (t) in cui è comparsa la pozzanghera (acqua) */
+  born?: number;
+  /** da che parte sta chi tira (corda) */
+  side?: 1 | -1;
   esito?: SessionOutcome;
   /** portafortuna (giocattolo speciale sbloccato): true = pronto, false = già usato, assente = non ce l'ha */
   scudo?: boolean;
@@ -97,7 +108,7 @@ export interface SessionState {
   /** istante (t) dell'ultimo tocco (rosicchia): i tocchi a raffica non valgono */
   tapAt?: number;
   lastSaved?: string;
-  /** il giocatore era già lì all'inizio del momento buono (capricciosa), ci è stato (acqua), o l'ultimo oggetto era l'osso (rosicchia) */
+  /** il giocatore era già lì all'inizio del momento buono (capricciosa), o l'ultimo oggetto era l'osso (rosicchia) */
   flag?: boolean;
   pull?: number;
   flee?: number;
@@ -124,15 +135,19 @@ export interface SessionTick {
   faceX?: number;
   /** durante un balzo la posizione la decide l'arco, non la corsa */
   air?: { x: number; lift: number; k: number; dir: 1 | -1 };
+  /** muso sempre da questa parte, anche se il corpo si sposta dall'altra (tiro alla fune) */
+  hold?: 1 | -1;
   /** eventi del frame: il motore li traduce in suoni, bolle e mente */
   events: SessionEvent[];
 }
 
 export type SessionEvent =
   | "grab" | "drop" | "pounce" | "hide" | "splash" | "knock" | "bark" | "marker" | "done"
-  /* bagno: gli scappa, si accuccia, ha fatto */
+  /* pipì: gli scappa, si accuccia, ha fatto */
   | "hurry" | "bathroom" | "relief"
   | "throw" | "alert" | "nothing" | "slip"
+  /* acqua: ne ha rovesciata altra; un tocco lo ha fatto tornare indietro */
+  | "spill" | "shoo"
   /* esiti per il giocatore */
   | "point" | "miss" | "heart"
   /** il portafortuna ha salvato un cuore */
@@ -149,6 +164,11 @@ const CHEW_REACH = 0.36;
 /** se nessuno la lancia, dopo questi secondi la fa partire da solo: con il dito in scena aspetta sempre te */
 const THROW_WAIT_S = 5;
 const DEFAULT_PET_W = 86;
+/** Acqua: secondi prima che arrivi alla pozzanghera, quanto bisogna strofinare (larghezze del peluche) e passo delle impronte */
+const WADE_S = 3.1;
+const RUB_NEED = 12;
+const PRINT_GAP = 0.4;
+export const PRINTS_MAX = 16;
 /** quanto resta accucciato sul tappetino */
 const BATHROOM_S = 4.2;
 
@@ -201,7 +221,7 @@ export function startSession(id: SessionId, W: number, petX: number, lucky = fal
     case "percorsi":
       return { ...base, phase: "run", prop: { kind: "marker", x: W * 0.15, y: 0 }, timer: 6, life: 6 };
     case "acqua":
-      return { ...base, phase: "toPuddle", prop: { kind: "puddle", x: W * 0.72, y: 0 } };
+      return { ...base, phase: "wait", timer: 1.1, wet: 1, born: 0, prints: [], prop: { kind: "puddle", x: left ? W * 0.68 : W * 0.32, y: 0 } };
     case "capricciosa":
       return { ...base, phase: "plan" };
     case "rosicchia":
@@ -269,6 +289,7 @@ export function stepSession(
   let speed = 200;
   let faceX: number | undefined;
   let air: SessionTick["air"];
+  let hold: SessionTick["hold"];
 
   const enter = (phase: string, timer = 0) => { s.phase = phase; s.timer = timer; };
   /* premio: punto, e ogni tre di fila torna un cuore */
@@ -513,30 +534,49 @@ export function stepSession(
       break;
     }
     case "corda": {
+      /* la corda ha un capo in mano a te (prop) e l'altro libero o fra i suoi denti: la disegna ropeSim.ts */
+      const handH = ptr ? clampN(ptr.h, petW * 0.25, petW * 1.8) : petW * (1.05 + Math.sin(s.t * 2.2) * 0.08);
       if (s.phase === "swing") {
         s.prop.x = follow(s.prop.x, ptr ? ptr.x : W * 0.5 + Math.sin(s.t * 1.1) * W * 0.25, ptr ? 900 : 260);
+        s.prop.y = follow(s.prop.y, handH, 900);
         targetX = s.prop.x; clip = "run"; speed = 230; faceX = s.prop.x;
         if (s.timer <= 0 && near(s.prop.x, petW * 0.5)) {
           s.carrying = true; s.pull = 0; s.life = 3.4;
+          s.side = dir < 0 ? -1 : 1;
           enter("tug", s.life); events.push("bark");
         }
       } else if (s.phase === "tug") {
         /* l'ha morsa: per liberarla devi muovere il dito avanti e indietro */
-        clip = "bat"; speed = 90;
+        clip = "tug"; speed = 105;
         s.pull = (s.pull ?? 0) + travelled;
         const need = petW * (5 + s.punti * 0.6);
         s.gauge = clampN(s.pull / need, 0, 1);
-        const sway = ptr ? clampN((ptr.x - petX) * 0.35, -petW * 0.55, petW * 0.55) : Math.sin(s.t * 6) * petW * 0.1;
-        s.prop.x = petX + sway;
-        targetX = clampX(petX + sway * 0.6);
-        faceX = ptr ? ptr.x : undefined;
+        /* si gira solo quando la corda è passata davvero dall'altra parte */
+        let side = s.side ?? 1;
+        if (ptr && (ptr.x - petX) * side < -petW * 0.4) side = side > 0 ? -1 : 1;
+        s.side = side; hold = side;
+        s.prop.x = ptr ? ptr.x : petX + side * petW * (1.45 + Math.sin(s.t * 6) * 0.08);
+        s.prop.y = ptr ? clampN(ptr.h, petW * 0.05, petW * 1.8) : petW * 0.62;
+        /* indietreggia finché la corda è tesa; se la porti più lontano di così è lui a farsi trascinare */
+        const away = clampX(s.prop.x - side * petW * 1.6), dragged = (away - petX) * side > 0;
+        targetX = ptr ? away : petX + Math.sin(s.t * 6) * petW * 0.06;
+        if (dragged) speed = 260;
         if (s.pull >= need) { s.carrying = false; s.cycle += 1; win(); events.push("slip"); enter("rest", 0.9); }
-        else if (s.timer <= 0) { s.carrying = false; s.cycle += 1; s.score += 1; lose(); events.push("grab"); enter("proud", 1.3); }
+        else if (s.timer <= 0) {
+          s.carrying = false; s.cycle += 1; s.score += 1; lose(); events.push("grab");
+          /* se la porta via, dalla parte dove c'è più posto */
+          s.flee = clampX(petX + (petX < W / 2 ? 1 : -1) * petW * 2.4);
+          enter("proud", 1.3);
+        }
+      } else if (s.phase === "proud") {
+        targetX = s.flee ?? petX; clip = Math.abs(targetX - petX) > 4 ? "run" : "playbow"; speed = 210;
+        s.prop.x = petX; s.prop.y = handH;
+        if (s.timer <= 0) enter("swing", 0.7);
       } else {
-        /* rest: la corda è scappata; proud: la scuote contento */
-        clip = s.phase === "proud" ? "bat" : "playbow";
-        if (s.phase === "proud") s.prop.x = petX + Math.sin(s.t * 18) * petW * 0.12;
-        else s.prop.x = follow(s.prop.x, ptr ? ptr.x : W * 0.5, 700);
+        /* la corda è scappata: resta in mano a te */
+        clip = "playbow"; faceX = s.prop.x;
+        s.prop.x = follow(s.prop.x, ptr ? ptr.x : W * 0.5, 700);
+        s.prop.y = follow(s.prop.y, handH, 700);
         if (s.timer <= 0) enter("swing", 0.7);
       }
       break;
@@ -597,28 +637,56 @@ export function stepSession(
       break;
     }
     case "acqua": {
-      const R = petW * 1.6;
-      const close = inZone(ptr, s.prop.x, R, petW * 2.4);
-      if (s.phase === "toPuddle") {
-        targetX = s.prop.x; clip = "run"; speed = 230;
-        if (near(s.prop.x, 18)) { s.flag = false; s.life = Math.max(0.75, 1.2 - s.punti * 0.08); enter("ready", s.life); events.push("alert"); }
-      } else if (s.phase === "ready") {
-        /* si carica: chi è vicino ha poco tempo per scappare */
-        clip = "crouch";
-        s.gauge = clampN(s.timer / (s.life ?? 1.2), 0, 1);
-        if (close) s.flag = true;
-        if (s.timer <= 0) {
-          events.push("splash"); s.score += 1;
-          if (close) lose(); else if (s.flag) win();
-          enter("splash", 1.3);
-        }
-      } else if (s.phase === "splash") {
+      /* tu asciughi, lui per dispetto ci vuole passare sopra e lasciare le impronte per tutta la casa */
+      const water = s.prop.x;
+      const from: 1 | -1 = petX < water ? -1 : 1;
+      const open = s.phase === "wait" || s.phase === "sneak" || s.phase === "shooed";
+      if (open && inZone(ptr, water, petW * 1.1, petW * 0.9)) s.wet = Math.max(0, (s.wet ?? 1) - travelled / (petW * (RUB_NEED + s.punti * 1.2)));
+      s.gauge = 1 - (s.wet ?? 1);
+      faceX = water;
+      /* anche le impronte si puliscono strofinando */
+      if (moving && s.prints?.length) s.prints = s.prints.filter((p) => !inZone(ptr, p.x, petW * 0.3, petW * 0.5));
+      if (open && s.wet === 0) {
+        s.cycle += 1; win(); enter("dry", 1.2);
+      } else if (s.phase === "wait") {
         clip = "playbow";
+        if (s.timer <= 0) { events.push("alert"); enter("sneak", WADE_S - s.punti * 0.12); }
+      } else if (s.phase === "sneak") {
+        /* arriva quando scade il tempo, da qualunque distanza parta */
+        const gap = Math.abs(petX - water) - petW * 0.5;
+        targetX = water; clip = "stalk"; speed = clampN(gap / Math.max(0.25, s.timer) / pace, 34, 260);
+        const caught = !!tap && Math.abs(tap.x - petX) <= petW * 0.6 && Math.abs(tap.x - water) > petW * 0.45 && tap.h <= petW * 1.5;
+        if (caught) { events.push("shoo"); s.flee = targetX = clampX(petX + from * petW * 1.3); clip = "run"; enter("shooed", 0.75); }
+        else if (gap <= 2 || s.timer < -1.5) {
+          /* dentro! */
+          events.push("splash"); s.score += 1; s.cycle += 1; lose();
+          s.fleeAt = petX;
+          s.flee = clampX(water < W / 2 ? W : 0);
+          enter("cross", 2.6);
+        }
+      } else if (s.phase === "shooed") {
+        targetX = s.flee ?? petX; clip = "run"; speed = 250;
+        if (s.timer <= 0) enter("sneak", Math.max(1.5, 2.1 - s.punti * 0.1));
+      } else if (s.phase === "cross") {
+        targetX = s.flee ?? petX; clip = "run"; speed = 235; faceX = undefined;
+        s.wet = Math.max(0, (s.wet ?? 1) - dt * 1.6);
+        /* le zampe bagnate lasciano il segno, a passi uguali */
+        if (Math.abs(petX - (s.fleeAt ?? petX)) >= petW * PRINT_GAP) {
+          const to: 1 | -1 = petX > (s.fleeAt ?? petX) ? 1 : -1;
+          s.fleeAt = petX;
+          if (Math.abs(petX - water) > petW * 0.7) s.prints = [...(s.prints ?? []), { x: petX, dir: to, near: (s.prints?.length ?? 0) % 2 === 0 }].slice(-PRINTS_MAX);
+        }
+        if (Math.abs(targetX - petX) < 4 || s.timer <= 0) enter("proud", 1.1);
+      } else {
+        /* dry: ci è rimasto male; proud: si gode il disastro */
+        clip = s.phase === "dry" ? "idle" : "playbow"; faceX = W / 2;
         if (s.timer <= 0) {
-          s.cycle += 1;
-          let nx = W * (0.2 + 0.6 * frac(s.cycle + 3));
-          if (Math.abs(nx - s.prop.x) < W * 0.2) nx = s.prop.x < W / 2 ? nx + W * 0.34 : nx - W * 0.34;
-          s.prop.x = clampX(nx); enter("toPuddle");
+          /* ne rovescia ancora, abbastanza lontano da dover fare un pezzo di strada */
+          let nx = W * (0.24 + 0.52 * frac(s.cycle + 3));
+          if (Math.abs(nx - petX) < petW * 2) nx = petX < W / 2 ? W * 0.74 : W * 0.26;
+          s.prop.x = clampX(nx);
+          s.wet = 1; s.born = s.t; events.push("spill");
+          enter("wait", 0.8);
         }
       }
       break;
@@ -708,7 +776,7 @@ export function stepSession(
       s.prop.x = clampN(s.prop.x, edge, W - edge);
       if (s.phase === "toCorner") {
         if (s.t <= dt) events.push("hurry");
-        targetX = s.prop.x; clip = "walk"; speed = 170;
+        targetX = s.prop.x; clip = "run"; speed = 250; /* di corsa: gli scappa! */
         if (near(clampX(s.prop.x), 16)) { enter("pose", BATHROOM_S); events.push("bathroom"); }
       } else if (s.phase === "pose") {
         /* di lato, con il muso verso la stanza */
@@ -724,11 +792,11 @@ export function stepSession(
   }
 
   targetX = clampX(targetX);
-  if (s.phase !== "hand") s.prop.x = clampX(s.prop.x); /* in mano arriva fin dove arriva il dito */
+  if (s.phase !== "hand" && s.id !== "corda") s.prop.x = clampX(s.prop.x); /* in mano arriva fin dove arriva il dito */
   if (s.id !== "bagno" && s.phase !== "done") {
     /* a tempo scaduto si aspetta solo di finire il balzo in corso */
     if (!s.esito && s.t >= SESSION_MAX_S && !s.leap) s.esito = "pari";
     if (s.esito) { s.carrying = false; s.leap = null; enter("done"); events.push("done"); }
   }
-  return { sess: s, targetX, clip, speed: speed * pace, faceX, air, events };
+  return { sess: s, targetX, clip, speed: speed * pace, faceX, air, hold, events };
 }

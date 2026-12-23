@@ -1,38 +1,44 @@
-/** Bisogno di bagno (shared/bathroom.ts): tempi, che cosa lascia, dove, e salvataggio con la casa. */
+/** La pipì (shared/bathroom.ts, `stepBrim`): quando scappa, al massimo una al giorno, dove, e salvataggio con la casa. */
 import assert from "node:assert/strict";
-import { BLADDER_TRIP_AT, bathroomSpot, bladderAfterMeal, nextMess, tickBladder } from "../shared/bathroom";
+import { allowAgain, bathroomSpot, canLeak } from "../shared/bathroom";
 import { cleanMesses, createWorld, parseWorld, relieve } from "../shared/homeWorld";
+import { RESISTE_S, stepAnger, stepBrim } from "../client/src/engine/anger";
 
-/** Minuti da sveglio fra una volta e l'altra, con le pappe ai minuti indicati. */
-function minutes(meals: number[]): number {
-  let v = 0, ate = false;
-  for (let s = 1; s < 3600; s++) {
-    v = tickBladder(v, 1, true);
-    if (meals.includes(s / 60)) { v = bladderAfterMeal(v, ate); ate = true; assert.ok(v < BLADDER_TRIP_AT, "mai appena finito di mangiare"); }
-    if (v >= BLADDER_TRIP_AT) return s / 60;
+/* per quanti secondi si può tenerlo su, partendo tranquillo: prima l'avviso, poi scappa, una volta sola */
+type Held = Parameters<typeof stepAnger>[0] & Parameters<typeof stepBrim>[0];
+const DT = 1 / 60;
+const pet = (): Held => ({ anger: 0, angerGoal: 0, sulking: false, liftAngry: true, sleeping: false, mode: "held" });
+{
+  const s = pet(), seen: [string, number][] = [];
+  for (let t = 0; t < 40; t += DT) { stepAnger(s, DT); const e = stepBrim(s, DT); if (e) seen.push([e, Math.round(t)]); }
+  assert.deepEqual(seen, [["trabocca", 12], ["scappa", 12 + RESISTE_S]], "dieci secondi per riempire la barra, due per traboccare, quattro di resistenza");
+  assert.equal(s.anger, 100, "la barra che si vede resta a 100");
+}
+{
+  /* messo giù dopo l'avviso: fa in tempo, e quello che traboccava torna indietro */
+  const s = pet(); let leaked = false;
+  for (let t = 0; t < 30; t += DT) {
+    if (t > 14) s.mode = "sit";
+    stepAnger(s, DT); leaked ||= stepBrim(s, DT) === "scappa";
+    if (t > 14 && t < 15.5) assert.ok(s.brim!.warned, "quando tocca terra sa ancora di aver avvisato: dice che ha fatto in tempo");
   }
-  return Infinity;
+  assert.ok(!leaked && s.brim!.over === 0 && !s.brim!.warned);
+  /* e chi dorme o è arrabbiato per altro, senza essere tenuto su, non c'entra */
+  for (const over of [{ sleeping: true }, { mode: "angry" as const }, { liftAngry: false }]) {
+    const p = { ...pet(), anger: 100, ...over };
+    for (let t = 0; t < 30; t += DT) assert.equal(stepBrim(p, DT), null);
+  }
 }
-const empty = minutes([]), one = minutes([5]), many = minutes([2, 5, 8]);
-assert.ok(empty >= 18 && empty <= 21, `a digiuno circa 20 minuti (${empty.toFixed(1)})`);
-assert.ok(one >= 14 && one <= 17, `con una pappa circa 15 minuti (${one.toFixed(1)})`);
-assert.ok(many >= 12 && many < one, `con tante pappe un po' prima, non di continuo (${many.toFixed(1)})`);
-assert.equal(tickBladder(40, 8 * 3600, false), 40, "di notte non cresce: niente sorprese al risveglio");
-assert.ok(bladderAfterMeal(84, false) >= 84, "la pappa non fa tornare indietro");
 
-/* la prima volta arriva presto; pipì e cacca si alternano solo se ha mangiato */
-let w = createWorld(0);
-assert.ok((BLADDER_TRIP_AT - w.bisogno) / 4.25 < 12, "la prima volta entro 12 minuti");
-const kinds: string[] = [];
-for (let i = 0; i < 6; i++) {
-  w = { ...w, bisogno: 90, mangiato: true };
-  w = relieve(w, 0.1);
-  kinds.push(w.messes.at(-1)!.kind);
-  assert.equal(w.bisogno, 0);
-}
-assert.deepEqual(kinds, ["pipi", "pupu", "pipi", "pupu", "pipi", "pupu"]);
-assert.equal(nextMess({ mangiato: false, ultimo: "pipi" }), "pipi", "a digiuno solo pipì");
-assert.equal(w.messes.length, 3, "chi non pulisce non trova la stanza invasa");
+/* al massimo una al giorno: conta il giorno del calendario di chi gioca */
+const at = (day: number, hour: number) => new Date(2026, 11, day, hour).getTime();
+let w = createWorld(at(23, 9));
+assert.ok(canLeak(w, at(23, 9)) && canLeak(undefined, at(23, 9)));
+w = relieve(w, 0.1, at(23, 10));
+assert.ok(!canLeak(w, at(23, 10)) && !canLeak(w, at(23, 23)) && canLeak(w, at(24, 0)));
+assert.deepEqual(w.messes.map((m) => [m.kind, m.x]), [["pipi", 0.1]]);
+w = relieve(w, 0.7, at(24, 10));
+assert.deepEqual(w.messes.map((m) => m.x), [0.7], "chi non pulisce ne trova una sola");
 assert.equal(cleanMesses(w).messes.length, 0);
 
 /* dove: l'angolo più vicino; se è occupato l'altro, poi il mezzo; se è tutto pieno, dove c'è più spazio */
@@ -44,11 +50,27 @@ assert.equal(spot([330], 320), 60);
 assert.equal(spot([40, 90, 310, 360], 80), 200);
 assert.equal(spot([60, 200, 340], 80), 144);
 
-/* salvato con la casa; un salvataggio di prima parte dal valore iniziale */
-const back = parseWorld(JSON.parse(JSON.stringify({ ...w, bisogno: 63, mangiato: true })), 0);
-assert.ok(back.bisogno === 63 && back.mangiato && back.ultimo === "pupu");
-const old = parseWorld({ objects: [], messes: [] }, 0);
-assert.ok(old.bisogno === createWorld(0).bisogno && !old.mangiato && old.ultimo === null);
-assert.equal(parseWorld({ bisogno: 900, ultimo: "boh" }, 0).bisogno, 100);
+/* salvata con la casa; dai salvataggi di prima spariscono la cacca e il vecchio bisogno, e la prima pipì può capitare */
+const back = parseWorld(JSON.parse(JSON.stringify(w)), at(24, 11));
+assert.ok(back.ultimaPipi === w.ultimaPipi && !canLeak(back, at(24, 11)));
+const old = parseWorld({ objects: [], bisogno: 63, mangiato: true, ultimo: "pupu", messes: [{ id: 1, kind: "pipi", x: 0.2 }, { id: 2, kind: "pupu", x: 0.5 }] }, at(24, 11));
+assert.deepEqual(old.messes.map((m) => m.id), [1]);
+assert.ok(!("bisogno" in old) && !("ultimo" in old) && canLeak(old, at(24, 11)));
 
-console.log(`✓ Bagno OK: ${empty.toFixed(0)} minuti a digiuno, ${one.toFixed(0)} con una pappa, salvato alla chiusura`);
+/* «Falla rifare»: si azzera solo il conto, la casa resta com'è, e può scappargli di nuovo nello stesso giorno */
+{
+  const now = at(24, 11), once = relieve(createWorld(now), 0.4, now), again = allowAgain(once);
+  assert.ok(!canLeak(once, now) && canLeak(again, now));
+  assert.deepEqual({ ...again, ultimaPipi: 0 }, { ...once, ultimaPipi: 0 });
+  assert.equal(allowAgain(again), again, "senza niente da azzerare non cambia nulla");
+  assert.ok(!canLeak(relieve(again, 0.6, now), now), "e il conto riparte");
+}
+/* e ogni volta avvisa prima, anche quando la volta prima gli è scappata */
+{
+  const s = { anger: 100, liftAngry: true, sleeping: false, mode: "held" } as Parameters<typeof stepBrim>[0];
+  const up = () => { s.mode = "held"; s.anger = 100; const seen: string[] = []; for (let i = 0; i < 60 * (RESISTE_S + 6); i++) { const e = stepBrim(s, 1 / 60); if (e) seen.push(e); } return seen; };
+  assert.deepEqual(up(), ["trabocca", "scappa"]);
+  s.mode = "sit"; for (let i = 0; i < 60 * 4; i++) stepBrim(s, 1 / 60);
+  assert.deepEqual(up(), ["trabocca", "scappa"], "la seconda volta avvisa di nuovo");
+}
+console.log("✓ Pipì OK: solo oltre il pieno della rabbia, con l'avviso prima, al massimo una al giorno");

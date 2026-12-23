@@ -10,7 +10,7 @@ const POINT: Partial<Record<SessionId, string>> = {
   corda: "Ehi, quanta forza!",
   farfalla: "È volata via!",
   percorsi: "Stella presa!",
-  acqua: "Neanche una goccia? Che scatto!",
+  acqua: "Uffa, volevo sguazzarci!",
   capricciosa: "Chi, io? Stavo solo guardando…",
 };
 const MISS: Partial<Record<SessionId, string>> = {
@@ -21,7 +21,7 @@ const MISS: Partial<Record<SessionId, string>> = {
   corda: "La corda è mia!",
   farfalla: "Quasi mia! Ora la lascio volare.",
   percorsi: "La stella si è spenta… eccone un'altra!",
-  acqua: "Splash! Doccia gratis!",
+  acqua: "Ciac ciac! Impronte dappertutto!",
 };
 
 /** Rosicchia: la frase dipende da com'è finito il giro. */
@@ -44,13 +44,14 @@ export function sessionLine(id: SessionId, event: SessionEvent, sess: SessionSta
     case "knock": return `Ops! Giù ${obj}…`;
     case "nothing": return "È già tutto per terra! Rimettiamo in piedi qualcosa?";
     case "bark": return "Grrr! Che tiro alla fune!";
-    case "hurry": return "Mi scappa! Torno subito…";
+    case "hurry": return "Mi scappa, mi scappa! Permesso!";
     case "bathroom": return "Fischietto e faccio finta di niente…";
-    case "relief": return "Fatto! Ci pensi tu con «Pulisci»?";
+    case "relief": return "Fiuu, che sollievo! Ci pensi tu con «Pulisci»?";
     case "grab":
       if (id === "rosicchia") return participated(sess) ? null : CHEW[sess.prop.kind === "bone" ? "lasciato" : "preso"];
       if (id === "pallina" || id === "riporto") return "Presa al volo!";
       return participated(sess) ? null : "Zac!";
+    case "shoo": return "Chi, io? Passavo di qui per caso!";
     case "drop":
       return participated(sess) ? null : id === "riporto" ? "Ecco a te!" : "La lascio qui, me la lanci?";
     default: return null;

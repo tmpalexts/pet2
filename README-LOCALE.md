@@ -56,7 +56,7 @@ npm run build
 
 **Immagini ritoccate:** `sprite-src-originali/` conserva le versioni originali di Nina, Buddy, Cookie, scatola, corda e pallina. `python3 scripts/ritocca-sprite.py` (richiede numpy, scipy e pillow) ricrea da lì le versioni usate dall’app; per tornare indietro basta ricopiare i file in `client/src/assets/` e ripristinare i riquadri di Buddy in `client/src/spriteBounds.ts`.
 
-**Pappa e oggetti fotografici:** `python3 scripts/prepara-oggetti.py` ricava le immagini della pappa da `sprite-src-pasto/` (le tre strisce originali) e gli oggetti da `sprite-src-oggetti/`. Gli oggetti di questa cartella (tazza e vaso interi e rotti, pozzanghera, schizzo, piuma, stella, gomitolo, carota, cuscino, bisogni, i tre biscotti; cuore, scintilla, pesciolino, ossetto, goccia, sbuffo, «Z» e luna per i piccoli effetti in `client/src/assets/effetti/`) sono foto create con un generatore di immagini; versioni colorate, liquidi e cocci si ottengono dalle stesse foto. I disegni sostituiti sono in `sprite-src-originali/mondo/`. Confronto prima/dopo: `docs/confronto-pasto-oggetti.jpg`, `docs/confronto-cookie-effetti.jpg` e `docs/confronto-stanza.jpg`.
+**Pappa e oggetti fotografici:** `python3 scripts/prepara-oggetti.py` ricava le immagini della pappa da `sprite-src-pasto/` (le tre strisce originali) e gli oggetti da `sprite-src-oggetti/`. Gli oggetti di questa cartella (tazza e vaso interi e rotti, pozzanghera, schizzo, piuma, stella, gomitolo, carota, cuscino, pipì, i tre biscotti; cuore, scintilla, pesciolino, ossetto, goccia, sbuffo, «Z» e luna per i piccoli effetti in `client/src/assets/effetti/`) sono foto create con un generatore di immagini; versioni colorate, liquidi e cocci si ottengono dalle stesse foto. I disegni sostituiti sono in `sprite-src-originali/mondo/`. Corda, panno e le tre pose in cui il peluche tira nascono con `python3 scripts/prepara-corda.py` (posa: `sprite-src-tira/`). Confronto prima/dopo: `docs/confronto-pasto-oggetti.jpg`, `docs/confronto-cookie-effetti.jpg` e `docs/confronto-stanza.jpg`.
 
 **Buddy che rosicchia:** `python3 scripts/prepara-rosicchia.py` ricava i quattro fotogrammi e i due oggetti (osso e pantofola) da `sprite-src-rosicchia/`. Il corpo è lo stesso in tutti i fotogrammi: cambiano solo muso e oggetto.
 
@@ -226,27 +226,30 @@ Il regalo utile in quel momento **luccica**. Se lo usi durante l’attesa il pel
 
 ### 5.4 Premi: un gioco alla volta
 
-Ogni peluche parte con i suoi **due giochi preferiti** e il suo giocattolo a mano libera. Gli altri si aprono con i **punti di Legame**, che si contano sul server per ogni peluche e non scendono mai (`shared/gameUnlocks.ts`):
+Tutti partono con la sola **Pallina**, oltre al giocattolo a mano libera. Gli altri giochi si conquistano con i **punti di Legame**, che si contano sul server per ogni peluche e non scendono mai (`shared/gameUnlocks.ts`):
 
 | Punti | Nina | Buddy | Cookie |
 |---|---|---|---|
-| 0 | Agguato, Farfalla | Riporto, Rosicchia | Percorsi, Scatola |
-| 10 | Pallina | Pallina | Farfalla |
+| 0 | Pallina | Pallina | Pallina |
+| 10 | Agguato | Riporto | Percorsi |
 | 18 | *Cuscino* | *Cuscino* | *Cuscino* |
-| 28 | Scatola | Corda | Pallina |
+| 22 | Farfalla | Rosicchia | Scatola |
+| 28 | Scatola | Corda | Farfalla |
 | 35 | *Grattini sulla pancia* | *Grattini sulla pancia* | *Grattini sulla pancia* |
-| 42 | Corda | Acqua | Corda |
+| 42 | Corda | Zampe bagnate | Corda |
 | 54 | *Giocattolo speciale* | *Giocattolo speciale* | *Giocattolo speciale* |
 | 70 | Capricciosa | Agguato | Capricciosa |
-| 90 | Percorsi | Farfalla | Acqua |
+| 90 | Percorsi | Farfalla | Zampe bagnate |
 | 108 | *Angolino del riposo* | *Angolino del riposo* | *Angolino del riposo* |
-| 126 | Acqua | Scatola | Agguato |
+| 126 | Zampe bagnate | Scatola | Agguato |
 | 150 | Riporto | Percorsi | Riporto |
 
+- **Venti punti al giorno** per ogni peluche (`DAILY_BOND_MAX` in `server/src/domain/bond.ts`): ogni giorno arriva almeno un premio e per averli tutti servono otto giorni. Finiti i punti si continua a giocare: Cuore, stelle e record salgono lo stesso, e sotto la barra si legge che gli altri punti arrivano domani.
+- **Il prestito del giorno** (`shared/gameLoan.ts`): in «Gioca» si tocca un gioco chiuso e poi «Provalo oggi». Resta aperto fino a mezzanotte con la scritta «In prova oggi»; il giorno dopo se ne sceglie un altro. Se ne sceglie uno al giorno per profilo e si salva con la casa. Vincere dà punti come negli altri giochi: 4, 8 o 12 secondo le stelle, e 8 le cinque prese con il giocattolo a mano.
 - Nel menu «Gioca» i giochi chiusi hanno il lucchetto e il loro punteggio (`data-locked="true"`). Il prossimo premio, con quanto manca, si vede nel menu, nella scheda in alto, a fine partita e nella carta Amicizia delle Impostazioni.
 - All’apertura compare `data-testid="game-unlock-toast"` con «Giochiamo». Non copre mai una partita in corso.
-- **Chi giocava già** non perde niente: i giochi vinti prima dei premi restano aperti. L’elenco si salva una volta sola per profilo nel `localStorage` (`nina-giochi-aperti-v1`) e arriva alla chat con ogni messaggio.
-- In chat il peluche non propone un gioco chiuso: se glielo chiedi, dice a quanti punti si apre.
+- **Chi giocava già** non perde niente: i giochi già vinti quando è arrivata questa regola restano aperti. L’elenco si salva una volta sola per profilo nel `localStorage` (`nina-giochi-aperti-v2`) e arriva alla chat con ogni messaggio.
+- In chat il peluche non propone un gioco chiuso: se glielo chiedi, dice a quanti punti si apre e che si può prendere in prestito.
 
 **Grattini sulla pancia** (`client/src/engine/belly.ts`, modalità `belly`). Da 35 punti, accarezzandolo due volte di fila (con il dito, il mouse o il pulsante Coccole) il peluche si mette a pancia in su; se è su una panca prima scende. Una manina mostra il gesto finché non arriva la tua.
 
@@ -409,11 +412,11 @@ Se scrivi o esegui test automatici con browser reale:
 
 **Mente animale (v22).** Il peluche ha bisogni interiori che evolvono anche a pagina chiusa: quando sei lontano si annoia con calma e sente la mancanza, senza punizioni. Se viene svegliato di colpo o stuzzicato si arrabbia, e la rabbia scende con il tempo, nel sonno e con le cure gentili; per il sollevamento vale la regola dei 10 punti al secondo (5.2). La fiducia cresce con le visite, e il peluche impara le tue abitudini orarie. I dati stanno nella colonna `mind_json` del profilo e si sincronizzano con il server.
 
-**Mondo della casa (v23).** Nella stanza ci sono sempre la tazza e il vaso. Il peluche può farli cadere, e in quel caso compare il bottone «Rimetti» per ogni oggetto: si ripristinano uno alla volta. Se si rompono, restano rotti finché non li rimetti a posto. Quando gli scappa (`shared/bathroom.ts`: circa ogni 15-20 minuti da sveglio, prima dopo la pappa, e il valore resta salvato) lo dice, va sul suo tappetino, si accuccia guardando per aria e lascia una pipì o una cacca di peluche con il sorriso; «Pulisci» le toglie. Non fa mai perdere niente e a terra non ce ne sono mai più di tre. Le pose nascono da `sprite-src-bagno/` con `python3 scripts/prepara-bagno.py`. Sotto 20 di bisogni il peluche è arrabbiato finché non si recupera (sopra 25), e la rabbia può far cadere o rompere gli oggetti (non a Buddy, che si sfoga rosicchiando la pantofola). Toccando la scheda in alto a sinistra vedi il giorno, lo stadio di crescita (Cucciolo, Giovane, Adulto), le stelline e le cure del giorno: una giornata con tre cure vale una stellina, che arriva il giorno dopo. Oggetti, macchie, stelle e crescita si salvano sul server e restano anche dopo il reset giornaliero della mente.
+**Mondo della casa (v23).** Nella stanza ci sono sempre la tazza e il vaso. Il peluche può farli cadere, e in quel caso compare il bottone «Rimetti» per ogni oggetto: si ripristinano uno alla volta. Se si rompono, restano rotti finché non li rimetti a posto. La pipì capita di rado, solo per tantissima rabbia: se lo si tiene per aria anche dopo che la barra è piena, la rabbia continua a salire di nascosto fino a 120 (`stepBrim` in `client/src/engine/anger.ts`) e il peluche avvisa. Chi lo mette giù fa in tempo; dopo altri quattro secondi gli scappa, e appena è a terra corre sul tappetino. Lo stesso succede per lo spavento, se a barra piena lo si fa cadere forte. Al massimo una volta al giorno (`shared/bathroom.ts`); con «Falla rifare», nel menu «Gioca», può succedere di nuovo subito. Non fa mai perdere niente e «Pulisci» la toglie. Le pose nascono da `sprite-src-bagno/` con `python3 scripts/prepara-bagno.py`. Sotto 20 di bisogni il peluche è arrabbiato finché non si recupera (sopra 25), e la rabbia può far cadere o rompere gli oggetti (non a Buddy, che si sfoga rosicchiando la pantofola). Toccando la scheda in alto a sinistra vedi il giorno, lo stadio di crescita (Cucciolo, Giovane, Adulto), le stelline e le cure del giorno: una giornata con tre cure vale una stellina, che arriva il giorno dopo. Oggetti, macchie, stelle e crescita si salvano sul server e restano anche dopo il reset giornaliero della mente.
 
 **Come si gioca.** La prima volta che apri un gioco, il cartoncino mostra due figure con il gesto da fare (`client/src/features/play/guide.ts` per le scene, `GameGuide.tsx` per il disegno). Non fermano la partita e non ricevono tocchi; si chiudono al primo punto o dopo 12 secondi e «?» le riapre. Il primo punto viene ricordato per profilo nel `localStorage` (`nina-come-si-gioca-v1`); con movimento ridotto la manina sta ferma.
 
-**Sessioni di gioco (v23).** «Gioca» apre la scelta tra nove modalità: pallina, agguato, scatola, corda, farfalla, percorsi, riporto, acqua e capricciosa. Nel riporto (e in pallina) **trascini la palla e la lasci: parte alla velocità del dito**; un tocco semplice la lancia piano, e parte da sola dopo 5 secondi solo se non stai giocando. Il peluche la riporta in bocca e te la offre: prendila e rilanciala. La modalità capricciosa (Nina e Cookie) fa dispetti, come far cadere la tazza. Buddy al suo posto ha **Rosicchia**: quando annusa la pantofola la tocchi e gliela scambi con il suo osso di gomma, mentre l'osso va lasciato a lui; i tocchi a raffica non valgono. Quando la vescica è piena il peluche va in bagno da solo, in un angolo con il tappetino, e torna libero.
+**Sessioni di gioco (v23).** «Gioca» apre la scelta tra nove modalità: pallina, agguato, scatola, corda, farfalla, percorsi, riporto, zampe bagnate e capricciosa. Nel riporto (e in pallina) **trascini la palla e la lasci: parte alla velocità del dito**; un tocco semplice la lancia piano, e parte da sola dopo 5 secondi solo se non stai giocando. Il peluche la riporta in bocca e te la offre: prendila e rilanciala. La modalità capricciosa (Nina e Cookie) fa dispetti, come far cadere la tazza. Buddy al suo posto ha **Rosicchia**: quando annusa la pantofola la tocchi e gliela scambi con il suo osso di gomma, mentre l'osso va lasciato a lui; i tocchi a raffica non valgono. Nella **corda** un capo lo tieni tu e l'altro lo morde lui: la corda ha una lunghezza fissa (`ropeSim.ts`), si piega ma non si allunga. In **Zampe bagnate** (id `acqua`) asciughi la pozzanghera con il panno mentre lui cerca di camminarci dentro; un tocco lo fa tornare indietro, e se ci arriva lascia impronte che si puliscono con lo stesso panno. 
 
 **Quando arriva un premio.** Il cartoncino aspetta che non ci siano giochi, menu o chat aperti e che la mano sia ferma da un secondo e mezzo: così chi sta accarezzando non preme «Giochiamo» per sbaglio. Più premi si vedono uno alla volta.
 

@@ -15,6 +15,12 @@ export const FASTIDIO_PRESA = 30;
 export const SOLLEVA_PX = 28;
 /** Il dolcetto calma per un minuto; nello stesso minuto non ce n'è un altro. */
 export const CALMA_DOLCETTO_MS = 60_000;
+/** La barra si ferma a 100, ma se nessuno lo mette giù la rabbia trabocca: di nascosto continua fino a qui… */
+export const RABBIA_TRABOCCO = 120;
+/** …e lassù resiste ancora questi secondi. Poi gli scappa la pipì (shared/bathroom.ts). */
+export const RESISTE_S = 4;
+/** Cadere più forte di così a barra piena è un grosso spavento, e basta quello. */
+export const SPAVENTO_IMPATTO = 1250;
 /** Oltre questo tragitto lo si sta portando in giro, anche senza alzarlo. */
 export const TRASCINA_PX = 190;
 
@@ -99,6 +105,23 @@ export function stepAnger(s: Anger, dt: number, daily = 0): boolean {
   if (!s.sulking || rising || s.anger > daily) return false;
   s.sulking = false;
   return daily === 0; /* se resta un motivo di fondo il muso cambia posa, ma non è ancora passata */
+}
+
+/**
+ * Quello che succede oltre il pieno. Torna «trabocca» quando arriva a 120 (è ora di avvisare: chi lo mette giù
+ * adesso fa in tempo) e «scappa» se resta lassù per altri quattro secondi. Una volta sola per presa.
+ */
+export function stepBrim(s: Pick<SimState, "anger" | "liftAngry" | "sleeping" | "mode" | "brim">, dt: number): "trabocca" | "scappa" | null {
+  const b = s.brim ??= { over: 0, held: 0, warned: false };
+  const up = !s.sleeping && s.mode === "held" && s.liftAngry && s.anger >= 100;
+  const top = RABBIA_TRABOCCO - 100;
+  b.over = up ? Math.min(top, b.over + RABBIA_AL_SECONDO * dt) : Math.max(0, b.over - RABBIA_AL_SECONDO * dt);
+  if (!b.over) b.warned = false; /* tutto passato: la prossima volta avvisa di nuovo */
+  if (!up || b.over < top) { b.held = 0; return null; }
+  const before = b.held;
+  b.held += dt;
+  if (!b.warned) { b.warned = true; return "trabocca"; }
+  return before < RESISTE_S && b.held >= RESISTE_S ? "scappa" : null;
 }
 
 /** Valore della barra, 0–100. */

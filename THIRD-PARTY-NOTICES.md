@@ -1,6 +1,6 @@
 # Materiali di terze parti
 
-Il progetto è distribuito con [licenza MIT](./LICENSE). I materiali elencati qui appartengono ad altri autori e mantengono la loro licenza. Tutte permettono l'uso commerciale e la rivendita: **chi ridistribuisce il progetto deve conservare questo file**.
+Il progetto è distribuito con la licenza [PolyForm Noncommercial 1.0.0](./LICENSE), che non vale per i materiali elencati qui: appartengono ad altri autori e mantengono la loro licenza. **Chi ridistribuisce il progetto deve conservare questo file**.
 
 ## Suoni
 
@@ -31,8 +31,8 @@ Tutte le altre registrazioni sono CC0 1.0 (pubblico dominio).
 | tailwindcss-safe-area | 2021 mvllow | MIT |
 | Drizzle ORM | Drizzle Team | [Apache 2.0](./licenses/Apache-2.0.txt) |
 
-Il testo della licenza MIT è quello riportato in [`LICENSE`](./LICENSE), con i titolari indicati nella tabella. Le altre dipendenze, con le loro licenze, sono elencate in `package-lock.json` e si scaricano con `npm ci`.
+Il testo della licenza MIT è in [`licenses/MIT.txt`](./licenses/MIT.txt), con i titolari indicati nella tabella. Le altre dipendenze, con le loro licenze, sono elencate in `package-lock.json` e si scaricano con `npm ci`.
 
 ## Servizi esterni
 
-I servizi AI facoltativi (OVHcloud, Kilo Gateway, Google Gemini, Groq, Ollama) non fanno parte del progetto e la licenza MIT non li copre: prima di usarli in un prodotto commerciale vanno controllate le loro condizioni.
+I servizi AI facoltativi (OVHcloud, Kilo Gateway, Google Gemini, Groq, Ollama) non fanno parte del progetto e la sua licenza non li copre: valgono le loro condizioni.

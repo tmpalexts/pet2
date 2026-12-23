@@ -862,7 +862,7 @@ const ASKS_HAPPY = asks("(?:sei|ti senti|non sei) (?:un po )?(?:felice|content[o
  * Domande rivolte al peluche. Risponde con i suoi valori veri, senza mai dare la colpa a chi scrive.
  * Torna null se la domanda non riguarda lui.
  */
-/* pipì e cacca: domande che i bambini fanno volentieri, risposte semplici e senza imbarazzo */
+/* pipì e bagno: domande che i bambini fanno volentieri, risposte semplici e senza imbarazzo */
 const ASKS_POTTY = /\b(?:devi|hai|fai|vuoi|sai)\b.{0,14}\b(?:pipi|cacca|pupu)\b|\bti scappa\b|\b(?:vai|devi andare|vuoi andare) in bagno\b/;
 const GOES_POTTY = /^(?:scusa |aspetta |ora |adesso )?(?:devo (?:fare (?:la )?(?:pipi|cacca)|andare in bagno)|mi scappa(?: la (?:pipi|cacca))?)(?: arrivo| torno subito| aspettami)?$/;
 function petSelfAnswer(norm: string, input: OfflineBrainInput, name: string): OfflineBrainResult | null {
@@ -908,7 +908,7 @@ function petSelfAnswer(norm: string, input: OfflineBrainInput, name: string): Of
   }
   if (ASKS_POTTY.test(norm)) {
     return {
-      reply: `Quando mi scappa vado sul mio tappetino, ${name}, come tutti! Mi succede ogni tanto, di più dopo la pappa. Poi basta un tocco su «Pulisci» e torna tutto in ordine.`,
+      reply: `Quasi mai, ${name}! Mi scappa la pipì solo se mi arrabbio tantissimo, per esempio se mi tieni per aria troppo a lungo. Allora corro sul mio tappetino, e con un tocco su «Pulisci» torna tutto in ordine.`,
       action: "testatina",
       topic: "il mio tappetino",
     };

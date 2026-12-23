@@ -238,3 +238,22 @@ for (const kind of ALL_KINDS) {
 
 console.log(`\nUnit test risultato: ${passed} asserzioni superate, ${failed} fallite.`);
 if (failed > 0) process.exit(1);
+
+/* «Giochiamo?» ha una risposta vera, e nessuna storia finisce per parlare di RAM */
+for (const kind of ALL_KINDS) {
+  for (const ask of ["Giochiamo?", "Giochiamo a palla?", "Ti va di giocare con me?", "Ehi, vuoi giocare?", "A cosa giochiamo?", "ho voglia di giocare"]) {
+    const r = makeCaller(kind, "Marta").ask(ask);
+    assert(r.reply.includes("«Gioca»") && r.reply.includes("Marta") && r.action === "salto", `${kind} «${ask}»: ${r.reply}`);
+    checkCleanTone(r.reply, ask, kind);
+  }
+  assert(/stanche/.test(makeCaller(kind, "Marta", { energy: 12 }).ask("Giochiamo?").reply), `${kind}: con poca energia lo dice`);
+  assert(!makeCaller(kind).ask("Giochiamo a indovinelli?").reply.includes("«Gioca»"), `${kind}: gli indovinelli restano in chat`);
+  assert(makeCaller(kind).ask("Quanta RAM serve?").reply.includes("SSD"), `${kind}: la domanda vera sulla RAM funziona ancora`);
+  for (let i = 0; i < 12; i++) {
+    const c = makeCaller(kind, "Marta");
+    c.ask("Raccontami una storia");
+    for (let k = 0; k < i % 3; k++) c.ask("un'altra storia");
+    for (const next of ["Eccomi", "che bello", "Giochiamo?", "mmh"]) assert(!/\bRAM\b|SSD/.test(c.ask(next).reply), `${kind}: dopo una storia «${next}» non parla di computer`);
+  }
+}
+console.log("✓ Voglia di giocare in chat OK");

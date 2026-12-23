@@ -1,6 +1,7 @@
 {
   "name": "tamagotchi-di-nina",
   "private": true,
+  "license": "MIT",
   "type": "module",
   "scripts": {
     "dev": "vite --host 0.0.0.0 --port 5173",

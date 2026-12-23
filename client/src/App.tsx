@@ -262,7 +262,10 @@ import bSazio from "./assets/pasto/buddy-sazio.webp";
 import cAnnusa from "./assets/pasto/cookie-annusa.webp";
 import cMangia from "./assets/pasto/cookie-mangia.webp";
 import cSazio from "./assets/pasto/cookie-sazio.webp";
-import { angerLevel, isAngry, isLift, makePeace as calmDown, provoke, soothe } from "./engine/anger";
+import { angerLevel, giveTreat, isAngry, isLift, makePeace as calmDown, provoke, soothe, treatWait } from "./engine/anger";
+import { isOnPet, treatRange, treatSpot, TREAT_CHEW_MS, TREAT_MS } from "./engine/treat";
+import { Treat } from "./features/treat/Treat";
+import { drawTreatInMouth, TREAT_IMG } from "./features/treat/treatArt";
 import { footY, hitLevel, landingLevel, levelOf, objectPlaces, roomLevels, seaSeatX, type LevelId } from "./engine/roomLevels";
 import { BOWL_ONLY, MEAL_MS, MEAL_POSES, mealChew, mealScale, mealStep, placeMeal, type MealPose } from "./engine/meal";
 import { createWorld, knockObject, repairObject, addMess, cleanMesses, registerCare, dayNumber, homeObjectBlock, type WorldState, type ObjId } from "../../shared/homeWorld";
@@ -1520,7 +1523,7 @@ export function App() {
       sim.current.emotion = "serena";
       sim.current.emotionOverride = null;
       sim.current.emotionUntil = 0;
-      calmDown(sim.current); sim.current.anger = 0;
+      calmDown(sim.current); sim.current.anger = 0; sim.current.calmUntil = 0; sim.current.treatX = null;
       sim.current.happiness = 75; sim.current.satiety = 70; sim.current.energy = 80;
       stopInteractivePlayLocal(true);
       setMessage(null);
@@ -1915,6 +1918,10 @@ export function App() {
   const roomIntentRef = useRef<RoomIntent | null>(null);
   const finishGiftRef = useRef<(gift: UsableGift) => void>(() => {});
   const pendingGiftRef = useRef<{ gift: UsableGift; until: number } | null>(null);
+  /* dolcetto che calma: fino a quando ricordarsi che l'ha chiesto, se è nella mano, e cosa si vede sul tappeto */
+  const pendingTreatRef = useRef(0);
+  const treatDragRef = useRef(false);
+  const [treatUi, setTreatUi] = useState<{ x: number; wait: number; coming: boolean } | null>(null);
   const wishSlotRef = useRef<WishSlotState>(createWishSlot());
   const wishKindRef = useRef<WishKind | null>(null);
   const [wishUi, setWishUi] = useState<WishKind | null>(null);
@@ -2199,6 +2206,97 @@ export function App() {
     s.route = { level: rect.level, x: rect.cx };
     say(gift === "cushion" ? "Il mio cuscino! Arrivo, {nome}!" : "Un riposino? Volentieri, {nome}.", 1800);
   }
+  /* ---- Dolcetto che calma (engine/treat.ts): si vede solo se la barra Rabbia non è vuota ---- */
+  function treatReach() {
+    const s = sim.current;
+    const free = levelsNow().length > 0;
+    return treatRange(sizeRef.current.w, frontPetW(), free ? 0 : homeObjectBlock(s.mindMeta.mondo, "tazza", ninaW()), free ? 0 : homeObjectBlock(s.mindMeta.mondo, "vaso", ninaW()));
+  }
+  function syncTreat() {
+    const s = sim.current;
+    const now = performance.now();
+    const away = !s.ready || s.sleeping || Boolean(s.session) || mustGiveNameRef.current || ["game", "playtime", "treat"].includes(s.mode);
+    const wanted = s.anger > 0 || treatDragRef.current || pendingTreatRef.current > 0 || roomIntentRef.current?.kind === "treat";
+    if (away || !wanted) {
+      s.treatX = null; treatDragRef.current = false; pendingTreatRef.current = 0;
+    } else {
+      const reach = treatReach();
+      if (s.treatX == null) {
+        const W = sizeRef.current.w, world = s.mindMeta.mondo;
+        const busy = [
+          ...(world?.messes ?? []).map((m) => m.x * W),
+          ...placesNow().filter((p) => world?.objects.some((o) => o.id === p.id && o.state !== "up")).flatMap((p) => [p.pivot, p.pivot + p.dir * frontPetW()]),
+          ...(s.bowlUntil ? [s.bowlX] : []),
+        ];
+        s.treatX = treatSpot(reach, s.x, frontPetW(), busy);
+        TREAT_IMG[s.character].forEach((src) => canvasImg(src)); /* i morsi sono pronti prima del primo */
+      } else s.treatX = clampN(s.treatX, reach.lo, reach.hi);
+    }
+    const next = s.treatX == null ? null : { x: Math.round(s.treatX), wait: Math.ceil(treatWait(s, now) / 1000), coming: roomIntentRef.current?.kind === "treat" };
+    setTreatUi((cur) => (cur?.x === next?.x && cur?.wait === next?.wait && cur?.coming === next?.coming ? cur : next));
+  }
+  /* toccato, o lasciato sul tappeto: viene a prenderselo di corsa */
+  function goToTreat() {
+    const s = sim.current;
+    const now = performance.now();
+    treatDragRef.current = false;
+    if (s.treatX == null || s.sleeping || s.session) return;
+    const wait = Math.ceil(treatWait(s, now) / 1000);
+    if (wait > 0) { say(`Un dolcetto alla volta, {nome}! Il prossimo fra ${wait} ${wait === 1 ? "secondo" : "secondi"}.`, 2600); return; }
+    if (s.mode === "held" || s.mode === "air") { say(pickLine("treatHeld"), 2000); return; }
+    if (!canTriggerRoomHotspot({
+      sleeping: Boolean(sleepingUi), inGame: false, mustGiveName: Boolean(mustGiveNameRef.current),
+      modalOpen: Boolean(settingsOpenRef.current || chatOpenRef.current), mode: s.mode, onPet: false,
+    })) { pendingTreatRef.current = now + 12000; return; } /* atterra, mangia o si stiracchia: finisce e poi ci va */
+    pendingTreatRef.current = 0; pendingGiftRef.current = null;
+    s.finger = null; s.samples = [];
+    grabRef.current.pending = false; touchPoseRef.current = { def: null, until: 0 };
+    s.lastInteract = now; s.lastCall = now;
+    s.bowlUntil = 0; setBowlOn(false);
+    if (!s.level && !s.hop && Math.abs(s.x - s.treatX) < 40) { serveTreat(); return; }
+    roomIntentRef.current = makeRoomIntent("treat", s.treatX, sizeRef.current.w, (s.simElapsed ?? 0) * 1000, 0);
+    s.forceRunUntil = 0;
+    s.targetX = roomIntentRef.current.targetX;
+    s.speed = 230;
+    s.mode = "walk"; s.modeStartWall = now; s.modeTime = 0; s.nextThink = now + 9500;
+    s.route = { level: 0, x: s.targetX, hurry: true };
+    syncTreat();
+    say(pickLine("treatGo"), 1500);
+  }
+  /* lo mangia dov'è: la rabbia sparisce al primo morso, tutti gli altri valori restano com'erano */
+  function serveTreat() {
+    const s = sim.current;
+    const now = performance.now();
+    if (!giveTreat(s, now)) return;
+    applyMindLocal("angerPassed");
+    roomIntentRef.current = null; pendingGiftRef.current = null; pendingTreatRef.current = 0; treatDragRef.current = false;
+    s.finger = null; s.samples = []; s.route = null; s.bowlUntil = 0; setBowlOn(false);
+    grabRef.current.pending = false; touchPoseRef.current = { def: null, until: 0 };
+    s.mode = "treat"; s.vx = 0;
+    s.modeStartWall = now; s.modeTime = 0; s.modeEnd = now + TREAT_MS; s.nextThink = now + TREAT_MS + 6000;
+    s.lastInteract = now; s.lastCall = now; s.lastLocalActionAt = now;
+    s.emotionOverride = "serena"; s.emotionUntil = s.modeEnd; /* è contento appena ha finito: prima le stelline coprirebbero il biscotto */
+    setStatsUi((cur) => ({ ...cur, anger: 0 }));
+    syncTreat();
+    say(pickLine(s.satiety < 25 ? "treatHungry" : s.energy < 25 ? "treatSleepy" : s.happiness < 25 ? "treatCuddle" : "treat"), 3200);
+  }
+  /* lasciato andare: su di lui lo mangia subito, altrove cade sul tappeto, sopra i pulsanti torna al suo posto */
+  function dropTreat(p: { x: number; y: number } | null) {
+    const s = sim.current;
+    treatDragRef.current = false;
+    if (!p || s.treatX == null) return;
+    const onPet = isOnPet(p, { x: s.x, y: s.y, w: s.drawW ?? ninaW(), h: s.drawH ?? ninaW() });
+    if (onPet && treatWait(s, performance.now()) === 0 && !s.sleeping && !s.session
+      && canTriggerRoomHotspot({ sleeping: false, inGame: false, mustGiveName: false, modalOpen: false, mode: s.mode, onPet: false })) { serveTreat(); return; }
+    if (!onPet) {
+      if (p.y > groundY() + 48) return;
+      const reach = treatReach();
+      s.treatX = clampN(p.x, reach.lo, reach.hi);
+      syncTreat();
+    }
+    goToTreat();
+  }
+
   /* arrivato: sale sul cuscino a fare le fusa, o si acciambella per il riposino */
   function settleOnGift(gift: UsableGift) {
     const s = sim.current;
@@ -2248,6 +2346,12 @@ export function App() {
       else if (canTriggerRoomHotspot({ sleeping, inGame: mode === "game", mustGiveName: false, modalOpen: false, mode, onPet: false })) { pendingGiftRef.current = null; goToGift(waiting.gift, true); }
       return;
     }
+    if (pendingTreatRef.current && !intent) {
+      const { mode, sleeping, session } = sim.current;
+      if (now > pendingTreatRef.current || sleeping || session) pendingTreatRef.current = 0;
+      else if (canTriggerRoomHotspot({ sleeping, inGame: mode === "game", mustGiveName: false, modalOpen: false, mode, onPet: false })) goToTreat();
+      return;
+    }
     if (!intent) return;
     const s = sim.current;
     if (settingsOpenRef.current || chatOpenRef.current || mustGiveNameRef.current) {
@@ -2265,8 +2369,8 @@ export function App() {
       if (s.mode !== "walk") {
         s.mode = "walk"; s.modeStartWall = now; s.modeTime = 0;
       }
-      if (!s.route) { s.targetX = intent.targetX; s.route = { level: intent.level, x: intent.targetX }; }
-      s.speed = 128;
+      if (!s.route) { s.targetX = intent.targetX; s.route = { level: intent.level, x: intent.targetX, hurry: intent.kind === "treat" }; }
+      s.speed = intent.kind === "treat" ? 230 : 128;
       s.nextThink = now + 9000;
       s.lastInteract = now;
       return;
@@ -2292,6 +2396,10 @@ export function App() {
     }
     if (dec.kind === "start_cushion" || dec.kind === "start_nap") {
       settleOnGift(dec.kind === "start_cushion" ? "cushion" : "rest");
+      return;
+    }
+    if (dec.kind === "start_treat") {
+      if (!s.level && !s.hop && Math.abs(s.x - intent.targetX) <= 60) serveTreat(); /* scaduto a metà strada: resta sul tappeto */
       return;
     }
     if (dec.kind === "start_play") {
@@ -2571,7 +2679,7 @@ export function App() {
     sim.current.needs.noia = 25;
     sim.current.emotionOverride = null;
     sim.current.emotionUntil = 0;
-    calmDown(sim.current); sim.current.anger = 0;
+    calmDown(sim.current); sim.current.anger = 0; sim.current.calmUntil = 0; sim.current.treatX = null;
     sim.current.game = null;
     sim.current.bowlUntil = 0;
     setBowlOn(false);
@@ -2941,7 +3049,7 @@ export function App() {
           name: s.name, needs: { ...s.needs }, traits: { ...s.traits },
           satiety: Math.round(s.satiety), energy: Math.round(s.energy), happiness: Math.round(s.happiness),
           annoyance: Math.round(s.annoyance),
-          anger: angerLevel(s), sulking: s.sulking,
+          anger: angerLevel(s), sulking: s.sulking, treatX: s.treatX ?? null, treatWait: Math.round(treatWait(s, performance.now())),
           level: s.level ?? 0, hop: s.hop ? s.hop.to : null, route: s.route ? { ...s.route } : null, depth: Math.round((s.depth ?? 1) * 1000) / 1000,
           levels: levelsNow(), places: placesNow(), gifts: giftRectsNow(),
           emotion: s.emotion, emotionIntensity: Math.round(s.emotionIntensity),
@@ -3066,7 +3174,7 @@ export function App() {
       const set = CHARACTERS[s.character].frames;
       /* Tocco col dito/mouse: tiene esattamente lo stesso fotogramma, quindi nessuna variazione
          di posa, larghezza o altezza ("corpo che pompa"), e mai penzolamento. */
-      if (!["held", "air", "sleep", "sleepRitual", "playtime", "game", "eat", "session"].includes(s.mode)) {
+      if (!["held", "air", "sleep", "sleepRitual", "playtime", "game", "eat", "session", "treat"].includes(s.mode)) {
         if (!grabRef.current.pending && touchPoseRef.current.def && now >= touchPoseRef.current.until) {
           touchPoseRef.current = { def: null, until: 0 };
         }
@@ -3100,6 +3208,9 @@ export function App() {
           if (frameReadySafe(meal)) return meal;
           return set.eat[1] as FrameDef;
         }
+        case "treat":
+          /* seduto di fronte con il biscotto fra i denti, poi soddisfatto (Cookie: la posa «eat» ha già una carota vera) */
+          return s.modeTime * 1000 < TREAT_CHEW_MS ? set.idle[0] as FrameDef : s.character === "cookie" ? set.happy : set.eat[2] as FrameDef;
         case "groom":
           /* lecca la zampina e si lava il muso con calma */
           return alt([set.groom[0], set.groom[1]] as FrameDef[], 1.0);
@@ -3352,6 +3463,9 @@ const drawPose = (d: FrameDef, alphaVal: number) => {
               /* pallina al muso, passo per passo: corre davvero invece di scivolare da seduto */
               const r = (ninaW() * MOUTH_BALL) / 2;
               ctx.drawImage(ballImg, (mouth[0] - dm.bx - dm.axOff) * dm.sc - r, (mouth[1] - dm.by) * dm.sc - dm.dh - r, r * 2, r * 2);
+            }
+            if (s.mode === "treat" && d === CHARACTERS[s.character].frames.idle[0]) {
+              drawTreatInMouth(ctx, s.character, s.modeTime * 1000, (x, y) => [(x - dm.bx - dm.axOff) * dm.sc, (y - dm.by) * dm.sc - dm.dh], dm.sc, canvasImg, reduced);
             }
           }
         }
@@ -3621,7 +3735,7 @@ if (zzzRef.current) {
       const bench = hitLevel(p.x, p.y, levelsNow());
       const onBody = Math.abs(p.x - s.x) < w * 0.5 && p.y > s.y - hgt - 10 && p.y < s.y + 10;
       const asBasket = hitTestRoomHotspots(p.x, p.y, computeRoomHotspotRects(sizeRef.current.w, sizeRef.current.h, wideRoomRef.current)) === "basket";
-      if (bench && !onBody && !asBasket && !["eat", "playtime", "session"].includes(s.mode)) { goToLevel(bench.id, p.x); return; }
+      if (bench && !onBody && !asBasket && !["eat", "playtime", "session", "treat"].includes(s.mode)) { goToLevel(bench.id, p.x); return; }
     }
     s.finger = { x: p.x, y: p.y, down: true, id: e.pointerId };
     s.samples = [{ x: p.x, y: p.y, t: performance.now() }];
@@ -3693,7 +3807,7 @@ if (zzzRef.current) {
       grabRef.current = { pending: false, downOnPet: false, startX: p.x, startY: p.y, pressStart: performance.now() };
       touchPoseRef.current = { def: null, until: 0 };
       s.finger = null;
-      if (!s.sleeping && !["air", "eat", "held", "playtime"].includes(s.mode)) {
+      if (!s.sleeping && !["air", "eat", "held", "playtime", "treat"].includes(s.mode)) {
         const nowG = performance.now();
         const tx = clampN(p.x, 56, sizeRef.current.w - 56);
         s.targetX = tx;
@@ -3825,6 +3939,7 @@ if (zzzRef.current) {
        Il click sul pavimento ha hadPending=false: la corsa a targetX continua senza fermarsi! */
     if (hadPending) {
       touchPoseRef.current = { def: null, until: 0 };
+      if (s.mode === "treat") { burst("heart", 1); return; } /* ha la bocca piena: finisce il dolcetto */
       if (isAngry(s)) {
         /* se è poco arrabbiato una carezza basta a fare pace e la coccola prosegue come sempre; altrimenti deve prima sbollire */
         if (!soothe(s)) {
@@ -4030,11 +4145,14 @@ if (zzzRef.current) {
   };
   const sendChat = () => sendChatText(chatDraft);
 
+  const syncTreatRef = useRef(syncTreat);
+  syncTreatRef.current = syncTreat;
   useEffect(() => {
     const id = window.setInterval(() => {
       setEmotionUi(sim.current.emotion);
       setEnergyUi(Math.round(sim.current.energy));
       setStatsUi({ satiety: Math.round(sim.current.satiety), happiness: Math.round(sim.current.happiness), energy: Math.round(sim.current.energy), anger: angerLevel(sim.current) });
+      syncTreatRef.current();
     }, 400);
     return () => window.clearInterval(id);
   }, []);
@@ -4141,6 +4259,18 @@ if (zzzRef.current) {
             stars={homeView.world.stelle}
             onClean={homeClean}
             onRepair={homeRepair}
+          />
+        )}
+        {treatUi && !sessionResult && (
+          <Treat
+            character={characterUi} petName={charDef.name}
+            x={treatUi.x} floorY={groundY() + 10} petW={frontPetW()} wait={treatUi.wait} coming={treatUi.coming}
+            onGrab={() => {
+              treatDragRef.current = true;
+              sim.current.lastInteract = performance.now();
+              if (roomIntentRef.current?.kind === "treat") roomIntentRef.current = null; /* ripreso in mano: non corre più al posto di prima */
+            }}
+            onTap={goToTreat} onDrop={dropTreat}
           />
         )}
         {playPicker && (

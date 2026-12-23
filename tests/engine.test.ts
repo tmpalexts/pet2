@@ -12,7 +12,7 @@ import { displayedBodyMotion, MAX_BODY_STRETCH } from "../client/src/engine/body
 import { createWorld, homeObjectBlock, knockObject, type ObjId } from "../shared/homeWorld";
 import { startSession, type SessionId } from "../client/src/features/play/playSession";
 import { footY, levelOf, roomLevels, seaSeatX } from "../client/src/engine/roomLevels";
-import { angerLevel, FASTIDIO_PRESA, isAngry, isLift, makePeace, MUSO_DA, PACE_SOTTO, provoke, RABBIA_AL_SECONDO, soothe, stepAnger } from "../client/src/engine/anger";
+import { angerLevel, FASTIDIO_PRESA, giveTreat, isAngry, isLift, makePeace, MUSO_DA, PACE_SOTTO, provoke, RABBIA_AL_SECONDO, soothe, stepAnger } from "../client/src/engine/anger";
 import { readMind } from "../client/src/engine/mind";
 import { applyMindEvent } from "../shared/animalMind";
 
@@ -556,6 +556,28 @@ for (const [mode, id] of [["knead", "cushion"], ["nap", "rest"]] as const) {
   assert.equal(used, 0, `${id}: interrotto, non vale`);
 }
 console.log("✓ Test regali nel motore OK: cuscino e angolino, seduta, fine e interruzione.");
+
+// 8b. Dolcetto nel motore: mangia da seduto e poi è contento; con la fame che resta la calma dura un minuto, non di più
+for (const character of ["nina", "buddy", "cookie"] as const) {
+  const s = makeSim(character, 42);
+  const makeInput = makeInputFactory(character, 5);
+  s.satiety = 12;
+  let now = 1000;
+  const run = (sec: number, each?: () => void) => { for (let i = 0; i < Math.round(sec / DT); i++) { now += DT * 1000; updateScene(s, DT, now, makeInput(now)); each?.(); } };
+  run(16);
+  assert.ok(s.anger >= 59 && s.mindMeta.mondo?.arrabbiatoBisogni, `${character}: affamato, si arrabbia (${s.anger.toFixed(0)})`);
+  const before = { satiety: s.satiety, happiness: s.happiness, energy: s.energy };
+  assert.ok(giveTreat(s, now));
+  s.mode = "treat"; s.modeTime = 0; s.modeEnd = now + 4300; s.emotionOverride = "serena"; s.emotionUntil = s.modeEnd; s.nextThink = now + 10300;
+  const x = s.x;
+  run(2.4, () => assert.ok(s.anger === 0 && s.simClip === "treat" && s.x === x, `${character}: mangia fermo e calmo`));
+  run(1.6); assert.equal(s.emotion, "felice", `${character}: finito il biscotto è contento`);
+  run(1); assert.equal(s.mode, "sit", `${character}: poi si siede`);
+  run(53, () => assert.ok(s.anger === 0 && s.mode !== "angry" && s.emotion !== "arrabbiata", `${character}: calmo per un minuto (${s.anger}, ${s.mode}, ${s.emotion})`));
+  assert.ok(s.satiety <= before.satiety && s.happiness <= before.happiness && s.energy <= before.energy + 0.5, `${character}: il dolcetto non riempie nessuna barra`);
+  run(14); assert.ok(s.anger > 20, `${character}: la fame c'è ancora, dopo il minuto torna arrabbiato (${s.anger.toFixed(0)})`);
+}
+console.log("✓ Test dolcetto nel motore OK: morsi, contentezza, un minuto di calma e poi il bisogno torna.");
 
 // 9. Stanza su tre piani: sale a gradini, scende con un salto solo, mangia sul tappeto, si posa sulla panca, guarda il mare
 {

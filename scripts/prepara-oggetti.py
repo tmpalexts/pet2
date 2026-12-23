@@ -8,7 +8,7 @@
   Le varianti (colori per peluche, liquidi, cocci) si ricavano da queste stesse foto.
 
 I peluche non vengono ridisegnati: si toglie solo il fondale e il suo riflesso.
-Serve Python con numpy, scipy e pillow. Uso: python3 scripts/prepara-oggetti.py [pasto|ciotole|oggetti|effetti|stanza|tutto]
+Serve Python con numpy, scipy e pillow. Uso: python3 scripts/prepara-oggetti.py [pasto|ciotole|oggetti|effetti|dolcetti|stanza|tutto]
 Alla fine stampa le misure delle pose da riportare in `client/src/engine/meal.ts`.
 """
 import importlib.util
@@ -467,6 +467,39 @@ def effects():
     save(fit(np.dstack([np.clip(luna[..., :3] * np.array([1.06, 1.02, 0.94]), 0, 255), luna[..., 3]]), 260), "effetti/luna.webp")
 
 
+# ---------------------------------------------------------------- Dolcetto che calma
+
+def bitten(im, keep, seed):
+    """Quel che resta dopo un morso: orlo a denti e, sul taglio, la pasta chiara del biscotto."""
+    h, w = im.shape[:2]
+    yy, xx = np.mgrid[:h, :w].astype(float)
+    r, x = h * 0.17, w * keep
+    left = xx < x
+    for i, y in enumerate(np.linspace(0.04, 0.96, 4)):
+        left &= np.hypot(xx - x - r * (0.18 if i % 2 else -0.10), yy - y * h) > r
+    lab, n = nd.label(nd.binary_opening(left & (im[..., 3] > 60), iterations=2), EIGHT); size = np.bincount(lab.ravel()); size[0] = 0
+    left = nd.binary_dilation(lab == size.argmax(), iterations=3) & left
+    m = np.clip(nd.gaussian_filter(left.astype(float), 0.8) * 1.6 - 0.3, 0, 1)
+    near = nd.distance_transform_edt(~((~left) & (xx > x - r * 1.6)))  # distanza dal morso
+    dough = np.clip((9 - near) / 3, 0, 1)[..., None]
+    grain = nd.gaussian_filter(np.random.default_rng(seed).normal(0, 1, (h, w)), 1.1) * 46
+    paste = np.array([236, 190, 124]) + grain[..., None] - np.clip(4 - near, 0, 4)[..., None] * 9
+    return crop(np.dstack([im[..., :3] * (1 - dough) + np.clip(paste, 90, 252) * dough, im[..., 3] * m]), 1)[0]
+
+
+def treats():
+    """Un biscotto per peluche, in orizzontale: intero, dopo un morso e dopo due (tutti nella stessa scala)."""
+    for i, (name, deg) in enumerate((("pesciolino", 0), ("ossetto", 0), ("carotina", -50))):
+        im = photo("biscotto-" + name, "blu")
+        if deg:  # la carotina è fotografata in diagonale: la si stende, con la punta a destra (si mangia per prima)
+            c = np.clip(np.dstack([bleed(im[..., :3], im[..., 3] > 128), im[..., 3]]), 0, 255).astype(np.uint8)
+            im = crop(np.asarray(Image.fromarray(c, "RGBA").rotate(deg, Image.BICUBIC, expand=True)).astype(float))[0][:, ::-1]
+        im = fit(im, 240)
+        save(im, f"oggetti/biscotto-{name}.webp", 90)
+        for bite, keep in ((1, 0.66), (2, 0.36)):
+            save(bitten(im, keep, 10 * i + bite), f"oggetti/biscotto-{name}-{bite}.webp", 90)
+
+
 # ---------------------------------------------------------------- Ciotola vuota e stanza su più piani
 
 def empty_bowls():
@@ -518,6 +551,8 @@ if __name__ == "__main__":
         empty_bowls()
     if what in ("oggetti", "tutto"):
         objects()
+    if what in ("dolcetti", "tutto"):
+        treats()
     if what in ("effetti", "tutto"):
         effects()
     if what in ("stanza", "tutto"):

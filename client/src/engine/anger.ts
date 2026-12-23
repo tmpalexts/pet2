@@ -1,6 +1,6 @@
 // La rabbia, graduale: sale di 10 punti al secondo finché c'è un motivo e scende di 10 al secondo quando non c'è più.
 // Puro: nessun DOM, il tempo arriva da fuori. Lo stesso numero (0–100) muove la barra «Rabbia», la posa e l'umore,
-// e non fa mai salti: né quando lo sollevi, né quando fate pace.
+// e non fa mai salti: né quando lo sollevi, né quando fate pace. Unica eccezione il dolcetto, che la toglie di colpo.
 import type { SimState } from "./types";
 
 /** Punti al secondo, in su e in giù. */
@@ -13,6 +13,8 @@ export const PACE_SOTTO = 40;
 export const FASTIDIO_PRESA = 30;
 /** Di quanto deve salire il dito perché sia un sollevamento e non una carezza. */
 export const SOLLEVA_PX = 28;
+/** Il dolcetto calma per un minuto; nello stesso minuto non ce n'è un altro. */
+export const CALMA_DOLCETTO_MS = 60_000;
 /** Oltre questo tragitto lo si sta portando in giro, anche senza alzarlo. */
 export const TRASCINA_PX = 190;
 
@@ -44,10 +46,31 @@ export function soothe(s: Pick<SimState, "anger" | "angerGoal" | "sulking" | "li
   return true;
 }
 
+/** Quanto manca al prossimo dolcetto, in millisecondi (0 = si può dare). */
+export function treatWait(s: Pick<SimState, "calmUntil">, now: number): number {
+  return Math.max(0, (s.calmUntil ?? 0) - now);
+}
+
+/**
+ * Il dolcetto: la rabbia va a zero subito e per un minuto fame, stanchezza e malumore non la fanno risalire.
+ * Non tocca sazietà, felicità, energia o Legame: se il bisogno c'è ancora, dopo un minuto si arrabbia di nuovo.
+ * Torna false se è troppo presto per darne un altro.
+ */
+export function giveTreat(s: Pick<SimState, "anger" | "angerGoal" | "sulking" | "liftAngry" | "calmUntil" | "emotionOverride" | "emotionUntil" | "mindMeta">, now: number): boolean {
+  if (treatWait(s, now) > 0) return false;
+  makePeace(s);
+  s.anger = 0;
+  s.calmUntil = now + CALMA_DOLCETTO_MS;
+  if (s.emotionOverride === "arrabbiata") { s.emotionOverride = null; s.emotionUntil = 0; }
+  if (s.mindMeta.mondo?.arrabbiatoBisogni) s.mindMeta.mondo = { ...s.mindMeta.mondo, arrabbiatoBisogni: false };
+  return true;
+}
+
 /** Quanto lo arrabbia la vita di tutti i giorni (irritazione accumulata, bisogni trascurati), 0 = niente. */
-export function dailyAnger(s: Pick<SimState, "annoyance" | "traits" | "mindMeta" | "mode" | "sulking" | "emotionOverride" | "emotionUntil">, now: number): number {
-  const tense = s.annoyance > 58 - s.traits.arrabbiata * 0.25 ? 45 + s.annoyance * 0.55 : 0;
-  const neglected = s.mindMeta.mondo?.arrabbiatoBisogni ? 60 : 0;
+export function dailyAnger(s: Pick<SimState, "annoyance" | "traits" | "mindMeta" | "mode" | "sulking" | "emotionOverride" | "emotionUntil" | "calmUntil">, now: number): number {
+  const calm = treatWait(s, now) > 0; /* il dolcetto copre i motivi di fondo, non un dispetto nuovo */
+  const tense = !calm && s.annoyance > 58 - s.traits.arrabbiata * 0.25 ? 45 + s.annoyance * 0.55 : 0;
+  const neglected = !calm && s.mindMeta.mondo?.arrabbiatoBisogni ? 60 : 0;
   /* uno sfogo di pochi secondi (troppa pappa, brutto carattere): la barra comincia a salire e poi torna giù */
   const outburst = !s.sulking && (s.mode === "angry" || (s.emotionOverride === "arrabbiata" && now < s.emotionUntil)) ? 40 : 0;
   return Math.min(100, Math.max(tense, neglected, outburst));

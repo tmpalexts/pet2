@@ -13,7 +13,7 @@ export type ClipName =
   | "idle" | "walk" | "run" | "stalk" | "leap" | "fall" | "held" | "land" | "roll"
   | "eat" | "groom" | "purr" | "knead" | "stretch" | "sleep" | "sleepRitual" | "bat" | "meow" | "yawn" | "wake" | "crouch"
   | "zoomies" | "tail" | "hide" | "headbutt" | "watch"
-  | "angry" | "love" | "scared" | "sad" | "happy" | "bored" | "hungry" | "sleepy" | "calm" | "playbow";
+  | "angry" | "love" | "scared" | "sad" | "happy" | "bored" | "hungry" | "sleepy" | "calm" | "playbow" | "treat";
 
 export type Mode =
   | "sit" | "walk" | "crouch" | "groom" | "stretch" | "roll" | "meow"
@@ -22,10 +22,12 @@ export type Mode =
   | "zoomies" | "tail" | "hide" | "headbutt" | "askFood" | "askCuddle" | "explore" | "watch" | "loaf"
   | "angry" | "scared" | "sad" | "mischief" | "game" | "session"
   /** riposino sull'angolino sbloccato: dorme otto secondi senza che la stanza diventi notte */
-  | "nap";
+  | "nap"
+  /** mangia il dolcetto che calma (engine/treat.ts) */
+  | "treat";
 
 /** Meta su un piano della stanza; `then` = cosa fa appena arrivato. */
-export interface Route { level: LevelId; x: number; then?: "watch" | "loaf"; dir?: 1 | -1 }
+export interface Route { level: LevelId; x: number; then?: "watch" | "loaf"; dir?: 1 | -1; /** ci va di corsa */ hurry?: boolean }
 
 export type Emotion = "arrabbiata" | "amore" | "felice" | "triste" | "spaventata" | "annoiata" | "affamata" | "assonnata" | "serena" | "dorme";
 
@@ -71,6 +73,8 @@ export interface Sim {
   giftUse?: { id: UsableGift; x: number; seat: number } | null;
   /** rabbia 0–100, fin dove sta salendo (0 = niente la spinge), se tiene il muso, se in questa presa si è già arrabbiato, altezza del dito all'inizio */
   anger: number; angerGoal: number; sulking: boolean; liftAngry: boolean; liftFromY: number;
+  /** fino a quando il dolcetto tiene lontani i motivi di fondo (e non ce n'è un altro); dove sta sul tappeto, in pixel */
+  calmUntil?: number; treatX?: number | null;
   /** piano della stanza (0 tappeto, 1 panca bassa, 2 panca alta), balzo in corso, meta da raggiungere, grandezza in prospettiva */
   level?: LevelId; hop?: Hop | null; route?: Route | null; depth?: number;
   /** piano da cui è stato preso in mano; se lasciato cadere può posarsi su una panca */

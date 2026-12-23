@@ -7,7 +7,7 @@
 
 export type TappableRoomId = "basket" | "window" | "cushions";
 /** mete raggiungibili: gli oggetti dipinti nella stanza e i regali del Legame su cui si sale */
-export type RoomGoal = TappableRoomId | "giftCushion" | "giftRest";
+export type RoomGoal = TappableRoomId | "giftCushion" | "giftRest" | "treat";
 
 export interface RoomIntent {
   kind: RoomGoal;
@@ -36,7 +36,7 @@ export interface RoomTapGuardInput {
 /** Regola pura: quando è lecito avviare l'azione di uno hotspot della stanza? */
 export function canTriggerRoomHotspot(g: RoomTapGuardInput): boolean {
   if (g.sleeping || g.inGame || g.mustGiveName || g.modalOpen || g.onPet) return false;
-  if (["held", "air", "land", "eat", "sleep", "sleepRitual", "playtime", "nap", "session"].includes(g.mode)) return false;
+  if (["held", "air", "land", "eat", "sleep", "sleepRitual", "playtime", "nap", "session", "treat"].includes(g.mode)) return false;
   return true;
 }
 
@@ -56,7 +56,7 @@ export function makeRoomIntent(kind: RoomGoal, walkX: number, stageW: number, no
 }
 
 export interface RoomIntentDecision {
-  kind: "keep_walking" | "start_watch" | "start_play" | "start_sleep" | "start_cushion" | "start_nap" | "none";
+  kind: "keep_walking" | "start_watch" | "start_play" | "start_sleep" | "start_cushion" | "start_nap" | "start_treat" | "none";
   dir?: 1 | -1;
 }
 
@@ -82,6 +82,7 @@ export function decideRoomIntentProgress(
     if (intent.kind === "basket") return { kind: "start_sleep" };
     if (intent.kind === "giftCushion") return { kind: "start_cushion" };
     if (intent.kind === "giftRest") return { kind: "start_nap" };
+    if (intent.kind === "treat") return { kind: "start_treat" };
     return { kind: "start_play" };
   }
   return { kind: "keep_walking" };

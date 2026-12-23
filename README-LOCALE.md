@@ -48,7 +48,7 @@ npm run build
 
 **Immagini ritoccate:** `sprite-src-originali/` conserva le versioni originali di Nina, Buddy, Cookie, scatola, corda e pallina. `python3 scripts/ritocca-sprite.py` (richiede numpy, scipy e pillow) ricrea da lì le versioni usate dall’app; per tornare indietro basta ricopiare i file in `client/src/assets/` e ripristinare i riquadri di Buddy in `client/src/spriteBounds.ts`.
 
-**Pappa e oggetti fotografici:** `python3 scripts/prepara-oggetti.py` ricava le immagini della pappa da `sprite-src-pasto/` (le tre strisce originali) e gli oggetti da `sprite-src-oggetti/`. Gli oggetti di questa cartella (tazza e vaso interi e rotti, pozzanghera, schizzo, piuma, stella, gomitolo, carota, cuscino, bisogni; cuore, scintilla, pesciolino, ossetto, goccia, sbuffo, «Z» e luna per i piccoli effetti in `client/src/assets/effetti/`) sono foto create con un generatore di immagini; versioni colorate, liquidi e cocci si ottengono dalle stesse foto. I disegni sostituiti sono in `sprite-src-originali/mondo/`. Confronto prima/dopo: `docs/confronto-pasto-oggetti.jpg`, `docs/confronto-cookie-effetti.jpg` e `docs/confronto-stanza.jpg`.
+**Pappa e oggetti fotografici:** `python3 scripts/prepara-oggetti.py` ricava le immagini della pappa da `sprite-src-pasto/` (le tre strisce originali) e gli oggetti da `sprite-src-oggetti/`. Gli oggetti di questa cartella (tazza e vaso interi e rotti, pozzanghera, schizzo, piuma, stella, gomitolo, carota, cuscino, bisogni, i tre biscotti; cuore, scintilla, pesciolino, ossetto, goccia, sbuffo, «Z» e luna per i piccoli effetti in `client/src/assets/effetti/`) sono foto create con un generatore di immagini; versioni colorate, liquidi e cocci si ottengono dalle stesse foto. I disegni sostituiti sono in `sprite-src-originali/mondo/`. Confronto prima/dopo: `docs/confronto-pasto-oggetti.jpg`, `docs/confronto-cookie-effetti.jpg` e `docs/confronto-stanza.jpg`.
 
 **Stanza su tre piani:** i due dipinti `client/src/assets/stanza-nina*.webp` sono quelli originali (salvati in `sprite-src-originali/stanza/`) con in più i due mobili dipinti in `sprite-src-stanza/`; `python3 scripts/prepara-oggetti.py stanza` li ricompone, `ciotole` ricrea le ciotole vuote. Se cambi il dipinto aggiorna le misure in `client/src/engine/roomLevels.ts`.
 
@@ -164,6 +164,17 @@ Sotto la scena trovi una barra con 5 bottoni grandi e leggibili che entrano senz
 | **Lo rimetti giù** | La barra scende di **10 punti al secondo**, senza salti. Quando è vuota dice che gli è passata. Non restano strascichi. |
 
 Per fare pace prima: sotto i 40 punti basta una carezza; sopra deve prima sbollire. **Pappa**, **Coccole**, **Gioca** e il **cuscino** fanno pace subito (smette di tenere il muso e la barra finisce di scendere con il suo passo). Se dorme non se ne accorge. La stessa barra mostra anche la rabbia dovuta ad altro (un risveglio brusco, bisogni trascurati), sempre con la stessa velocità. Regole e tempi sono in `client/src/engine/anger.ts`; il server non toglie Legame per un sollevamento.
+
+**Il dolcetto (calma subito).** Finché la barra Rabbia non è vuota, sul tappeto c'è un biscotto: pesciolino per Nina, ossetto per Buddy, carotina per Cookie.
+
+| Gesto | Che cosa succede |
+| --- | --- |
+| Lo tocchi (o Invio da tastiera) | Il peluche corre a prenderselo; se sta mangiando la pappa ci va appena ha finito. Durante i giochi e la nanna il biscotto non c'è. |
+| Lo trascini sul peluche | Lo mangia lì dov'è, anche sulle panche. |
+| Lo lasci in un altro punto della stanza | Cade sul tappeto e il peluche ci corre. Lasciato in basso, sui bottoni, torna al suo posto. |
+| Mentre tieni il peluche per aria | Non lo prende: prima va messo giù. |
+
+La Rabbia va a **zero di colpo** e il muso finisce: è l'unica eccezione ai 10 punti al secondo. Pappa, Cuore, Energia e Legame non cambiano, e non conta come pasto né come cura del giorno. Se ne può dare **uno al minuto** (sul biscotto compare «fra N s»). Per quel minuto fame, stanchezza e malumore non lo fanno arrabbiare; poi, se il bisogno c'è ancora, la rabbia torna. Un dispetto nuovo, come sollevarlo, lo fa arrabbiare anche subito dopo. L'attesa non si salva: ricaricando la pagina il dolcetto è di nuovo pronto. Codice: `client/src/engine/treat.ts`, `client/src/features/treat/`, regole della calma in `client/src/engine/anger.ts`.
 
 ### 5.2 bis La stanza su tre piani
 

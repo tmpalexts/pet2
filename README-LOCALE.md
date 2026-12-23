@@ -38,7 +38,7 @@ Scrive in `docs/` una versione che funziona **senza server**, adatta a GitHub Pa
 
 - Regole, giochi, regali e chat integrata sono gli stessi dell'app (`client/src/demo/browserBackend.ts` esegue le azioni di `server/src/actions.ts` nel browser).
 - Profili, ricordi e progressi restano nel `localStorage` di chi gioca: non passano da un dispositivo all'altro e non toccano il database locale.
-- In chat si parte dal motore integrato; ci sono anche tutti i motori dell'app (`client/src/demo/browserAi.ts` usa la stessa logica di `server/ai-settings.ts`). Finché non si sceglie, la chat vuota propone l'AI gratuita dicendo dove vanno i messaggi. Le chiamate partono dal browser, quindi funzionano solo i servizi che accettano richieste da un sito (CORS): se uno non le accetta si passa al successivo e poi al motore integrato.
+- In chat si parte dall'AI online gratuita, come nell'app; ci sono anche tutti gli altri motori (`client/src/demo/browserAi.ts` usa la stessa logica di `server/ai-settings.ts`). Le chiamate partono dal browser, quindi funzionano solo i servizi che accettano richieste da un sito (CORS): se uno non le accetta si passa al successivo e poi al motore integrato.
 - La scelta e l'eventuale chiave stanno nel `localStorage` di chi gioca e la chiave va solo al servizio scelto. Nella build non c'è nessuna chiave.
 - Per usare Ollama dalla demo va avviato con `OLLAMA_ORIGINS=https://tmpalexts.github.io`.
 

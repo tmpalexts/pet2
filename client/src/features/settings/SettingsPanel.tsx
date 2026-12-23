@@ -807,9 +807,8 @@ export function AiSection() {
       <div>
         <h3 className="font-display text-[17px] font-extrabold text-[#33202e]">Motore AI della chat</h3>
         <p className="mt-0.5 text-[12.5px] font-medium leading-snug text-[#6c4b5f]">
-          {__NINA_DEMO__
-            ? "Qui scegli tu chi risponde nella chat. Senza fare niente risponde il motore offline, dentro questa pagina. Con i motori online i messaggi viaggiano su Internet: con bambine e bambini resta sul motore offline."
-            : "Qui scegli tu chi risponde nella chat. Senza fare niente risponde l'AI gratuita online: i messaggi viaggiano su Internet. Se preferisci che tutto resti sul tuo computer, per esempio con bambine e bambini, scegli il motore offline."}
+          Qui scegli tu chi risponde nella chat. Senza fare niente risponde l'AI gratuita online: i messaggi viaggiano su Internet.
+          Se preferisci che tutto resti {__NINA_DEMO__ ? "in questa pagina" : "sul tuo computer"}, per esempio con bambine e bambini, scegli il motore offline.
         </p>
       </div>
 

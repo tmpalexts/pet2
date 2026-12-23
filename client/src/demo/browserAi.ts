@@ -1,6 +1,6 @@
 // Motori AI della demo online: la logica è quella dell'app (`server/ai-settings.ts`), ma le chiamate partono dal browser
 // di chi gioca e la scelta, con l'eventuale chiave, resta nel suo `localStorage`.
-// Finché nessuno sceglie risponde il motore integrato: un sito aperto per prova non manda messaggi in rete senza chiedere.
+// Come nell'app si parte dall'AI online gratuita, senza domande; se non risponde nessuno c'è il motore integrato.
 import { AI_PRESETS, createAiManager, type AiPresetPublic, type AiProviderId } from "../../../server/ai-settings";
 
 export const DEMO_AI_STORAGE_KEY = "nina-demo-ai-v1";
@@ -41,7 +41,6 @@ export function createBrowserAi(storage: KeyValue | null, webOrigin: string) {
       },
     },
     env: {},
-    defaultProvider: "offline",
     presets: DEMO_AI_PRESETS,
     webOrigin,
   });

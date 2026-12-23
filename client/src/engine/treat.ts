@@ -42,6 +42,11 @@ export function treatSpot(range: { lo: number; hi: number }, petX: number, petW:
   return spots.find((x) => free(x) >= petW * 0.85) ?? spots.reduce((a, b) => (free(b) > free(a) ? b : a));
 }
 
+/** Il peluche si è seduto o sdraiato sul biscotto: va spostato, se no gli copre il muso o le zampe. */
+export function treatHidden(treatX: number, petX: number, petW: number): boolean {
+  return Math.abs(treatX - petX) < petW * 0.62;
+}
+
 /** Il biscotto è stato lasciato su di lui? Misura generosa: con il dito non si vede bene cosa c'è sotto. */
 export function isOnPet(p: { x: number; y: number }, pet: { x: number; y: number; w: number; h: number }): boolean {
   return Math.abs(p.x - pet.x) < pet.w / 2 + 34 && p.y > pet.y - pet.h - 34 && p.y < pet.y + 30;

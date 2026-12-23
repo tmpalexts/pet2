@@ -6,6 +6,7 @@ import {
   ANGER_AT,
   GRUMPY_AT,
   advanceMind,
+  OVERFILL_MAX,
   applyMindEvent,
   applyVisit,
   attesaOra,
@@ -59,7 +60,21 @@ const HOUR = 60 * 60 * 1000;
   const sleep = advanceMind(angry, 30, { sleeping: true, present: false });
   assert(sleep.irritazione < 20, `nanna di 30 minuti: l'irritazione si scarica (${sleep.irritazione.toFixed(1)})`);
   const calm = advanceMind(angry, 30, { sleeping: false, present: true });
-  assert(calm.irritazione > 60, `presenza calma: l'irritazione scende piano (${calm.irritazione.toFixed(1)})`);
+  assert(calm.irritazione < GRUMPY_AT, `presenza calma: dopo mezz'ora non è più scontroso (${calm.irritazione.toFixed(1)})`);
+  /* sbollisce in pochi minuti, non di colpo: furioso -> sotto la soglia della barra (49) fra 5 e 8 minuti, da sveglio o a pagina chiusa */
+  for (const present of [true, false]) {
+    const after = (min: number) => { let m: AnimalMind = { ...createMind(NOW), irritazione: 100 }; for (let i = 0; i < min * 60; i++) m = advanceMind(m, 1 / 60, { sleeping: false, present }); return m.irritazione; };
+    assert(after(1) > 85, `dopo un minuto è ancora arrabbiato (${after(1).toFixed(1)})`);
+    assert(after(5) > 49 && after(8) < 49, `gli passa in pochi minuti (${after(5).toFixed(1)}, ${after(8).toFixed(1)})`);
+    const once = advanceMind({ ...createMind(NOW), irritazione: 100 }, 8, { sleeping: false, present }).irritazione;
+    assert(Math.abs(once - after(8)) < 0.01, `un salto di 8 minuti o 480 passi da un secondo: stesso risultato (${once.toFixed(2)})`);
+  }
+  const mild = advanceMind({ ...createMind(NOW), irritazione: 30 }, 10, { sleeping: false, present: true });
+  assert(Math.abs(mild.irritazione - 25) < 0.01, "sotto la soglia resta il passo lento");
+  for (const start of [100, 60, 36, 20]) for (const min of [1, 5, 20]) {
+    const awake = advanceMind({ ...createMind(NOW), irritazione: start }, min, { sleeping: false, present: true }).irritazione;
+    assert(advanceMind({ ...createMind(NOW), irritazione: start }, min, { sleeping: true, present: false }).irritazione <= awake, `dormendo si calma almeno come da sveglio (${start}, ${min} min)`);
+  }
 }
 {
   // Clamp e robustezza: nessun valore fuori scala anche con input assurdi.
@@ -117,7 +132,9 @@ const HOUR = 60 * 60 * 1000;
   assert(once.fiducia < base.fiducia, "overfill: la fiducia scende");
   let m = base;
   for (let i = 0; i < 10; i++) m = applyMindEvent(m, "overfill", NOW + i);
-  assert(m.irritazione <= 100 && m.fiducia >= 0, "overfill ripetuto: resta nei limiti 0..100");
+  assert(m.irritazione === OVERFILL_MAX && m.fiducia >= 0, `insistere all'infinito non lo rende furioso (${m.irritazione})`);
+  assert(advanceMind(m, 3, { sleeping: false, present: true }).irritazione < 49, "e in tre minuti gli è passata");
+  assert(applyMindEvent({ ...base, irritazione: 90 }, "overfill", NOW).irritazione === 90, "chi è già furioso non si calma perché insisti");
 }
 
 /* ---------- 2c. Dispetti e rimettere a posto ---------- */

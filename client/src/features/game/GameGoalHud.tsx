@@ -60,6 +60,7 @@ export function GameGoalHud({ character, petName, score, target, phase, timedOut
   return (
     <div
       data-ui
+      data-avoid
       data-testid="game-goal-hud"
       data-phase={phase}
       className="pointer-events-auto absolute z-[20] flex max-w-[calc(100vw-1rem)] flex-col items-center gap-0.5 rounded-2xl bg-[#fffdf9]/95 px-2.5 py-1.5 shadow-md ring-1 ring-pink-200/80 backdrop-blur-[1px]"

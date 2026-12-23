@@ -58,6 +58,8 @@ export default defineConfig(({ mode }) => {
     emptyOutDir: !demo,
     // Non convertire immagini o lo zip sorgenti in data URI: servili come file.
     assetsInlineLimit: 0,
+    // Il gioco e l'anteprima delle pose (`pose.html`), che usa le stesse tabelle.
+    rollupOptions: { input: ["index.html", "pose.html"].map((f) => path.join(projectRoot, "client", f)) },
   },
   };
 });

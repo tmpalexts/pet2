@@ -28,6 +28,11 @@ export function isAngry(s: Pick<SimState, "sulking" | "sleeping">): boolean {
   return !s.sleeping && s.sulking;
 }
 
+/** C'è qualcosa da calmare: il muso, la barra non vuota o l'irritazione che la terrebbe su. In questo caso le coccole non sono mai troppe. */
+export function isUpset(s: Pick<SimState, "anger" | "sulking" | "sleeping" | "annoyance" | "traits" | "mindMeta" | "mode" | "emotionOverride" | "emotionUntil" | "calmUntil">, now: number): boolean {
+  return !s.sleeping && (s.sulking || s.anger > 0 || dailyAnger(s, now) > 0);
+}
+
 /** Un dispetto breve: la rabbia sale fin lì, con calma, e poi scende da sola. Chi dorme non se ne accorge. */
 export function provoke(s: Pick<SimState, "anger" | "angerGoal" | "sleeping">, points = FASTIDIO_PRESA): void {
   if (!s.sleeping) s.angerGoal = Math.min(100, Math.max(s.angerGoal, s.anger + points));

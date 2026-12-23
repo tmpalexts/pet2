@@ -29,7 +29,7 @@ export interface SessionHudProps {
 export function SessionHud({ id, punti, vite, serie, gauge, scudo, toy, style, onStop }: SessionHudProps) {
   const mode = modeOf(id);
   return (
-    <div data-testid="session-hud" className="pointer-events-none absolute z-[21] rounded-2xl bg-[#fffdf9]/95 px-3 py-2 shadow-md ring-1 ring-pink-200/80" style={style}>
+    <div data-avoid data-testid="session-hud" className="pointer-events-none absolute z-[21] rounded-2xl bg-[#fffdf9]/95 px-3 py-2 shadow-md ring-1 ring-pink-200/80" style={style}>
       <div className="flex items-center justify-between gap-2">
         <span className="font-display text-[14px] font-extrabold leading-tight text-[#43253a]">{mode?.label ?? "In bagno"}</span>
         <button type="button" data-ui data-testid="session-stop" onClick={onStop} aria-label={`Ferma ${mode?.label ?? "gioco"}`} className="pointer-events-auto min-h-9 rounded-full bg-[#fff1f6] px-3 text-xs font-bold text-[#5a2b47] ring-1 ring-pink-200">
@@ -76,7 +76,7 @@ export function SessionResult({ result, petName, style, onAgain, onClose }: { re
     ? gained ? `Premio: +${gained} di Legame` : capReached ? "Il Legame di oggi è al massimo, le stelle restano tue." : "Le stelle restano tue."
     : esito === "persa" ? "Niente premio, e la serie di vittorie riparte. Rivincita?" : "Niente premio, ma la serie resta intatta.";
   return (
-    <div data-ui data-testid="session-result" data-esito={esito} role="status" onPointerDown={(e) => e.stopPropagation()} className="bubble-pop absolute z-[23] rounded-2xl bg-[#fffdf9]/97 px-4 py-3 text-center shadow-lg ring-1 ring-pink-200" style={style}>
+    <div data-ui data-avoid data-testid="session-result" data-esito={esito} role="status" onPointerDown={(e) => e.stopPropagation()} className="bubble-pop absolute z-[23] rounded-2xl bg-[#fffdf9]/97 px-4 py-3 text-center shadow-lg ring-1 ring-pink-200" style={style}>
       <p className="font-display text-[16px] font-extrabold text-[#43253a]">{title}</p>
       {esito === "vinta" && (
         <div className="my-1 flex justify-center gap-1" role="img" aria-label={`${stars} stelle su ${VITE_MAX}`}>

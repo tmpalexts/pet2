@@ -88,6 +88,8 @@ Il peluche non sostituisce una persona. Se qualcuno scrive di volersi fare del m
 | `npm run preview` | Avvia la versione compilata su <http://localhost:4173> |
 | `npm run build:demo` | Ricrea la demo in `docs/` |
 
+Per controllare le immagini e le animazioni dei peluche apri `pose.html` ([versione online](https://tmpalexts.github.io/pet2/docs/pose.html)).
+
 L'app usa React, TypeScript, Vite, Tailwind CSS, SQLite e Drizzle.
 
 | Cartella | Contenuto |

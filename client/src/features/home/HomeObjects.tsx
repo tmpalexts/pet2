@@ -72,11 +72,13 @@ interface HomeObjectsProps {
   playing: boolean;
   day: number;
   stars: number;
+  /** Buddy e Cookie sono maschi, Nina è femmina */
+  masc: boolean;
   onClean: () => void;
   onRepair: (id: ObjId) => void;
 }
 
-export function HomeObjects({ world, stageW, groundPx, petW, places, playing, day, stars, onClean, onRepair }: HomeObjectsProps) {
+export function HomeObjects({ world, stageW, groundPx, petW, places, playing, day, stars, masc, onClean, onRepair }: HomeObjectsProps) {
   const goal = goalToday(world);
   const stage = growthStage(day);
   return (
@@ -188,7 +190,7 @@ export function HomeObjects({ world, stageW, groundPx, petW, places, playing, da
           className="pointer-events-none absolute left-3 z-[30] rounded-full bg-red-100/95 px-2 py-0.5 text-[11px] font-semibold text-red-800 shadow"
           style={{ top: 194 }}
         >
-          Arrabbiata: ha bisogno di cure
+          {masc ? "Arrabbiato" : "Arrabbiata"}: ha bisogno di cure
         </div>
       )}
 

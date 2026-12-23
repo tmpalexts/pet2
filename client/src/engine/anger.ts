@@ -116,6 +116,7 @@ export function stepBrim(s: Pick<SimState, "anger" | "liftAngry" | "sleeping" | 
   const up = !s.sleeping && s.mode === "held" && s.liftAngry && s.anger >= 100;
   const top = RABBIA_TRABOCCO - 100;
   b.over = up ? Math.min(top, b.over + RABBIA_AL_SECONDO * dt) : Math.max(0, b.over - RABBIA_AL_SECONDO * dt);
+  if (!b.over) b.warned = false; /* tutto passato: la prossima volta avvisa di nuovo */
   if (!up || b.over < top) { b.held = 0; return null; }
   const before = b.held;
   b.held += dt;

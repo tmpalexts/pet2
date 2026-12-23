@@ -11,12 +11,13 @@ import { createPetRepository } from "../pet-repository";
 import { stateSchema, animalMindSchema, type PetState } from "./domain/stateSchema";
 import { advanceMind, parseMind, resetDayMind, serializeMind } from "../../shared/animalMind";
 import { advanceNeedsPure, decayModeForRead } from "./domain/needs";
-import { REWARD_BOND_POINTS, REWARD_COOLDOWN_MS, applyBondGainPure, parseStoredBond, serializeStoredBond, unlockedGifts, type BondRewardReason } from "./domain/bond";
+import { REWARD_BOND_POINTS, REWARD_COOLDOWN_MS, applyBondGainPure, parseStoredBond, serializeStoredBond, toggleAllPrizes, unlockedGifts, type BondRewardReason } from "./domain/bond";
 import { GAME_HEART, GAME_REWARDS, sfidaBond } from "../../shared/gameRewards";
 import { applyGiftUse } from "../../shared/roomGifts";
 import { applyRoomObject, ROOM_OBJECT_IDS } from "../../shared/roomObjects";
 import { changeText, raiseHeart } from "../../shared/petStats";
 import { openGames } from "../../shared/gameUnlocks";
+import { isTestCode } from "../../shared/testCode";
 
 import { toStatePure } from "./domain/petStateView";
 
@@ -428,6 +429,13 @@ export const Actions = {
     async handler(ctx, args): Promise<{ state: PetState; reaction: { kind: "tap"; message: string } }> {
       const { row, now } = await loadPet(ctx);
       const next: PetRow = { ...row, updatedAt: now };
+      if (isTestCode(args.name)) {
+        /* il nome resta quello di prima: così il codice non si vede in giro */
+        const { stored, open } = toggleAllPrizes(parseStoredBond(row.bondJson));
+        next.bondJson = serializeStoredBond(stored);
+        await savePet(ctx, next);
+        return { state: toState(next, now), reaction: { kind: "tap", message: open ? "Tutti i premi sono aperti, per provarli." : "Premi richiusi: siamo di nuovo ai punti di prima." } };
+      }
       if (args.character === "nina") next.catName = args.name;
       else if (args.character === "buddy") next.dogName = args.name;
       else next.bunnyName = args.name;

@@ -5,6 +5,7 @@
 //   di pet_profile_state): clearMemory che azzera brainJson NON tocca mai Legame né regali!
 // - NON salvato in brainJson per quel preciso motivo.
 
+import { BELLY_POINTS, GAME_POINTS } from "../../../shared/gameUnlocks";
 import { GIFT_IDS, GIFT_POINTS, type RoomGiftId } from "../../../shared/roomGifts";
 import { dayKey } from "../../../shared/today";
 
@@ -64,6 +65,8 @@ export interface StoredBondData {
   lastByReason: Record<string, number>;
   /** Punti già dati oggi da ognuno (`giorno` = `dayKey`). */
   oggi: { giorno: string; punti: Record<BondCharacter, number> };
+  /** i punti veri, messi da parte mentre il codice di prova tiene aperti tutti i premi (shared/testCode.ts) */
+  veri?: Record<BondCharacter, number>;
 }
 
 export interface BondGainResult {
@@ -110,6 +113,8 @@ export function parseStoredBond(json: string | null | undefined): StoredBondData
     if (d && typeof d.giorno === "string" && d.punti && typeof d.punti === "object") {
       out.oggi = { giorno: d.giorno.slice(0, 10), punti: { nina: finiteNonNeg(d.punti.nina), buddy: finiteNonNeg(d.punti.buddy), cookie: finiteNonNeg(d.punti.cookie) } };
     }
+    const v = raw.veri as Record<string, unknown> | undefined;
+    if (v && typeof v === "object") out.veri = { nina: finiteNonNeg(v.nina), buddy: finiteNonNeg(v.buddy), cookie: finiteNonNeg(v.cookie) };
     if (Array.isArray(raw.recentCuddles)) {
       out.recentCuddles = raw.recentCuddles
         .map((x) => finiteNonNeg(x))
@@ -162,6 +167,15 @@ export function bondGiftName(gift: BondGiftId): string {
   return "Angolino del riposo";
 }
 
+/** Codice di prova: la prima volta apre tutti i premi a tutti e tre, la seconda rimette i punti di prima. */
+export function toggleAllPrizes(prev: StoredBondData): { stored: StoredBondData; open: boolean } {
+  const { veri, ...rest } = prev;
+  if (veri) return { stored: { ...rest, points: { ...veri } }, open: false };
+  const top = Math.max(...GAME_POINTS, ...GIFT_IDS.map((id) => GIFT_POINTS[id]), BELLY_POINTS);
+  const up = (n: number) => Math.max(n, top);
+  return { stored: { ...rest, veri: { ...prev.points }, points: { nina: up(prev.points.nina), buddy: up(prev.points.buddy), cookie: up(prev.points.cookie) } }, open: true };
+}
+
 /**
  * Aggiunge punti Legame a UN personaggio specifico (mai a tutti insieme!).
  * - `cuddle: true`: rispetta il tetto morbido di coccole premiabili ogni 5 minuti (nessuna sottrazione!).
@@ -180,6 +194,7 @@ export function applyBondGainPure(
     recentCuddles: prev.recentCuddles.filter((t) => nowMs >= t || nowMs - t < CUDDLE_WINDOW_MS).filter((t) => nowMs - t < CUDDLE_WINDOW_MS),
     lastByReason: { ...prev.lastByReason },
     oggi: prev.oggi,
+    ...(prev.veri ? { veri: prev.veri } : {}),
   };
   const ch = asChar(character);
   const beforeUnlocked = unlockedGifts(next.points[ch]);

@@ -29,7 +29,7 @@ const SAID: readonly [RegExp, readonly GameId[]][] = [
   [/\bcorda|tira e molla/, ["corda"]],
   [/\bfarfall/, ["farfalla"]],
   [/\bpercors|\bstell/, ["percorsi"]],
-  [/\bacqua|\bschizz|\bpozzangher/, ["acqua"]],
+  [/\bacqua|\bschizz|\bpozzangher|\bbagnat|\basciug|\bpanno\b|\bimpront/, ["acqua"]],
   [/\bcapricc|\bdispett/, ["capricciosa"]],
   [/\brosicch|\bosso\b|\bpantofol/, ["rosicchia"]],
 ];

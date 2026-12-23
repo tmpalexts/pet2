@@ -23,7 +23,16 @@ rememberGuide("agguato", "anna", store);
 assert.ok(!needsGuide("agguato", EMPTY_RECORDS, "anna", store));
 assert.ok(needsGuide("corda", EMPTY_RECORDS, "anna", store), "un gioco alla volta");
 assert.ok(needsGuide("agguato", EMPTY_RECORDS, "bruno", store), "ogni profilo impara per sé");
-assert.ok(!needsGuide("corda", { ...EMPTY_RECORDS, stelle: { corda: 2 } }, "anna", store), "chi ha già vinto lo conosce");
+assert.ok(!needsGuide("farfalla", { ...EMPTY_RECORDS, stelle: { farfalla: 2 } }, "anna", store), "chi ha già vinto lo conosce");
+/* corda e zampe bagnate sono giochi rifatti: le figure nuove si vedono una volta anche a chi aveva vinto quelli di prima */
+m.set("nina-come-si-gioca-v1", JSON.stringify({ carla: ["corda", "acqua", "agguato"] }));
+for (const id of ["corda", "acqua"] as const) {
+  const won = { ...EMPTY_RECORDS, stelle: { [id]: 3 } };
+  assert.ok(needsGuide(id, won, "carla", store), id);
+  rememberGuide(id, "carla", store);
+  assert.ok(!needsGuide(id, won, "carla", store), id);
+}
+assert.ok(!needsGuide("agguato", EMPTY_RECORDS, "carla", store));
 /* memoria rovinata o bloccata: le figure si vedono e nessuno si ferma */
 for (const bad of ["{non json", "[]", "null", '{"anna":"agguato"}', '{"anna":[1,"nonEsiste"]}']) {
   const s = { getItem: () => bad, setItem: () => { throw new Error("pieno"); } };

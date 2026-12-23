@@ -52,4 +52,5 @@ def main():
     print("pipi", im.shape[1::-1])
 
 
-main()
+if __name__ == "__main__":
+    main()

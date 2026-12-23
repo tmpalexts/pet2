@@ -1,4 +1,4 @@
-// La pipì di peluche: capita di rado, solo per tantissima rabbia o per un grosso spavento, e mai due volte nello stesso giorno.
+// La pipì di peluche: capita di rado, solo per tantissima rabbia o per un grosso spavento, e mai due volte nello stesso giorno, a meno che chi gioca non la voglia rivedere.
 // Quando trabocca lo decide `client/src/engine/anger.ts`; qui c'è se può capitare e dove. Non fa mai perdere niente.
 import type { WorldState } from "./homeWorld";
 import { dayKey } from "./today";
@@ -6,6 +6,9 @@ import { dayKey } from "./today";
 /** Al massimo una al giorno: deve restare una sorpresa. */
 export const canLeak = (w: Pick<WorldState, "ultimaPipi"> | undefined, nowMs: number): boolean =>
   !w?.ultimaPipi || dayKey(w.ultimaPipi) !== dayKey(nowMs);
+
+/** «Falla rifare»: chi gioca può azzerare il conto quando vuole, e la sorpresa può tornare anche oggi. */
+export const allowAgain = (w: WorldState): WorldState => (w.ultimaPipi ? { ...w, ultimaPipi: 0 } : w);
 
 /**
  * Dove mette il tappetino: l'angolo più vicino, poi l'altro, poi il mezzo. Salta i posti già occupati da un altro

@@ -286,7 +286,7 @@ def photo_object(name, smooth):
 
 
 def objects():
-    for name, smooth in (("scatola", 1.3), ("corda", 1.3), ("pallina", 5.0)):
+    for name, smooth in (("scatola", 1.3), ("pallina", 5.0)):
         save(photo_object(name, smooth), f"oggetti/{name}.webp")
     for who in ("nina", "buddy", "cookie"):
         im = load(os.path.join(ORIG, f"oggetti/{who}-scatola.webp")); rgb, a = im[..., :3], im[..., 3] / 255

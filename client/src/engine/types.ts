@@ -15,7 +15,7 @@ export type ClipName =
   | "idle" | "walk" | "run" | "stalk" | "leap" | "fall" | "held" | "land" | "roll"
   | "eat" | "groom" | "purr" | "knead" | "stretch" | "sleep" | "sleepRitual" | "bat" | "meow" | "yawn" | "wake" | "crouch"
   | "zoomies" | "tail" | "hide" | "headbutt" | "watch"
-  | "angry" | "love" | "scared" | "sad" | "happy" | "bored" | "hungry" | "sleepy" | "calm" | "playbow" | "treat" | "chew" | "belly" | "potty";
+  | "angry" | "love" | "scared" | "sad" | "happy" | "bored" | "hungry" | "sleepy" | "calm" | "playbow" | "treat" | "chew" | "belly" | "potty" | "tug";
 
 export type Mode =
   | "sit" | "walk" | "crouch" | "groom" | "stretch" | "roll" | "meow"

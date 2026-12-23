@@ -1,6 +1,6 @@
 /** La pipì (shared/bathroom.ts, `stepBrim`): quando scappa, al massimo una al giorno, dove, e salvataggio con la casa. */
 import assert from "node:assert/strict";
-import { bathroomSpot, canLeak } from "../shared/bathroom";
+import { allowAgain, bathroomSpot, canLeak } from "../shared/bathroom";
 import { cleanMesses, createWorld, parseWorld, relieve } from "../shared/homeWorld";
 import { RESISTE_S, stepAnger, stepBrim } from "../client/src/engine/anger";
 
@@ -17,8 +17,12 @@ const pet = (): Held => ({ anger: 0, angerGoal: 0, sulking: false, liftAngry: tr
 {
   /* messo giù dopo l'avviso: fa in tempo, e quello che traboccava torna indietro */
   const s = pet(); let leaked = false;
-  for (let t = 0; t < 30; t += DT) { if (t > 14) s.mode = "sit"; stepAnger(s, DT); leaked ||= stepBrim(s, DT) === "scappa"; }
-  assert.ok(!leaked && s.brim!.over === 0 && s.brim!.warned);
+  for (let t = 0; t < 30; t += DT) {
+    if (t > 14) s.mode = "sit";
+    stepAnger(s, DT); leaked ||= stepBrim(s, DT) === "scappa";
+    if (t > 14 && t < 15.5) assert.ok(s.brim!.warned, "quando tocca terra sa ancora di aver avvisato: dice che ha fatto in tempo");
+  }
+  assert.ok(!leaked && s.brim!.over === 0 && !s.brim!.warned);
   /* e chi dorme o è arrabbiato per altro, senza essere tenuto su, non c'entra */
   for (const over of [{ sleeping: true }, { mode: "angry" as const }, { liftAngry: false }]) {
     const p = { ...pet(), anger: 100, ...over };
@@ -53,4 +57,20 @@ const old = parseWorld({ objects: [], bisogno: 63, mangiato: true, ultimo: "pupu
 assert.deepEqual(old.messes.map((m) => m.id), [1]);
 assert.ok(!("bisogno" in old) && !("ultimo" in old) && canLeak(old, at(24, 11)));
 
+/* «Falla rifare»: si azzera solo il conto, la casa resta com'è, e può scappargli di nuovo nello stesso giorno */
+{
+  const now = at(24, 11), once = relieve(createWorld(now), 0.4, now), again = allowAgain(once);
+  assert.ok(!canLeak(once, now) && canLeak(again, now));
+  assert.deepEqual({ ...again, ultimaPipi: 0 }, { ...once, ultimaPipi: 0 });
+  assert.equal(allowAgain(again), again, "senza niente da azzerare non cambia nulla");
+  assert.ok(!canLeak(relieve(again, 0.6, now), now), "e il conto riparte");
+}
+/* e ogni volta avvisa prima, anche quando la volta prima gli è scappata */
+{
+  const s = { anger: 100, liftAngry: true, sleeping: false, mode: "held" } as Parameters<typeof stepBrim>[0];
+  const up = () => { s.mode = "held"; s.anger = 100; const seen: string[] = []; for (let i = 0; i < 60 * (RESISTE_S + 6); i++) { const e = stepBrim(s, 1 / 60); if (e) seen.push(e); } return seen; };
+  assert.deepEqual(up(), ["trabocca", "scappa"]);
+  s.mode = "sit"; for (let i = 0; i < 60 * 4; i++) stepBrim(s, 1 / 60);
+  assert.deepEqual(up(), ["trabocca", "scappa"], "la seconda volta avvisa di nuovo");
+}
 console.log("✓ Pipì OK: solo oltre il pieno della rabbia, con l'avviso prima, al massimo una al giorno");

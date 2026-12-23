@@ -5,29 +5,29 @@ import { forwardRef, useImperativeHandle, useRef } from "react";
 import palliniaImg from "../../assets/oggetti/pallina.webp";
 import farfallaImg from "../../assets/oggetti/farfalla.webp";
 import scatolaImg from "../../assets/oggetti/scatola.webp";
-import cordaImg from "../../assets/oggetti/corda.webp";
+import pannoImg from "../../assets/oggetti/panno.webp";
 import ossoImg from "../../assets/oggetti/osso.webp";
 import pantofolaImg from "../../assets/oggetti/pantofola.webp";
 import ninaScatolaImg from "../../assets/oggetti/nina-scatola.webp";
 import buddyScatolaImg from "../../assets/oggetti/buddy-scatola.webp";
 import cookieScatolaImg from "../../assets/oggetti/cookie-scatola.webp";
-import { BATH_MAT, BathMat, ContactShadow, FeatherArt, PuddleArt, SplashArt, StarArt } from "../props/objectArt";
-import { PROP_SIZE, placeProp } from "./propLayout";
-import { isBallInMouth, isChewing, isInsideBox, type SessionState } from "./playSession";
+import { BATH_MAT, BathMat, ContactShadow, FeatherArt, PawPrintArt, PuddleArt, SplashArt, StarArt } from "../props/objectArt";
+import { CLOTH_SIZE, PRINT_SIZE, PROP_SIZE, placeCloth, placePrint, placeProp } from "./propLayout";
+import { isBallInMouth, isChewing, isInsideBox, PRINTS_MAX, type SessionState } from "./playSession";
 
 type PetId = "nina" | "buddy" | "cookie";
 
 /** Peluche dentro la scatola: immagine quadrata con scatola e animale insieme. */
 const BOX_IN_IMG: Record<PetId, string> = { nina: ninaScatolaImg, buddy: buddyScatolaImg, cookie: cookieScatolaImg };
 const PET_IN_BOX_W = 1.3;
-const PROP_IMG: Record<string, string> = { ball: palliniaImg, butterfly: farfallaImg, rope: cordaImg, bone: ossoImg, slipper: pantofolaImg };
+const PROP_IMG: Record<string, string> = { ball: palliniaImg, butterfly: farfallaImg, bone: ossoImg, slipper: pantofolaImg };
 const OFFSTAGE = "translate3d(-9999px, 0, 0)";
 
 export interface SessionPaint {
   sess: SessionState | null;
   petX: number;
   petW: number;
-  dir: number;
+  stageW: number;
   groundY: number;
   pointer: { x: number; y: number; t: number } | null;
   now: number;
@@ -43,17 +43,20 @@ export const SessionLayer = forwardRef<SessionLayerHandle, SessionLayerProps>(fu
   const boxPetRef = useRef<HTMLDivElement>(null);
   const matRef = useRef<HTMLDivElement>(null);
   const splashRef = useRef<HTMLDivElement>(null);
+  const clothRef = useRef<HTMLImageElement>(null);
+  const printsRef = useRef<HTMLDivElement>(null);
 
   useImperativeHandle(ref, () => ({
-    paint({ sess, petX, petW: w, dir, groundY, pointer, now, reduced }) {
+    paint({ sess, petX, petW: w, stageW, groundY, pointer, now, reduced }) {
       const prop = propRef.current;
       if (!sess) {
-        for (const el of [prop, shadowRef.current, boxPetRef.current, matRef.current, splashRef.current]) if (el) el.style.transform = OFFSTAGE;
+        for (const el of [prop, shadowRef.current, boxPetRef.current, matRef.current, splashRef.current, clothRef.current]) if (el) el.style.transform = OFFSTAGE;
+        for (const el of printsRef.current?.children ?? []) (el as HTMLElement).style.transform = OFFSTAGE;
         return;
       }
       if (matRef.current) matRef.current.style.transform = `translate3d(${(sess.prop.x - (w * BATH_MAT.w) / 2).toFixed(1)}px, ${(groundY - w * BATH_MAT.at).toFixed(1)}px, 0)`;
       if (!prop) return;
-      const at = placeProp({ sess, petX, petW: w, dir, groundY, pointer: pointer && now - pointer.t < 4000 ? pointer : null, t: now / 1000, reduced });
+      const at = placeProp({ sess, petW: w, groundY, t: now / 1000, reduced });
       const hiddenByPet = isInsideBox(sess) || isBallInMouth(sess) || isChewing(sess);
       prop.style.transform = at.transform;
       prop.style.transformOrigin = at.origin;
@@ -73,9 +76,15 @@ export const SessionLayer = forwardRef<SessionLayerHandle, SessionLayerProps>(fu
       }
       const splash = splashRef.current;
       if (splash) {
-        const on = sess.phase === "splash" ? "on" : "off";
+        const on = sess.phase === "cross" && Math.abs(petX - sess.prop.x) < w * 1.6 ? "on" : "off";
         if (splash.dataset.splash !== on) splash.dataset.splash = on;
         splash.style.transform = `translate3d(${(sess.prop.x - w).toFixed(1)}px, ${(groundY - w * 1.75).toFixed(1)}px, 0)`;
+      }
+      if (clothRef.current) clothRef.current.style.transform = placeCloth({ sess, petW: w, groundY, W: stageW, pointer: pointer && now - pointer.t < 4000 ? pointer : null });
+      const marks = printsRef.current?.children ?? [];
+      for (let i = 0; i < marks.length; i++) {
+        const p = sess.prints?.[i];
+        (marks[i] as HTMLElement).style.transform = p ? placePrint(p, w, groundY) : OFFSTAGE;
       }
     },
   }), []);
@@ -117,6 +126,16 @@ export const SessionLayer = forwardRef<SessionLayerHandle, SessionLayerProps>(fu
             <div ref={splashRef} data-splash="off" aria-hidden="true" className="splash pointer-events-none absolute left-0 top-0 z-[13]" style={{ width: petW * 2, height: petW * 1.875, transform: OFFSTAGE }}>
               <SplashArt />
             </div>
+          )}
+          {kind === "puddle" && (
+            <>
+              <div ref={printsRef} aria-hidden="true" data-testid="paw-prints" className="pointer-events-none absolute left-0 top-0 z-[8]">
+                {Array.from({ length: PRINTS_MAX }, (_, i) => (
+                  <div key={i} className="absolute left-0 top-0" style={{ width: petW * PRINT_SIZE[0], height: petW * PRINT_SIZE[1], transform: OFFSTAGE }}><PawPrintArt long={character === "cookie"} /></div>
+                ))}
+              </div>
+              <img ref={clothRef} data-testid="cloth" src={pannoImg} alt="" draggable={false} aria-hidden="true" className="cloth pointer-events-none absolute left-0 top-0 z-[13] max-w-none will-change-transform" style={{ width: petW * CLOTH_SIZE[0], height: petW * CLOTH_SIZE[1], transform: OFFSTAGE }} />
+            </>
           )}
         </>
       )}

@@ -5,7 +5,10 @@ import { BELLY_POINTS, GAME_ORDER, nextPrize, openGames, pointsFor, prizePath } 
 import { FAVORITE_GAMES, GAME_IDS, plays, type PetId } from "../shared/gameCatalog";
 import { borrow, canBorrow, loanNow, parseLoan } from "../shared/gameLoan";
 import { createWorld, parseWorld } from "../shared/homeWorld";
-import { applyBondGainPure, bondViewFromStored, createEmptyStoredBond, DAILY_BOND_MAX, parseStoredBond, serializeStoredBond } from "../server/src/domain/bond";
+import { applyBondGainPure, bondViewFromStored, createEmptyStoredBond, DAILY_BOND_MAX, parseStoredBond, serializeStoredBond, toggleAllPrizes } from "../server/src/domain/bond";
+import { createHash } from "node:crypto";
+import { isTestCode, sha256 } from "../shared/testCode";
+import { GIFT_IDS } from "../shared/roomGifts";
 import { applyRoomObject, ROOM_OBJECT_IDS, ROOM_OBJECTS } from "../shared/roomObjects";
 import { careProfile } from "../shared/careProfile";
 import { asTemperId, learnTrait, LEARNED_MAX, NEUTRAL_TRAITS, PATIENCE, TEMPER_ORDER, TEMPER_PRESETS, temperName, temperOf, temperSeen } from "../shared/temperament";
@@ -190,5 +193,22 @@ for (const [W, H] of [[320, 640], [390, 844], [844, 390], [1280, 800], [1920, 10
   assert.deepEqual([echo.gained, echo.change], [0, ""], "una risposta doppia non premia due volte");
   assert.ok(mem.has(DEMO_STORAGE_KEY));
   near((await run<{ state: S }>("getState", {}, activeId)).state.traits.dispettosa!, 50, 1, "gli oggetti non cambiano il carattere");
+}
+/* codice di prova: apre tutto a tutti e tre e poi rimette i punti di prima (il codice vero non si scrive qui) */
+{
+  for (const t of ["", "abc", "è già lunedì", "x".repeat(55), "x".repeat(56), "x".repeat(64), "x".repeat(200)]) assert.equal(sha256(t), createHash("sha256").update(t).digest("hex"));
+  for (const t of ["", "Nina", "Buddy", "Cookie", "1234", "0000"]) assert.ok(!isTestCode(t), t);
+  const start = { ...createEmptyStoredBond(), points: { nina: 12, buddy: 0, cookie: 400 } };
+  const up = toggleAllPrizes(start);
+  assert.ok(up.open && up.stored.points.cookie === 400);
+  const kept = parseStoredBond(serializeStoredBond(up.stored));
+  for (const pet of ["nina", "buddy", "cookie"] as const) {
+    assert.deepEqual([...openGames(pet, kept.points[pet], [])].sort(), [...GAME_ORDER[pet]].sort(), pet);
+    assert.equal(nextPrize(pet, kept.points[pet], []), null);
+    assert.equal(bondViewFromStored(kept)[pet].unlockedIds.length, GIFT_IDS.length);
+  }
+  const played = applyBondGainPure(kept, "nina", 8, { nowMs: 1_800_000_000_000 }).stored;
+  const down = toggleAllPrizes(parseStoredBond(serializeStoredBond(played)));
+  assert.deepEqual([down.open, down.stored.points, down.stored.veri], [false, start.points, undefined]);
 }
 console.log("✓ Test premi OK: barre che salgono piano, carattere, un gioco alla volta, oggetti utili, chat con i giochi chiusi.");

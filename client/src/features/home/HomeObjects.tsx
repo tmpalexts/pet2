@@ -76,9 +76,11 @@ interface HomeObjectsProps {
   onRepair: (id: ObjId) => void;
   /** l'oggetto che servirebbe adesso: luccica */
   hint?: ObjId | null;
+  /** si sta giocando sul tappeto: i pulsanti tornano a fine partita */
+  busy?: boolean;
 }
 
-export function HomeObjects({ world, stageW, groundPx, petW, places, onClean, onRepair, hint = null }: HomeObjectsProps) {
+export function HomeObjects({ world, stageW, groundPx, petW, places, onClean, onRepair, hint = null, busy = false }: HomeObjectsProps) {
   /* «Pulisci» sta in mezzo; dove la stanza è larga scende sotto l'ultimo tappetino, lontano dalla barra dei pulsanti
      (non se c'è un oggetto a terra: lì sotto c'è già «Rimetti») */
   const last = world.messes[world.messes.length - 1];
@@ -156,7 +158,7 @@ export function HomeObjects({ world, stageW, groundPx, petW, places, onClean, on
                 <ShardsArt from={def.id} />
               </div>
             )}
-            {fallen && (
+            {fallen && !busy && (
               <button
                 type="button"
                 data-ui
@@ -177,7 +179,7 @@ export function HomeObjects({ world, stageW, groundPx, petW, places, onClean, on
         <MessMark key={m.id} x={m.x * stageW} groundPx={groundPx} petW={petW} />
       ))}
 
-      {world.messes.length > 0 && (
+      {world.messes.length > 0 && !busy && (
         <button
           type="button"
           data-ui

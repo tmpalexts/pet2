@@ -992,6 +992,8 @@ export function updateScene(simState: SimState, dt: number, now: number, input: 
                     if (Math.abs(step) > 1e-6 && dt > 0) { s.vx = step / dt; gaitPose(); }
                     else s.vx = 0;
                 }
+                if (tick.hold) s.dir = tick.hold;
+                if (clip === "tug") rot = reduced ? 0 : Math.sin(tick.sess.t * 11) * 2 * s.dir;
                 s.face = s.dir;
                 for (const e of tick.events) events.push({ type: "session", id: tick.sess.id, event: e, sess: tick.sess });
                 if (tick.sess.phase === "done") {

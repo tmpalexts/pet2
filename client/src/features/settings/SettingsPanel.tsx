@@ -1228,7 +1228,8 @@ export default function SettingsPanel(props: SettingsPanelProps) {
                       <p className="text-[12px] font-bold text-[#8a6a7d]">{petNamesUi.nina}, {petNamesUi.buddy} &amp; {petNamesUi.cookie} · versione {version}</p>
                       <p data-testid="project-credit" className="mt-1 text-[12px] font-semibold leading-snug text-[#6d4a5e]">
                         Ideato e diretto da <b className="font-extrabold">Clelia Vecchiet</b><br />
-                        <a href="mailto:clelia.vecchiet@gmail.com" className="inline-flex min-h-11 items-center underline decoration-pink-200 underline-offset-4">clelia.vecchiet@gmail.com</a>
+                        Realizzato da tmpalexts · © 2026 Clelia Vecchiet<br />
+                        <a href="mailto:tmpalexts@gmail.com" className="inline-flex min-h-11 items-center underline decoration-pink-200 underline-offset-4">tmpalexts@gmail.com</a>
                       </p>
                       <p className="text-[12px] font-medium leading-snug text-[#8a6a7d]">Gratis per uso personale, a scuola e senza scopo di lucro. Non si può vendere (licenza PolyForm Noncommercial 1.0.0).</p>
                       <button

@@ -80,20 +80,19 @@ export interface RoomHotspotTarget {
 }
 
 // Coordinate misurate sulle due immagini reali con griglia frazionaria sovrapposta ai pixel:
-// Wide (1920x1200 -> 16:10 su PC): cestino in vimini nx 0.87..0.99, ny 0.665..0.81; finestra/mare nx 0.775..0.955;
+// Wide (1920x1200 -> 16:10 su PC): coperte nello scomparto della panca alta nx 0.71..0.775, ny 0.67..0.755; finestra/mare nx 0.775..0.955;
 // cuscini rosa+menta nx 0.03..0.20, ny 0.62..0.80; tappeto nx 0.29..0.73.
 // Portrait (960x1200 originale telefono): sul ritaglio 390px il bordo sinistro del cesto è ~nx 0.762,
-// il lato visibile dei cuscini a sinistra è nx 0.20..0.33, finestra/mare nx 0.60..0.92.
+// finestra/mare nx 0.60..0.92; al posto dei cuscini c'è la panca bassa (engine/roomLevels.ts).
 const SHAPES_WIDE: Record<RoomHotspotId, HotspotShape> = {
-  basket: { fxMin: 0.87, fxMax: 0.992, fyMin: 0.665, fyMax: 0.81, walkNx: 0.78 },
+  basket: { fxMin: 0.712, fxMax: 0.775, fyMin: 0.67, fyMax: 0.755, walkNx: 0.72 },
   window: { fxMin: 0.775, fxMax: 0.955, fyMin: 0.08, fyMax: 0.53, walkNx: 0.77 },
   cushions: { fxMin: 0.03, fxMax: 0.2, fyMin: 0.62, fyMax: 0.8, walkNx: 0.295 },
 };
 
-const SHAPES_PORTRAIT: Record<RoomHotspotId, HotspotShape> = {
+const SHAPES_PORTRAIT: Partial<Record<RoomHotspotId, HotspotShape>> = {
   basket: { fxMin: 0.755, fxMax: 0.995, fyMin: 0.635, fyMax: 0.79, walkNx: 0.66 },
   window: { fxMin: 0.6, fxMax: 0.92, fyMin: 0.12, fyMax: 0.52, walkNx: 0.64 },
-  cushions: { fxMin: 0.2, fxMax: 0.335, fyMin: 0.62, fyMax: 0.77, walkNx: 0.31 },
 };
 
 export interface RoomHotspotRect {
@@ -109,7 +108,7 @@ export interface RoomHotspotRect {
 }
 
 const HOTSPOT_LABELS: Record<RoomHotspotId, string> = {
-  basket: "Cesta con le coperte morbide",
+  basket: "Coperte morbide per la nanna",
   window: "Finestra con vista sul mare",
   cushions: "Cuscini e plaid sul pavimento",
 };
@@ -138,8 +137,9 @@ export function computeRoomHotspotRects(
   const bottomSafe = Math.max(topSafe + 40, opts?.bottomSafe ?? groundYFor(W, H, wide) + 6);
   const order: RoomHotspotId[] = ["window", "cushions", "basket"];
 
-  return order.map((id) => {
+  return order.flatMap((id) => {
     const s = shapes[id];
+    if (!s) return [];
     const p1 = projectRoomPoint(s.fxMin, s.fyMin, W, H, wide);
     const p2 = projectRoomPoint(s.fxMax, s.fyMax, W, H, wide);
     let left = Math.max(4, Math.min(p1.x, p2.x));
@@ -167,7 +167,7 @@ export function computeRoomHotspotRects(
     const rawWalk = projectRoomPoint(s.walkNx, 0.8, W, H, wide).x;
     const walkX = Math.round(Math.max(70, Math.min(W - 70, rawWalk)));
 
-    return {
+    return [{
       id,
       x: Math.round((cx - w / 2) * 10) / 10,
       y: Math.round((cy - h / 2) * 10) / 10,
@@ -177,7 +177,7 @@ export function computeRoomHotspotRects(
       cy: Math.round(cy * 10) / 10,
       walkX,
       ariaLabel: HOTSPOT_LABELS[id],
-    };
+    }];
   });
 }
 

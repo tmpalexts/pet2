@@ -17,7 +17,7 @@ if (!rootEl) {
 // `.hatch-space-root[data-hatch-space-root]` to apply mobile safe-area
 // insets (notches, gesture bars, etc.), correct viewport sizing, and the
 // hosting header/chrome offsets — dropping either breaks layout silently.
-createRoot(rootEl).render(
+const start = () => createRoot(rootEl).render(
   <StrictMode>
     <QueryClientProvider client={queryClient}>
       <div className="hatch-space-root" data-hatch-space-root>
@@ -26,3 +26,6 @@ createRoot(rootEl).render(
     </QueryClientProvider>
   </StrictMode>,
 );
+
+if (__NINA_DEMO__) void import("./demo/browserBackend").then((m) => { m.installBrowserBackend(); start(); });
+else start();

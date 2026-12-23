@@ -29,12 +29,23 @@ export interface WorldState {
   dannoTimer: number;
 }
 
-/* v24: gli oggetti stanno ai bordi del pavimento, fuori dalla fascia dove il peluche cammina
-   (il motore lo tiene tra 58 px e W-58 px): non tolgono spazio e non lo nascondono. */
-export const WORLD_OBJECTS: { id: ObjId; label: string; lato: "sx" | "dx" }[] = [
-  { id: "tazza", label: "Tazza", lato: "dx" },
-  { id: "vaso", label: "Vaso", lato: "sx" },
+/* Dove stanno (panca bassa, panca alta, o ai bordi del tappeto) lo decide `client/src/engine/roomLevels.ts`. */
+export const WORLD_OBJECTS: { id: ObjId; label: string }[] = [
+  { id: "tazza", label: "Tazza" },
+  { id: "vaso", label: "Vaso" },
 ];
+/** Misure degli oggetti in proporzione al peluche (larghezza e altezza), così su PC non restano minuscoli. */
+export const WORLD_OBJECT_SIZE: Record<ObjId, { w: number; h: number }> = {
+  tazza: { w: 0.58, h: (0.58 * 297) / 320 },
+  vaso: { w: 0.36, h: (0.36 * 539) / 260 },
+};
+export const WORLD_OBJECT_EDGE = 4;
+
+/** Spazio occupato a terra da un oggetto in piedi: il peluche non ci entra. */
+export function homeObjectBlock(w: WorldState | undefined, id: ObjId, petW: number): number {
+  if (!w?.objects.some((o) => o.id === id && o.state === "up")) return 0;
+  return WORLD_OBJECT_SIZE[id].w * petW + WORLD_OBJECT_EDGE;
+}
 export const ANGER_ENTER_AT = 20;
 export const ANGER_EXIT_AT = 25;
 export const CARE_GOAL = 3;

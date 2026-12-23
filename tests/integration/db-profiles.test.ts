@@ -68,7 +68,7 @@ async function runSuite() {
       for (const m of ["0001_initial.sql", "0008_user_profiles.sql", "0009_profile_pet_state.sql", "ts-0001-user-profiles-columns", "ts-0002-backfill-pet-profile-state"]) {
         assert.ok(applied.includes(m), `Migrazione non registrata: ${m}`);
       }
-      // Anche in assenza totale di ai-settings.json deve partire `offline` per default!
+      // Senza ai-settings.json il motore predefinito è l'AI gratuita online.
       fs.rmSync(path.join(w.dataDir, "ai-settings.json"), { force: true });
       sqlite.close();
 
@@ -79,8 +79,15 @@ async function runSuite() {
         assert.equal(st.happiness, 75);
         assert.equal(st.energy, 80);
         assert.equal(st.character, "nina");
-        // Verifica file ai-settings salvato o default letto offline:
-        assert.equal(backend.aiManager.loadStored().provider, "offline", "Nuova installazione deve avere motore AI offline di default");
+        assert.equal(backend.aiManager.loadStored().provider, "free", "Nuova installazione: AI gratuita online di default");
+        // Chi ha già scelto resta dov'è; un file rovinato non manda online chi era offline.
+        const aiFile = path.join(w.dataDir, "ai-settings.json");
+        fs.writeFileSync(aiFile, JSON.stringify({ provider: "offline" }));
+        assert.equal(backend.aiManager.loadStored().provider, "offline", "Scelta offline già salvata: va rispettata");
+        fs.writeFileSync(aiFile, "{ rovinato");
+        assert.equal(backend.aiManager.loadStored().provider, "offline", "File illeggibile: si resta offline, mai online a sorpresa");
+        fs.writeFileSync(aiFile, JSON.stringify({ provider: "sconosciuto" }));
+        assert.equal(backend.aiManager.loadStored().provider, "offline", "Motore sconosciuto: si resta offline");
       } finally {
         backend.close();
       }
@@ -88,7 +95,7 @@ async function runSuite() {
       rmWorkspace(w.base);
     }
   }
-  console.log("✓ Integrazione 1 OK: DB vuoto da drizzle/*.sql, bond_json presente, default AI offline");
+  console.log("✓ Integrazione 1 OK: DB vuoto da drizzle/*.sql, bond_json presente, AI gratuita di default, scelta offline rispettata");
 
   // ---------------------------------------------------------------------------------------------
   // 2. Fixture legacy con `user_profiles` incompleta e `pet_state` SENZA `lifts`/`taps`/`cat_name` (solo 0001..0006):
@@ -199,7 +206,26 @@ async function runSuite() {
         // Aiutiamo A ad avere punti Legame via completeGame e a salvare un ricordo via brainJson/DB
         const cg = await backend.executeAction("completeGame", {}, "p-anna") as any;
         assert.ok(cg.state.bond.buddy.points >= 18, "completeGame deve dare bonus Legame al personaggio attivo (buddy)");
-        const bondBefore = cg.state.bond.buddy.points;
+        // Premio dei giochi a punti: vale in base alle stelle, non si raddoppia col doppio invio, stelle inventate rifiutate
+        const prize = await backend.executeAction("gameReward", { game: "sfida", stars: 3 }, "p-anna") as any;
+        assert.equal(prize.gained, 12, "tre stelle: 12 di Legame");
+        assert.equal(prize.state.bond.buddy.points, cg.state.bond.buddy.points + 12);
+        const twice = await backend.executeAction("gameReward", { game: "sfida", stars: 3 }, "p-anna") as any;
+        assert.equal(twice.gained, 0, "secondo invio immediato: nessun premio doppio");
+        await assert.rejects(async () => backend.executeAction("gameReward", { game: "sfida", stars: 50 }, "p-anna"));
+        const bondBefore = twice.state.bond.buddy.points;
+        // Regali del Legame: servono davvero, con l'attesa contata dal server; quelli bloccati e quelli di un altro profilo non funzionano
+        raw.prepare("UPDATE pet_profile_state SET happiness = 40, energy = 50, sleeping = 0 WHERE profile_id = ?").run("p-anna");
+        const soft = await backend.executeAction("useGift", { gift: "cushion" }, "p-anna") as any;
+        assert.ok(soft.applied && soft.state.happiness > 57 && soft.state.happiness < 59, `cuscino: Cuore +18 (${soft.state.happiness})`);
+        assert.equal(soft.state.bond.buddy.points, bondBefore, "usare un regalo non consuma il Legame");
+        const again = await backend.executeAction("useGift", { gift: "cushion" }, "p-anna") as any;
+        assert.ok(!again.applied && again.waitMs > 50_000 && again.state.happiness <= soft.state.happiness, "secondo uso immediato: nessun effetto e nessuna perdita");
+        const locked = await backend.executeAction("useGift", { gift: "rest" }, "p-anna") as any;
+        assert.ok(!locked.applied && Math.abs(locked.state.energy - again.state.energy) < 1, "angolino non ancora sbloccato: non dà energia");
+        const other = await backend.executeAction("useGift", { gift: "cushion" }, "p-bruno") as any;
+        assert.equal(other.applied, false, "il cuscino di A non si usa su B");
+        await assert.rejects(async () => backend.executeAction("useGift", { gift: "toy" }, "p-anna"));
         raw.prepare("UPDATE pet_profile_state SET brain_json = ? WHERE profile_id = ?")
           .run(JSON.stringify({ visits: 5, facts: ["Clelia adora i pasticcini"], counts: { feed: 2 }, hourCounts: {} }), "p-anna");
 

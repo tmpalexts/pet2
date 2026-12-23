@@ -1,3 +1,4 @@
+import { GIFT_PURPOSE } from "../../../../shared/roomGifts";
 import { useEffect, useState, type Dispatch, type SetStateAction } from "react";
 import { useQuery } from "@tanstack/react-query";
 import RingStylePicker from "../../RingPreview";
@@ -186,7 +187,7 @@ export interface CharacterSectionProps {
   emotionUi: string;
   energyUi: number | null | undefined;
   petIdleImg: string;
-  onShowBondGift: (gift: BondGiftId) => void;
+  onUseBondGift: (gift: BondGiftId) => void;
   specialToyActive: boolean;
   onChooseSpecialToy: (active: boolean) => void;
 }
@@ -195,7 +196,7 @@ export function CharacterSection({
   charDef, characterUi, characterCards, petNamesUi, switchCharacter,
   petNameDrafts, setPetNameDrafts, petNameErrors, setPetNameErrors, submitPetName, savePetName, resetNames,
   state, confirmClearMem, setConfirmClearMem, clearMemory, ringUi, toggleRing, ringStyleUi, chooseRingStyle,
-  emotionUi, energyUi, petIdleImg, onShowBondGift, specialToyActive, onChooseSpecialToy,
+  emotionUi, energyUi, petIdleImg, onUseBondGift, specialToyActive, onChooseSpecialToy,
 }: CharacterSectionProps) {
   const petLabel = petNamesUi[characterUi] || charDef.name;
   return (
@@ -327,6 +328,7 @@ export function CharacterSection({
       <div className="min-w-0 flex-1">
       <p className="font-display text-[12.5px] font-extrabold leading-tight text-[#43253a]">{bondGiftName(gift)}</p>
       <p className="mt-0.5 text-[11px] font-semibold text-[#8a6a7d]">{isOpen ? "Sbloccato!" : `${pts} / ${limit} punti`}</p>
+      <p className="mt-0.5 text-[12px] font-medium leading-snug text-[#5c3650]">{GIFT_PURPOSE[gift].does}</p>
       {isOpen && (
       gift === "toy" ? (
       <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
@@ -334,11 +336,11 @@ export function CharacterSection({
       type="button"
       data-testid="bond-toy-choose-btn"
       aria-pressed={specialToyActive}
-      aria-label="Scegli il giocattolo speciale per giocare"
+      aria-label="Gioca con l'aspetto del giocattolo speciale"
       onClick={() => onChooseSpecialToy(true)}
       className={`rounded-full px-2.5 py-1 font-display text-[11px] font-extrabold transition active:scale-95 ${specialToyActive ? "bg-emerald-600 text-white" : "bg-pink-100 text-pink-900"}`}
       >
-      Scegli il giocattolo
+      {specialToyActive ? "In uso" : "Usa quello speciale"}
       </button>
       {specialToyActive && (
       <button
@@ -354,12 +356,12 @@ export function CharacterSection({
       ) : (
       <button
       type="button"
-      data-testid={`bond-show-${gift}`}
-      aria-label={`Mostra ${bondGiftName(gift)} nella stanza`}
-      onClick={() => onShowBondGift(gift)}
+      data-testid={`bond-use-${gift}`}
+      aria-label={`${GIFT_PURPOSE[gift].action}: ${bondGiftName(gift)}`}
+      onClick={() => onUseBondGift(gift)}
       className="mt-1.5 rounded-full bg-pink-100 px-3 py-1 font-display text-[11.5px] font-extrabold text-pink-900 transition active:scale-95"
       >
-      Mostra
+      {GIFT_PURPOSE[gift].action}
       </button>
       )
       )}
@@ -526,7 +528,7 @@ export function TraitsSection({
   );
 }
 
-/* ---------------- AiSection (Lotto 3F: default offline + consenso online) ---------------- */
+/* ---------------- AiSection (default: AI gratuita online, con avviso chiaro e ripiego offline) ---------------- */
 type AiProviderKey = "offline" | "ollama" | "free" | "gemini" | "groq" | "custom";
 
 interface AiProviderPresetInfo {
@@ -575,15 +577,15 @@ function providerShortName(p: string): string {
 const AI_OFFLINE_TAGLINE = "AI del peluche, funziona subito senza internet";
 const OLLAMA_HONEST_TAGLINE = "AI più avanzata sul tuo computer (Ollama, non invia messaggi su internet)";
 const ONLINE_CONSENT_IDS: readonly AiProviderKey[] = ["free", "gemini", "groq"];
-const AI_PRESET_ORDER: readonly AiProviderKey[] = ["offline", "ollama", "free", "gemini", "groq", "custom"];
+const AI_PRESET_ORDER: readonly AiProviderKey[] = ["free", "offline", "ollama", "gemini", "groq", "custom"];
 
-/** Preset di riserva nell'ordine 3F (allineati a `AI_PRESETS` del server): offline primo e consigliato. */
+/** Preset di riserva (allineati a `AI_PRESETS` del server): prima l'AI gratuita predefinita, poi l'offline. */
 const FALLBACK_AI_PRESETS: AiProviderPresetInfo[] = [
   {
-    id: "offline", label: "Motore offline integrato (consigliato)", shortLabel: "Motore offline",
+    id: "offline", label: "Motore offline integrato (senza Internet)", shortLabel: "Motore offline",
     baseUrl: "", defaultModel: "Motore Nina/Buddy/Cookie integrato", modelSuggestions: [], needsKey: false,
     keyHint: "Nessuna chiave, nessun account e nessuna connessione Internet: funziona subito qui sul computer.",
-    hint: "La scelta predefinita e consigliata: " + AI_OFFLINE_TAGLINE + ". Risponde sul tuo computer con la personalità del peluche e i ricordi salvati.",
+    hint: AI_OFFLINE_TAGLINE + ". Risponde sul tuo computer con la personalità del peluche e i ricordi salvati.",
   },
   {
     id: "ollama", label: "Ollama sul tuo PC (AI più avanzata, in locale)", shortLabel: "Ollama (PC)",
@@ -594,11 +596,11 @@ const FALLBACK_AI_PRESETS: AiProviderPresetInfo[] = [
     hint: OLLAMA_HONEST_TAGLINE + ": chatti con un modello che gira sulla CPU/GPU del tuo PC, senza inviare niente a server esterni. Se Ollama non è avviato, il peluche continua comunque a rispondere col motore offline integrato.",
   },
   {
-    id: "free", label: "AI online gratis (usa Internet)", shortLabel: "AI gratis online",
+    id: "free", label: "AI online gratis (predefinita, usa Internet)", shortLabel: "AI gratis online",
     baseUrl: "https://oai.endpoints.kepler.ai.cloud.ovh.net/v1", defaultModel: "Rotazione automatica gratuita",
     modelSuggestions: [], needsKey: false,
     keyHint: "Nessuna chiave, nessun account, nessuna carta: ma richiede Internet e i messaggi della chat vengono inviati su Internet.",
-    hint: "Invia i messaggi a servizi AI su Internet (OVHcloud Europa / Kilo Gateway) senza bisogno di chiavi. Può essere una scelta per un adulto che consente l'invio dei messaggi online; il consiglio per giocare in tranquillità è il Motore offline integrato. Se non c'è Internet o è occupato usa il cervello offline sul PC.",
+    hint: "La scelta predefinita: nessuna chiave e nessun account. I messaggi della chat, il nome e i ricordi usati per rispondere vanno a servizi AI su Internet: prima OVHcloud (Europa), poi Kilo Gateway, dove i fornitori gratuiti possono registrare i testi e usarli per migliorare i loro modelli. Se non c'è Internet o i servizi sono occupati risponde il cervello offline sul PC.",
   },
   {
     id: "gemini", label: "Google Gemini (usa Internet)", shortLabel: "Gemini",
@@ -634,6 +636,19 @@ async function postAiJson(url: string, body: Record<string, unknown>) {
   return { ok: res.ok, data: data as Record<string, unknown> };
 }
 
+/** Al posto della scelta del motore: nella demo online non c'è un server a cui collegarsi. */
+function DemoSection() {
+  return (
+    <section id="ai-online-panel" data-testid="demo-panel" aria-label="Demo online" className="mt-5 rounded-3xl border-2 border-emerald-100 bg-white p-4 shadow-sm">
+      <h3 className="font-display text-[17px] font-extrabold text-[#33202e]">Questa è la demo online</h3>
+      <p className="mt-0.5 text-[12.5px] font-medium leading-snug text-[#6c4b5f]">
+        Nella chat risponde il motore integrato: nessun messaggio lascia questo browser. Anche nomi, ricordi e progressi restano
+        salvati solo qui, e si perdono se cancelli i dati del sito. Per usare l'AI gratuita online scarica l'app e avviala sul computer.
+      </p>
+    </section>
+  );
+}
+
 export function AiSection() {
   const aiStatusQuery = useQuery({
     queryKey: ["ai-status"],
@@ -646,7 +661,7 @@ export function AiSection() {
   const aiStatus = aiStatusQuery.data;
   const aiUpdatedAt = aiStatus?.updatedAt ?? 0;
 
-  const [aiProviderDraft, setAiProviderDraft] = useState<AiProviderKey>("offline");
+  const [aiProviderDraft, setAiProviderDraft] = useState<AiProviderKey>("free");
   const [aiModelDraft, setAiModelDraft] = useState("");
   const [aiBaseUrlDraft, setAiBaseUrlDraft] = useState("");
   const [aiKeyDraft, setAiKeyDraft] = useState("");
@@ -657,12 +672,12 @@ export function AiSection() {
 
   useEffect(() => {
     if (!aiStatus) return;
-    setAiProviderDraft(aiStatus.provider || "offline");
+    setAiProviderDraft(aiStatus.provider || "free");
     setAiModelDraft(aiStatus.model || "");
     setAiBaseUrlDraft(aiStatus.baseUrl || "");
     setAiKeyDraft("");
     setAiConsentChecked(false);
-  }, [aiUpdatedAt]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [aiUpdatedAt, aiStatus?.provider]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const chooseAiProviderPreset = (p: AiProviderPresetInfo) => {
     setAiProviderDraft(p.id);
@@ -679,9 +694,9 @@ export function AiSection() {
     const targetProvider = override?.provider !== undefined
       ? String(override.provider)
       : override?.clearKey
-        ? aiStatus?.provider ?? "offline"
+        ? aiStatus?.provider ?? "free"
         : aiProviderDraft;
-    if (!override?.clearKey && ONLINE_CONSENT_IDS.includes(targetProvider as AiProviderKey) && !aiConsentChecked) {
+    if (!override?.clearKey && ONLINE_CONSENT_IDS.includes(targetProvider as AiProviderKey) && targetProvider !== aiStatus?.provider && !aiConsentChecked) {
       setAiFeedback({ ok: false, text: "Prima leggi il riquadro qui sopra e metti la spunta di consenso per usare questo servizio su Internet." });
       return;
     }
@@ -772,7 +787,7 @@ export function AiSection() {
     }
   };
 
-  // Preset ordinati con offline SEMPRE per primo (e ollama subito dopo).
+  // Preset ordinati: prima la predefinita (AI gratuita), subito dopo l'alternativa senza Internet.
   const rawPresets = aiStatus?.providers?.length ? aiStatus.providers : FALLBACK_AI_PRESETS;
   const byId = new Map<AiProviderKey, AiProviderPresetInfo>();
   for (const fp of FALLBACK_AI_PRESETS) byId.set(fp.id, fp);
@@ -782,7 +797,8 @@ export function AiSection() {
   }
   const aiPresetsForUi = AI_PRESET_ORDER.map((id) => byId.get(id)!).filter(Boolean);
   const selectedAiPreset = aiPresetsForUi.find((x) => x.id === aiProviderDraft) || aiPresetsForUi[0]!;
-  const isOnlineCloudDraft = ONLINE_CONSENT_IDS.includes(aiProviderDraft);
+  /* il consenso serve per PASSARE a un servizio online, non per quello già in uso */
+  const isOnlineCloudDraft = ONLINE_CONSENT_IDS.includes(aiProviderDraft) && aiProviderDraft !== aiStatus?.provider;
   const saveDisabled = Boolean(aiBusy) || (isOnlineCloudDraft && !aiConsentChecked);
 
   return (
@@ -790,15 +806,15 @@ export function AiSection() {
       <div>
         <h3 className="font-display text-[17px] font-extrabold text-[#33202e]">Motore AI della chat</h3>
         <p className="mt-0.5 text-[12.5px] font-medium leading-snug text-[#6c4b5f]">
-          Qui scegli tu chi risponde nella chat. Il modo più tranquillo per bambine e bambini è già pronto senza fare niente:
-          tutto resta sul tuo computer, senza inviare messaggi su Internet.
+          Qui scegli tu chi risponde nella chat. Senza fare niente risponde l'AI gratuita online: i messaggi viaggiano su Internet.
+          Se preferisci che tutto resti sul tuo computer, per esempio con bambine e bambini, scegli il motore offline.
         </p>
       </div>
 
       <div data-testid="ai-offline-recommended" className="mt-3 rounded-2xl bg-emerald-50 px-3.5 py-2.5 ring-1 ring-emerald-200">
-        <p className="font-display text-[13.5px] font-extrabold text-emerald-900">✓ Consigliato: {AI_OFFLINE_TAGLINE}</p>
+        <p className="font-display text-[13.5px] font-extrabold text-emerald-900">Per la massima riservatezza: {AI_OFFLINE_TAGLINE}</p>
         <p className="mt-0.5 text-[12px] font-medium leading-snug text-emerald-950">
-          Predefinito per ogni nuova installazione: nessuna chiave API, nessun account, nessuna attesa di rete e nessun invio di messaggi a servizi esterni.
+          Il motore offline non manda niente a servizi esterni ed è sempre pronto: quando l'AI gratuita è occupata risponde lui da solo.
         </p>
       </div>
 
@@ -875,6 +891,7 @@ export function AiSection() {
           <ul className="list-disc space-y-1 pl-4">
             <li>Non serve incollare chiavi né creare un account.</li>
             <li>I messaggi scritti nella chat (e il nome/ricordi usati nella risposta) vengono inviati a servizi esterni su Internet.</li>
+            <li>Il secondo servizio della rotazione (Kilo) può registrare i testi e usarli per migliorare i modelli: non scrivere dati privati.</li>
             <li>Se in quel momento i servizi gratuiti sono occupati, risponde il motore offline integrato sul PC.</li>
           </ul>
           <div className="flex flex-wrap gap-2 pt-1">
@@ -1069,7 +1086,7 @@ export interface SettingsPanelProps {
   emotionUi: string;
   energyUi: number | null | undefined;
   petIdleImg: string;
-  onShowBondGift: (gift: BondGiftId) => void;
+  onUseBondGift: (gift: BondGiftId) => void;
   specialToyActive: boolean;
   onChooseSpecialToy: (active: boolean) => void;
   profiles: ProfilesSectionProps;
@@ -1120,9 +1137,9 @@ export default function SettingsPanel(props: SettingsPanelProps) {
           confirmClearMem={props.confirmClearMem} setConfirmClearMem={props.setConfirmClearMem} clearMemory={props.clearMemory}
           ringUi={props.ringUi} toggleRing={props.toggleRing} ringStyleUi={props.ringStyleUi} chooseRingStyle={props.chooseRingStyle}
           emotionUi={props.emotionUi} energyUi={props.energyUi} petIdleImg={props.petIdleImg}
-          onShowBondGift={props.onShowBondGift} specialToyActive={props.specialToyActive} onChooseSpecialToy={props.onChooseSpecialToy}
+          onUseBondGift={props.onUseBondGift} specialToyActive={props.specialToyActive} onChooseSpecialToy={props.onChooseSpecialToy}
         />
-        <AiSection />
+        {__NINA_DEMO__ ? <DemoSection /> : <AiSection />}
         <TraitsSection
           charDef={charDef} characterUi={traitsProps.characterUi} draftTraits={draftTraits} setDraftTraits={setDraftTraits}
           draftSize={draftSize} setDraftSize={setDraftSize} queueSaveCharacter={queueSaveCharacter} say={say}

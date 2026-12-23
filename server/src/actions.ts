@@ -11,8 +11,9 @@ import { createPetRepository } from "../pet-repository";
 import { stateSchema, animalMindSchema, type PetState } from "./domain/stateSchema";
 import { advanceMind, parseMind, resetDayMind, serializeMind } from "../../shared/animalMind";
 import { advanceNeedsPure, decayModeForRead } from "./domain/needs";
-import { REWARD_BOND_POINTS, REWARD_COOLDOWN_MS, applyBondGainPure, parseStoredBond, serializeStoredBond, type BondRewardReason } from "./domain/bond";
-import { GAME_REWARDS } from "../../shared/gameRewards";
+import { REWARD_BOND_POINTS, REWARD_COOLDOWN_MS, applyBondGainPure, parseStoredBond, serializeStoredBond, unlockedGifts, type BondRewardReason } from "./domain/bond";
+import { GAME_REWARDS, sfidaBond } from "../../shared/gameRewards";
+import { applyGiftUse } from "../../shared/roomGifts";
 
 import { toStatePure } from "./domain/petStateView";
 
@@ -540,8 +541,8 @@ export const Actions = {
 
   gameReward: defineAction({
     description:
-      "Premio di un gioco completato (v24, partenza dalla palla): Legame al personaggio del profilo, con cooldown anti-doppio-conteggio e tetto giornaliero per gioco. Il tetto è verificato sul server.",
-    request: z.object({ game: z.enum(["palla"]) }),
+      "Premio di un gioco completato: Legame al personaggio del profilo, con cooldown anti-doppio-conteggio e tetto giornaliero per gioco. «sfida» vale in base alle stelle (1–3). Punti e tetto li decide il server.",
+    request: z.object({ game: z.enum(["palla", "sfida"]), stars: z.number().int().min(1).max(3).optional() }),
     response: z.object({
       state: stateSchema,
       unlockedNow: z.array(z.enum(["cushion", "toy", "rest"])),
@@ -557,10 +558,12 @@ export const Actions = {
         return { state: toState(row, now), unlockedNow: [], gained: 0, capReached: true };
       }
       const next: PetRow = { ...row, updatedAt: now };
-      const gain = withBondGain(next, next.character, REWARD_BOND_POINTS.game_palla, {
+      const reasonKey = args.game === "sfida" ? "game_sfida" : "game_palla";
+      const points = args.game === "sfida" ? sfidaBond(args.stars ?? 1) : REWARD_BOND_POINTS.game_palla;
+      const gain = withBondGain(next, next.character, points, {
         nowMs: now.getTime(),
-        reasonKey: "game_palla",
-        cooldownMs: REWARD_COOLDOWN_MS.game_palla,
+        reasonKey,
+        cooldownMs: REWARD_COOLDOWN_MS[reasonKey],
       });
       if (gain.gained > 0) {
         b.lastSeenAt = now.getTime();
@@ -569,6 +572,27 @@ export const Actions = {
       }
       await savePet(ctx, next);
       return { state: toState(next, now), unlockedNow: gain.unlockedNow, gained: gain.gained, capReached: false };
+    },
+  }),
+
+  useGift: defineAction({
+    description:
+      "Usa un regalo del Legame già sbloccato dal personaggio attivo: il cuscino riempie il Cuore, l'angolino del riposo ridà Energia. L'effetto ha un'attesa contata dal server; durante l'attesa risponde senza cambiare niente.",
+    request: z.object({ gift: z.enum(["cushion", "rest"]) }),
+    response: z.object({ state: stateSchema, applied: z.boolean(), waitMs: z.number().min(0) }),
+    async handler(ctx, args) {
+      const { row, now } = await loadPet(ctx);
+      const bond = parseStoredBond(row.bondJson);
+      if (row.sleeping || !unlockedGifts(bond.points[row.character]).includes(args.gift)) {
+        return { state: toState(row, now), applied: false, waitMs: 0 };
+      }
+      const key = `use:${args.gift}`;
+      const res = applyGiftUse(row, args.gift, bond.lastByReason[key] ?? 0, now.getTime());
+      if (!res.applied) return { state: toState(row, now), applied: false, waitMs: res.waitMs };
+      bond.lastByReason[key] = now.getTime();
+      const next: PetRow = { ...res.stats, bondJson: serializeStoredBond(bond), updatedAt: now };
+      await savePet(ctx, next);
+      return { state: toState(next, now), applied: true, waitMs: 0 };
     },
   }),
 

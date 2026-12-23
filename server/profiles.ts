@@ -53,12 +53,12 @@ export interface ProfilesStoreDeps {
   clearOfflineSession?: (profileId: string) => void;
 }
 
-function cleanPersonName(value: unknown): string {
+export function cleanPersonName(value: unknown): string {
   if (typeof value !== "string") return "";
   return value.replace(/\s+/g, " ").trim().slice(0, 30);
 }
 
-function cleanChat(value: unknown): ChatEntry[] {
+export function cleanChat(value: unknown): ChatEntry[] {
   if (!Array.isArray(value)) return [];
   const out: ChatEntry[] = [];
   for (const item of value.slice(-60)) {

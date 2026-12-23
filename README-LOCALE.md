@@ -26,6 +26,14 @@ npm run build:sources-zip # Rigenera client/src/assets/nina-sorgenti.zip (da lan
 npm run build             # Compila la build di produzione in client/dist/
 ```
 
+### Demo online (`npm run build:demo`)
+
+Scrive in `docs/` una versione che funziona **senza server**, adatta a GitHub Pages: <https://tmpalexts.github.io/pet2/>. Dopo una modifica all'app va rilanciato il comando e vanno salvati su git i file di `docs/`.
+
+- Regole, giochi, regali e chat integrata sono gli stessi dell'app (`client/src/demo/browserBackend.ts` esegue le azioni di `server/src/actions.ts` nel browser).
+- Profili, ricordi e progressi restano nel `localStorage` di chi gioca: non passano da un dispositivo all'altro e non toccano il database locale.
+- In chat risponde solo il motore integrato: l'AI online e le chiavi si usano soltanto nell'app avviata sul computer.
+
 ### Perché `npm run build:sources-zip` va fatto prima di `npm run build`?
 
 L’app incorpora il file `client/src/assets/nina-sorgenti.zip` dentro la build come collegamento scaricabile dalle Impostazioni (in fondo: *«Scarica il codice sorgente (.zip, per sviluppatori)»*).
@@ -37,6 +45,12 @@ npm test
 npm run build:sources-zip
 npm run build
 ```
+
+**Immagini ritoccate:** `sprite-src-originali/` conserva le versioni originali di Nina, Buddy, Cookie, scatola, corda e pallina. `python3 scripts/ritocca-sprite.py` (richiede numpy, scipy e pillow) ricrea da lì le versioni usate dall’app; per tornare indietro basta ricopiare i file in `client/src/assets/` e ripristinare i riquadri di Buddy in `client/src/spriteBounds.ts`.
+
+**Pappa e oggetti fotografici:** `python3 scripts/prepara-oggetti.py` ricava le immagini della pappa da `sprite-src-pasto/` (le tre strisce originali) e gli oggetti da `sprite-src-oggetti/`. Gli oggetti di questa cartella (tazza e vaso interi e rotti, pozzanghera, schizzo, piuma, stella, gomitolo, carota, cuscino, bisogni; cuore, scintilla, pesciolino, ossetto, goccia, sbuffo, «Z» e luna per i piccoli effetti in `client/src/assets/effetti/`) sono foto create con un generatore di immagini; versioni colorate, liquidi e cocci si ottengono dalle stesse foto. I disegni sostituiti sono in `sprite-src-originali/mondo/`. Confronto prima/dopo: `docs/confronto-pasto-oggetti.jpg`, `docs/confronto-cookie-effetti.jpg` e `docs/confronto-stanza.jpg`.
+
+**Stanza su tre piani:** i due dipinti `client/src/assets/stanza-nina*.webp` sono quelli originali (salvati in `sprite-src-originali/stanza/`) con in più i due mobili dipinti in `sprite-src-stanza/`; `python3 scripts/prepara-oggetti.py stanza` li ricompone, `ciotole` ricrea le ciotole vuote. Se cambi il dipinto aggiorna le misure in `client/src/engine/roomLevels.ts`.
 
 **Sicurezza dell’archivio zip:** lo script `scripts/make-sources-zip.py` non include mai `local-data/`, database `*.sqlite*` (né `-wal` / `-shm`), `ai-settings.json`, file `.env*`, `node_modules/`, cartelle `dist/` o altri file `.zip` annidati. Il nome con cui lo salva il browser è `tamagotchi-di-nina-buddy-cookie-sorgenti.zip`.
 
@@ -118,7 +132,7 @@ Le statistiche di gioco sono tre: **sazietà** (fame/pancia piena), **felicità*
 - **Durante la nanna** l’energia sale di circa **20 punti al minuto** (1200 all’ora) fino a **100**. Dopo una breve nanna il compagno è di nuovo pieno di energie.
 - Nella nanna compare la **luna illuminata e la notte stellata (`SleepSkyArt`)**, tre **`Z` che salgono (`.zzz`)** e la barra di ricarica energia; il bottone Nanna diventa **«Sveglia»**.
   - Mentre il peluche dorme davvero non riceve animazioni contraddittorie di pasto o gioco in piedi: i comandi mostrano una risposta coerente col riposo, mentre il bottone **«Sveglia»** lo risveglia con calma. (Scegliendo **Gioca** parte invece una partita vera, che se serve sveglia dolcemente il compagno iniziando con una palla da inseguire.)
-  - Suggerimento pratico per i test automatici: se riusi un profilo su un database di prova, prima di verificare l’apparizione della ciotola (`.bowl-drop`) o delle fusa controlla che il personaggio non sia addormentato, e in caso contrario tocca prima **«Sveglia»**.
+  - Suggerimento pratico per i test automatici: se riusi un profilo su un database di prova, prima di verificare l’apparizione della ciotola (`data-testid="food-bowl"`) o delle fusa controlla che il personaggio non sia addormentato, e in caso contrario tocca prima **«Sveglia»**.
 
 ---
 
@@ -128,7 +142,7 @@ Sotto la scena trovi una barra con 5 bottoni grandi e leggibili che entrano senz
 
 ### 5.1 I quattro bottoni delle azioni + Chat
 
-1. **Pappa** — ciotola illustrata che scende con animazione morbida (`bowl-drop`) e aroma delicato (`bowl-aroma`), posa da pasto per circa **2,8 secondi** e riempimento della sazietà; poi la ciotola se ne va senza restare incastrata.
+1. **Pappa** — tre pose fotografiche in circa **5,4 secondi**: annusa, mangia, soddisfatto (`client/src/engine/meal.ts`). La ciotola resta ferma ed è il peluche ad avvicinarsi; se l’aveva chiesta lui, mangia da quella già a terra. Quando la chiede la ciotola è **vuota**; si riempie quando premi Pappa. Con «riduci movimento» cambiano le pose ma il corpo non si muove.
 2. **Coccole** — fusa/affetto (`purr`) per circa **3,4 secondi**, emozione `amore` e nuvoletta di cuoricini illustrati.
 3. **Gioca / Ferma gioco** — **gioco interattivo continuo**:
    - Premendo **Gioca** compare **un solo** giocattolo ridotto e curato in scena — **gomitolo** per Nina, **pallina** per Buddy, **carota-gioco** per Cookie — con alone morbido sotto e **insieme di massimo un giocattolo alla volta**.
@@ -140,21 +154,37 @@ Sotto la scena trovi una barra con 5 bottoni grandi e leggibili che entrano senz
 4. **Nanna / Sveglia** — avvia la breve preparazione alla nanna e poi la posa rilassata «a palla» fissa con respiro morbido e la luna della nanna (`SleepSkyArt` montata prima del `<canvas>`); **«Sveglia»** riporta alla veglia con una breve animazione e un bello stiracchiarsi.
 5. **Chat** — apre la chat del tuo peluche (chiusura dal bottone con `aria-label` che inizia per *Chiudi la chat*).
 
-### 5.2 Dito sul peluche: coccola, sollevamento e lanci senza trauma
+### 5.2 Dito sul peluche: carezza, sollevamento e Rabbia
 
-La regola è **solo la distanza percorsa** del puntatore/dito, non quanto a lungo tieni fermo:
-
-| Cosa fai sul peluche | Effetto reale nella v19 |
+| Cosa fai sul peluche | Effetto |
 |---|---|
-| **Tocco o click breve** (non superi ~15 px di movimento prima di rilasciare) | **Coccola vera**: modalità `purr`, emozione `amore` per alcuni secondi, cuoricini e aumento di felicità. **Non entra mai in `held`** e non resta sospeso per aria. |
-| **Tieni premuto a lungo ma FERMO** (anche 2–5 secondi, oltre 15 px non ti muovi) | Non viene *appeso* per il tempo! Continua a stare nella sua posa sul pavimento e quando lo lasci riceve una bella coccola (`purr` + cuoricini). |
-| **Sollevamento con trascinamento** (muovi sopra di lui il puntatore di oltre **15 px** tenendolo premuto) | Lo sollevi davvero: entra in `mode = "held"` con il corpo che penzola e oscilla dolcemente col pendolo fisico sotto le dita, come un peluche vero. |
-| **Sollevi e lasci molte volte di fila** (5+ volte in 25 s) | Non si offende e non entra in modalità *arrabbiato* contro di te: risponde con una battuta scherzosa (*«Che solletico quassù… che dici, facciamo un saltino sul pavimento?»*) e resta affettuoso. |
-| **Lancio verso l’alto** (rilasciandolo mentre sale veloce) | Lo interpreta come un **gioco** (`emotion` felice, battute *«Wheeeee!»*, *«Volooo!»*) invece di spaventarlo. Quando tocca terra con l’atterraggio il rimbalzo è morbido, buffo e festoso (non più *«tremavo»* per un saltino). |
+| **Tocco breve**, o dito premuto ma fermo | **Coccola**: fusa, cuoricini e Cuore che sale. |
+| **Carezza di lato** (il dito resta alla stessa altezza) | Resta una carezza: non lo solleva e non lo fa arrabbiare. |
+| **Lo sollevi** (dito più in alto di 28 px, o portato in giro per oltre 190 px) | La barra **Rabbia** in alto sale di **10 punti al secondo** finché è in aria: dopo un secondo si vede che è seccato, dopo dieci è al massimo. |
+| **Lo rimetti giù** | La barra scende di **10 punti al secondo**, senza salti. Quando è vuota dice che gli è passata. Non restano strascichi. |
 
-I tocchi ripetuti molto ravvicinati sul corpo (quando lo muovi di appena qualche pixel, da fermo) sono accolti con fusa; dopo tanti tocchetti in pochi secondi dice solo qualche parola buffa senza diventare arrabbiato con chi lo ama.
+Per fare pace prima: sotto i 40 punti basta una carezza; sopra deve prima sbollire. **Pappa**, **Coccole**, **Gioca** e il **cuscino** fanno pace subito (smette di tenere il muso e la barra finisce di scendere con il suo passo). Se dorme non se ne accorge. La stessa barra mostra anche la rabbia dovuta ad altro (un risveglio brusco, bisogni trascurati), sempre con la stessa velocità. Regole e tempi sono in `client/src/engine/anger.ts`; il server non toglie Legame per un sollevamento.
 
-*(Resta disponibile — pur essendo molto rara nel gioco tranquillo di default e guidata dal cursore «Arrabbiato / irritabile» nei tratti se qualcuno lo alza alto apposta — la modalità umore *arrabbiato* con una delle pose già esistenti, pensata come espressione della personalità regolabile, non come punizione per chi gioca.)*
+### 5.2 bis La stanza su tre piani
+
+La stanza ha il **tappeto**, una **panca bassa** e una **panca alta** sotto la finestra. Il peluche ci sale a balzi, un gradino alla volta, e scende con un salto solo.
+
+- **Tocca una panca** (`room-level-1`, `room-level-2`): ci sale e resta lì. **Tocca la finestra**: va a sedersi sulla panca alta a guardare il mare.
+- **Lascialo sopra una panca** dopo averlo sollevato: si posa lì.
+- Da solo cambia posto ogni tanto. Pappa, giochi e corse si fanno sul tappeto: se è su una panca prima scende, e il tempo della pappa non si accorcia.
+- La **tazza** sta sulla panca bassa e il **vaso** su quella alta: in *Capricciosa* deve arrampicarsi fin lì, e quando li spinge cadono sul pavimento.
+- L’**angolino del riposo** è sulla panca bassa, il **cuscino** su quella alta davanti al mare.
+- Con il telefono girato in orizzontale le panche sarebbero troppo basse: si resta sul tappeto come prima. Con «riduci movimento» i balzi diventano spostamenti brevi senza arco.
+
+### 5.3 A cosa servono i regali del Legame
+
+| Regalo | Come si usa | Effetto |
+|---|---|---|
+| **Cuscino** (18 punti) | Toccalo nella stanza, o Impostazioni → «Fallo salire» | Ci sale a fare le fusa: **Cuore +18**, Energia +4 e **fate subito pace**. Di nuovo efficace dopo 1 minuto. |
+| **Giocattolo speciale** (54 punti) | È attivo da solo; si cambia nelle Impostazioni | **Portafortuna**: in ogni gioco a punti il primo cuore perso torna da te (gettone accanto ai cuori). |
+| **Angolino del riposo** (108 punti) | Toccalo nella stanza, o Impostazioni → «Fagli fare un riposino» | Riposino di 8 secondi: **Energia +30**, Cuore +4, senza la nanna completa. Di nuovo efficace dopo 3 minuti. |
+
+Il regalo utile in quel momento **luccica**. Se lo usi durante l’attesa il peluche ci va lo stesso, ma senza effetto e senza perdere niente. Effetti e attese sono in `shared/roomGifts.ts`; li applica il server (azione `useGift`), che conserva l’ora nel campo `lastByReason` già esistente: il formato dei salvataggi non cambia.
 
 ---
 
@@ -241,10 +271,10 @@ Nelle Impostazioni trovi, sempre visibili senza dover aprire sottomenù nascosti
 - **Palette sempre coerente e riposante**: `:root` usa `color-scheme: light` e non cambia in modo parziale se il sistema operativo del telefono è in modalità scura (così non si ottengono pannelli bianchi con scritte pensate per sfondo scuro).
 - **Focus da tastiera ben visibile**: `:focus-visible` mostra un bordo di 3 px rosa acceso (`#db2777`) anche sui bottoni con classi utilitarie.
 - **Movimento ridotto (`prefers-reduced-motion: reduce`)**:
-  - Le regole CSS dedicate sono **in fondo assoluto a `theme.css`** e usano `animation: none !important`, vincendo così anche le animazioni della ciotola (`.bowl-drop`, `.bowl-aroma`, `.bowl-nibble`) e dell’alone del giocattolo (`.toy-halo`), più stelline, cuoricini, `Z` del sonno e animazioni della chat;
+  - Le regole CSS dedicate sono **in fondo assoluto a `theme.css`** e usano `animation: none !important`, vincendo così anche l’animazione dell’alone del giocattolo (`.toy-halo`), più stelline, cuoricini, `Z` del sonno e animazioni della chat;
   - Anche il JavaScript controlla `matchMedia("(prefers-reduced-motion: reduce)")` in tempo reale per non generare scie di particelle animate e per regolare la velocità di passeggio.
 - **Scorrimento touch dei pannelli**: lo sfondo della stanza usa `touch-action: none` solo quando non ci sono modali aperte (per trascinare il peluche senza che la pagina scatti); quando apri **Impostazioni**, **Chat**, **Rinomina nome** o il **primo incontro**, lo sfondo passa a `touch-pan-y` e i contenitori scrollabili hanno `touch-pan-y` esplicito con `touch-action: pan-y pinch-zoom`.
-- **HUD discreto e leggibile in cima**: nome del compagno + stato d’animo e giorno, tre indicatori chiari pastello con icona universale (ciotola/pesce/osso/carota per la fame, cuore per le coccole, fulmine per l’energia) e pillola dell’emozione con emoji coerente. I bottoni ⚙️ Impostazioni e Suoni sono bianchi morbidi da **44×44 px**. Il numero di versione non compare più sulla scena: sta solo in fondo alle Impostazioni (`BUILD_VERSION = "v19"`).
+- **HUD discreto e leggibile in cima**: nome del compagno + stato d’animo e giorno, quattro indicatori chiari pastello (l’ultimo è la Rabbia) con icona universale (ciotola/pesce/osso/carota per la fame, cuore per le coccole, fulmine per l’energia) e pillola dell’emozione con emoji coerente. I bottoni ⚙️ Impostazioni e Suoni sono bianchi morbidi da **44×44 px**. Il numero di versione non compare più sulla scena: sta solo in fondo alle Impostazioni (`BUILD_VERSION = "v19"`).
 - **Navigazione mobile fluida**: i cinque comandi in basso hanno larghezza flessibile (`flex-1`, `min-w-0`) e altezza minima comoda (58 px) — niente bottoni che sbordano a 320×568 px.
 
 ---
@@ -273,10 +303,10 @@ Se scrivi o esegui test automatici con browser reale:
 
 ## 11. Novità v22–v23: mente animale, mondo della casa e sessioni di gioco
 
-**Mente animale (v22).** Il peluche ha bisogni interiori che evolvono anche a pagina chiusa: quando sei lontano si annoia con calma e sente la mancanza, senza punizioni. Se viene maltrattato (per esempio sollevato di continuo o svegliato di colpo) si arrabbia, e la rabbia scende con il tempo, nel sonno e con le cure gentili. La fiducia cresce con le visite, e il peluche impara le tue abitudini orarie. I dati stanno nella colonna `mind_json` del profilo e si sincronizzano con il server.
+**Mente animale (v22).** Il peluche ha bisogni interiori che evolvono anche a pagina chiusa: quando sei lontano si annoia con calma e sente la mancanza, senza punizioni. Se viene svegliato di colpo o stuzzicato si arrabbia, e la rabbia scende con il tempo, nel sonno e con le cure gentili; per il sollevamento vale la regola dei 10 punti al secondo (5.2). La fiducia cresce con le visite, e il peluche impara le tue abitudini orarie. I dati stanno nella colonna `mind_json` del profilo e si sincronizzano con il server.
 
 **Mondo della casa (v23).** Nella stanza ci sono sempre la tazza e il vaso. Il peluche può farli cadere, e in quel caso compare il bottone «Rimetti» per ogni oggetto: si ripristinano uno alla volta. Se si rompono, restano rotti finché non li rimetti a posto. Quando fa pipì o pupù compare una macchia e il bottone «Pulisci» la toglie. Sotto 20 di bisogni il peluche è arrabbiato finché non si recupera (sopra 25), e la rabbia può far cadere o rompere gli oggetti. In alto a destra vedi il giorno, lo stadio di crescita (Cucciolo, Giovane, Adulto), le stelle e le cure del giorno: tre cure in un giorno danno una stella. Oggetti, macchie, stelle e crescita si salvano sul server e restano anche dopo il reset giornaliero della mente.
 
-**Sessioni di gioco (v23).** «Gioca» apre la scelta tra nove modalità: pallina, agguato, scatola, corda, farfalla, percorsi, riporto, acqua e capricciosa. Nel riporto il peluche prende la pallina e la riporta in bocca (con lo sprite dedicato). La modalità capricciosa fa dispetti, come far cadere la tazza. Quando la vescica è piena il peluche va in bagno da solo, in un angolo con il tappetino, e torna libero.
+**Sessioni di gioco (v23).** «Gioca» apre la scelta tra nove modalità: pallina, agguato, scatola, corda, farfalla, percorsi, riporto, acqua e capricciosa. Nel riporto (e in pallina) **trascini la palla e la lasci: parte alla velocità del dito**; un tocco semplice la lancia piano, e parte da sola dopo 5 secondi solo se non stai giocando. Il peluche la riporta in bocca e te la offre: prendila e rilanciala. La modalità capricciosa fa dispetti, come far cadere la tazza. Quando la vescica è piena il peluche va in bagno da solo, in un angolo con il tappetino, e torna libero.
 
-**Limiti noti.** Il toast della sorpresa di Legame compare solo quando il client vede uno sblocco durante un'azione propria, per esempio completando un round: lo sblocco lato server è verificato, ma il percorso visivo completo non è ancora coperto da un test end-to-end. Le palline e le tazze da cucina nelle sessioni usano ancora emoji al posto degli sprite.
+**Limiti noti.** Il toast della sorpresa di Legame compare solo quando il client vede uno sblocco durante un'azione propria, per esempio completando un round: lo sblocco lato server è verificato, ma il percorso visivo completo non è ancora coperto da un test end-to-end.

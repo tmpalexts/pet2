@@ -1,0 +1,124 @@
+// Oggetti dei giochi disegnati sulla scena. React monta gli elementi quando cambia il gioco; posizione, ombra e
+// stato della scatola li aggiorna `paint`, chiamato a ogni fotogramma dal disegno del peluche: così oggetto e
+// peluche non si sfasano mai (prima l'oggetto arrivava ~11 volte al secondo, il peluche 60).
+import { forwardRef, useImperativeHandle, useRef } from "react";
+import palliniaImg from "../../assets/oggetti/pallina.webp";
+import farfallaImg from "../../assets/oggetti/farfalla.webp";
+import scatolaImg from "../../assets/oggetti/scatola.webp";
+import cordaImg from "../../assets/oggetti/corda.webp";
+import bagnoTappetinoImg from "../../assets/oggetti/bagno-tappetino.webp";
+import ninaScatolaImg from "../../assets/oggetti/nina-scatola.webp";
+import buddyScatolaImg from "../../assets/oggetti/buddy-scatola.webp";
+import cookieScatolaImg from "../../assets/oggetti/cookie-scatola.webp";
+import { ContactShadow, FeatherArt, PuddleArt, SplashArt, StarArt } from "../props/objectArt";
+import { PROP_SIZE, placeProp } from "./propLayout";
+import { isBallInMouth, isInsideBox, type SessionState } from "./playSession";
+
+type PetId = "nina" | "buddy" | "cookie";
+
+/** Peluche dentro la scatola: immagine quadrata con scatola e animale insieme. */
+const BOX_IN_IMG: Record<PetId, string> = { nina: ninaScatolaImg, buddy: buddyScatolaImg, cookie: cookieScatolaImg };
+const PET_IN_BOX_W = 1.3;
+const PROP_IMG: Record<string, string> = { ball: palliniaImg, butterfly: farfallaImg, rope: cordaImg };
+const OFFSTAGE = "translate3d(-9999px, 0, 0)";
+
+export interface SessionPaint {
+  sess: SessionState | null;
+  petX: number;
+  petW: number;
+  dir: number;
+  groundY: number;
+  pointer: { x: number; y: number; t: number } | null;
+  now: number;
+  reduced: boolean;
+}
+export interface SessionLayerHandle { paint: (f: SessionPaint) => void }
+
+interface SessionLayerProps { character: PetId; kind: string; bathroom: boolean; petW: number }
+
+export const SessionLayer = forwardRef<SessionLayerHandle, SessionLayerProps>(function SessionLayer({ character, kind, bathroom, petW }, ref) {
+  const propRef = useRef<HTMLDivElement>(null);
+  const shadowRef = useRef<HTMLDivElement>(null);
+  const boxPetRef = useRef<HTMLDivElement>(null);
+  const matRef = useRef<HTMLDivElement>(null);
+  const splashRef = useRef<HTMLDivElement>(null);
+
+  useImperativeHandle(ref, () => ({
+    paint({ sess, petX, petW: w, dir, groundY, pointer, now, reduced }) {
+      const prop = propRef.current;
+      if (!sess) {
+        for (const el of [prop, shadowRef.current, boxPetRef.current, matRef.current, splashRef.current]) if (el) el.style.transform = OFFSTAGE;
+        return;
+      }
+      if (matRef.current) matRef.current.style.transform = `translate3d(${(sess.prop.x - w * 0.6).toFixed(1)}px, ${(groundY - w * 0.2).toFixed(1)}px, 0)`;
+      if (!prop) return;
+      const at = placeProp({ sess, petX, petW: w, dir, groundY, pointer: pointer && now - pointer.t < 4000 ? pointer : null, t: now / 1000, reduced });
+      const hiddenByPet = isInsideBox(sess) || isBallInMouth(sess);
+      prop.style.transform = at.transform;
+      prop.style.transformOrigin = at.origin;
+      prop.style.visibility = hiddenByPet ? "hidden" : "visible";
+      const sh = shadowRef.current;
+      if (sh) {
+        const sw = isInsideBox(sess) ? w * 0.95 : at.shadowW;
+        sh.style.transform = `translate3d(${(at.shadowX - w).toFixed(1)}px, ${(groundY - w * 0.12).toFixed(1)}px, 0) scale(${(sw / (w * 2)).toFixed(3)}, ${Math.min(1, sw / w).toFixed(3)})`;
+        sh.style.opacity = isBallInMouth(sess) ? "0" : at.shadowO.toFixed(2);
+      }
+      const inside = boxPetRef.current;
+      if (inside) {
+        const state = isInsideBox(sess) ? sess.phase : "out";
+        if (inside.dataset.boxState !== state) inside.dataset.boxState = state;
+        if (prop.dataset.boxState !== state) prop.dataset.boxState = state;
+        inside.style.transform = `translate3d(${(sess.prop.x - (w * PET_IN_BOX_W) / 2).toFixed(1)}px, ${(groundY - w * PET_IN_BOX_W + 2).toFixed(1)}px, 0)`;
+      }
+      const splash = splashRef.current;
+      if (splash) {
+        const on = sess.phase === "splash" ? "on" : "off";
+        if (splash.dataset.splash !== on) splash.dataset.splash = on;
+        splash.style.transform = `translate3d(${(sess.prop.x - w).toFixed(1)}px, ${(groundY - w * 1.75).toFixed(1)}px, 0)`;
+      }
+    },
+  }), []);
+
+  const [rw, rh] = PROP_SIZE[kind] ?? [0, 0];
+  const size = { width: rw * petW, height: rh * petW, transform: OFFSTAGE };
+  /* pozzanghera e stella stanno sul tappeto, dietro al peluche; il resto davanti */
+  const behind = kind === "puddle" || kind === "marker";
+  return (
+    <>
+      {bathroom && (
+        <div ref={matRef} aria-hidden="true" data-testid="bathroom-mat" className="pointer-events-none absolute left-0 top-0 z-[8]" style={{ width: petW * 1.2, transform: OFFSTAGE }}>
+          <img src={bagnoTappetinoImg} alt="" draggable={false} className="block w-full" />
+        </div>
+      )}
+      {rw > 0 && (
+        <>
+          <div ref={shadowRef} className="pointer-events-none absolute left-0 top-0 z-[8]" style={{ width: petW * 2, height: petW * 0.26, transform: OFFSTAGE }} aria-hidden="true">
+            <ContactShadow className="h-full w-full" />
+          </div>
+          <div
+            key={kind}
+            ref={propRef}
+            data-testid="session-prop"
+            data-kind={kind}
+            aria-hidden="true"
+            className={`pointer-events-none absolute left-0 top-0 will-change-transform ${behind ? "z-[9]" : "z-[12]"}`}
+            style={size}
+          >
+            {kind === "puddle" ? <PuddleArt /> : kind === "marker" ? <StarArt /> : kind === "lure" ? <FeatherArt />
+              : <img src={kind === "box" ? scatolaImg : PROP_IMG[kind]} alt="" draggable={false} className={`block h-full w-full object-contain object-bottom ${kind === "box" ? "box-empty" : ""}`} />}
+          </div>
+          {kind === "box" && (
+            <div ref={boxPetRef} data-testid="pet-in-box" data-box-state="out" aria-hidden="true" className="box-pet pointer-events-none absolute left-0 top-0 z-[12]" style={{ width: petW * PET_IN_BOX_W, height: petW * PET_IN_BOX_W, transform: OFFSTAGE }}>
+              <img src={BOX_IN_IMG[character]} alt="" draggable={false} className="block h-full w-full object-contain object-bottom" />
+            </div>
+          )}
+          {kind === "puddle" && (
+            <div ref={splashRef} data-splash="off" aria-hidden="true" className="splash pointer-events-none absolute left-0 top-0 z-[13]" style={{ width: petW * 2, height: petW * 1.875, transform: OFFSTAGE }}>
+              <SplashArt />
+            </div>
+          )}
+        </>
+      )}
+    </>
+  );
+});

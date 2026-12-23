@@ -1,0 +1,55 @@
+// Frasi del peluche durante i giochi. Puro e testabile. Regole: mai colpa o rimproveri a chi gioca,
+// niente aggettivi al maschile/femminile (valgono per Nina, Buddy, Cookie e per qualunque giocatore).
+import type { SessionEvent, SessionId, SessionState } from "./playSession";
+
+const POINT: Partial<Record<SessionId, string>> = {
+  pallina: "Ehi, me l'hai soffiata!",
+  riporto: "Ecco a te! Ancora, ancora!",
+  agguato: "Acc, che scatto!",
+  scatola: "Uffa, che riflessi!",
+  corda: "Ehi, quanta forza!",
+  farfalla: "È volata via!",
+  percorsi: "Stella presa!",
+  acqua: "Neanche una goccia? Che scatto!",
+  capricciosa: "Chi, io? Stavo solo guardando…",
+};
+const MISS: Partial<Record<SessionId, string>> = {
+  pallina: "Troppo tardi: è mia!",
+  riporto: "La lascio qui, me la rilanci?",
+  agguato: "Zac! Ti ho visto!",
+  scatola: "Bù! Zampata!",
+  corda: "La corda è mia!",
+  farfalla: "Quasi mia! Ora la lascio volare.",
+  percorsi: "La stella si è spenta… eccone un'altra!",
+  acqua: "Splash! Doccia gratis!",
+};
+
+const participated = (s: Pick<SessionState, "lastInput">) => s.lastInput !== undefined;
+
+/** Frase da dire per un evento, o null se basta l'animazione. `obj` è il nome dell'oggetto ribaltato, con l'articolo. */
+export function sessionLine(id: SessionId, event: SessionEvent, sess: SessionState, obj = "tutto"): string | null {
+  switch (event) {
+    case "point": return POINT[id] ?? null;
+    case "miss": return MISS[id] ?? null;
+    case "saved": return "Il portafortuna ti salva il cuore!";
+    case "heart": return "Tre di fila: ti torna un cuore!";
+    case "knock": return `Ops! Giù ${obj}…`;
+    case "nothing": return "È già tutto per terra! Rimettiamo in piedi qualcosa?";
+    case "bark": return "Grrr! Tira, tira!";
+    case "bathroom": return "Un attimo, torno subito…";
+    case "grab":
+      if (id === "pallina" || id === "riporto") return "Ce l'ho in bocca!";
+      return participated(sess) ? null : "Zac!";
+    case "drop":
+      return participated(sess) ? null : id === "riporto" ? "Ecco a te!" : "La lascio qui, me la lanci?";
+    default: return null;
+  }
+}
+
+/** Frase di chiusura: chi perde non viene mai rimproverato. */
+export function sessionEndLine(sess: SessionState): string {
+  if (!participated(sess)) return "Che bel gioco! Vuoi provare anche tu?";
+  if (sess.esito === "vinta") return "Hai vinto tu! Rivincita?";
+  if (sess.esito === "persa") return "Questa è mia! Ci riproviamo?";
+  return "Pari e patta! Che bel gioco.";
+}

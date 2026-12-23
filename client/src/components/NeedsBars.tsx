@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 
 /**
- * Le 3 barre dei bisogni pensate per essere capite da un bambino di 5 anni:
+ * Le 3 barre dei bisogni e quella della rabbia, pensate per essere capite da un bambino di 5 anni:
  * icona SVG chiara per la specie + barra morbida + parolina semplice, zero numeri "%".
  * Accessibili con role="meter", aria-valuenow/min/max e aria-label parlante in italiano.
  */
@@ -9,6 +9,8 @@ export interface NeedsBarsProps {
   satiety: number;
   happiness: number;
   energy: number;
+  /** 0 = calmo; sale di dieci punti al secondo finché lo tieni su e scende di dieci al secondo quando è a terra */
+  anger: number;
   sleeping: boolean;
   moodLabel: string;
   character: "nina" | "buddy" | "cookie";
@@ -56,6 +58,7 @@ function BarMeter({
   trackColor,
   icon,
   extraHint,
+  steady = false,
 }: {
   label: string;
   shortLabel: string;
@@ -64,6 +67,8 @@ function BarMeter({
   trackColor: string;
   icon: ReactNode;
   extraHint?: string;
+  /** scorre a velocità costante (la rabbia), invece di assestarsi con dolcezza */
+  steady?: boolean;
 }) {
   const v = clampPct(value);
   return (
@@ -80,7 +85,7 @@ function BarMeter({
         style={{ backgroundColor: trackColor }}
       >
         <div
-          className="h-full rounded-full motion-safe:transition-[width] motion-safe:duration-500"
+          className={`h-full rounded-full motion-safe:transition-[width] ${steady ? "motion-safe:duration-[420ms] motion-safe:ease-linear" : "motion-safe:duration-500"}`}
           style={{ width: `${v}%`, backgroundColor: color }}
         />
       </div>
@@ -89,14 +94,15 @@ function BarMeter({
   );
 }
 
-export function NeedsBars({ satiety, happiness, energy, sleeping, moodLabel, character }: NeedsBarsProps) {
+export function NeedsBars({ satiety, happiness, energy, anger, sleeping, moodLabel, character }: NeedsBarsProps) {
   const e = clampPct(energy);
+  const a = clampPct(anger);
   return (
     <div
       data-testid="needs-bars"
-      className="pointer-events-none flex w-[236px] max-w-[calc(100vw-1.5rem)] items-center gap-2 rounded-[1.1rem] bg-white/93 px-2.5 py-1.5 shadow-sm ring-1 ring-pink-200/65 backdrop-blur-sm"
+      className="pointer-events-none flex w-[304px] max-w-[calc(100vw-1.5rem)] items-center gap-2 rounded-[1.1rem] bg-white/93 px-2.5 py-1.5 shadow-sm ring-1 ring-pink-200/65 backdrop-blur-sm"
     >
-      <div className="grid flex-1 grid-cols-3 gap-2.5">
+      <div className="grid flex-1 grid-cols-4 gap-2.5">
         <BarMeter
           label="Sazietà (pappa)"
           shortLabel="Pappa"
@@ -134,6 +140,20 @@ export function NeedsBars({ satiety, happiness, energy, sleeping, moodLabel, cha
                 <path d="M13.5 2.5 5 13.5h6L10 21.5l8.5-11H12l1.5-8Z" fill="#34d399" stroke="#059669" strokeWidth="1.5" strokeLinejoin="round" />
               </svg>
             )
+          }
+        />
+        <BarMeter
+          label="Rabbia"
+          shortLabel="Rabbia"
+          value={a}
+          color="#e11d48"
+          trackColor="#ffe4e6"
+          steady
+          extraHint={a > 0 ? "Gli passa da sola; una carezza aiuta" : "Si arrabbia se lo sollevi"}
+          icon={
+            <svg viewBox="0 0 24 24" className="h-5 w-5" aria-hidden="true">
+              <path d="M12 2.8c.6 3-3.9 4.9-5.4 8.3C4.7 15.6 7.4 21 12.1 21c4.6 0 7.3-3.8 6.6-8-.4-2.4-1.8-3.8-2.4-5.6-.9.9-1.3 1.9-1.4 3C13.9 8.3 14.3 5 12 2.8Z" fill={a > 0 ? "#fb7185" : "#fff1f2"} stroke={a > 0 ? "#e11d48" : "#d9a3b0"} strokeWidth="1.6" strokeLinejoin="round" />
+            </svg>
           }
         />
       </div>

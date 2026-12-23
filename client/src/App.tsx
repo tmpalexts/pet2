@@ -121,7 +121,6 @@ import bIdle1 from "./assets/buddy/idle-1.webp";
 import bIdle2 from "./assets/buddy/idle-2.webp";
 import bIdle3 from "./assets/buddy/idle-3.webp";
 import bLookL from "./assets/buddy/look-l.webp";
-import bLookR from "./assets/buddy/look-r.webp";
 import bHappy0 from "./assets/buddy/happy-0.webp";
 import bBark0 from "./assets/buddy/bark-0.webp";
 import bBat0 from "./assets/buddy/bat-0.webp";
@@ -232,30 +231,41 @@ import { FoodBowlIllustration, ToyPropIllustration, ParticleArt, SleepSkyArt } f
 import { drawPetRings, isRingStyleId, type RingStyleId } from "./rings";
 import { petSounds } from "./sounds";
 import { spriteBoxFor, spriteScaleK, spriteAnchorOffsetFor } from "./spriteBounds";
-import { computePetWidth, bowlVisualScale, gameContactScale, isWideStage, WIDE_MEDIA_QUERY } from "./engine/scale";
+import { computePetWidth, gameContactScale, isWideStage, WIDE_MEDIA_QUERY } from "./engine/scale";
 import { computeRoomHotspotRects, groundYFor, hitTestRoomHotspots, roomObjectPosition } from "./engine/roomLayout";
 import { moodFromStats } from "../../shared/mood";
-import { PLAY_SESSION_MODES, startSession, type SessionId } from "./features/play/playSession";
+import { PLAY_SESSION_MODES, isBallInMouth, isInsideBox, sessionStars, startSession, type SessionEvent, type SessionId, type SessionState } from "./features/play/playSession";
+import { ContactShadow } from "./features/props/objectArt";
+import { SessionLayer, type SessionLayerHandle } from "./features/play/SessionLayer";
+import { SessionHud, SessionResult, StarIcon, type SessionResultView } from "./features/play/SessionHud";
+import { sessionEndLine, sessionLine } from "./features/play/sessionLines";
+import { applyResult, loadRecords, saveRecords, EMPTY_RECORDS, type GameRecords } from "./features/play/gameRecords";
+import { MOUTH_BALL, RUN_MOUTH } from "./features/play/propLayout";
 import { applyMindEvent, applyVisit, parseMind, rifiutaPresa, GRUMPY_AT, type AnimalMind, type MindEvent } from "../../shared/animalMind";
 import { readMind, writeMind, initialMindMeta } from "./engine/mind";
 import { SAY, SAY_BUDDY, SAY_COOKIE } from "./engine/lines";
 import { useSceneLoop, sceneLoopRuntimeStats, type SceneLoopBridge } from "./features/scene/useSceneLoop";
 import { RoomDecor, RoomGiftPreview } from "./features/bond/RoomDecor";
+import { giftRects, hitGift } from "./features/bond/decorSpots";
+import { GIFT_PURPOSE, GIFT_USES, usefulGift, type UsableGift } from "../../shared/roomGifts";
 import { HomeObjects } from "./features/home/HomeObjects";
 import ninaPallaImg from "./assets/oggetti/nina-palla.webp";
 import buddyPallaImg from "./assets/oggetti/buddy-palla.webp";
 import cookiePallaImg from "./assets/oggetti/cookie-palla.webp";
-import ninaScatolaImg from "./assets/oggetti/nina-scatola.webp";
-import buddyScatolaImg from "./assets/oggetti/buddy-scatola.webp";
-import cookieScatolaImg from "./assets/oggetti/cookie-scatola.webp";
-import farfallaImg from "./assets/oggetti/farfalla.webp";
-import scatolaImg from "./assets/oggetti/scatola.webp";
-import cordaImg from "./assets/oggetti/corda.webp";
-import bagnoTappetinoImg from "./assets/oggetti/bagno-tappetino.webp";
 import palliniaImg from "./assets/oggetti/pallina.webp";
-import ciotolaAcquaImg from "./assets/oggetti/ciotola-acqua.webp";
-import { BALL_GAME_SESSION_IDS } from "../../shared/gameRewards";
-import { createWorld, knockObject, repairObject, addMess, cleanMesses, registerCare, dayNumber, type WorldState, type ObjId } from "../../shared/homeWorld";
+import nAnnusa from "./assets/pasto/nina-annusa.webp";
+import nMangia from "./assets/pasto/nina-mangia.webp";
+import nSazio from "./assets/pasto/nina-sazio.webp";
+import bAnnusa from "./assets/pasto/buddy-annusa.webp";
+import bMangia from "./assets/pasto/buddy-mangia.webp";
+import bSazio from "./assets/pasto/buddy-sazio.webp";
+import cAnnusa from "./assets/pasto/cookie-annusa.webp";
+import cMangia from "./assets/pasto/cookie-mangia.webp";
+import cSazio from "./assets/pasto/cookie-sazio.webp";
+import { angerLevel, isAngry, isLift, makePeace as calmDown, provoke, soothe } from "./engine/anger";
+import { footY, hitLevel, landingLevel, levelOf, objectPlaces, roomLevels, seaSeatX, type LevelId } from "./engine/roomLevels";
+import { BOWL_ONLY, MEAL_MS, MEAL_POSES, mealChew, mealScale, mealStep, placeMeal, type MealPose } from "./engine/meal";
+import { createWorld, knockObject, repairObject, addMess, cleanMesses, registerCare, dayNumber, homeObjectBlock, type WorldState, type ObjId } from "../../shared/homeWorld";
 import { WishBubble } from "./features/wish/WishBubble";
 import {
   createWishSlot, stepWishSlot, satisfyWishSlot, wishRewardPlan,
@@ -279,6 +289,9 @@ const LazySettingsPanel = lazy(() => import("./features/settings/SettingsPanel")
 const LazyChatPanel = lazy(() => import("./features/chat/ChatPanel"));
 import { createSimRuntime, type SimState, type SimInput, type SimEvent } from "./engine/types";
 import { SPECIES_SIM_META } from "./engine/meta";
+import { endSession } from "./engine/modes";
+import { acceptsPointerDown } from "./features/scene/pointerGuard";
+import { gazeIdleIndex } from "./features/scene/gaze";
 import { createRng } from "./engine/random";
 import {
   type ClipName, type Mode, type Sim, type FrameDef, type Emotion as EngineEmotion,
@@ -292,26 +305,15 @@ import { NeedsBars } from "./components/NeedsBars";
 type PetState = ApiResponse<typeof api, "getState">["state"];
 type Reaction = ApiResponse<typeof api, "doAction">["reaction"];
 type ActionKind = "feed" | "cuddle" | "play" | "sleep" | "wake" | "tap";
-/* v23: aspetto degli oggetti delle sessioni di gioco (emoji: nessuno sprite nuovo da caricare) */
-/* v23: sprite veri per farfalla, scatola, corda, tappetino del bagno e Nina con la pallina in bocca */
-const SESSION_PROP_IMG: Record<string, string> = { ball: palliniaImg, butterfly: farfallaImg, box: scatolaImg, rope: cordaImg, cup: ciotolaAcquaImg };
-const BALL_CARRY_MODES = ["riporto", "pallina"];
-/* v24: ogni pet ha la sua pallina in bocca; ar = altezza/larghezza reali del file (il corpo sostituisce quello del pet) */
-/* Peluche dentro la scatola (sessione «Scatola»): immagine con scatola e animale, quadrata. */
-const BOX_IN_IMG: Record<CharacterId, string> = { nina: ninaScatolaImg, buddy: buddyScatolaImg, cookie: cookieScatolaImg };
-const BALL_MOUTH_IMG: Record<CharacterId, { src: string; ar: number }> = {
-  nina: { src: ninaPallaImg, ar: 373 / 300 },
-  buddy: { src: buddyPallaImg, ar: 366 / 300 },
-  cookie: { src: cookiePallaImg, ar: 480 / 400 },
-};
-const SESSION_PROP_GLYPH: Record<string, string> = { puddle: "💧" };
-/* Dimensione in px (larghezza, altezza) di ogni oggetto di sessione: scatola e corda
-   devono essere leggibili e non sparire dietro al peluche. */
-const prefersReducedMotion = (): boolean =>
-  typeof window !== "undefined" && !!window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-const SESSION_PROP_SIZE: Record<string, [number, number]> = {
-  ball: [44, 44], butterfly: [60, 44], box: [76, 67], rope: [84, 50], cup: [64, 44],
-};
+/* Peluche seduto con la pallina in bocca (Riporto, quando te la porge): disegnato sul canvas al posto della posa normale. */
+const BALL_MOUTH_IMG: Record<CharacterId, string> = { nina: ninaPallaImg, buddy: buddyPallaImg, cookie: cookiePallaImg };
+/* immagini disegnate direttamente sul canvas, caricate la prima volta che servono */
+const canvasImgCache = new Map<string, HTMLImageElement>();
+function canvasImg(src: string): HTMLImageElement | null {
+  let img = canvasImgCache.get(src);
+  if (!img) { img = new Image(); img.src = src; canvasImgCache.set(src, img); }
+  return img.complete && img.naturalWidth > 0 ? img : null;
+}
 
 export function moodLabelFor(mood: PetState["mood"], masc: boolean): string {
   const full: Record<PetState["mood"], string> = {
@@ -519,10 +521,13 @@ export interface FrameSet {
   /* v16 pose rifinite per specie: invito al gioco, atterraggio basso, balzo pro,
      palla unica che dorme, risveglio e rituale nanna pulito senza frame vietati. */
   playBow: FrameDef; landPose: FrameDef; flightPro: FrameDef;
+  /* pappa: annusa, mangia, soddisfatto, con la ciotola già nell'immagine (vedi engine/meal.ts) */
+  meal: FrameDef[];
   sleepPose: FrameDef; wakePose: FrameDef; nannaRitual: FrameDef[];
 }
 const N_SIT = 400 / 472;
 const NINA_SET: FrameSet = {
+  meal: [nAnnusa, nMangia, nSazio].map((x) => F(x, 1, 1)),
   idle: IDLE_F, walk: WALK_F, run: RUN_F,
   stalk: [agguato1, agguato2, agguato1, agguato2].map((x) => F(x, 1, 440 / 280)),
   jump: [F(jump0, 1, N_SIT), F(jump1, 1, N_SIT), F(jump4, 1, N_SIT), F(jump5, 1, N_SIT)],
@@ -560,8 +565,11 @@ const NINA_SET: FrameSet = {
    penzolamento con calcetti, nanna accucciata con rituale completo. */
 const B_SIT = 400 / 460;
 const BUDDY_SET: FrameSet = {
-  idle: [F(bIdle0, 1, B_SIT), F(bIdle1, 1, B_SIT), F(bIdle2, 1, B_SIT), F(bIdle3, 1, B_SIT),
-         F(bLookR, 1, B_SIT), F(bLookL, 1, B_SIT), F(bIdle0, 1, B_SIT), F(bIdle2, 1, B_SIT)],
+  meal: [bAnnusa, bMangia, bSazio].map((x) => F(x, 1, 1)),
+  /* battito (1 e 2): solo occhi chiusi, stessa testa della posa base. Sguardo (4 e 5): occhi aperti
+     (look-r li ha chiusi, resta tra gli asset). look-l è l'occhiolino e vive nei micro-movimenti (7). */
+  idle: [F(bIdle0, 1, B_SIT), F(bIdle1, 1, B_SIT), F(bIdle1, 1, B_SIT), F(bIdle3, 1, B_SIT),
+         F(bIdle2, 1, B_SIT), F(bIdle3, 1, B_SIT), F(bIdle0, 1, B_SIT), F(bLookL, 1, B_SIT)],
   walk: [bWalk0, bWalk1, bWalk2, bWalk3, bWalk4, bWalk5, bWalk6, bWalk7].map((x) => F(x, 1, 460 / 330)),
   run: [bRun0, bRun1, bRun2, bRun3].map((x) => F(x, 1, 460 / 280)),
   stalk: [bStalk0, bStalk2, bStalk0, bStalk2].map((x) => F(x, 1, 460 / 290)),
@@ -604,8 +612,11 @@ const BUDDY_SET: FrameSet = {
    orecchie abbassate, penzolamento con zampette che calciano. */
 const C_SIT = 400 / 480;
 const COOKIE_SET: FrameSet = {
-  idle: [F(cIdle3, 1, C_SIT), F(cIdle1, 1, C_SIT), F(cIdle0, 1, C_SIT), F(cIdle3, 1, C_SIT),
-         F(cIdle3, 1, C_SIT), F(cIdle3, 1, C_SIT), F(cIdle0, 1, C_SIT), F(cHappy0, 1, C_SIT)],
+  meal: [cAnnusa, cMangia, cSazio].map((x) => F(x, 1, 1)),
+  /* base frontale a occhi aperti, allineata al battito (1 socchiusi, 2 chiusi). Sguardo: idle-3 è
+     girato a sinistra (5); a destra (4) resta frontale, perché non esiste una posa girata a destra. */
+  idle: [F(cConiglioFoto, 1, C_SIT), F(cIdle0, 1, C_SIT), F(cIdle1, 1, C_SIT), F(cIdle3, 1, C_SIT),
+         F(cConiglioFoto, 1, C_SIT), F(cIdle3, 1, C_SIT), F(cIdle0, 1, C_SIT), F(cHappy0, 1, C_SIT)],
   walk: [cWalk0, cWalk1, cWalk2, cWalk3, cWalk4, cWalk5, cWalk6, cWalk7].map((x) => F(x, 1, 460 / 370)),
   run: [cRun0, cRun1, cRun2, cRun3].map((x) => F(x, 1, 460 / 330)),
   stalk: [cStalk1, cStalk2, cStalk1, cStalk2].map((x) => F(x, 1, 460 / 330)),
@@ -634,7 +645,7 @@ const COOKIE_SET: FrameSet = {
   tail: [F(cBat1, 1, C_SIT), F(cIdle0, 1, C_SIT)],
   rest: F(cIdle0, 1, C_SIT),
   playBow: F(cInvito0, 1, C_SIT),
-  landPose: F(cIdle3, 1, C_SIT),
+  landPose: F(cConiglioFoto, 1, C_SIT),
   flightPro: F(cLeap0, 1, 460 / 340),
   sleepPose: F(cNanna6, 1, C_SIT),
   wakePose: F(cNanna6, 1, C_SIT),
@@ -644,9 +655,14 @@ const setDefs = (set: FrameSet): FrameDef[] => [
   set.angry, set.angry2, set.love, set.scared, set.sad, set.happy, set.drowsy, set.hungry, set.stretch, set.yawn, set.voice, set.rest,
   set.playBow, set.landPose, set.flightPro, set.sleepPose, set.wakePose, ...set.nannaRitual,
   ...set.idle, ...set.walk, ...set.run, ...set.stalk, ...set.jump, ...set.bat,
-  ...set.roll, ...set.eat, ...set.groom, ...set.knead, ...set.held, ...set.nanna,
+  ...set.roll, ...set.eat, ...set.meal, ...set.groom, ...set.knead, ...set.held, ...set.nanna,
   ...set.jump8, ...set.roll4, ...set.purr, ...set.stretchSeq, ...set.tail,
 ];
+/** Misure della posa di pappa di un fotogramma; undefined per tutte le altre pose. */
+const MEAL_OF = new Map<FrameDef, MealPose>(
+  ([["nina", NINA_SET], ["buddy", BUDDY_SET], ["cookie", COOKIE_SET]] as const)
+    .flatMap(([ch, set]) => set.meal.map((d, i) => [d, MEAL_POSES[ch][i] as MealPose] as const)),
+);
 const ALL_DEFS: FrameDef[] = [...new Set([...setDefs(NINA_SET), ...setDefs(BUDDY_SET), ...setDefs(COOKIE_SET)])];
 /* v18: insiemi di appartenenza per specie. Un FrameDef può apparire sul canvas SOLO se
    fa parte del FrameSet della specie attiva (niente lastGoodDef o touchPose di altri!). */
@@ -728,7 +744,7 @@ export const CHARACTERS: Record<CharacterId, CharacterDef> = {
     frames: NINA_SET, say: SAY, thumb: idle0, voiceSound: "meow",
     foodIcon: "🐟", ballIcon: "🧶", mischiefIcon: "😼",
     foodParticle: "fish", ballParticle: "yarn",
-    grabHint: "Afferrala e sollevala · muovi il dito e ti inseguirà · tocca in alto e salterà",
+    grabHint: "Accarezzala · se la tieni sollevata si arrabbia sempre di più · tocca le panche e ci salirà · muovi il dito e ti inseguirà · tocca in alto e salterà",
     kneadSay: "Impastiamo un po'… fusa fusa.",
     ballSay: "{nome}, ti porto il gomitolo: giochiamo?",
     angryMoodSay: "Grrr… oggi sono di cattivo umore, {nome}.",
@@ -742,7 +758,7 @@ export const CHARACTERS: Record<CharacterId, CharacterDef> = {
     frames: BUDDY_SET, say: SAY_BUDDY, thumb: bBuddyFoto, voiceSound: "bark",
     foodIcon: "🦴", ballIcon: "🎾", mischiefIcon: "🐶",
     foodParticle: "bone", ballParticle: "ball",
-    grabHint: "Afferralo e sollevalo · muovi il dito e ti inseguirà scodinzolando · tocca in alto e salterà",
+    grabHint: "Accarezzalo · se lo tieni sollevato si arrabbia sempre di più · tocca le panche e ci salirà · muovi il dito e ti inseguirà scodinzolando · tocca in alto e salterà",
     kneadSay: "Zampata affettuosa… scodinzolo!",
     ballSay: "{nome}, ti porto la pallina: giochiamo? Bau!",
     angryMoodSay: "Grrr… oggi sono di cattivo umore, {nome}.",
@@ -756,7 +772,7 @@ export const CHARACTERS: Record<CharacterId, CharacterDef> = {
     frames: COOKIE_SET, say: SAY_COOKIE, thumb: cConiglioFoto, voiceSound: "squeak",
     foodIcon: "🥕", ballIcon: "🥕", mischiefIcon: "🐰",
     foodParticle: "carrot", ballParticle: "carrot",
-    grabHint: "Afferralo e sollevalo · muovi il dito e ti inseguirà a saltelli · tocca in alto e farà un binky",
+    grabHint: "Accarezzalo · se lo tieni sollevato si arrabbia sempre di più · tocca le panche e ci salirà · muovi il dito e ti inseguirà a saltelli · tocca in alto e farà un binky",
     kneadSay: "Zampette che impastano… fusa dolci.",
     ballSay: "{nome}, ti porto la carota-gioco: giochiamo?",
     angryMoodSay: "Thump… oggi sono di cattivo umore, {nome}.",
@@ -803,6 +819,7 @@ export function buildChatPrompt(args: {
 
 interface Particle { id: number; x: number; y: number; kind: "heart" | "fish" | "yarn" | "star" | "bone" | "ball" | "carrot" | "anger" | "tear" | "sweat" | "sparkle" | "zzz"; dx: number; size: number }
 
+interface SessionViewData { id: string; kind: string; punti: number; vite: number; serie: number; gauge?: number; scudo?: boolean }
 
 export function App() {
   const queryClient = useQueryClient();
@@ -816,39 +833,20 @@ export function App() {
       const ss = sim.current.session;
       setSessionView((prev) => {
         if (!ss) return prev === null ? null : null;
-        const next = { id: ss.id, kind: ss.prop.kind, x: ss.prop.x, y: ss.prop.y, fallen: ss.prop.fallen, carrying: ss.carrying, inside: ss.phase === "inside", petX: sim.current.x, petY: sim.current.y };
-        if (prev && prev.id === next.id && prev.kind === next.kind && prev.fallen === next.fallen && prev.carrying === next.carrying && prev.inside === next.inside
-          && Math.abs(prev.x - next.x) < 0.5 && Math.abs(prev.y - next.y) < 0.5
-          && Math.abs(prev.petX - next.petX) < 0.5 && Math.abs(prev.petY - next.petY) < 0.5) return prev;
-        return next;
+        const next: SessionViewData = {
+          id: ss.id, kind: ss.prop.kind, punti: ss.punti, vite: ss.vite, serie: ss.serie, scudo: ss.scudo,
+          gauge: ss.gauge === undefined ? undefined : Math.round(ss.gauge * 50) / 50,
+        };
+        return prev && (Object.keys(next) as (keyof SessionViewData)[]).every((k) => prev[k] === next[k]) ? prev : next;
       });
     }, 90);
     return () => window.clearInterval(h);
   }, []);
-  const [sessionView, setSessionView] = useState<null | { id: string; kind: string; x: number; y: number; fallen: boolean; carrying: boolean; inside: boolean; petX: number; petY: number }>(null);
-  /* Scatola: entrata con rimbalzo (immagine nuova a ogni ingresso), uscita in dissolvenza di 300 ms.
-     La posizione è quella dell'oggetto (centro) con il fondo sul pavimento, come gli altri oggetti. */
-  const boxInsideNow = !!sessionView && sessionView.kind === "box" && sessionView.inside;
-  const boxEnterCount = useRef(0);
-  const boxEnterKey = useRef(0);
-  const [boxLeaving, setBoxLeaving] = useState<null | { src: string; x: number; key: number }>(null);
-  const boxLastX = useRef(0);
-  const boxLastSrc = useRef<string>("");
-  const boxWasInside = useRef(false);
-  useEffect(() => {
-    if (boxInsideNow) { boxLastX.current = sessionView!.x; boxLastSrc.current = BOX_IN_IMG[characterUi]; }
-    if (boxInsideNow && !boxWasInside.current) { boxEnterCount.current += 1; boxEnterKey.current = boxEnterCount.current; setBoxLeaving(null); }
-    if (!boxInsideNow && boxWasInside.current) {
-      boxEnterCount.current += 1;
-      setBoxLeaving({ src: boxLastSrc.current, x: boxLastX.current, key: boxEnterCount.current });
-      const t = window.setTimeout(() => setBoxLeaving(null), prefersReducedMotion() ? 0 : 300);
-      boxWasInside.current = boxInsideNow;
-      return () => window.clearTimeout(t);
-    }
-    boxWasInside.current = boxInsideNow;
-    return undefined;
-  }, [boxInsideNow]);
-  const boxTransform = (x: number, w: number) => `translate3d(${x - w / 2}px, ${groundY() - w}px, 0)`;
+  /* solo ciò che cambia l'interfaccia (punteggio, tipo di oggetto): le posizioni le disegna SessionLayer a ogni fotogramma */
+  const [sessionView, setSessionView] = useState<null | SessionViewData>(null);
+  const sessionLayerRef = useRef<SessionLayerHandle | null>(null);
+  const [sessionResult, setSessionResult] = useState<null | SessionResultView>(null);
+  const [gameRecords, setGameRecords] = useState<GameRecords>(EMPTY_RECORDS);
   /* v23: mondo della casa (oggetti, sporco, cure) letto dalla mente ogni 300 ms, solo se cambia */
   const [homeView, setHomeView] = useState<null | { world: WorldState; day: number }>(null);
   useEffect(() => {
@@ -860,8 +858,9 @@ export function App() {
     }, 300);
     return () => window.clearInterval(h);
   }, []);
-  const handleSessionEventRef = useRef<(id: string, event: string) => void>(() => {});
-  const [bowlOn, setBowlOn] = useState(false);
+  const handleSessionEventRef = useRef<(id: SessionId, event: SessionEvent, sess: SessionState) => void>(() => {});
+  /* vuota quando la chiede, piena quando gliela servi */
+  const [bowlOn, setBowlOn] = useState<false | "vuota" | "piena">(false);
   const [confirmReset, setConfirmReset] = useState(false);
   const [notice, setNotice] = useState("");
   const [spritesReady, setSpritesReady] = useState(false);
@@ -876,6 +875,7 @@ export function App() {
   const [activeProfileId, setActiveProfileId] = useState<string>("");
   const activeProfileIdRef = useRef<string>("");
   activeProfileIdRef.current = activeProfileId;
+  useEffect(() => { setGameRecords(loadRecords(activeProfileId)); setSessionResult(null); }, [activeProfileId]);
   const [profilesList, setProfilesList] = useState<ProfileSummaryItem[]>([]);
   const [profileBusy, setProfileBusy] = useState(false);
   const [addingProfile, setAddingProfile] = useState(false);
@@ -929,7 +929,7 @@ export function App() {
   };
   const curDef = () => withPetName(CHARACTERS[sim.current.character]);
   const [energyUi, setEnergyUi] = useState<number | null>(null);
-  const [statsUi, setStatsUi] = useState<{ satiety: number; happiness: number; energy: number }>({ satiety: 70, happiness: 75, energy: 80 });
+  const [statsUi, setStatsUi] = useState<{ satiety: number; happiness: number; energy: number; anger: number }>({ satiety: 70, happiness: 75, energy: 80, anger: 0 });
   const [wideRoomUi, setWideRoomUi] = useState<boolean>(() => typeof window !== "undefined" && typeof window.matchMedia === "function" ? window.matchMedia(WIDE_MEDIA_QUERY).matches : false);
   const wideRoomRef = useRef<boolean>(wideRoomUi);
   wideRoomRef.current = wideRoomUi;
@@ -1002,7 +1002,7 @@ export function App() {
     emotionSince: 0, emotionIntensity: 40, lastEmotionParticle: 0,
     rewards: { feed: 0, cuddle: 0, play: 0, tap: 0 }, recentModes: [], game: null, brainInfo: null,
     needs: { curiosita: 35, noia: 30, coccole: 35 },
-    annoyance: 0, liftTimes: [], tapTimes: [], mindAcc: 0, mindMeta: initialMindMeta(), lastAngryAt: 0, lastInteract: 0, lastCall: 0, noAutoSleepUntil: 0, hideSide: 1, zoomLegs: 0,
+    annoyance: 0, liftTimes: [], tapTimes: [], anger: 0, angerGoal: 0, sulking: false, liftAngry: false, liftFromY: 0, level: 0, hop: null, route: null, depth: 1, mindAcc: 0, mindMeta: initialMindMeta(), lastAngryAt: 0, lastInteract: 0, lastCall: 0, noAutoSleepUntil: 0, hideSide: 1, zoomLegs: 0,
     thought: null,
     nextBlink: 0, blinkStart: -9999, earUntil: 0, nextEar: 0,
     hover: null,
@@ -1511,7 +1511,7 @@ export function App() {
       touchPoseRef.current = { def: null, until: 0 };
       sim.current.mode = "sit";
       sim.current.vx = 0; sim.current.vy = 0;
-      sim.current.y = groundY();
+      backOnTheRug();
       sim.current.x = sizeRef.current.w / 2;
       sim.current.sizeScale = 1;
       sim.current.traits = { giocosa: 50, coccolona: 50, curiosa: 50, pigra: 50, dispettosa: 50, arrabbiata: 35 };
@@ -1520,6 +1520,7 @@ export function App() {
       sim.current.emotion = "serena";
       sim.current.emotionOverride = null;
       sim.current.emotionUntil = 0;
+      calmDown(sim.current); sim.current.anger = 0;
       sim.current.happiness = 75; sim.current.satiety = 70; sim.current.energy = 80;
       stopInteractivePlayLocal(true);
       setMessage(null);
@@ -1566,10 +1567,34 @@ export function App() {
   function groundY() {
     return groundYFor(sizeRef.current.w, sizeRef.current.h, wideRoomRef.current);
   }
-  function ninaW() {
+  /** Larghezza del peluche in primo piano (tappeto): oggetti, ciotola e regali la seguono. */
+  function frontPetW() {
     /* v22: telefono e tablet verticale identici a v21 (clamp 0.22*W a 68..102);
        PC e tablet orizzontale protagonisti (~160 px di corpo seduto su 1440x900). */
     return computePetWidth(sizeRef.current.w, sizeRef.current.h, sim.current.sizeScale);
+  }
+  /** Larghezza con cui è disegnato adesso: sulle panche, più lontane, è un po' più piccolo. */
+  function ninaW() {
+    return frontPetW() * (sim.current.depth ?? 1);
+  }
+  /** Piani rialzati della stanza su questo schermo (vuoto = solo il tappeto). */
+  function levelsNow() {
+    return roomLevels(sizeRef.current.w, sizeRef.current.h, wideRoomRef.current, frontPetW());
+  }
+  /** Linea delle zampe dove si trova adesso. */
+  function floorLine() {
+    const s = sim.current;
+    return footY(levelOf(levelsNow(), s.level), s.x, groundY());
+  }
+  function placesNow() {
+    return objectPlaces(sizeRef.current.w, groundY(), frontPetW(), levelsNow(), wideRoomRef.current);
+  }
+  function giftRectsNow() {
+    return giftRects(sizeRef.current.w, sizeRef.current.h, wideRoomRef.current, groundY(), frontPetW());
+  }
+  function backOnTheRug() {
+    const s = sim.current;
+    s.level = 0; s.hop = null; s.route = null; s.depth = 1; s.y = groundY();
   }
 
   const grabRef = useRef({ pending: false, downOnPet: false, startX: 0, startY: 0, pressStart: 0 });
@@ -1604,7 +1629,7 @@ export function App() {
     s.modeTime = 0;
     s.modeEnd = now + 4200;
     s.vx = 0; s.vy = 0;
-    s.y = groundY();
+    if (!s.hop) s.y = floorLine(); /* si addormenta dov'è, anche sulla panca */
     s.ball = null; setBallOn(false);
     s.bowlUntil = 0; setBowlOn(false);
     s.game = null;
@@ -1617,17 +1642,20 @@ export function App() {
      - Pappa: ~2,8 s (poi pausa seduta, non si concatena a pulizia)
      - Coccole: ~3,4 s
      - Gioca: ~3,6 s con UNA sola pallina e play-bow d'invito, ripremibile SUBITO. */
-  /* v20 Pappa: ciotola compatta poggiata a terra e messa di lato al pet (lato verso il centro
-     dello schermo), con distanza tale che occhi, muso e testa restino SEMPRE scoperti. */
+  /* Pappa: la ciotola sta accanto al pet, verso il centro della stanza; se l'aveva già chiesta lì, resta lì. */
   function positionBowlForMeal() {
     const s = sim.current;
-    const W = sizeRef.current.w;
-    const side = s.x < W * 0.5 ? 1 : -1;
-    const H = sizeRef.current.h;
-    const kBowl = isWideStage(W, H) ? bowlVisualScale(W, H, s.sizeScale) : s.sizeScale;
-    const dist = (s.character === "cookie" ? 74 : 68) * kBowl;
-    s.bowlX = clampN(s.x + side * dist, 50, W - 50);
-    s.dir = s.bowlX >= s.x ? 1 : -1;
+    const at = placeMeal(s.character, s.x, frontPetW(), sizeRef.current.w, s.bowlUntil ? s.bowlX : 0);
+    s.bowlX = at.bowlX;
+    s.dir = at.dir;
+  }
+
+  /* pappa, coccole e giochi scelti dai pulsanti chiudono la rabbia da sollevamento */
+  function makePeace() {
+    const s = sim.current;
+    if (!isAngry(s)) return;
+    calmDown(s); /* la barra finisce di scendere con il suo passo */
+    applyMindLocal("angerPassed");
   }
 
   function applyLocalAction(action: ActionKind) {
@@ -1639,7 +1667,7 @@ export function App() {
     s.modeStartWall = now;
     s.modeTime = 0;
     /* qualsiasi altra cura interrompe la sessione di gioco in corso */
-    if (s.session && action !== "play") { s.session = null; if (s.mode === "session") s.mode = "sit"; }
+    if (action !== "play") endSession(s);
     if (action === "sleep") {
       if (s.sleeping) { act.mutate(action); return; }
       setSleepUi(true);
@@ -1668,13 +1696,14 @@ export function App() {
     }
     /* Oltre il massimo: il peluche non ha più posto. Il primo tentativo viene rifiutato,
        insistere entro 20 s lo fa arrabbiare (evento mente «overfill»). */
-    if ((action === "feed" && s.satiety >= 99.5) || (action === "cuddle" && s.happiness >= 99.5)) {
+    if ((action === "feed" && s.satiety >= 99.5) || (action === "cuddle" && s.happiness >= 99.5 && !isAngry(s))) {
       refuseOverfill(action, now);
       return;
     }
     if (action !== "feed" && action !== "cuddle") overfillRef.current = { kind: "", count: 0, at: 0 };
     /* v23: conta come cura solo ciò che viene davvero accettato (un rifiuto per sazietà non conta) */
     if (action === "feed" || action === "cuddle" || action === "play") homeMutate((w) => registerCare(w, Date.now()));
+    if (action === "feed" || action === "cuddle") makePeace();
     if (action === "feed") {
       s.satiety = Math.min(100, s.satiety + 28);
       s.energy = Math.min(100, s.energy + 14);
@@ -1682,10 +1711,10 @@ export function App() {
       s.emotionOverride = "felice"; s.emotionUntil = now + 4200;
       applyMindLocal("feed");
       positionBowlForMeal();
-      s.bowlUntil = now + 4650; setBowlOn(true);
-      s.vx = 0; s.y = groundY();
+      s.bowlUntil = now + MEAL_MS; setBowlOn("piena");
+      s.vx = 0; if (!s.level && !s.hop) s.y = groundY(); /* dalla panca scende con un balzo */
       s.ball = null; setBallOn(false); s.game = null;
-      s.mode = "eat"; s.modeEnd = now + 4400; s.nextThink = now + 14000;
+      s.mode = "eat"; s.modeEnd = now + MEAL_MS; s.nextThink = now + 14000;
       burst(curDef().foodParticle, 5);
     } else if (action === "cuddle") {
       applyMindLocal("gentle");
@@ -1710,12 +1739,19 @@ export function App() {
     const s = sim.current;
     const now = performance.now();
     setPlayPicker(false);
+    setSessionResult(null);
     if (mustGiveNameRef.current) return;
     if (s.sleeping) applyLocalAction("wake");
     if (s.mode === "game" || playUi) stopInteractivePlayLocal(false);
     s.game = null; s.ball = null; setBallOn(false);
     s.bowlUntil = 0; setBowlOn(false);
-    s.session = startSession(id, sizeRef.current.w, s.x);
+    roomIntentRef.current = null; /* una passeggiata verso finestra o cuscini non deve rubare il gioco */
+    endSession(s);
+    /* il dito che ha premuto il pulsante non è ancora in gioco */
+    s.finger = null; s.hover = null;
+    grabRef.current.pending = false; touchPoseRef.current = { def: null, until: 0 };
+    makePeace();
+    s.session = startSession(id, sizeRef.current.w, s.x, bondUnlockedForActive.includes("toy"));
     s.mode = "session"; s.modeStartWall = now; s.modeTime = 0;
     s.lastInteract = now; s.lastCall = now; s.lastLocalActionAt = now;
     s.emotionOverride = "felice"; s.emotionUntil = now + 5000;
@@ -1723,31 +1759,52 @@ export function App() {
   }
   function stopSessionUi() {
     const s = sim.current;
-    s.session = null;
-    if (s.mode === "session") { s.mode = "sit"; s.modeTime = 0; }
+    endSession(s);
     setSessionView(null);
   }
-  /* eventi della sessione: parole, dispetti (mente), bagno */
-  handleSessionEventRef.current = (id: string, event: string) => {
-    if (event === "grab") say(id === "riporto" || id === "pallina" ? "Ce l'ho in bocca!" : "Preso!", 1500);
-    else if (event === "drop") say(id === "riporto" ? "Ecco a te!" : "Ah, l'ho lasciata lì!", 1800);
-    else if (event === "knock") {
-      homeMutate((w) => { const id: ObjId | null = w.objects.some((o) => o.id === "tazza" && o.state === "up") ? "tazza" : w.objects.some((o) => o.id === "vaso" && o.state === "up") ? "vaso" : null; return id ? knockObject(w, id, "fallen") : w; });
-      applyMindLocal("mischief"); say("Ops! Giù la tazza…", 2600);
+  /* eventi della sessione: parole, suoni, punteggio, dispetti (mente), bagno */
+  handleSessionEventRef.current = (id, event, sess) => {
+    let obj: string | undefined;
+    if (event === "knock") {
+      /* ribalta l'oggetto vero preso di mira: resta per terra finché non lo si rimette in piedi */
+      const target = sess.targetObj === "vaso" ? "vaso" : "tazza";
+      obj = target === "vaso" ? "il vaso" : "la tazza";
+      homeMutate((w) => knockObject(w, target, "fallen"));
+      applyMindLocal("mischief");
+    } else if (event === "bathroom") {
+      homeMutate((w) => addMess(w, Math.random() < 0.35 ? "pupu" : "pipi", sim.current.x / Math.max(1, sizeRef.current.w)));
+    } else if (event === "point") burst("star", 3);
+    else if (event === "heart") burst("heart", 4);
+    else if (event === "done" && id !== "bagno") { finishSessionUi(id, sess); return; }
+    if (soundRef.current) {
+      if (event === "pounce") playSound("jump", sim.current.character);
+      else if (event === "miss" || event === "bark") playSound("catch", sim.current.character);
     }
-    else if (event === "bathroom") { homeMutate((w) => addMess(w, Math.random() < 0.35 ? "pupu" : "pipi", sim.current.x / Math.max(1, sizeRef.current.w))); say("Un attimo, torno subito…", 2200); }
-    else if (event === "done" && id !== "bagno") {
-      setSessionView(null);
-      say("Gioco finito! Bravo.", 2200);
-      /* v24: premio di gioco (palla per ora; altri giochi si aggiungono in shared/gameRewards.ts) */
-      if ((BALL_GAME_SESSION_IDS as readonly string[]).includes(id)) {
-        api.gameReward({ game: "palla" }).then((res) => {
-          queryClient.setQueryData(["pet"], { state: res.state });
-          if (res.gained > 0) say(`Premio della pallina: +${res.gained} di Legame!`, 2600);
-        }).catch(() => { /* nessuna punizione: il premio si riprova al prossimo gioco */ });
-      }
-    }
+    const line = sessionLine(id, event, sess, obj);
+    if (line) say(line, event === "nothing" ? 3200 : 1700);
   };
+  /* fine del gioco: stelle e Legame solo se ha vinto chi gioca; chi guarda non vince e non perde niente */
+  function finishSessionUi(id: SessionId, sess: SessionState) {
+    setSessionView(null);
+    if (sess.targetObj === undefined && id === "capricciosa") return; /* nessun oggetto in piedi: l'ha già detto */
+    say(sessionEndLine(sess), 2600);
+    const esito = sess.esito ?? "pari";
+    if (sess.lastInput === undefined) return;
+    const stars = sessionStars(sess);
+    const profile = activeProfileIdRef.current;
+    const next = applyResult(loadRecords(profile), id, esito, stars);
+    saveRecords(profile, next);
+    setGameRecords(next);
+    setSessionResult({ id, esito, stars, serie: next.serie, gained: null, capReached: false });
+    if (esito !== "vinta") { if (esito === "persa") sim.current.emotionOverride = "felice"; return; }
+    burst("sparkle", 8);
+    if (soundRef.current) playSound("play", sim.current.character);
+    api.gameReward({ game: "sfida", stars }).then((res) => {
+      if (activeProfileIdRef.current !== profile) return;
+      queryClient.setQueryData(["pet"], { state: res.state });
+      setSessionResult((r) => (r && r.id === id && r.esito === "vinta" ? { ...r, gained: res.gained, capReached: res.capReached } : r));
+    }).catch(() => { /* server non raggiungibile: le stelle restano, il Legame si riprova alla prossima vittoria */ });
+  }
   const overfillRef = useRef({ kind: "" as string, count: 0, at: 0 });
   function refuseOverfill(kind: "feed" | "cuddle", now: number) {
     const s = sim.current;
@@ -1815,14 +1872,14 @@ export function App() {
     s.modeStartWall = now;
     s.modeEnd = now + 3600000;
     s.vx = 0; s.vy = 0;
-    s.y = Math.max(s.y, groundY());
+    if (!s.level && !s.hop) s.y = Math.max(s.y, groundY());
     s.gameNextBinky = now + 1600;
     s.gameJumpAt = now;
     s.gameLastNudge = now;
     roundRef.current = startRound(now, roundRef.current);
     resetRoundUiIfNeeded(roundRef.current);
     lastSeenNudgeRef.current = now;
-    roomIntentRef.current = null;
+    roomIntentRef.current = null; pendingGiftRef.current = null;
     burst(curDef().ballParticle, 3);
     if (soundRef.current) playSound(curDef().voiceSound, sim.current.character);
     say(curDef().ballSay, 2200);
@@ -1837,7 +1894,7 @@ export function App() {
     s.ball = null;
     setBallOn(false);
     setPlayUi(false);
-    roomIntentRef.current = null;
+    roomIntentRef.current = null; pendingGiftRef.current = null;
     if (s.mode === "game") {
       s.mode = s.sleeping ? "sleep" : "sit";
       s.modeTime = 0;
@@ -1845,7 +1902,7 @@ export function App() {
       s.modeEnd = now + 2600;
       s.nextThink = now + 2800;
       s.vx = 0; s.vy = 0;
-      s.y = Math.max(s.y, groundY());
+      s.y = Math.max(s.y, floorLine());
     }
     if (!silent) {
       s.emotionOverride = "felice";
@@ -1856,6 +1913,8 @@ export function App() {
 
   /* ================= FASE 2: desideri (2A), round dei 5 punti (2B), stanza toccabile (2C), Amicizia/regali (2D) ================= */
   const roomIntentRef = useRef<RoomIntent | null>(null);
+  const finishGiftRef = useRef<(gift: UsableGift) => void>(() => {});
+  const pendingGiftRef = useRef<{ gift: UsableGift; until: number } | null>(null);
   const wishSlotRef = useRef<WishSlotState>(createWishSlot());
   const wishKindRef = useRef<WishKind | null>(null);
   const [wishUi, setWishUi] = useState<WishKind | null>(null);
@@ -1867,7 +1926,7 @@ export function App() {
   const completeGameSentRef = useRef<number>(0);
 
   const [specialToyUi, setSpecialToyUi] = useState<boolean>(() => {
-    try { return window.localStorage.getItem("nina-special-toy") === "1"; } catch { return false; }
+    try { return window.localStorage.getItem("nina-special-toy") !== "0"; /* appena sbloccato si usa da subito */ } catch { return true; }
   });
   const [bondCelebration, setBondCelebration] = useState<BondGiftId | null>(null);
   const seenUnlockedRef = useRef<Record<string, string[]> | null>(null);
@@ -1900,10 +1959,14 @@ export function App() {
       setBondCelebration(first);
       burstRef.current("heart", 12);
       burstRef.current("star", 10);
-      const t = window.setTimeout(() => setBondCelebration((cur) => (cur === first ? null : cur)), 7000);
-      return () => window.clearTimeout(t);
     }
   }, [state?.bond, characterUi]); // eslint-disable-line react-hooks/exhaustive-deps
+  /* si chiude da solo: timer a parte, così altri punti di Legame nel frattempo non lo lasciano aperto */
+  useEffect(() => {
+    if (!bondCelebration) return;
+    const t = window.setTimeout(() => setBondCelebration(null), 12000);
+    return () => window.clearTimeout(t);
+  }, [bondCelebration]);
 
   const onChooseSpecialToy = (active: boolean) => {
     if (active && !bondUnlockedForActive.includes("toy")) return;
@@ -1912,16 +1975,14 @@ export function App() {
     if (active) say("Uso il giocattolo nuovo, che festa! Facciamo giocare insieme?", 3000);
   };
 
-  const onShowBondGift = (gift: BondGiftId) => {
-    setSettingsOpen(false);
+  /* «Usa» dalle impostazioni o dal cartoncino della sorpresa: chiude tutto e lo prova subito nella stanza */
+  const onUseBondGift = (gift: BondGiftId) => {
+    setSettingsOpen(false); settingsOpenRef.current = false;
     setConfirmReset(false);
     setConfirmClearMem(false);
-    const text = gift === "cushion"
-      ? "Guarda che bel cuscino morbido che abbiamo conquistato insieme, {nome}!"
-      : gift === "rest"
-        ? "Questo è il nostro angolino del riposo! Che tenerezza, {nome}."
-        : "Prendi il giocattolo speciale sul tappeto e giochiamo, {nome}!";
-    window.setTimeout(() => say(text, 3800), 120);
+    setBondCelebration(null);
+    if (gift === "toy") { onChooseSpecialToy(true); setPlayPicker(true); return; }
+    goToGift(gift, true);
   };
 
   /* Valutazione gentile dei desideri: timer controllato (mai un secondo loop rAF!). */
@@ -2066,13 +2127,16 @@ export function App() {
     s.samples = [];
     s.lastInteract = now; s.lastCall = now;
     touchPoseRef.current = { def: null, until: 0 };
-    roomIntentRef.current = makeRoomIntent(id, rect.walkX, W, (s.simElapsed ?? 0) * 1000);
+    /* il mare si guarda seduti sulla panca alta, il resto si raggiunge sul tappeto */
+    const seat = id === "window" ? seaSeatX(levelsNow(), wide) : null;
+    roomIntentRef.current = makeRoomIntent(id, seat ?? rect.walkX, W, (s.simElapsed ?? 0) * 1000, seat === null ? 0 : 2);
     s.forceRunUntil = 0;
     s.targetX = roomIntentRef.current.targetX;
     s.speed = 128;
     s.vx = (s.targetX >= s.x ? 1 : -1) * 48;
     s.dir = s.targetX >= s.x ? 1 : -1;
     s.mode = "walk"; s.modeStartWall = now; s.modeTime = 0; s.nextThink = now + 9500;
+    s.route = { level: roomIntentRef.current.level, x: s.targetX };
     if (id === "window") {
       say("Vado a guardare il mare da vicino, {nome}!", 2200);
     } else if (id === "cushions") {
@@ -2080,29 +2144,128 @@ export function App() {
     }
   }
 
+  /* Tocco su una panca: ci sale a balzi e si ferma lì. */
+  function goToLevel(level: LevelId, x: number) {
+    const s = sim.current;
+    const now = performance.now();
+    if (!canTriggerRoomHotspot({
+      sleeping: Boolean(s.sleeping || sleepingUi), inGame: Boolean(s.mode === "game" || playUi), mustGiveName: Boolean(mustGiveNameRef.current),
+      modalOpen: Boolean(settingsOpenRef.current || chatOpenRef.current || editingName || bondCelebration !== null),
+      mode: s.mode, onPet: false,
+    })) return;
+    roomIntentRef.current = null; pendingGiftRef.current = null;
+    s.finger = null; s.samples = [];
+    grabRef.current.pending = false; touchPoseRef.current = { def: null, until: 0 };
+    s.lastInteract = now; s.lastCall = now; s.lastLocalActionAt = now;
+    s.needs.noia = Math.max(0, s.needs.noia - 6);
+    s.bowlUntil = 0; setBowlOn(false);
+    if (s.level !== level && Math.random() < 0.5) say(pickLine("chase"), 1500);
+    s.forceRunUntil = 0; s.speed = 104; s.targetX = s.x;
+    s.mode = "walk"; s.modeStartWall = now; s.modeTime = 0; s.nextThink = now + 9500;
+    s.route = { level, x };
+  }
+
+  /* Regali del Legame: il peluche ci cammina, ci sale e ne ricava qualcosa (shared/roomGifts.ts). */
+  function goToGift(gift: UsableGift, fromUi = false) {
+    const s = sim.current;
+    const now = performance.now();
+    if (!bondUnlockedForActive.includes(gift)) return;
+    if (s.sleeping) { if (fromUi) say("Shh… adesso sto dormendo.", 2200); return; }
+    if (s.session) return;
+    if (s.mode === "game" || playUi) stopInteractivePlayLocal(true);
+    if (!canTriggerRoomHotspot({
+      sleeping: Boolean(sleepingUi), inGame: false, mustGiveName: Boolean(mustGiveNameRef.current),
+      modalOpen: !fromUi && Boolean(settingsOpenRef.current || chatOpenRef.current || editingName || bondCelebration !== null),
+      mode: s.mode, onPet: false,
+    })) {
+      /* scelto da un pulsante mentre mangia o si stiracchia: finisce e poi ci va */
+      if (fromUi) { pendingGiftRef.current = { gift, until: now + 12000 }; say("Finisco e arrivo!", 1800); }
+      return;
+    }
+    pendingGiftRef.current = null;
+    const rect = giftRectsNow().find((r) => r.gift === gift);
+    if (!rect) return;
+    s.finger = null; s.samples = [];
+    grabRef.current.pending = false; touchPoseRef.current = { def: null, until: 0 };
+    s.lastInteract = now; s.lastCall = now;
+    s.bowlUntil = 0; setBowlOn(false);
+    roomIntentRef.current = makeRoomIntent(gift === "cushion" ? "giftCushion" : "giftRest", rect.cx, sizeRef.current.w, (s.simElapsed ?? 0) * 1000, rect.level);
+    s.forceRunUntil = 0;
+    s.targetX = roomIntentRef.current.targetX;
+    s.speed = 128;
+    s.vx = (s.targetX >= s.x ? 1 : -1) * 48;
+    s.dir = s.targetX >= s.x ? 1 : -1;
+    s.mode = "walk"; s.modeStartWall = now; s.modeTime = 0; s.nextThink = now + 9500;
+    s.route = { level: rect.level, x: rect.cx };
+    say(gift === "cushion" ? "Il mio cuscino! Arrivo, {nome}!" : "Un riposino? Volentieri, {nome}.", 1800);
+  }
+  /* arrivato: sale sul cuscino a fare le fusa, o si acciambella per il riposino */
+  function settleOnGift(gift: UsableGift) {
+    const s = sim.current;
+    const now = performance.now();
+    const rect = giftRectsNow().find((r) => r.gift === gift);
+    if (!rect) return;
+    const { useMs } = GIFT_USES[gift];
+    makePeace();
+    s.giftUse = { id: gift, x: rect.cx, seat: rect.seat };
+    s.vx = 0; s.modeStartWall = now; s.modeTime = 0; s.modeEnd = now + useMs; s.nextThink = now + useMs + 6000;
+    s.lastInteract = now; s.lastCall = now; s.lastLocalActionAt = now;
+    s.mode = gift === "cushion" ? "knead" : "nap";
+    s.emotionOverride = gift === "cushion" ? "amore" : "assonnata"; s.emotionUntil = s.modeEnd;
+    /* «Faccio un pisolino?»: con il riposino è accontentato, senza passare dalla nanna */
+    if (gift === "rest" && wishKindRef.current === "rest") {
+      wishSlotRef.current = satisfyWishSlot(wishSlotRef.current, "rest", now);
+      wishKindRef.current = null; setWishUi(null);
+      api.fulfillWish({ kind: "rest" }).then((res) => queryClient.setQueryData(["pet"], { state: res.state })).catch(() => { /* il riposino vale lo stesso */ });
+    }
+    if (gift === "cushion") { applyMindLocal("gentle"); say(curDef().kneadSay, 2400); if (soundRef.current) playSound("cuddle", s.character); }
+  }
+  /* usato fino in fondo: l'effetto e l'attesa li decide il server */
+  finishGiftRef.current = (gift) => {
+    const profile = activeProfileIdRef.current;
+    const masc = curDef().masc;
+    api.useGift({ gift }).then((res) => {
+      if (activeProfileIdRef.current !== profile) return;
+      queryClient.setQueryData(["pet"], { state: res.state });
+      const s = sim.current;
+      if (res.applied) { s.happiness = res.state.happiness; s.energy = res.state.energy; burst(gift === "cushion" ? "heart" : "star", 6); }
+      s.emotionOverride = "felice"; s.emotionUntil = performance.now() + 3200;
+      say(gift === "cushion"
+        ? (res.applied ? "Che morbido! Ho il cuore più pieno, {nome}." : "Che morbido… ci starei per ore.")
+        : (res.applied ? "Che riposino! Ho di nuovo energia, {nome}!" : `Sono già ${masc ? "riposato" : "riposata"}: il prossimo fra qualche minuto.`), 3000);
+    }).catch(() => setNotice(`Ops, ${curDef().name} non ha sentito. Riprova tra un attimo.`));
+  };
+
   /* Logica pura intent di stanza eseguita in makeInput PRIMA di updateScene (un solo loop rAF). */
   const stepRoomIntentRef = useRef<(now: number, simNow: number) => void>(() => {});
   /* now = tempo di parete (campi di scena); simNow = orologio di simulazione (scadenza e arrivo dell'intento). */
   stepRoomIntentRef.current = (now: number, simNow: number) => {
     const intent = roomIntentRef.current;
+    const waiting = pendingGiftRef.current;
+    if (waiting && !intent) {
+      const { mode, sleeping, session } = sim.current;
+      if (now > waiting.until || sleeping || session) pendingGiftRef.current = null;
+      else if (canTriggerRoomHotspot({ sleeping, inGame: mode === "game", mustGiveName: false, modalOpen: false, mode, onPet: false })) { pendingGiftRef.current = null; goToGift(waiting.gift, true); }
+      return;
+    }
     if (!intent) return;
     const s = sim.current;
     if (settingsOpenRef.current || chatOpenRef.current || mustGiveNameRef.current) {
       roomIntentRef.current = null;
       return;
     }
-    const dec = decideRoomIntentProgress(intent, { x: s.x, mode: s.mode, sleeping: s.sleeping }, simNow);
+    const dec = decideRoomIntentProgress(intent, { x: s.x, mode: s.mode, sleeping: s.sleeping, level: s.hop ? -1 : s.level ?? 0 }, simNow);
     if (dec.kind === "none") {
       if (s.sleeping || s.mode === "game") roomIntentRef.current = null;
       return;
     }
-    const stillFar = Math.abs(s.x - intent.targetX) > 34 && simNow < intent.expiresAt;
-    if (dec.kind === "keep_walking" || (stillFar && (dec.kind === "start_watch" || dec.kind === "start_play"))) {
+    const stillFar = (Math.abs(s.x - intent.targetX) > 34 || Boolean(s.hop) || (s.level ?? 0) !== intent.level) && simNow < intent.expiresAt;
+    if (dec.kind === "keep_walking" || (stillFar && dec.kind !== "start_sleep")) {
       s.forceRunUntil = 0;
       if (s.mode !== "walk") {
         s.mode = "walk"; s.modeStartWall = now; s.modeTime = 0;
       }
-      s.targetX = intent.targetX;
+      if (!s.route) { s.targetX = intent.targetX; s.route = { level: intent.level, x: intent.targetX }; }
       s.speed = 128;
       s.nextThink = now + 9000;
       s.lastInteract = now;
@@ -2125,6 +2288,10 @@ export function App() {
       s.lastInteract = now; s.lastCall = now; s.lastLocalActionAt = now;
       const lines = WINDOW_MARE_LINES[s.character === "buddy" ? "buddy" : s.character === "cookie" ? "cookie" : "nina"];
       say(lines[Math.floor(Math.random() * lines.length)] ?? lines[0]!, 4200);
+      return;
+    }
+    if (dec.kind === "start_cushion" || dec.kind === "start_nap") {
+      settleOnGift(dec.kind === "start_cushion" ? "cushion" : "rest");
       return;
     }
     if (dec.kind === "start_play") {
@@ -2346,6 +2513,8 @@ export function App() {
     const curPid = activeProfileIdRef.current;
     if (curPid && curPid !== targetId) chatCacheRef.current[curPid] = chatMsgsRef.current;
     mindLoadedRef.current = false; /* la mente del nuovo profilo si carica e conta come visita */
+    endSession(sim.current); /* il gioco in corso appartiene al profilo che si sta lasciando */
+    setSessionView(null);
     setTabProfileId(targetId);
     activeProfileIdRef.current = targetId;
     setActiveProfileId(targetId);
@@ -2387,7 +2556,7 @@ export function App() {
     touchPoseRef.current = { def: null, until: 0 };
     sim.current.curDef = CHARACTERS[sim.current.character].frames.idle[0] as FrameDef;
     sim.current.x = clampN(sizeRef.current.w / 2, 80, sizeRef.current.w - 80);
-    sim.current.y = groundY();
+    backOnTheRug();
     sim.current.vx = 0; sim.current.vy = 0;
     stopInteractivePlayLocal(true);
     sim.current.mode = sim.current.sleeping ? "sleep" : "sit";
@@ -2402,6 +2571,7 @@ export function App() {
     sim.current.needs.noia = 25;
     sim.current.emotionOverride = null;
     sim.current.emotionUntil = 0;
+    calmDown(sim.current); sim.current.anger = 0;
     sim.current.game = null;
     sim.current.bowlUntil = 0;
     setBowlOn(false);
@@ -2524,7 +2694,7 @@ export function App() {
     const s = sim.current;
     const now = performance.now();
     /* Mentre giochiamo davvero in modalità interattiva la risposta server di play non riavvia il filmato! */
-    if (s.mode === "game" && (r.kind === "play" || r.kind === "blocked")) return;
+    if ((s.mode === "game" || s.mode === "session") && (r.kind === "play" || r.kind === "blocked")) return;
     /* Quando l'azione è bloccata mostriamo SOLO il messaggio: niente cambio pose, palle o nanna! */
     if (r.kind === "blocked") {
       say(r.message, 3400);
@@ -2538,10 +2708,10 @@ export function App() {
     if (r.kind === "feed") {
       if (s.sleeping || justStartedLocally || s.mode === "eat") return;
       positionBowlForMeal();
-      s.bowlUntil = now + 4650;
-      setBowlOn(true);
+      s.bowlUntil = now + MEAL_MS;
+      setBowlOn("piena");
       s.vx = 0;
-      s.mode = "eat"; s.modeStartWall = now; s.modeEnd = now + 4400; s.nextThink = now + 14000;
+      s.mode = "eat"; s.modeStartWall = now; s.modeEnd = now + MEAL_MS; s.nextThink = now + 14000;
     } else if (r.kind === "cuddle") {
       if (!s.sleeping && !justStartedLocally && !s.finger?.down) {
         s.mode = "purr"; s.modeStartWall = now; s.modeEnd = now + 3400; s.nextThink = now + 5600;
@@ -2549,7 +2719,7 @@ export function App() {
       burst("heart", 5);
     } else if (r.kind === "play") {
       /* Se playtime è già partito da applyLocalAction NON lo riavviamo e non aggiungiamo palline */
-      if (!s.sleeping && !justStartedLocally && s.mode !== "playtime" && s.mode !== "game" && now >= s.modeEnd) {
+      if (!s.sleeping && !justStartedLocally && s.mode !== "playtime" && s.mode !== "game" && s.mode !== "session" && now >= s.modeEnd) {
         const W = sizeRef.current.w;
         const fromLeft = s.x > W * 0.6;
         s.dir = fromLeft ? -1 : 1;
@@ -2671,7 +2841,7 @@ export function App() {
     ro.observe(stage);
     const s0 = sim.current;
     if (!s0.ready) s0.x = sizeRef.current.w / 2;
-    if (s0.y > groundY()) s0.y = groundY();
+    if (s0.y > floorLine()) s0.y = floorLine();
     s0.x = clampN(s0.x, 60, Math.max(120, sizeRef.current.w - 60));
     s0.nextBlink = performance.now() + 1800;
     s0.nextEar = performance.now() + 5200;
@@ -2737,7 +2907,7 @@ export function App() {
         }
         return {
           mode: s.mode, clip: s.clip,
-          session: s.session ? { id: s.session.id, phase: s.session.phase, timer: Math.round(s.session.timer * 100) / 100, t: Math.round(s.session.t * 10) / 10, propX: Math.round(s.session.prop.x), x: Math.round(s.x), targetX: Math.round(s.targetX ?? -1), carrying: s.session.carrying } : null,
+          session: s.session ? { id: s.session.id, phase: s.session.phase, timer: Math.round(s.session.timer * 100) / 100, t: Math.round(s.session.t * 10) / 10, propX: Math.round(s.session.prop.x), propY: Math.round(s.session.prop.y), x: Math.round(s.x), targetX: Math.round(s.targetX ?? -1), carrying: s.session.carrying, punti: s.session.punti, vite: s.session.vite, leap: !!s.session.leap } : null,
           bladder: Math.round(s.bladder ?? -1),
           frame: ((s.lastRenderedDef || s.curDef).img?.currentSrc || (s.lastRenderedDef || s.curDef).src).split("/").pop(),
           src: (s.lastRenderedDef || s.curDef).src,
@@ -2771,6 +2941,9 @@ export function App() {
           name: s.name, needs: { ...s.needs }, traits: { ...s.traits },
           satiety: Math.round(s.satiety), energy: Math.round(s.energy), happiness: Math.round(s.happiness),
           annoyance: Math.round(s.annoyance),
+          anger: angerLevel(s), sulking: s.sulking,
+          level: s.level ?? 0, hop: s.hop ? s.hop.to : null, route: s.route ? { ...s.route } : null, depth: Math.round((s.depth ?? 1) * 1000) / 1000,
+          levels: levelsNow(), places: placesNow(), gifts: giftRectsNow(),
           emotion: s.emotion, emotionIntensity: Math.round(s.emotionIntensity),
           game: s.game ? { ...s.game } : null,
           rewards: { ...s.rewards }, recentModes: [...s.recentModes],
@@ -2893,7 +3066,7 @@ export function App() {
       const set = CHARACTERS[s.character].frames;
       /* Tocco col dito/mouse: tiene esattamente lo stesso fotogramma, quindi nessuna variazione
          di posa, larghezza o altezza ("corpo che pompa"), e mai penzolamento. */
-      if (!["held", "air", "sleep", "sleepRitual", "playtime", "game", "eat"].includes(s.mode)) {
+      if (!["held", "air", "sleep", "sleepRitual", "playtime", "game", "eat", "session"].includes(s.mode)) {
         if (!grabRef.current.pending && touchPoseRef.current.def && now >= touchPoseRef.current.until) {
           touchPoseRef.current = { def: null, until: 0 };
         }
@@ -2921,11 +3094,11 @@ export function App() {
           /* agguato basso coerente: pose della stessa taglia */
           return alt(set.stalk, 0.28);
         case "eat": {
-          /* v20: stessa postura per tutta la pappa — mai quadrupede vs seduto o lato vs fronte.
-             Nina ha due pose sedute identiche di taglia (h diff < 2%); Buddy lecca la carne ai baffi
-             seduto (bEat1); Cookie sgranocchia la carotina in profilo (cEat0) rivolto verso la ciotola. */
-          if (s.character === "nina") return alt([set.eat[1], set.eat[0]] as FrameDef[], 1.2);
-          return s.character === "buddy" ? (set.eat[1] as FrameDef) : (set.eat[0] as FrameDef);
+          /* annusa, mangia, si siede soddisfatto. Se un'immagine non è ancora arrivata restano
+             la posa seduta di sempre e la ciotola da sola. */
+          const meal = set.meal[mealStep(s.modeTime * 1000)] as FrameDef;
+          if (frameReadySafe(meal)) return meal;
+          return set.eat[1] as FrameDef;
         }
         case "groom":
           /* lecca la zampina e si lava il muso con calma */
@@ -2997,12 +3170,10 @@ export function App() {
         }
         case "leap": {
           const arr = set.jump.length ? set.jump : [set.flightPro];
-          if (s.mode === "playtime" || s.mode === "game") {
+          if (s.mode === "playtime" || s.mode === "game" || s.mode === "session") {
             const idx = (s as unknown as { playLeapIdx?: number }).playLeapIdx ?? 1;
             return arr[Math.max(0, Math.min(arr.length - 1, idx))] as FrameDef;
           }
-          /* in sessione (farfalla, agguato, ciotola) il salto si ripete: il tempo è quello della clip */
-          if (s.mode === "session") return arr[Math.floor((s.clipTime / 0.80) % Math.max(1, arr.length))] as FrameDef;
           const nJ = Math.max(1, arr.length);
           const u = clampN(s.modeTime / 0.80, 0, 0.999);
           return arr[Math.min(nJ - 1, Math.floor(u * nJ))] as FrameDef;
@@ -3029,7 +3200,7 @@ export function App() {
           if (now < s.earUntil) return set.idle[3] as FrameDef;
           const look = s.finger?.down ? s.finger : s.hover && now - s.hover.t < 4200 ? s.hover : null;
           if (look && Math.abs(look.x - s.x) > 60) {
-            return (look.x > s.x ? set.idle[4] : set.idle[5]) as FrameDef;
+            return set.idle[gazeIdleIndex(look.x, s.x, s.face)] as FrameDef;
           }
           /* micro-movimenti: testa inclinata, sorriso, sbadiglio leggero:
              tutti gli 8 fotogrammi idle entrano in scena a rotazione */
@@ -3084,10 +3255,14 @@ if (frameReadySafe(def) && belongsToSpecies(def, s.character)) s.lastGoodDef = d
 const isGaitClip = clip === "walk" || clip === "run" || clip === "zoomies";
 if (def !== s.curDef) {
         const prevCandidate = belongsToSpecies(s.curDef, s.character) && frameReadySafe(s.curDef) ? s.curDef : null;
-        if (!isGaitClip && prevCandidate && now - s.fadeStart >= 135) {
+        /* da o verso una posa in movimento niente dissolvenza: due sagome diverse sovrapposte sembrano due peluche */
+        const poses = CHARACTERS[s.character].frames;
+        const moving = (d: FrameDef) => poses.run.includes(d) || poses.walk.includes(d) || poses.jump.includes(d);
+        const hardCut = isGaitClip || s.mode === "session" || moving(def) || (prevCandidate !== null && moving(prevCandidate));
+        if (!hardCut && prevCandidate && now - s.fadeStart >= 135) {
           s.prevDrawDef = prevCandidate;
           s.fadeStart = now;
-        } else if (isGaitClip) {
+        } else if (hardCut) {
           s.prevDrawDef = null;
         }
         s.curDef = def;
@@ -3099,6 +3274,11 @@ const refWsrc = idleRefDef && idleRefDef.img && idleRefDef.img.naturalWidth > 0 
 const basePxScale = ninaW() / refWsrc;
 const scaleFor = (d: FrameDef) => basePxScale * spriteScaleK(d.src);
 const dimsFor = (d: FrameDef) => {
+        const mp = MEAL_OF.get(d);
+        if (mp) {
+          const sc = mealScale(mp, ninaW());
+          return { img: d.img, bx: 0, by: 0, bw: mp.w, bh: mp.h, axOff: mp.bowlX, sc, dw: mp.w * sc, dh: mp.h * sc };
+        }
         const imgW = d.img && d.img.naturalWidth > 0 ? d.img.naturalWidth : Math.round(400 * (d.ar || 0.85));
         const imgH = d.img && d.img.naturalHeight > 0 ? d.img.naturalHeight : Math.round(460);
         const box = spriteBoxFor(d.src) ?? ([0, 0, imgW, imgH] as const);
@@ -3113,11 +3293,26 @@ ctx.globalAlpha = 1;
 ctx.clearRect(0, 0, W, H);
 /* dentro la scatola il peluche è disegnato dall'immagine della scatola: il corpo del canvas
    (con ombra e anelli) va nascosto, altrimenti compare un secondo pet dietro la scatola. */
-const hiddenInBox = !!s.session && s.session.id === "scatola" && s.session.phase === "inside";
-const heightAbove = clampN((gY - s.y) / 320, 0, 1);
+const hiddenInBox = isInsideBox(s.session);
+const ballInMouth = isBallInMouth(s.session);
+const levels = levelsNow();
+/* in mano o in caduta l'ombra è sulla panca o sul tappeto dove si poserebbe; in un balzo passa da un piano all'altro */
+const below = s.mode === "held" || (s.mode === "air" && s.perch) ? landingLevel(levels, s.x, s.y, Infinity) : levelOf(levels, s.level);
+const line = s.hop ? s.hop.y0 + (s.hop.y1 - s.hop.y0) * clampN(s.hop.t / s.hop.dur, 0, 1) : footY(below, s.x, gY);
+const floorY = line - (s.giftUse ? Math.max(0, line - s.y) : 0); /* sul cuscino l'ombra sale con lui */
+const heightAbove = clampN((floorY - s.y) / 320, 0, 1);
 const shadowW = Math.max(34, (s.mode === "held" ? w * 0.8 : w) * 0.86 * (1 - heightAbove * 0.42));
 ctx.globalAlpha = clampN(0.8 - heightAbove * 0.45, 0, 1);
-if (!hiddenInBox) ctx.drawImage(shadowSprite, s.x - shadowW / 2, gY - shadowW * 0.125 + 2, shadowW, shadowW * 0.25);
+const mealDef = MEAL_OF.get(def);
+const facing = s.dir >= 0 ? 1 : -1;
+/* nella pappa la figura comprende la ciotola: il suo centro non è quello del corpo */
+const poseCx = mealDef ? s.bowlX + facing * (mealDef.w / 2 - mealDef.bowlX) * mainDims.sc : s.x;
+const shadowH = shadowW * (mealDef ? 0.17 : 0.25);
+if (!hiddenInBox) ctx.drawImage(shadowSprite, poseCx - shadowW / 2, floorY - shadowH / 2 + 2, shadowW, shadowH);
+if (mealDef) {
+        const bowlW = ninaW() * 0.62, bowlY = gY + (mealDef.h - mealDef.footY - 3) * mainDims.sc;
+        ctx.drawImage(shadowSprite, s.bowlX - bowlW * 0.54, bowlY - bowlW * 0.13, bowlW, bowlW * 0.22);
+      }
 ctx.globalAlpha = 1;
 const drawPose = (d: FrameDef, alphaVal: number) => {
         if (hiddenInBox) return;
@@ -3125,15 +3320,40 @@ const drawPose = (d: FrameDef, alphaVal: number) => {
         if (!dm.img || dm.img.naturalWidth <= 0) return;
         ctx.globalAlpha = alphaVal;
         ctx.save();
-        if (s.mode === "held") {
+        const mp = MEAL_OF.get(d);
+        if (mp) {
+          /* perno sulla ciotola, che non si muove: solo la parte del corpo sopra il bordo si abbassa a ogni boccone */
+          ctx.translate(s.bowlX, gY);
+          ctx.scale(facing, 1);
+          const x0 = -mp.bowlX * dm.sc, cut = (mp.chewY - mp.footY) * dm.sc;
+          const top = mp.chewY * dm.sc * mealChew(CHARACTERS[s.character].frames.meal.indexOf(d) as 0 | 1 | 2, s.modeTime, reduced);
+          ctx.drawImage(dm.img, 0, mp.chewY - 1, mp.w, mp.h - mp.chewY + 1, x0, cut - dm.sc, dm.dw, (mp.h - mp.chewY + 1) * dm.sc);
+          ctx.drawImage(dm.img, 0, 0, mp.w, mp.chewY, x0, cut - top, dm.dw, top);
+        } else if (s.mode === "held") {
           ctx.translate(s.anchor.x, s.anchor.y);
           ctx.rotate(-s.theta);
           ctx.drawImage(dm.img, dm.bx, dm.by, dm.bw, dm.bh, -dm.dw / 2, -dm.dh * 0.12, dm.dw, dm.dh);
         } else {
           ctx.translate(s.x, s.y - drawBob);
           ctx.rotate((s.visRot * Math.PI) / 180);
-          ctx.scale(face, 1);
-          ctx.drawImage(dm.img, dm.bx, dm.by, dm.bw, dm.bh, -dm.axOff * dm.sc, -dm.dh, dm.dw, dm.dh);
+          /* perno ai piedi (origine a terra): respiro e atterraggio non staccano il peluche dal tappeto */
+          ctx.scale(face * (s.visSquashX ?? 1), s.visScaleY ?? 1);
+          const seated = ballInMouth && s.session?.phase === "offer" ? canvasImg(BALL_MOUTH_IMG[s.character]) : null;
+          if (seated) {
+            /* te la porge da seduto: alto quanto la sua posa seduta normale */
+            const sh = dimsFor(idleRefDef as FrameDef).dh;
+            const sw = (sh * seated.naturalWidth) / seated.naturalHeight;
+            ctx.drawImage(seated, -sw / 2, -sh, sw, sh);
+          } else {
+            ctx.drawImage(dm.img, dm.bx, dm.by, dm.bw, dm.bh, -dm.axOff * dm.sc, -dm.dh, dm.dw, dm.dh);
+            const mouth = ballInMouth ? RUN_MOUTH[s.character][CHARACTERS[s.character].frames.run.indexOf(d)] : undefined;
+            const ballImg = mouth ? canvasImg(palliniaImg) : null;
+            if (mouth && ballImg) {
+              /* pallina al muso, passo per passo: corre davvero invece di scivolare da seduto */
+              const r = (ninaW() * MOUTH_BALL) / 2;
+              ctx.drawImage(ballImg, (mouth[0] - dm.bx - dm.axOff) * dm.sc - r, (mouth[1] - dm.by) * dm.sc - dm.dh - r, r * 2, r * 2);
+            }
+          }
         }
         ctx.restore();
       };
@@ -3143,7 +3363,7 @@ s.drawW = mainDims.dw;
 s.drawH = mainDims.dh;
 if (!hiddenInBox) drawPetRings({
         ctx,
-        cx: s.mode === "held" ? s.anchor.x + Math.sin(s.theta) * h * 0.42 : s.x,
+        cx: s.mode === "held" ? s.anchor.x + Math.sin(s.theta) * h * 0.42 : poseCx,
         cy: s.mode === "held" ? s.anchor.y + Math.cos(s.theta) * h * 0.42 : s.y - drawBob - dhMain / 2,
         w, h: dhMain, now, emotion: s.emotion, emotionSince: s.emotionSince,
         intensity: clampN(s.emotionIntensity / 100, 0, 1),
@@ -3168,7 +3388,7 @@ if (def.img && def.img.complete && def.img.naturalWidth > 0) {
 ctx.globalAlpha = 1;
 if (!hiddenInBox) drawPetRings({
         ctx,
-        cx: s.mode === "held" ? s.anchor.x + Math.sin(s.theta) * h * 0.42 : s.x,
+        cx: s.mode === "held" ? s.anchor.x + Math.sin(s.theta) * h * 0.42 : poseCx,
         cy: s.mode === "held" ? s.anchor.y + Math.cos(s.theta) * h * 0.42 : s.y - drawBob - dhMain / 2,
         w, h: dhMain, now, emotion: s.emotion, emotionSince: s.emotionSince,
         intensity: clampN(s.emotionIntensity / 100, 0, 1),
@@ -3177,6 +3397,7 @@ if (!hiddenInBox) drawPetRings({
         showRing: false, foodIcon: CHARACTERS[s.character].foodIcon, reducedMotion: reduced,
       });
 ctx.globalAlpha = 1;
+sessionLayerRef.current?.paint({ sess: s.session ?? null, petX: s.x, petW: ninaW(), dir: s.dir, groundY: line, pointer: s.hover, now, reduced });
 s.lastRenderedDef = def;
 s.lastRenderedPrev = prevDrawnThisFrame;
 s.lastRenderedCh = s.character;
@@ -3215,7 +3436,10 @@ if (zzzRef.current) {
         }
       }
       if (bowlRef.current && s.bowlUntil) {
-        bowlRef.current.style.transform = `translate3d(${s.bowlX - 38}px, ${gY - 49}px, 0) scale(${bowlVisualScale(W, H, s.sizeScale).toFixed(4)})`;
+        /* nella posa di pappa la ciotola è già nell'immagine: quella da sola serve prima, quando la chiede */
+        const bo = BOWL_ONLY[s.character], k = mealScale(bo, frontPetW());
+        bowlRef.current.style.visibility = mealDef ? "hidden" : "visible";
+        bowlRef.current.style.transform = `translate3d(${(s.bowlX - bo.bowlX * k).toFixed(1)}px, ${(gY + (bo.drop - bo.h) * k).toFixed(1)}px, 0) scaleX(${s.bowlX >= s.x ? 1 : -1})`;
       }
 
     };
@@ -3235,18 +3459,23 @@ if (zzzRef.current) {
         const W = sizeRef.current.w;
         const H = sizeRef.current.h;
         const heldDef = CHARACTERS[s.character].frames.held[0];
+        const levels = levelsNow();
         const hEst = (ninaW() * (heldDef ? heldDef.w : 1)) / (heldDef && heldDef.ar ? heldDef.ar : 1);
         return {
           w: W, h: H,
           groundY: groundY(),
           ninaW: ninaW(),
+          frontPetW: frontPetW(),
+          levels,
+          wide: wideRoomRef.current,
           hEst,
           jumpFrameCount: CHARACTERS[s.character].frames.jump.length,
-          /* Oggetti di casa in piedi ai bordi: il peluche non entra nella loro area (tazza dx, vaso sx). */
-          blockLeftPx: s.mindMeta.mondo?.objects.some((o) => o.id === "vaso" && o.state === "up") ? 48 : 0,
-          blockRightPx: s.mindMeta.mondo?.objects.some((o) => o.id === "tazza" && o.state === "up") ? 60 : 0,
-          localHour: new Date(now).getHours(),
-          weekday: new Date(now).getDay(),
+          /* Senza panche gli oggetti in piedi sono ai bordi del tappeto: il peluche non entra nella loro area. */
+          blockLeftPx: levels.length ? 0 : homeObjectBlock(s.mindMeta.mondo, "tazza", ninaW()),
+          blockRightPx: levels.length ? 0 : homeObjectBlock(s.mindMeta.mondo, "vaso", ninaW()),
+          /* ora vera: `now` conta i millisecondi dall'apertura della pagina, con quello era sempre notte */
+          localHour: new Date().getHours(),
+          weekday: new Date().getDay(),
           reduced,
           soundEnabled: soundRef.current,
           mustGiveName: mustGiveNameRef.current,
@@ -3268,10 +3497,11 @@ if (zzzRef.current) {
           else if (ev.type === "sound") { if (soundRef.current) playSound(ev.name, ev.character); }
           else if (ev.type === "care") actRef.current.mutate(ev.action);
           else if (ev.type === "mind") applyMindLocalRef.current(ev.kind);
-          else if (ev.type === "session") handleSessionEventRef.current(ev.id, ev.event);
+          else if (ev.type === "gift") finishGiftRef.current(ev.id);
+          else if (ev.type === "session") handleSessionEventRef.current(ev.id, ev.event, ev.sess);
           else if (ev.type === "ui") {
             if (ev.key === "ballOn" && ev.value !== null) setBallOn(ev.value);
-            else if (ev.key === "bowlOn" && ev.value !== null) setBowlOn(ev.value);
+            else if (ev.key === "bowlOn" && ev.value !== null) setBowlOn(ev.value ? "vuota" : false);
             else if (ev.key === "sleeping") setSleepUi(ev.value);
           }
         }
@@ -3353,6 +3583,8 @@ if (zzzRef.current) {
     return { x: e.clientX - (r?.left ?? 0), y: e.clientY - (r?.top ?? 0) };
   };
 
+  /** dito che sta giocando in una sessione (uno alla volta) */
+  const sessionPidRef = useRef<number | null>(null);
   const onPointerDown = (e: React.PointerEvent) => {
     sim.current.lastPointerAt = performance.now();
     sim.current.lastInteract = performance.now();
@@ -3361,9 +3593,36 @@ if (zzzRef.current) {
     if (mustGiveNameRef.current) return;
     const p = pointerPos(e);
     const s = sim.current;
+    if (!acceptsPointerDown(s.finger, e.pointerId, e.isPrimary)) return;
+    setSessionResult(null);
+    if (s.session && s.session.id !== "bagno") {
+      /* durante un gioco il dito appartiene al gioco: niente presa, coccole, passeggiate o mobili della stanza */
+      sessionPidRef.current = e.pointerId;
+      s.session.tap = { x: p.x, h: floorLine() - p.y };
+      s.hover = { x: p.x, y: p.y, t: performance.now(), pressed: true };
+      s.finger = null; s.samples = [];
+      grabRef.current.pending = false; touchPoseRef.current = { def: null, until: 0 };
+      try { (e.currentTarget as HTMLElement).setPointerCapture?.(e.pointerId); } catch { /* webview vecchi */ }
+      return;
+    }
+    if (s.finger && s.finger.id !== e.pointerId && s.mode === "held") {
+      /* il dito che lo teneva è sparito senza rilascio: scende a terra invece di restare appeso */
+      s.mode = "air"; s.vx = 0; s.vy = 0;
+    }
     const w = ninaW() * s.curDef.w;
     const hgt = w / s.curDef.ar;
     const onNina = Math.abs(p.x - s.x) < Math.max(w / 2 + 58, 92) && p.y > s.y - hgt - 64 && p.y < s.y + 34; /* presa generosa invariata in assoluto nonostante la taglia ridotta */
+    /* un regalo nella stanza: il tocco lo usa, a meno che il dito non sia proprio sul corpo del peluche */
+    if (!s.sleeping && !["game", "hide", "held", "air"].includes(s.mode)) {
+      const body = { x: s.x, y: s.y, w, h: hgt };
+      const gift = hitGift(p.x, p.y, giftRectsNow(), bondUnlockedForActive, body);
+      if (gift && !s.giftUse) { goToGift(gift.gift); return; }
+      /* una panca: ci sale (o ci si sposta), a meno che il dito non sia proprio su di lui */
+      const bench = hitLevel(p.x, p.y, levelsNow());
+      const onBody = Math.abs(p.x - s.x) < w * 0.5 && p.y > s.y - hgt - 10 && p.y < s.y + 10;
+      const asBasket = hitTestRoomHotspots(p.x, p.y, computeRoomHotspotRects(sizeRef.current.w, sizeRef.current.h, wideRoomRef.current)) === "basket";
+      if (bench && !onBody && !asBasket && !["eat", "playtime", "session"].includes(s.mode)) { goToLevel(bench.id, p.x); return; }
+    }
     s.finger = { x: p.x, y: p.y, down: true, id: e.pointerId };
     s.samples = [{ x: p.x, y: p.y, t: performance.now() }];
     if (onNina && s.mode === "hide" && !s.sleeping) {
@@ -3455,7 +3714,8 @@ if (zzzRef.current) {
     const s = sim.current;
     const p = pointerPos(e);
     if (!s.finger || s.finger.id !== e.pointerId) {
-      s.hover = { x: p.x, y: p.y, t: performance.now() };
+      if (e.isPrimary === false) return; /* un secondo dito non sposta il bersaglio */
+      s.hover = { x: p.x, y: p.y, t: performance.now(), pressed: e.buttons > 0 };
       return;
     }
     const now = performance.now();
@@ -3470,7 +3730,7 @@ if (zzzRef.current) {
           touchPoseRef.current = { def: null, until: 0 };
           s.finger = null;
           s.mode = "angry"; s.modeEnd = now + 2600; s.lastAngryAt = now;
-          s.emotionOverride = "arrabbiata"; s.emotionUntil = now + 2600;
+          provoke(s); /* la rabbia sale piano, non di colpo */
           say(pickLine("angry"), 2600);
           applyMindLocal("liftWhileAngry");
           return;
@@ -3484,17 +3744,8 @@ if (zzzRef.current) {
         s.anchorVel = { x: 0, y: 0 }; s.prevAnchorVel = { x: 0, y: 0 };
         s.theta = 0; s.omega = 0;
         s.vx = 0;
-        s.liftTimes = [...s.liftTimes.filter((t) => now - t < 25000), now];
-        if (s.liftTimes.length >= 5 && !s.sleeping) {
-          /* Tante volte di fila: si irrita davvero (la fiducia appresa decide quanto). */
-          applyMindLocal("liftRepeat");
-          s.emotionOverride = s.annoyance >= GRUMPY_AT ? "arrabbiata" : "amore"; s.emotionUntil = now + 2600;
-          say(pickLine("annoyed"), 3000);
-        } else {
-          if (!s.sleeping) { s.emotionOverride = "amore"; s.emotionUntil = now + 2200; }
-          say(s.sleeping ? "Mmm… che posticino comodo in alto…" : pickLine("held"), 1900);
-        }
-        if (soundRef.current && !s.sleeping) playSound(curDef().voiceSound, sim.current.character);
+        s.liftAngry = false; s.liftFromY = grabRef.current.startY;
+        if (s.sleeping) say("Mmm… che posticino comodo in alto…", 1900);
       }
     }
     if (s.mode === "held" && prev) {
@@ -3503,6 +3754,16 @@ if (zzzRef.current) {
          il corpo appeso sotto dondola con la sua fisica */
       s.anchor.x = p.x;
       s.anchor.y = p.y;
+      /* accarezzarlo va bene; tirarlo su no: si arrabbia sempre di più finché resta per aria, e poi gli passa con lo stesso passo */
+      if (!s.liftAngry && !s.sleeping && isLift(s.liftFromY - p.y, s.grabMoved)) {
+        s.liftAngry = true; /* da qui la barra sale di dieci al secondo, finché non torna giù */
+        s.liftTimes = [...s.liftTimes.filter((t) => now - t < 25000), now];
+        const often = s.liftTimes.length >= 5;
+        if (often) applyMindLocal("liftRepeat"); /* tante volte di fila: ci rimette anche la fiducia */
+        say(pickLine(often ? "annoyed" : "held"), often ? 2800 : 1900);
+        burst("anger", 3);
+        if (soundRef.current) playSound(curDef().voiceSound, sim.current.character);
+      }
     }
     s.samples.push({ x: p.x, y: p.y, t: now });
     while (s.samples.length > 2 && now - (s.samples[0]?.t ?? now) > 120) s.samples.shift();
@@ -3511,10 +3772,16 @@ if (zzzRef.current) {
 
   const onPointerUp = (e: React.PointerEvent) => {
     const s = sim.current;
+    if (sessionPidRef.current === e.pointerId) {
+      /* fine del tocco durante un gioco: chi tiene la palla la lancia adesso */
+      sessionPidRef.current = null;
+      if (s.hover) { const p = pointerPos(e); s.hover = { x: p.x, y: p.y, t: performance.now(), pressed: false }; }
+    }
+    if (s.finger && s.finger.id !== e.pointerId) return; /* si alza un altro dito: la presa in corso resta */
     const hadPending = grabRef.current.pending;
     grabRef.current.pending = false;
     if (hadPending) touchPoseRef.current.until = Math.max(touchPoseRef.current.until, performance.now() + 850);
-    if (!s.finger || s.finger.id !== e.pointerId) return;
+    if (!s.finger) return;
     const now = performance.now();
     const wasHeld = s.mode === "held";
     s.finger = null;
@@ -3523,6 +3790,7 @@ if (zzzRef.current) {
       if (quickTap) {
         s.tapTimes = [...s.tapTimes.filter((t) => now - t < 6000), now];
         s.needs.coccole = Math.max(0, s.needs.coccole - 6);
+        s.level = s.heldFrom ?? 0;
         s.mode = "sit"; s.nextThink = now + rand(5000, 8000);
         if (s.tapTimes.length >= 6 && !s.sleeping) {
           s.tapTimes = [];
@@ -3547,7 +3815,7 @@ if (zzzRef.current) {
         s.vy = clampN(fingerVy - s.omega * feetLen * Math.sin(s.theta), -1000, 520);
         s.dir = s.vx >= 0 ? 1 : -1;
         s.mode = "air";
-        if (s.vy < -620) { s.emotionOverride = "felice"; s.emotionUntil = now + 3000; say(pickLine("thrown"), 2000); }
+        if (s.vy < -620 && !isAngry(s)) { s.emotionOverride = "felice"; s.emotionUntil = now + 3000; say(pickLine("thrown"), 2000); }
       }
       return;
     }
@@ -3557,6 +3825,16 @@ if (zzzRef.current) {
        Il click sul pavimento ha hadPending=false: la corsa a targetX continua senza fermarsi! */
     if (hadPending) {
       touchPoseRef.current = { def: null, until: 0 };
+      if (isAngry(s)) {
+        /* se è poco arrabbiato una carezza basta a fare pace e la coccola prosegue come sempre; altrimenti deve prima sbollire */
+        if (!soothe(s)) {
+          s.mode = "sit"; s.vx = 0; s.nextThink = now + s.anger * 100 + 600;
+          burst("heart", 2);
+          say(pickLine("sulky"), 1800);
+          return;
+        }
+        applyMindLocal("angerPassed");
+      }
       s.tapTimes = [...s.tapTimes.filter((t) => now - t < 6000), now];
       s.needs.coccole = Math.max(0, (s.needs.coccole ?? 0) - 15);
       if (!s.sleeping) {
@@ -3574,13 +3852,13 @@ if (zzzRef.current) {
   /* Fallback touch: se i pointer event non arrivano (webview Android
      datati), touchstart/move/end guidano la stessa logica. Se i pointer
      funzionano, i touch duplicati vengono ignorati. */
-  const touchAsPointer = (t: React.Touch, currentTarget: EventTarget & HTMLDivElement) =>
-    ({ clientX: t.clientX, clientY: t.clientY, pointerId: t.identifier + 10000, target: currentTarget, currentTarget }) as unknown as React.PointerEvent;
+  const touchAsPointer = (t: React.Touch, currentTarget: EventTarget & HTMLDivElement, isPrimary = true) =>
+    ({ clientX: t.clientX, clientY: t.clientY, pointerId: t.identifier + 10000, isPrimary, buttons: 1, target: currentTarget, currentTarget }) as unknown as React.PointerEvent;
   const onTouchStart = (e: React.TouchEvent<HTMLDivElement>) => {
     if (performance.now() - sim.current.lastPointerAt < 800) return;
     if ((e.target as HTMLElement).closest("[data-ui]")) return;
     const t = e.changedTouches[0];
-    if (t) onPointerDown(touchAsPointer(t, e.currentTarget));
+    if (t) onPointerDown(touchAsPointer(t, e.currentTarget, e.touches.length <= 1));
   };
   const onTouchMove = (e: React.TouchEvent<HTMLDivElement>) => {
     if ((e.target as HTMLElement).closest("[data-ui]")) return;
@@ -3598,7 +3876,7 @@ if (zzzRef.current) {
   useEffect(() => {
     const stage = stageRef.current;
     if (!stage) return;
-    const block = (ev: TouchEvent) => { if (sim.current.finger?.down) ev.preventDefault(); };
+    const block = (ev: TouchEvent) => { const s = sim.current; if (s.finger?.down || (s.session && s.session.id !== "bagno")) ev.preventDefault(); };
     stage.addEventListener("touchmove", block, { passive: false });
     return () => stage.removeEventListener("touchmove", block);
   }, []);
@@ -3756,7 +4034,7 @@ if (zzzRef.current) {
     const id = window.setInterval(() => {
       setEmotionUi(sim.current.emotion);
       setEnergyUi(Math.round(sim.current.energy));
-      setStatsUi({ satiety: Math.round(sim.current.satiety), happiness: Math.round(sim.current.happiness), energy: Math.round(sim.current.energy) });
+      setStatsUi({ satiety: Math.round(sim.current.satiety), happiness: Math.round(sim.current.happiness), energy: Math.round(sim.current.energy), anger: angerLevel(sim.current) });
     }, 400);
     return () => window.clearInterval(id);
   }, []);
@@ -3807,115 +4085,58 @@ if (zzzRef.current) {
           <img src={stanza} alt="" draggable={false} decoding="async" style={{ objectPosition: roomObjectPosition(wideRoomUi) }} className="pointer-events-none absolute inset-0 h-full w-full object-cover" />
         </picture>
 
-        <RoomDecor character={characterUi} wide={wideRoomUi} unlockedIds={bondUnlockedForActive} />
+        <RoomDecor character={characterUi} wide={wideRoomUi} unlockedIds={bondUnlockedForActive} hint={sessionView || playUi ? null : usefulGift({ ...statsUi, sleeping: sleepingUi }, bondUnlockedForActive)} petW={frontPetW()} />
 
         {sleepingUi && <SleepSkyArt />}
 
         <canvas
           ref={canvasRef}
           className="pointer-events-none absolute inset-0 h-full w-full z-[10]"
-          style={{ opacity: sessionView && sessionView.carrying && BALL_CARRY_MODES.includes(sessionView.id) ? 0 : 1 }}
           role="img"
           aria-label={`${charDef.name}, ${charDef.desc.toLowerCase()}`}
         />
 
         {bowlOn && (
-          <div ref={bowlRef} className="pointer-events-none absolute left-0 top-0 h-[53px] w-[76px] will-change-transform" style={{ transformOrigin: "38px 53px", transform: `translate3d(${(sim.current.bowlX || sizeRef.current.w / 2) - 38}px, ${groundY() - 49}px, 0)` }} aria-hidden="true">
-            <FoodBowlIllustration character={characterUi} />
+          <div
+            ref={bowlRef}
+            aria-hidden="true"
+            data-testid="food-bowl"
+            className="pointer-events-none absolute left-0 top-0 z-[7] will-change-transform"
+            style={{
+              width: BOWL_ONLY[characterUi].w * mealScale(BOWL_ONLY[characterUi], frontPetW()),
+              transformOrigin: `${((BOWL_ONLY[characterUi].bowlX / BOWL_ONLY[characterUi].w) * 100).toFixed(1)}% 100%`,
+              visibility: "hidden",
+            }}
+          >
+            <ContactShadow className="absolute -bottom-[14%] left-[-8%] h-[44%] w-[116%]" />
+            <FoodBowlIllustration character={characterUi} full={bowlOn === "piena"} />
           </div>
         )}
 
-        {sessionView && sessionView.id === "bagno" && (
-          <img
-            src={bagnoTappetinoImg}
-            alt=""
-            draggable={false}
-            data-testid="bathroom-mat"
-            className="pointer-events-none absolute z-[8] w-[96px]"
-            style={{ left: sessionView.x - 48, top: groundY() - 18 }}
+        <SessionLayer ref={sessionLayerRef} character={characterUi} kind={sessionView?.kind ?? "none"} bathroom={sessionView?.id === "bagno"} petW={frontPetW()} />
+        {sessionView && sessionView.id !== "bagno" && (
+          <SessionHud
+            id={sessionView.id} punti={sessionView.punti} vite={sessionView.vite} serie={sessionView.serie} gauge={sessionView.gauge}
+            scudo={sessionView.scudo} toy={<ToyPropIllustration character={characterUi} variant="special" />}
+            onStop={stopSessionUi}
+            style={wideRoomUi ? { left: "50%", top: 88, width: 380, transform: "translateX(-50%)" } : { left: 12, right: 12, top: 164 }}
           />
         )}
-        {sessionView && sessionView.carrying && BALL_CARRY_MODES.includes(sessionView.id) && (
-          <img
-            src={BALL_MOUTH_IMG[characterUi].src}
-            alt=""
-            draggable={false}
-            data-testid="pet-ball-mouth"
-            className="pointer-events-none absolute z-[12] will-change-transform"
-            style={{ width: ninaW(), height: ninaW() * BALL_MOUTH_IMG[characterUi].ar, transform: `translate3d(${sessionView.petX - ninaW() / 2}px, ${sessionView.petY - ninaW() * BALL_MOUTH_IMG[characterUi].ar}px, 0)` }}
+        {sessionResult && !sessionView && !bondCelebration && (
+          <SessionResult
+            result={sessionResult} petName={charDef.name}
+            onAgain={() => startSessionUi(sessionResult.id)} onClose={() => setSessionResult(null)}
+            style={wideRoomUi ? { left: "calc(50% - 160px)", top: 88, width: 320 } : { left: 28, right: 28, top: 164 }}
           />
-        )}
-        <style>{`
-          .box-anim-in { transform-origin: 50% 100%; animation: boxIn 420ms cubic-bezier(.22,1.45,.36,1) both; }
-          .box-anim-out { transform-origin: 50% 100%; animation: boxOut 300ms ease-in both; }
-          @keyframes boxIn { 0% { opacity: 0; scale: .55; } 60% { opacity: 1; scale: 1.05; } 100% { opacity: 1; scale: 1; } }
-          @keyframes boxOut { 0% { opacity: 1; scale: 1; } 100% { opacity: 0; scale: .85; } }
-          @media (prefers-reduced-motion: reduce) { .box-anim-in, .box-anim-out { animation: none !important; } }
-        `}</style>
-        {sessionView && sessionView.kind === "box" && sessionView.inside && (
-          /* contenitore fermo sulla posizione (fondo a terra); l'animazione di scala sta solo sull'immagine */
-          <div
-            key={`in-${boxEnterKey}`}
-            data-testid="pet-in-box"
-            data-box-state="inside"
-            role="button"
-            aria-label="Tocca la scatola per farlo uscire"
-            onPointerDown={(e) => { e.stopPropagation(); const ss = sim.current.session; if (ss && ss.id === "scatola") ss.popReq = true; }}
-            onTouchStart={(e) => e.stopPropagation()}
-            className="absolute left-0 top-0 z-[12] cursor-pointer touch-manipulation"
-            style={{ width: ninaW() * 1.3, height: ninaW() * 1.3, transform: boxTransform(sessionView.x, ninaW() * 1.3) }}
-          >
-            <img src={BOX_IN_IMG[characterUi]} alt="" draggable={false} className="box-anim-in block h-full w-full object-contain object-bottom" />
-          </div>
-        )}
-        {boxLeaving && !(sessionView && sessionView.kind === "box" && sessionView.inside) && (
-          <div
-            key={`out-${boxLeaving.key}`}
-            data-testid="pet-in-box"
-            data-box-state="leaving"
-            className="pointer-events-none absolute left-0 top-0 z-[12]"
-            style={{ width: ninaW() * 1.3, height: ninaW() * 1.3, transform: boxTransform(boxLeaving.x, ninaW() * 1.3) }}
-          >
-            <img src={boxLeaving.src} alt="" draggable={false} className="box-anim-out block h-full w-full object-contain object-bottom" />
-          </div>
-        )}
-        {sessionView && SESSION_PROP_IMG[sessionView.kind] && !(sessionView.kind === "box" && (sessionView.inside || boxLeaving)) && (
-          <img
-            src={SESSION_PROP_IMG[sessionView.kind]}
-            alt=""
-            draggable={false}
-            data-testid="session-prop"
-            className="pointer-events-none absolute left-0 top-0 z-[12]"
-            style={{
-              width: SESSION_PROP_SIZE[sessionView.kind]?.[0] ?? 44,
-              height: SESSION_PROP_SIZE[sessionView.kind]?.[1] ?? 44,
-              /* La vista di sessione arriva a scatti (~11 volte al secondo): una transizione breve
-                 tra un aggiornamento e il successivo rende il movimento fluido. */
-              transition: prefersReducedMotion() ? "none" : "transform 110ms linear",
-              transform: `translate3d(${sessionView.x - (SESSION_PROP_SIZE[sessionView.kind]?.[0] ?? 44) / 2}px, ${groundY() - (sessionView.kind === "rope" ? 0 : sessionView.y) - (SESSION_PROP_SIZE[sessionView.kind]?.[1] ?? 44)}px, 0) rotate(${sessionView.fallen ? 80 : sessionView.kind === "ball" ? (sessionView.x * 2.6) % 360 : 0}deg)`,
-            }}
-          />
-        )}
-        {sessionView && !SESSION_PROP_IMG[sessionView.kind] && SESSION_PROP_GLYPH[sessionView.kind] && (
-          <div
-            aria-hidden="true"
-            data-testid="session-prop"
-            className="pointer-events-none absolute left-0 top-0 z-[12] text-[24px] leading-none"
-            style={{ transform: `translate3d(${sessionView.x - 12}px, ${groundY() - sessionView.y - 26}px, 0) rotate(${sessionView.fallen ? 80 : 0}deg)` }}
-          >
-            {SESSION_PROP_GLYPH[sessionView.kind]}
-          </div>
-        )}
-        {sessionView && (
-          <button type="button" data-ui data-testid="session-stop" onClick={stopSessionUi} className="absolute right-2 top-2 z-[30] rounded-full bg-white/92 px-3 py-1 text-xs font-semibold text-[#5a2b47] shadow">
-            Ferma {PLAY_SESSION_MODES.find((m) => m.id === sessionView.id)?.label ?? "gioco"} ×
-          </button>
         )}
         {homeView && (
           <HomeObjects
             world={homeView.world}
             stageW={sizeRef.current.w}
             groundPx={groundY()}
+            petW={frontPetW()}
+            places={placesNow()}
+            playing={(!!sessionView && sessionView.id !== "bagno") || !!sessionResult}
             day={homeView.day}
             stars={homeView.world.stelle}
             onClean={homeClean}
@@ -3925,13 +4146,16 @@ if (zzzRef.current) {
         {playPicker && (
           <div data-ui data-testid="play-picker" role="dialog" aria-label="Scegli un gioco" className="absolute left-2 right-2 z-[30] rounded-2xl bg-white/95 p-2 shadow-lg ring-1 ring-pink-200" style={{ bottom: 104 }}>
             <div className="mb-1 flex items-center justify-between px-1">
-              <span className="text-xs font-semibold text-[#5a2b47]">Che gioco facciamo?</span>
+              <span className="text-xs font-semibold text-[#5a2b47]">Che gioco facciamo?{gameRecords.serie >= 2 ? ` · ${gameRecords.serie} vittorie di fila` : ""}</span>
               <button type="button" aria-label="Chiudi" onClick={() => setPlayPicker(false)} className="rounded-full px-2 text-sm text-[#5a2b47]">×</button>
             </div>
             <div className="grid grid-cols-3 gap-1.5">
               <button type="button" data-testid="play-mode-toy" onClick={() => { setPlayPicker(false); startOrStopInteractivePlay(); }} className="rounded-xl bg-[#fff1f6] px-2 py-1.5 text-xs font-semibold text-[#5a2b47]">Pallina a mano</button>
               {PLAY_SESSION_MODES.map((m) => (
-                <button key={m.id} type="button" data-testid={`play-mode-${m.id}`} title={m.hint} onClick={() => startSessionUi(m.id)} className="rounded-xl bg-[#fff1f6] px-2 py-1.5 text-xs font-semibold text-[#5a2b47]">{m.label}</button>
+                <button key={m.id} type="button" data-testid={`play-mode-${m.id}`} title={m.hint} onClick={() => startSessionUi(m.id)} className="flex flex-col items-center gap-0.5 rounded-xl bg-[#fff1f6] px-1.5 py-1.5 text-xs font-semibold text-[#5a2b47]">
+                  <span>{m.label}</span>
+                  <span className="flex" role="img" aria-label={`Record: ${gameRecords.stelle[m.id] ?? 0} stelle su 3`}>{[0, 1, 2].map((i) => <StarIcon key={i} on={i < (gameRecords.stelle[m.id] ?? 0)} size={13} />)}</span>
+                </button>
               ))}
             </div>
           </div>
@@ -3961,7 +4185,7 @@ if (zzzRef.current) {
               style={{ transformOrigin: "48px 82px", transform: `translate3d(${(sim.current.ball?.x ?? sizeRef.current.w / 2) - 48}px, ${(sim.current.ball?.y ?? groundY()) - 82}px, 0)` }}
             >
               {playUi && (
-                <div className="toy-halo pointer-events-none absolute left-[14px] top-[70px] h-[20px] w-[68px] rounded-full bg-[radial-gradient(ellipse_at_center,rgba(52,211,153,0.5)_0%,rgba(52,211,153,0)_72%)]" aria-hidden="true" />
+                <div className="toy-halo pointer-events-none absolute left-[14px] top-[70px] h-[20px] w-[68px] rounded-full bg-[radial-gradient(ellipse_at_center,rgba(255,250,235,0.85)_0%,rgba(255,250,235,0)_72%)]" aria-hidden="true" />
               )}
               <div ref={ballToyRef} className="pointer-events-none h-full w-full" style={{ transformOrigin: "48px 59px" }}>
                 <ToyPropIllustration character={characterUi} variant={specialToyUi && bondUnlockedForActive.includes("toy") ? "special" : undefined} />
@@ -3972,8 +4196,8 @@ if (zzzRef.current) {
 
         {sleepingUi && (
           <div ref={zzzRef} className="pointer-events-none absolute left-0 top-0 will-change-transform" aria-hidden="true">
-            {["Z", "z", "z"].map((z, i) => (
-              <span key={i} className="zzz absolute font-display font-extrabold text-indigo-600" style={{ animationDelay: `${i * 0.9}s`, fontSize: 19 + i * 8, left: i * 14, WebkitTextStroke: "3px rgba(255,255,255,0.92)", textShadow: "0 3px 10px rgba(67,56,202,0.28)" }}>{z}</span>
+            {[0, 1, 2].map((i) => (
+              <span key={i} className="zzz absolute block" style={{ animationDelay: `${i * 0.9}s`, width: 17 + i * 6, left: i * 15 }}><ParticleArt kind="zzz" /></span>
             ))}
           </div>
         )}
@@ -4019,6 +4243,7 @@ if (zzzRef.current) {
         {/* Lotto 2C: accessibilità senza cerchi visibili sulla scena — i tocchi reali sono sull'immagine (hitTestRoomHotspots). */}
         {(["basket", "window", "cushions"] as const).map((hid) => {
           const hr = computeRoomHotspotRects(sizeRef.current.w, sizeRef.current.h, wideRoomUi).find((r) => r.id === hid);
+          if (!hr) return null; /* in verticale al posto dei cuscini c'è la panca bassa */
           return (
             <button
               key={hid}
@@ -4036,6 +4261,36 @@ if (zzzRef.current) {
           );
         })}
 
+        {levelsNow().map((l) => (
+          <button
+            key={l.id}
+            type="button"
+            data-ui
+            data-testid={`room-level-${l.id}`}
+            className="sr-only min-h-0 focus:not-sr-only focus:absolute focus:z-[25] focus:rounded-full focus:bg-white/95 focus:px-3 focus:py-2 focus:text-xs focus:font-bold focus:text-pink-900 focus:shadow-lg"
+            style={{ left: Math.max(4, l.x0 + 8), top: l.y0 - 40 }}
+            onPointerDown={(e) => e.stopPropagation()}
+            onClick={(e) => { e.stopPropagation(); goToLevel(l.id, (l.min + l.max) / 2); }}
+          >
+            {l.id === 1 ? "Sali sulla panca bassa" : "Sali sulla panca alta, davanti al mare"}
+          </button>
+        ))}
+
+        {giftRectsNow().filter((r) => bondUnlockedForActive.includes(r.gift)).map((r) => (
+          <button
+            key={r.gift}
+            type="button"
+            data-ui
+            data-testid={`room-use-${r.gift}`}
+            className="sr-only min-h-0 focus:not-sr-only focus:absolute focus:z-[25] focus:rounded-full focus:bg-white/95 focus:px-3 focus:py-2 focus:text-xs focus:font-bold focus:text-pink-900 focus:shadow-lg"
+            style={{ left: Math.max(4, r.x), top: r.y - 34 }}
+            onPointerDown={(e) => e.stopPropagation()}
+            onClick={(e) => { e.stopPropagation(); goToGift(r.gift); }}
+          >
+            {`${bondGiftName(r.gift)}: ${GIFT_PURPOSE[r.gift].does}`}
+          </button>
+        ))}
+
         {playUi && roundUi.phase !== "idle" && (
           <GameGoalHud
             character={characterUi}
@@ -4051,7 +4306,7 @@ if (zzzRef.current) {
         )}
 
         <WishBubble
-          kind={wishUi}
+          kind={sessionView || sessionResult || statsUi.anger > 0 ? null : wishUi /* il desiderio aspetta la fine del gioco e del broncio */}
           character={characterUi}
           petName={charDef.name}
           posRef={wishPosRef}
@@ -4066,9 +4321,17 @@ if (zzzRef.current) {
             <p className="mt-2 font-display text-[16px] font-extrabold leading-snug text-[#6b2f50]">
               {`Una sorpresa per voi! Avete sbloccato: ${bondGiftName(bondCelebration)}!`}
             </p>
-            <button type="button" onClick={() => setBondCelebration(null)} className="mt-2.5 rounded-full bg-pink-600 px-4 py-1.5 font-display text-xs font-extrabold text-white shadow active:scale-95">
-              Che bello!
-            </button>
+            <p className="mt-1 text-[13px] font-semibold leading-snug text-[#6d4a5e]">
+              {GIFT_PURPOSE[bondCelebration].does}{bondCelebration === "toy" ? "" : " Toccalo nella stanza quando vuoi."}
+            </p>
+            <div className="mt-2.5 flex flex-wrap justify-center gap-2">
+              <button type="button" data-testid="bond-unlock-use" onClick={() => onUseBondGift(bondCelebration)} className="min-h-9 rounded-full bg-pink-600 px-4 font-display text-xs font-extrabold text-white shadow active:scale-95">
+                {bondCelebration === "toy" ? "Giochiamo" : "Provalo subito"}
+              </button>
+              <button type="button" onClick={() => setBondCelebration(null)} className="min-h-9 rounded-full bg-[#fff1f6] px-4 text-xs font-bold text-[#5a2b47] ring-1 ring-pink-200 active:scale-95">
+                Più tardi
+              </button>
+            </div>
           </div>
         )}
 
@@ -4077,7 +4340,7 @@ if (zzzRef.current) {
             <div className="min-w-0 max-w-[calc(100vw-8.5rem)] rounded-2xl bg-white/92 px-3 py-1.5 text-[#33202e] shadow-sm ring-1 ring-pink-200/60 backdrop-blur-sm">
               <h1 className="font-display text-[19px] font-extrabold leading-none">{charDef.name}</h1>
               <p className="mt-1 text-[11px] font-semibold leading-tight text-[#7c4a63]">
-                {state ? `${moodLabelFor(moodFromStats({ satiety: statsUi.satiety, happiness: statsUi.happiness, energy: statsUi.energy, sleeping: sleepingUi }), charDef.masc)} · giorno ${state.dayTogether}` : "Sta arrivando…"}
+                {state ? `${statsUi.anger > 0 ? emotionLabelFor("arrabbiata", charDef.masc) : moodLabelFor(moodFromStats({ satiety: statsUi.satiety, happiness: statsUi.happiness, energy: statsUi.energy, sleeping: sleepingUi }), charDef.masc)} · giorno ${state.dayTogether}` : "Sta arrivando…"}
               </p>
             </div>
             <div className="pointer-events-auto flex shrink-0 items-center gap-2">
@@ -4093,6 +4356,7 @@ if (zzzRef.current) {
             satiety={statsUi.satiety}
             happiness={statsUi.happiness}
             energy={statsUi.energy}
+            anger={statsUi.anger}
             sleeping={sleepingUi}
             moodLabel={state ? moodLabelFor(moodFromStats({ satiety: statsUi.satiety, happiness: statsUi.happiness, energy: statsUi.energy, sleeping: sleepingUi }), charDef.masc) : ""}
             character={characterUi}
@@ -4270,7 +4534,7 @@ if (zzzRef.current) {
               emotionUi={emotionUi}
               energyUi={energyUi}
               petIdleImg={characterUi === "buddy" ? bIdle0 : characterUi === "cookie" ? cIdle0 : idle0}
-              onShowBondGift={onShowBondGift}
+              onUseBondGift={onUseBondGift}
               specialToyActive={specialToyUi}
               onChooseSpecialToy={onChooseSpecialToy}
               profiles={{

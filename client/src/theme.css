@@ -151,33 +151,17 @@
 @media (prefers-reduced-motion: reduce) {
   .nina-idle, .nina-sleeping, .nina-hop, .nina-wiggle, .nina-munch,
   .particle, .zzz, .bubble-pop, .low-pulse, .twinkle,
-  .bowl-drop, .bowl-aroma, .bowl-nibble, .toy-halo,
+  .toy-halo,
   .chat-bob, .chat-headbutt, .chat-purr, .chat-jump {
     animation: none;
   }
 }
 
-/* Oggetti interattivi illustrati: ingresso morbido della ciotola, aroma, sgranocchio e alone del giocattolo */
-@keyframes bowl-drop {
-  0% { opacity: 0; transform: translateY(-5px); }
-  100% { opacity: 1; transform: translateY(0); }
-}
-@keyframes bowl-aroma {
-  0% { opacity: 0; transform: translateY(5px); }
-  35% { opacity: 0.7; }
-  100% { opacity: 0; transform: translateY(-11px); }
-}
-@keyframes bowl-nibble {
-  0%, 100% { transform: translateY(0); }
-  50% { transform: translateY(-0.8px); }
-}
+/* Oggetti interattivi illustrati: alone del giocattolo da trascinare */
 @keyframes toy-halo {
   0%, 100% { opacity: 0.5; transform: scale(0.96); }
   50% { opacity: 1; transform: scale(1.08); }
 }
-.bowl-drop { animation: bowl-drop 0.55s cubic-bezier(0.22, 0.9, 0.34, 1.1) both; }
-.bowl-aroma { animation: bowl-aroma 2.3s ease-in-out infinite; transform-box: view-box; }
-.bowl-nibble { animation: bowl-nibble 0.75s ease-in-out infinite; transform-box: view-box; }
 .toy-halo { animation: toy-halo 1.8s ease-in-out infinite; }
 
 
@@ -187,6 +171,29 @@
   outline-offset: 3px !important;
 }
 
+/* Giochi a sessione: scatola (entra, trema prima del balzo, sobbalza quando esce), schizzi, stella, punteggio */
+@keyframes box-in { 0% { opacity: 0; transform: scale(0.7, 0.45); } 60% { opacity: 1; transform: scale(1.05, 1.06); } 100% { opacity: 1; transform: scale(1); } }
+@keyframes box-shake { 0%, 100% { transform: rotate(0deg); } 25% { transform: rotate(-3.5deg); } 75% { transform: rotate(3.5deg); } }
+@keyframes box-kick { 0% { transform: scale(1.08, 0.82); } 55% { transform: scale(0.97, 1.06); } 100% { transform: scale(1); } }
+@keyframes splash-burst { 0% { opacity: 0; transform: scale(0.4, 0.15); } 16% { opacity: 1; } 55% { opacity: 1; transform: scale(1); } 100% { opacity: 0; transform: translateY(10%) scale(1.12, 0.78); } }
+@keyframes puddle-ripple { 0% { opacity: 0.9; transform: scale(0.5); } 100% { opacity: 0; transform: scale(1.7); } }
+@keyframes star-hover { 0%, 100% { transform: translateY(0) rotate(-4deg); } 50% { transform: translateY(-6%) rotate(4deg); } }
+@keyframes hud-pop { 0% { transform: scale(1.18); } 100% { transform: scale(1); } }
+@keyframes hud-shake { 0%, 100% { transform: translateX(0); } 25% { transform: translateX(-4px); } 60% { transform: translateX(4px); } }
+.box-pet[data-box-state="out"] { visibility: hidden; }
+.box-pet > img, .box-empty { transform-origin: 50% 100%; }
+.box-pet[data-box-state="inside"] > img { animation: box-in 0.34s cubic-bezier(0.22, 1.25, 0.36, 1) both; }
+.box-pet[data-box-state="ready"] > img { animation: box-shake 0.11s linear infinite; }
+[data-kind="box"][data-box-state="out"] > .box-empty { animation: box-kick 0.36s ease-out; }
+.splash { opacity: 0; }
+.splash[data-splash="on"] { opacity: 1; }
+.splash-burst { opacity: 0; transform-origin: 50% 100%; }
+.splash[data-splash="on"] .splash-burst { animation: splash-burst 0.8s cubic-bezier(0.2, 0.7, 0.4, 1) both; }
+.puddle-ripple { animation: puddle-ripple 2.2s ease-out infinite; transform-box: fill-box; transform-origin: center; }
+.star-hover { animation: star-hover 1.6s ease-in-out infinite; }
+.hud-pop { animation: hud-pop 0.3s ease-out; transform-origin: left center; }
+.hud-shake { animation: hud-shake 0.3s ease-out; }
+
 /* Accessibilità: movimento ridotto — in fondo al file e con !important, così vince
    su ogni animazione dichiarata sopra (ciotola, giocattolo, fusa, chat, cuoricini). */
 @media (prefers-reduced-motion: reduce) {
@@ -195,9 +202,15 @@
   }
   .nina-idle, .nina-sleeping, .nina-hop, .nina-wiggle, .nina-munch,
   .particle, .zzz, .bubble-pop, .frame-in, .low-pulse, .twinkle,
-  .bowl-drop, .bowl-aroma, .bowl-nibble, .toy-halo,
+  .toy-halo,
   .chat-bob, .chat-headbutt, .chat-purr, .chat-jump,
+  .box-pet > img, .box-empty, .splash-burst, .puddle-ripple, .star-hover, .hud-pop, .hud-shake,
   .animate-pulse, .animate-bounce, .animate-spin {
     animation: none !important;
   }
+  /* gli schizzi restano visibili, ma fermi a mezz'aria */
+  .splash[data-splash="on"] .splash-burst { opacity: 0.95; }
 }
+
+/* regalo utile in questo momento: un alone caldo sotto l'oggetto, fermo se si preferisce meno movimento */
+.gift-hint { filter: drop-shadow(0 0 3px #fff7d6) drop-shadow(0 0 11px rgba(255, 196, 84, 0.95)); }

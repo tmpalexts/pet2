@@ -36,6 +36,7 @@ export interface AnimalMind {
 export type MindEvent =
   | "liftRepeat"      /* sollevato più volte di fila */
   | "liftWhileAngry"  /* sollevato mentre è già irritato */
+  | "angerPassed"     /* la barra della rabbia si è svuotata: nessuna tensione resta */
   | "wakeAbrupt"      /* svegliato prima di essersi riposato */
   | "tapRepeat"       /* toccato di continuo */
   | "gentle"          /* coccola lenta, carezza o cuddle */
@@ -213,6 +214,8 @@ export function applyMindEvent(m: AnimalMind, ev: MindEvent, nowMs: number): Ani
     case "play":
       /* la noia e la curiosità calano giocando davvero (engine), qui solo serenità e fiducia */
       irr -= 5; fid += 1; break;
+    case "angerPassed":
+      irr = Math.min(irr, GRUMPY_AT - 15); break;
     case "angryEpisodeEnd":
       irr -= 15; break;
   }

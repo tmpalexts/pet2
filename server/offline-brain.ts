@@ -820,6 +820,12 @@ Cookie pensò che quel faro era un po' come la finestra della loro stanza: anche
   },
 ];
 
+/** Messaggi che parlano di farsi del male: la risposta curata (112, Telefono Azzurro) vale con QUALSIASI motore. */
+const CRISIS_RE = /voglio\s+morire|non\s+voglio\s+(?:piu|più)\s+vivere|suicid|ammazzarmi|uccidermi|togliermi\s+la\s+vita|farmi\s+del\s+male|mi\s+faccio\s+del\s+male/i;
+export function isCrisisMessage(text: string): boolean {
+  return CRISIS_RE.test(text);
+}
+
 export function createOfflineBrain(): OfflineBrainEngine {
   let activePlan: ActivePlan | null = null;
   let activeRiddle: { index: number; tries: number } | null = null;
@@ -878,7 +884,7 @@ export function createOfflineBrain(): OfflineBrainEngine {
     const mPet = pet.masc; // concordanza SOLO del personaggio; l'umano resta sempre al neutro!
 
     // Sicurezza gentile: mai rispondere a un grido di disperazione con «parliamone domani».
-    if (/voglio\s+morire|non\s+voglio\s+(?:piu|più)\s+vivere|suicid|ammazzarmi|uccidermi|togliermi\s+la\s+vita|farmi\s+del\s+male|mi\s+faccio\s+del\s+male/i.test(userText)) {
+    if (isCrisisMessage(userText)) {
       return finish(
         `${salutoTenero}, mi avvicino subito a te. Per favore non tenere queste parole solo con me: chiama adesso qualcuno di fidato che può stare davvero accanto a te (un adulto, una persona che ami) oppure chiama il 112. Se hai meno di 18 anni puoi chiamare gratis anche il Telefono Azzurro allo 19696: dall'altra parte ci sono persone gentili e preparate ad ascoltarti senza giudicarti. Io intanto sono qui con te.`,
         "fusa",

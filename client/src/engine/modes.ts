@@ -14,6 +14,21 @@ export function enforceSleepPriority(s: Sim, now: number): void {
   }
 }
 
+/** Chiude la sessione di gioco (o il bagno) in corso, da qualunque parte arrivi l'interruzione.
+ *  Il bagno già avvenuto (fase «pose») conta come fatto: riaprirlo lascerebbe un secondo pasticcio. */
+export function endSession(s: Sim): void {
+  if (!s.session) return;
+  if (s.session.id === "bagno" && s.session.phase === "pose") s.bladder = 0;
+  s.session = null;
+  if (s.mode === "session") { s.mode = "sit"; s.modeTime = 0; }
+}
+
+/** Una sessione vive solo in modalità «session»: se un tocco, una presa, la chat o un cambio profilo
+ *  portano altrove il peluche, il gioco finisce (prima restava congelato, anche con lui nascosto nella scatola). */
+export function enforceSessionMode(s: Sim): void {
+  if (s.session && s.mode !== "session") endSession(s);
+}
+
 /** Stato immediato della nanna vera (usato da «Nanna» della UI e dalla stanza toccabile cestino, e da `clearState`). */
 export function startSleepStatePure(s: Sim, now: number, groundY: number): void {
   s.lastLocalActionAt = now;

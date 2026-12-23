@@ -118,6 +118,16 @@ export default function ChatPanel({
 }: ChatPanelProps) {
   const [showDuckBox, setShowDuckBox] = useState(false);
   const [duckPaste, setDuckPaste] = useState("");
+  /* Il motore predefinito è online: chi scrive deve saperlo, anche senza aprire le Impostazioni. */
+  const [onlineAi, setOnlineAi] = useState(false);
+  useEffect(() => {
+    let alive = true;
+    fetch("/api/ai-status")
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d: { provider?: string } | null) => { if (alive && d) setOnlineAi(["free", "gemini", "groq"].includes(d.provider ?? "")); })
+      .catch(() => { /* server locale non raggiungibile: nessuna nota */ });
+    return () => { alive = false; };
+  }, []);
 
   const openDuckAiSync = () => {
     const url = buildNinaChatUrl(buildDuckPrompt(chatDraft));
@@ -146,6 +156,11 @@ export default function ChatPanel({
         </div>
         <button type="button" onClick={onClose} aria-label={`Chiudi la chat e torna da ${petName}`} className="flex h-10 w-10 items-center justify-center rounded-full bg-black/25 font-display text-lg font-extrabold active:scale-95">✕</button>
       </header>
+      {onlineAi && (
+        <p data-testid="chat-online-note" className="px-3 pt-2 text-[11.5px] font-medium leading-snug text-[#6c4b5f]">
+          Le risposte arrivano da un'AI su Internet: non scrivere dati privati. Puoi cambiare in «Motore AI».
+        </p>
+      )}
       {/* Nessun banner tecnico del motore sulla schermata di gioco/chat (specie sui cellulari):
           lo stato del motore sta solo in Impostazioni -> Motore AI. Qui solo piccoli comandi compatti. */}
       <div className="flex items-center justify-between gap-2 px-3 pt-2" data-testid="chat-compact-links">

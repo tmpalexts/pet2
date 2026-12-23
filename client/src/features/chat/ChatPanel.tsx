@@ -4,6 +4,9 @@ import type { CharacterId, FrameDef } from "../../engine/types";
 import { COMPANION_PERSONAS } from "../../companionText";
 import { cleanChatText } from "./cleanChatText";
 import { buildNinaChatUrl } from "./duckUrl";
+import { CHAT_MAX_CHARS, offerLabel, type ChatOffer } from "../../../../shared/gameCatalog";
+import { HeartIcon, MoonIcon } from "../../components/icons";
+import { GameIcon } from "../play/GameGuide";
 
 export type ChatAction = "testatina" | "fusa" | "impastamento" | "miagolio" | "stiracchiamento" | "salto" | "nessuna";
 export type ChatPose = ChatAction | "pensando" | "saluto";
@@ -69,6 +72,10 @@ function useChatPoseClock(ms: number, tick: () => void, resetKey: string) {
   }, [ms, resetKey]);
 }
 
+/** il contatore appare solo quando serve */
+const COUNT_FROM = 300;
+const OFFER_BG = { gioco: "bg-[#0c7f5b]", nanna: "bg-[#4f46e5]", coccole: "bg-[#be185d]" } as const;
+
 export interface ChatPanelProps {
   petName: string;
   petThumb: string;
@@ -85,6 +92,9 @@ export interface ChatPanelProps {
   onChatDraftChange: (value: string) => void;
   onSend: () => void;
   onSendText: (text: string) => void;
+  /** che cosa si può far partire da qui: solo voci del catalogo */
+  offers: readonly ChatOffer[];
+  onOffer: (offer: ChatOffer) => void;
   onClose: () => void;
   onOpenAiSettings: () => void;
   buildDuckPrompt: (draftText: string) => string;
@@ -112,6 +122,8 @@ export default function ChatPanel({
   onChatDraftChange,
   onSend,
   onSendText,
+  offers,
+  onOffer,
   onClose,
   onOpenAiSettings,
   buildDuckPrompt,
@@ -170,6 +182,13 @@ export default function ChatPanel({
     setShowDuckBox(false);
   };
 
+  const left = CHAT_MAX_CHARS - chatDraft.length;
+  const counting = left <= COUNT_FROM;
+  /* la nota in alto e il contatore accorciano l'elenco: l'ultima risposta resta in vista */
+  useEffect(() => {
+    const el = chatScrollRef.current;
+    if (el && messages.length) el.scrollTop = el.scrollHeight;
+  }, [onlineAi, counting]); // eslint-disable-line react-hooks/exhaustive-deps
   const send = () => { if (chatDraft.trim()) setWrote(true); onSend(); };
   const offerCard = offerAi && !wrote && (
     <section data-testid="chat-ai-offer" aria-label="Scegli chi risponde nella chat" className="rounded-2xl border-2 border-emerald-200 bg-white px-3.5 py-3">
@@ -306,6 +325,18 @@ export default function ChatPanel({
             <p className="animate-pulse rounded-3xl rounded-bl-md bg-white px-4 py-2.5 font-display text-[15px] font-bold text-[#8a6a7d] shadow-sm">{petName} sta pensando… 🐾</p>
           </div>
         )}
+        {!isPending && offers.length > 0 && (
+          <div data-testid="chat-offers" role="group" aria-label={`Che cosa fare con ${petName}`} className="flex flex-wrap gap-2 pl-1">
+            {offers.map((o) => (
+              <button key={o} type="button" data-testid={`chat-offer-${o}`} onClick={() => onOffer(o)} aria-label={o === "nanna" ? `Metti ${petName} a dormire` : o === "coccole" ? `Coccola ${petName}` : `Gioca a ${offerLabel(o)} con ${petName}`} className={`flex min-h-12 items-center gap-2 rounded-full py-1.5 pl-2.5 pr-4 font-display text-[14px] font-extrabold text-white shadow-sm active:scale-95 ${OFFER_BG[o === "nanna" || o === "coccole" ? o : "gioco"]}`}>
+                <span aria-hidden="true" className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-white">
+                  {o === "nanna" ? <MoonIcon className="h-5 w-5 text-[#4f46e5]" /> : o === "coccole" ? <HeartIcon className="h-5 w-5 text-[#be185d]" /> : <span className="scale-[0.8]"><GameIcon id={o} character={character} /></span>}
+                </span>
+                {offerLabel(o)}
+              </button>
+            ))}
+          </div>
+        )}
         {messages.length > 0 && offerCard}
       </div>
       {chatError && <p role="alert" className="mx-3 mb-2 rounded-2xl bg-rose-100 px-4 py-2 text-[13.5px] font-semibold text-rose-700">{chatError}</p>}
@@ -319,11 +350,18 @@ export default function ChatPanel({
             value={chatDraft}
             onChange={(e) => onChatDraftChange(e.target.value)}
             onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); send(); } }}
-            placeholder={`Scrivi a ${petName} come ti viene…`}
+            placeholder={`Scrivi a ${petName}…`}
             rows={1}
+            maxLength={CHAT_MAX_CHARS}
+            aria-describedby={counting ? "chat-left" : undefined}
             name="message"
             className="max-h-28 w-full resize-none rounded-3xl border-2 border-[var(--border)] bg-[#fff7fb] px-4 py-2.5 text-[16px] font-medium text-[#33202e] outline-none focus:border-[var(--shell)]"
           />
+          {counting && (
+            <span id="chat-left" data-testid="chat-left" className={`mt-1 block pr-3 text-right text-[11.5px] font-bold ${left ? "text-[#6c4b5f]" : "text-rose-700"}`}>
+              {left ? `Ancora ${left} caratteri` : "Messaggio pieno: invialo e continua nel prossimo"}
+            </span>
+          )}
         </label>
         <button type="submit" disabled={isPending} aria-label={`Invia il messaggio a ${petName}`} className="rounded-full bg-[var(--shell)] px-5 py-3 font-display text-[15px] font-extrabold text-white shadow active:scale-95 disabled:opacity-60">
           Invia

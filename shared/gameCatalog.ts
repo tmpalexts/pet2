@@ -1,0 +1,42 @@
+// Catalogo dei giochi: identificativi, nomi e chi li gioca. Puro, usato dal gioco e dalla chat.
+// La chat può proporre SOLO questi: nessun testo scritto da un'AI diventa un comando.
+
+export type PetId = "nina" | "buddy" | "cookie";
+
+/** `only`: chi lo gioca; assente = tutti */
+export const GAME_CATALOG = [
+  { id: "agguato", label: "Agguato" },
+  { id: "pallina", label: "Pallina" },
+  { id: "scatola", label: "Scatola" },
+  { id: "corda", label: "Corda" },
+  { id: "farfalla", label: "Farfalla" },
+  { id: "percorsi", label: "Percorsi" },
+  { id: "riporto", label: "Riporto" },
+  { id: "acqua", label: "Acqua" },
+  { id: "capricciosa", label: "Capricciosa", only: ["nina", "cookie"] },
+  { id: "rosicchia", label: "Rosicchia", only: ["buddy"] },
+] as const satisfies readonly { id: string; label: string; only?: readonly PetId[] }[];
+
+export type GameId = (typeof GAME_CATALOG)[number]["id"];
+export const GAME_IDS = GAME_CATALOG.map((g) => g.id) as [GameId, ...GameId[]];
+
+/** I giochi che ognuno propone per primi. */
+export const FAVORITE_GAMES: Record<PetId, readonly [GameId, GameId]> = {
+  nina: ["agguato", "farfalla"],
+  buddy: ["riporto", "rosicchia"],
+  cookie: ["percorsi", "scatola"],
+};
+
+const onlyOf = (g: (typeof GAME_CATALOG)[number]): readonly PetId[] | undefined => ("only" in g ? g.only : undefined);
+export const plays = (pet: PetId, id: GameId): boolean => {
+  const g = GAME_CATALOG.find((x) => x.id === id);
+  return Boolean(g && (onlyOf(g)?.includes(pet) ?? true));
+};
+export const gameLabel = (id: GameId): string => GAME_CATALOG.find((g) => g.id === id)?.label ?? id;
+
+/** Le sole cose che un pulsante in chat può far partire: un gioco del catalogo, la nanna o le coccole. */
+export const CHAT_OFFERS = [...GAME_IDS, "nanna", "coccole"] as const;
+export type ChatOffer = GameId | "nanna" | "coccole";
+export const offerLabel = (o: ChatOffer): string => (o === "nanna" ? "Nanna" : o === "coccole" ? "Coccole" : gameLabel(o));
+/** Lunghezza massima di un messaggio in chat: la stessa per il campo di scrittura e per il server. */
+export const CHAT_MAX_CHARS = 2000;

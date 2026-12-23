@@ -6,25 +6,26 @@
  * Il giocatore entra in scena con `world.pointer` (dito o mouse che passa) e `sess.tap` (tocco):
  * guadagna `punti`, perde `vite`. Chi guarda soltanto non guadagna e non perde niente. */
 
-export type SessionId =
-  | "pallina" | "riporto" | "agguato" | "scatola" | "corda"
-  | "farfalla" | "percorsi" | "acqua" | "capricciosa" | "rosicchia" | "bagno";
+import { GAME_CATALOG, type GameId, type PetId } from "../../../../shared/gameCatalog";
 
+export type SessionId = GameId | "bagno";
+
+export type PlayPet = PetId;
+export interface PlayMode { id: GameId; label: string; hint: string; rule: string; /** chi lo gioca; assente = tutti */ only?: readonly PlayPet[] }
+const RULES: Record<GameId, { hint: string; rule: string }> = {
+  agguato: { hint: "Muovi la preda e schiva il balzo", rule: "Muovi la piuma vicino al pavimento: quando salta, scappa!" },
+  pallina: { hint: "Lanciala, poi riprendila", rule: "Trascina la palla e lasciala andare per lanciarla, poi tocca chi l'ha rubata!" },
+  scatola: { hint: "Passa davanti e scappa", rule: "Passa davanti alla scatola e non farti prendere!" },
+  corda: { hint: "Tiro alla fune con te", rule: "Quando la morde, muovi veloce avanti e indietro!" },
+  farfalla: { hint: "Guida la farfalla in salvo", rule: "Abbassa la farfalla per farlo saltare, poi falla volare via!" },
+  percorsi: { hint: "Portalo sulle stelle", rule: "Guidalo sulla stella prima che si spenga!" },
+  riporto: { hint: "Lancia e riprendila", rule: "Trascina la palla e lanciala lontano. Quando te la riporta, prendigliela!" },
+  acqua: { hint: "Schiva gli schizzi", rule: "Avvicinati alla pozzanghera, poi via prima dello schizzo!" },
+  capricciosa: { hint: "Ribalta tazza e vaso: fermala", rule: "Quando alza la zampa, passagli davanti per distrarre il dispetto!" },
+  rosicchia: { hint: "Scambia la pantofola con il suo osso", rule: "Quando annusa la pantofola, toccala: la scambi con il suo osso. L'osso invece lascialo a lui!" },
+};
 /** Modalità selezionabili dal giocatore (il bagno è automatico, non scelto). `rule` è la regola mostrata durante il gioco. */
-export type PlayPet = "nina" | "buddy" | "cookie";
-export interface PlayMode { id: SessionId; label: string; hint: string; rule: string; /** chi lo gioca; assente = tutti */ only?: readonly PlayPet[] }
-export const PLAY_SESSION_MODES: PlayMode[] = [
-  { id: "agguato", label: "Agguato", hint: "Muovi la preda e schiva il balzo", rule: "Muovi la piuma vicino al pavimento: quando salta, scappa!" },
-  { id: "pallina", label: "Pallina", hint: "Lanciala, poi riprendila", rule: "Trascina la palla e lasciala andare per lanciarla, poi tocca chi l'ha rubata!" },
-  { id: "scatola", label: "Scatola", hint: "Passa davanti e scappa", rule: "Passa davanti alla scatola e non farti prendere!" },
-  { id: "corda", label: "Corda", hint: "Tiro alla fune con te", rule: "Quando la morde, muovi veloce avanti e indietro!" },
-  { id: "farfalla", label: "Farfalla", hint: "Guida la farfalla in salvo", rule: "Abbassa la farfalla per farlo saltare, poi falla volare via!" },
-  { id: "percorsi", label: "Percorsi", hint: "Portalo sulle stelle", rule: "Guidalo sulla stella prima che si spenga!" },
-  { id: "riporto", label: "Riporto", hint: "Lancia e riprendila", rule: "Trascina la palla e lanciala lontano. Quando te la riporta, prendigliela!" },
-  { id: "acqua", label: "Acqua", hint: "Schiva gli schizzi", rule: "Avvicinati alla pozzanghera, poi via prima dello schizzo!" },
-  { id: "capricciosa", label: "Capricciosa", hint: "Ribalta tazza e vaso: fermala", rule: "Quando alza la zampa, passagli davanti per distrarre il dispetto!", only: ["nina", "cookie"] },
-  { id: "rosicchia", label: "Rosicchia", hint: "Scambia la pantofola con il suo osso", rule: "Quando annusa la pantofola, toccala: la scambi con il suo osso. L'osso invece lascialo a lui!", only: ["buddy"] },
-];
+export const PLAY_SESSION_MODES: PlayMode[] = GAME_CATALOG.map((g) => ({ ...g, ...RULES[g.id] }));
 /** I giochi di un personaggio: Buddy non ribalta le cose della stanza, rosicchia. */
 export const modesFor = (pet: PlayPet): PlayMode[] => PLAY_SESSION_MODES.filter((m) => !m.only || m.only.includes(pet));
 

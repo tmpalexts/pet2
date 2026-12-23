@@ -1,7 +1,11 @@
 // Cartoncino del gioco in corso (regola, punti, cuori, barra) e cartoncino del risultato con le stelle.
-import type { CSSProperties, ReactNode } from "react";
+import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
+import type { PetId } from "../../../../shared/gameCatalog";
+import { GameGuide, type GuideFrames } from "./GameGuide";
 import { PLAY_SESSION_MODES, PUNTI_META, VITE_MAX, type SessionId, type SessionOutcome } from "./playSession";
 
+/** le figure che si aprono da sole se ne vanno anche da sole */
+const GUIDE_SECONDS = 12;
 const modeOf = (id: string) => PLAY_SESSION_MODES.find((m) => m.id === id);
 
 export function StarIcon({ on, size = 16 }: { on: boolean; size?: number }) {
@@ -23,22 +27,43 @@ export interface SessionHudProps {
   id: string; punti: number; vite: number; serie: number; gauge?: number;
   /** portafortuna: true = pronto, false = già usato in questa partita */
   scudo?: boolean; toy?: ReactNode;
-  style?: CSSProperties; onStop: () => void;
+  style: CSSProperties & { width: number }; onStop: () => void;
+  /** figure «come si gioca»: aperte da sole solo finché non si conosce il gioco */
+  guide: { character: PetId; frames: GuideFrames; wide: boolean; low: boolean; first: boolean; onLearned: () => void };
 }
 
-export function SessionHud({ id, punti, vite, serie, gauge, scudo, toy, style, onStop }: SessionHudProps) {
+export function SessionHud({ id, punti, vite, serie, gauge, scudo, toy, style, onStop, guide }: SessionHudProps) {
   const mode = modeOf(id);
+  const [open, setOpen] = useState(guide.first);
+  /* aperte da sole si chiudono al primo punto (il gesto è riuscito), con «?» o dopo poco; se il punto non è arrivato
+     tornano alla partita dopo. Riaperte con «?» restano finché servono */
+  const alone = useRef(guide.first);
+  const learned = () => { if (alone.current) { alone.current = false; guide.onLearned(); } };
+  useEffect(() => { if (punti > 0 && alone.current) { learned(); setOpen(false); } }, [punti]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    if (!guide.first) return;
+    const t = window.setTimeout(() => { if (alone.current) { alone.current = false; setOpen(false); } }, GUIDE_SECONDS * 1000);
+    return () => window.clearTimeout(t);
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
   return (
     <div data-avoid data-testid="session-hud" className="pointer-events-none absolute z-[21] rounded-2xl bg-[#fffdf9]/95 px-3 py-2 shadow-md ring-1 ring-pink-200/80" style={style}>
       <div className="flex items-center justify-between gap-2">
         <span className="font-display text-[14px] font-extrabold leading-tight text-[#43253a]">{mode?.label ?? "In bagno"}</span>
+        <span className="flex items-center gap-1.5">
+        {mode && (
+          <button type="button" data-ui data-testid="session-guide" onClick={() => { learned(); setOpen((v) => !v); }} aria-expanded={open} aria-label={open ? "Nascondi le figure e torna alla regola" : `Come si gioca a ${mode.label}`} className={`pointer-events-auto h-9 w-9 rounded-full font-display text-[15px] font-extrabold ring-1 ring-pink-200 ${open ? "bg-[#be185d] text-white" : "bg-[#fff1f6] text-[#5a2b47]"}`}>
+            ?
+          </button>
+        )}
         <button type="button" data-ui data-testid="session-stop" onClick={onStop} aria-label={`Ferma ${mode?.label ?? "gioco"}`} className="pointer-events-auto min-h-9 rounded-full bg-[#fff1f6] px-3 text-xs font-bold text-[#5a2b47] ring-1 ring-pink-200">
           Ferma ×
         </button>
+        </span>
       </div>
       {mode && (
         <>
-          <p className="mt-1 text-[12px] font-semibold leading-snug text-[#6d4a5e]">{mode.rule}</p>
+          {open && <GameGuide id={mode.id} character={guide.character} frames={guide.frames} width={style.width - 24} low={guide.low} wide={guide.wide} />}
+          <p className={open ? "sr-only" : "mt-1 text-[12px] font-semibold leading-snug text-[#6d4a5e]"}>{mode.rule}</p>
           <div className="mt-1.5 flex items-center justify-between gap-3">
             <div key={`p${punti}`} className={`flex items-center gap-0.5 ${punti > 0 ? "hud-pop" : ""}`}>
               {Array.from({ length: PUNTI_META }, (_, i) => <StarIcon key={i} on={i < punti} />)}

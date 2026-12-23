@@ -1,0 +1,87 @@
+// «Come si gioca» in due figure per gioco. Puro: qui ci sono solo le scene e chi le ha già imparate.
+// Misure in larghezze del peluche: x dal centro della figura, y dal tappeto in su.
+import type { GameId } from "../../../../shared/gameCatalog";
+import type { GameRecords } from "./gameRecords";
+
+export type GuidePose = "sit" | "crouch" | "leap" | "run" | "walk" | "bat" | "bow" | "happy" | "chew" | "inBox" | "ballMouth";
+export type GuideProp = "ball" | "lure" | "rope" | "butterfly" | "star" | "puddle" | "splash" | "cup" | "bone" | "slipper";
+/** Il gesto da fare: la manina si muove così e una freccia lo dice anche da ferma. */
+export type GuideMove = "sides" | "up" | "down" | "away" | "throw" | "tap" | "still";
+
+export interface GuideStep {
+  caption: string;
+  pet: { pose: GuidePose; x: number; y?: number; flip?: boolean };
+  props?: readonly { kind: GuideProp; x: number; y?: number; w: number; rot?: number }[];
+  /** punta del dito; assente = in questo momento non si tocca niente */
+  hand?: { x: number; y: number; move: GuideMove };
+  /** scintille intorno al peluche: sta andando bene così */
+  happy?: boolean;
+}
+
+export const GUIDE: Record<GameId, readonly [GuideStep, GuideStep]> = {
+  agguato: [
+    { caption: "Muovi la piuma", pet: { pose: "crouch", x: -0.62 }, props: [{ kind: "lure", x: 0.62, y: 0.12, w: 0.5 }], hand: { x: 0.74, y: 0.62, move: "sides" } },
+    { caption: "Salta? Scappa!", pet: { pose: "leap", x: -0.5, y: 0.2 }, props: [{ kind: "lure", x: 0.78, y: 0.34, w: 0.5 }], hand: { x: 0.9, y: 0.8, move: "away" } },
+  ],
+  pallina: [
+    { caption: "Trascina e lancia", pet: { pose: "bow", x: 0.86, flip: true }, props: [{ kind: "ball", x: -0.95, y: 0.12, w: 0.42 }], hand: { x: -0.88, y: 0.32, move: "throw" } },
+    { caption: "L'ha presa? Tocca!", pet: { pose: "run", x: -0.25 }, hand: { x: 0.52, y: 0.4, move: "tap" } },
+  ],
+  scatola: [
+    { caption: "Passa qui davanti", pet: { pose: "inBox", x: -0.55 }, hand: { x: 0.6, y: 0.5, move: "sides" } },
+    { caption: "Trema? Scappa via!", pet: { pose: "inBox", x: -0.7 }, hand: { x: 0.72, y: 0.8, move: "away" } },
+  ],
+  corda: [
+    { caption: "Aspetta che la morda", pet: { pose: "crouch", x: -0.7 }, props: [{ kind: "rope", x: 0.46, w: 1.1 }], hand: { x: 1.02, y: 0.34, move: "still" } },
+    { caption: "Poi avanti e indietro!", pet: { pose: "bow", x: -0.62 }, props: [{ kind: "rope", x: 0.32, y: 0.12, w: 1.25, rot: -4 }], hand: { x: 0.94, y: 0.52, move: "sides" } },
+  ],
+  farfalla: [
+    { caption: "Falla scendere", pet: { pose: "sit", x: -0.72 }, props: [{ kind: "butterfly", x: 0.42, y: 0.5, w: 0.72 }], hand: { x: 0.62, y: 0.66, move: "down" } },
+    { caption: "Salta? Vola su!", pet: { pose: "leap", x: -0.42, y: 0.12 }, props: [{ kind: "butterfly", x: 0.6, y: 0.86, w: 0.72 }], hand: { x: 0.82, y: 1.0, move: "up" } },
+  ],
+  percorsi: [
+    { caption: "Il dito fa da guida", pet: { pose: "walk", x: -0.9 }, props: [{ kind: "star", x: 1.08, y: 0.04, w: 0.6 }], hand: { x: 0.0, y: 0.5, move: "away" } },
+    { caption: "Fino alla stella!", pet: { pose: "happy", x: -0.1 }, props: [{ kind: "star", x: 0.62, y: 0.04, w: 0.6 }], happy: true },
+  ],
+  riporto: [
+    { caption: "Trascina e lancia", pet: { pose: "bow", x: 0.86, flip: true }, props: [{ kind: "ball", x: -0.95, y: 0.12, w: 0.42 }], hand: { x: -0.88, y: 0.32, move: "throw" } },
+    { caption: "Te la porta? Prendila!", pet: { pose: "ballMouth", x: -0.3 }, hand: { x: 0.06, y: 0.4, move: "tap" } },
+  ],
+  acqua: [
+    { caption: "Vai vicino all'acqua", pet: { pose: "crouch", x: -0.85 }, props: [{ kind: "puddle", x: 0.5, y: -0.12, w: 1.5 }], hand: { x: 0.52, y: 0.46, move: "down" } },
+    { caption: "Poi via, o ti bagna!", pet: { pose: "bat", x: -0.85 }, props: [{ kind: "puddle", x: 0.16, y: -0.12, w: 1.5 }, { kind: "splash", x: 0.1, y: 0.02, w: 1.15 }], hand: { x: 0.86, y: 0.9, move: "away" } },
+  ],
+  capricciosa: [
+    { caption: "Alza la zampa?", pet: { pose: "bat", x: -0.4 }, props: [{ kind: "cup", x: 0.62, w: 0.6 }] },
+    { caption: "Passa lì davanti!", pet: { pose: "sit", x: -0.72 }, props: [{ kind: "cup", x: 1.05, w: 0.6 }], hand: { x: 0.24, y: 0.62, move: "sides" }, happy: true },
+  ],
+  rosicchia: [
+    { caption: "Pantofola? Toccala!", pet: { pose: "bow", x: -0.42 }, props: [{ kind: "slipper", x: 0.52, w: 0.74 }], hand: { x: 0.82, y: 0.24, move: "tap" } },
+    { caption: "Osso? Lascialo a lui", pet: { pose: "chew", x: 0.05 }, happy: true },
+  ],
+};
+
+const KEY = "nina-come-si-gioca-v1";
+type Store = Pick<Storage, "getItem" | "setItem">;
+const local = (): Store | null => { try { return window.localStorage; } catch { return null; } };
+
+function readAll(store: Store | null): Record<string, unknown> {
+  try {
+    const v: unknown = JSON.parse(store?.getItem(KEY) ?? "{}");
+    return v && typeof v === "object" && !Array.isArray(v) ? (v as Record<string, unknown>) : {};
+  } catch { return {}; }
+}
+const listOf = (all: Record<string, unknown>, profileId: string): GameId[] => {
+  const v = all[profileId || "ospite"];
+  return Array.isArray(v) ? v.filter((x): x is GameId => typeof x === "string" && x in GUIDE) : [];
+};
+
+/** Le figure servono finché non si è segnato il primo punto in quel gioco; chi ha già vinto delle stelle lo conosce. */
+export function needsGuide(id: GameId, records: GameRecords, profileId: string, store: Store | null = local()): boolean {
+  return (records.stelle[id] ?? 0) === 0 && !listOf(readAll(store), profileId).includes(id);
+}
+export function rememberGuide(id: GameId, profileId: string, store: Store | null = local()): void {
+  const all = readAll(store), seen = listOf(all, profileId);
+  if (seen.includes(id)) return;
+  try { store?.setItem(KEY, JSON.stringify({ ...all, [profileId || "ospite"]: [...seen, id] })); } catch { /* memoria del browser non disponibile: si rivedono la prossima volta */ }
+}

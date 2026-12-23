@@ -60,6 +60,11 @@ function cap(s: string): string {
   return s ? s.charAt(0).toUpperCase() + s.slice(1) : s;
 }
 
+/** «a Marta» ma «ad Alex»: la d si aggiunge solo davanti alla stessa vocale. */
+function aName(name: string): string {
+  return `${/^[aàá]/i.test(name) ? "ad" : "a"} ${name}`;
+}
+
 function hashText(s: string): number {
   let h = 2166136261;
   for (let i = 0; i < s.length; i++) {
@@ -438,7 +443,7 @@ function buildPlanTemplate(sourceText: string): Omit<ActivePlan, "nextIndex" | "
       goalKey: "viaggio",
       title: `la valigia ${destPhrase}`,
       contextLine: place
-        ? `Prepararsi per un viaggio a ${place} senza stress si fa con una piccola lista ordinata, non all'ultimo minuto alle due di notte!`
+        ? `Prepararsi per un viaggio ${aName(place)} senza stress si fa con una piccola lista ordinata, non all'ultimo minuto alle due di notte!`
         : "Una valigia leggera ma completa si fa in 5 mosse ordinate: si comincia dalla lista, non rovistando l'armadio con il timer che ticchetta!",
       steps: [
         "Controlla date, biglietti, documenti e meteo della destinazione",
@@ -647,7 +652,7 @@ function formatPlanFullReply(plan: Omit<ActivePlan, "nextIndex" | "goalKey" | "d
   const closing = pickFresh(
     [
       `Intanto il tuo primo compito concreto è questo: ${plan.details[0]} Scrivimi pure «e poi?» o «prossimo passo?» quando l'hai fatto (o se lo vuoi capire meglio) e passiamo al passo 2!`,
-      `Ti do già la spiegazione del passo 1 così non devi cercarla: ${plan.details[0]} Quando hai finito o sei pronto per andare oltre scrivimi «e poi?» e andiamo col passo successivo!`,
+      `Ti do già la spiegazione del passo 1 così non devi cercarla: ${plan.details[0]} Quando hai finito o vuoi andare oltre scrivimi «e poi?» e andiamo col passo successivo!`,
     ],
     input,
     "plan-open",
@@ -659,7 +664,7 @@ function formatPlanStepReply(plan: ActivePlan, idx: number, input: OfflineBrainI
   const humanNumber = idx + 1;
   const total = plan.steps.length;
   const openers = [
-    `Bravo, avanti così! Passo ${humanNumber} di ${total} — ${plan.steps[idx]}.`,
+    `Bene, avanti così! Passo ${humanNumber} di ${total} — ${plan.steps[idx]}.`,
     `Ecco il passo ${humanNumber} di ${total}, quello che viene subito dopo!`,
     `Ottimo che stai andando avanti con il piano! Passo ${humanNumber} di ${total}:`,
   ];
@@ -673,34 +678,34 @@ function formatPlanStepReply(plan: ActivePlan, idx: number, input: OfflineBrainI
 
 const RIDDLES: { q: string; answers: string[]; hint: string; explain: string }[] = [
   {
-    q: "Più è piena di buchi eppure più tiene l'acqua? Che cos'è?",
+    q: "È piena di buchi, eppure trattiene l'acqua. Che cos'è?",
     answers: ["spugna", "la spugna", "una spugna", "sponge"],
     hint: "La usi in cucina o nel bagno per insaponarti, ed è giallina o colorata!",
-    explain: "È la spugna! I suoi pori sono buchi pieni d'aria che la rendono leggera e gli permettono di assorbire liquidi come una piccola pompa naturale.",
+    explain: "È la spugna! I suoi pori sono buchi pieni d'aria che la rendono leggera e le permettono di assorbire liquidi come una piccola pompa naturale.",
   },
   {
-    q: "Vola tutta la notte, di giorno riposa e non ha mai ali. Chi sono?",
+    q: "Volo tutta la notte e di giorno riposo a testa in giù, ma non ho nemmeno una piuma. Chi sono?",
     answers: ["pipistrello", "il pipistrello", "un pipistrello"],
-    hint: "Dorme a testa in giù nelle grotte... è un mammifero!",
-    explain: "Aspetta, ha le ali ma sono membrane della sua mano: è il pipistrello! È l'unico mammifero che vola davvero.",
+    hint: "Vive spesso nelle grotte e somiglia a un topolino con le ali... è un mammifero!",
+    explain: "È il pipistrello! Le sue ali non hanno piume: sono una pelle sottile tesa fra le dita. È l'unico mammifero che vola davvero.",
   },
   {
-    q: "Ha una corona ma non è un re, e può essere gialla e appesa a un ramo. Che cos'è?",
+    q: "Porta una corona di foglie ma non è un re: fuori è ruvido, dentro è giallo e dolce. Che cos'è?",
     answers: ["ananas", "l'ananas", "ananas maturo"],
     hint: "Frutto tropicale dolce che ama i cocktail...",
     explain: "L'ananas! Le sue foglie a ciuffo in cima gli hanno dato il soprannome della «corona» dei frutti.",
   },
   {
-    q: "Entra in una stanza d'acqua senza bagnarsi mai! Chi è?",
+    q: "Entra nell'acqua senza bagnarsi mai. Che cos'è?",
     answers: ["ombra", "la tua ombra", "l'ombra", "sua ombra", "una ombra"],
     hint: "Non è un corpo materiale, la vedi per terra quando c'è il sole...",
     explain: "È la tua ombra! Non è un oggetto fatto di materia ma un'area dove la luce viene bloccata dal tuo corpo.",
   },
   {
-    q: "Ha la coda ma non è un gatto, le sue cifre continuano senza fine? Indizio più semplice: '3,14...'? Mi sa che ti ho dato il nome!",
+    q: "Sono un numero che comincia con 3,14 e non finisce mai. Come mi chiamo?",
     answers: ["pi greco", "pi", "3 14", "pi greco"],
     hint: "È un numero famosissimo che si usa per misurare la circonferenza di un cerchio!",
-    explain: "È Pi greco (π), circa 3,14159! Ok, questo era un indovinello per iniziare morbidi coi saluti!",
+    explain: "È pi greco (π), circa 3,14159! Serve a calcolare la circonferenza di un cerchio e le sue cifre continuano all'infinito.",
   },
   {
     q: "Più la togli più grande diventa. Che cosa è?",
@@ -709,7 +714,7 @@ const RIDDLES: { q: string; answers: string[]; hint: string; explain: string }[]
     explain: "Un buco! Più terra togli per scavare e più grande diventa lo spazio vuoto.",
   },
   {
-    q: "Ha una lingua che non parla ma può raccontarti mille storie?",
+    q: "Ha la lingua ma non parla, e cammina solo se la porti tu. Che cos'è?",
     answers: ["scarpa", "linguetta", "scarpe", "una scarpa"],
     hint: "La porti ai piedi, anzi ne indossi due quando esci!",
     explain: "La scarpa (o le scarpe)! La «linguetta» della scarpa protegge il collo del piede sotto i lacci!",
@@ -718,7 +723,7 @@ const RIDDLES: { q: string; answers: string[]; hint: string; explain: string }[]
     q: "Non ha gambe ma corre tutto il giorno e non si stanca mai. Che cos'è?",
     answers: ["acqua", "il fiume", "fiume", "l'acqua", "la corrente"],
     hint: "La vedi scorrere in un fiume o da un rubinetto...",
-    explain: "L'acqua (o un fiume)! Scivola via sempre verso il mare e non ha gambe ma non si ferma mai se non la fermi!",
+    explain: "L'acqua (o un fiume)! Corre sempre verso il mare, anche senza gambe.",
   },
 ];
 
@@ -826,6 +831,75 @@ export function isCrisisMessage(text: string): boolean {
   return CRISIS_RE.test(text);
 }
 
+/** Aperture e code che non cambiano la domanda: «ma sei stanco oggi?», «ciao Nina, chi sei?». */
+const ASK_LEAD = "^(?:(?:ciao|ehi|hey|ma|e|allora|scusa|dimmi|senti|nina|buddy|cookie|tu)[ ,.?]+){0,4}";
+const ASK_TAIL = "(?: (?:tu|oggi|adesso|ora|davvero|un po|con me|per me|di me|molto|tanto|ancora|di preciso|esattamente|nina|buddy|cookie))*[ ,.?]*$";
+const asks = (body: string) => new RegExp(`${ASK_LEAD}(?:${body})${ASK_TAIL}`);
+const ASKS_WHO = asks("chi sei|cosa sei|che cosa sei|come ti chiami|qual e il tuo nome|che animale sei|presentati|parlami di te");
+const ASKS_TIRED = asks("(?:sei|ti senti|non sei) (?:un po )?(?:stanc[oa]|assonnat[oa]|esaust[oa])|hai (?:un po di )?sonno|vuoi (?:dormire|riposare|fare la nanna|andare a nanna)");
+const ASKS_ANGRY = asks("(?:perche )?(?:sei|ti senti|non sei) (?:un po |ancora |molto )?(?:arrabbiat[oa]|offes[oa]|nervos[oa]|scocciat[oa])|ce l hai|ti sei (?:arrabbiat[oa]|offes[oa])|(?:mi )?(?:tieni|hai) il muso");
+const ASKS_HUNGRY = asks("hai (?:un po di |ancora )?fame|sei (?:un po )?affamat[oa]|vuoi (?:mangiare|la pappa)");
+const ASKS_HAPPY = asks("(?:sei|ti senti|non sei) (?:un po )?(?:felice|content[oa]|triste|giu(?: di morale)?)");
+
+/**
+ * Domande rivolte al peluche. Risponde con i suoi valori veri, senza mai dare la colpa a chi scrive.
+ * Torna null se la domanda non riguarda lui.
+ */
+function petSelfAnswer(norm: string, input: OfflineBrainInput, name: string): OfflineBrainResult | null {
+  const { kind, masc, petName, species } = input.profile;
+  const o = masc ? "o" : "a";
+  if (ASKS_WHO.test(norm)) {
+    const likes = kind === "buddy"
+      ? "Mi piacciono la pallina, gli ossetti e scodinzolare quando arrivi"
+      : kind === "cookie"
+        ? "Mi piacciono le carotine, i saltelli e fare flop sul tappeto"
+        : "Mi piacciono il gomitolo, i pesciolini e fare le fusa davanti alla finestra";
+    return {
+      reply: `Sono ${petName}, ${masc ? "un" : "una"} ${species} di peluche digitale e vivo in questa stanza con la finestra sul mare. ${likes}. E mi piace farti compagnia, ${name}: possiamo chiacchierare, giocare o raccontarci una storia!`,
+      action: "testatina",
+      topic: "chi sono",
+    };
+  }
+  if (ASKS_ANGRY.test(norm)) {
+    return {
+      reply: `Ti voglio bene, ${name}, anche quando tengo il muso. Se mi arrabbio lo vedi dalla barra della Rabbia: sale quando mi tengono per aria o mi manca qualcosa, e poi passa. Un dolcetto e facciamo subito pace!`,
+      action: "testatina",
+      topic: "umore del peluche",
+    };
+  }
+  if (ASKS_TIRED.test(norm)) {
+    const e = input.energy;
+    const reply = e === undefined
+      ? `Adesso sto bene qui accanto a te, ${name}. Quando mi viene sonno mi vedi sbadigliare: basta toccare «Nanna». E tu, come stai?`
+      : e < 32
+        ? `Un po' sì, ${name}: ho le zampe pesanti e gli occhi che si chiudono. Una nanna mi farebbe proprio bene! E tu, come stai?`
+        : e > 72
+          ? `No, ${name}, per niente: sono pien${o} di energia! Giochiamo a qualcosa?`
+          : `Solo un pochino, ${name}: sto comod${o} qui sul tappeto e per una chiacchierata ho ancora energia. E tu, come stai?`;
+    return { reply, action: "stiracchiamento", topic: "energia del peluche" };
+  }
+  if (ASKS_HUNGRY.test(norm)) {
+    const s = input.satiety;
+    const food = kind === "buddy" ? "un ossetto" : kind === "cookie" ? "una carotina" : "un pesciolino";
+    const reply = s === undefined
+      ? `Quando ho fame te lo dico, ${name}: ${food} mi fa sempre piacere!`
+      : s < 35
+        ? `Sì, ${name}, la pancina brontola! Mi andrebbe proprio ${food}.`
+        : s > 72
+          ? `No, grazie ${name}: ho la pancia bella piena!`
+          : `Un pochino di appetito ce l'ho, ${name}, ma posso aspettare. Più tardi ${food}?`;
+    return { reply, action: "miagolio", topic: "pappa del peluche" };
+  }
+  if (ASKS_HAPPY.test(norm)) {
+    const h = input.happiness;
+    const reply = h !== undefined && h < 35
+      ? `Sono un po' giù, ${name}, ma mi basta poco: due coccole o un gioco insieme e mi torna il sorriso. E tu, come stai?`
+      : `Sì, ${name}, sono content${o}: stare qui a chiacchierare con te mi piace. E tu, come stai?`;
+    return { reply, action: "fusa", topic: "umore del peluche" };
+  }
+  return null;
+}
+
 export function createOfflineBrain(): OfflineBrainEngine {
   let activePlan: ActivePlan | null = null;
   let activeRiddle: { index: number; tries: number } | null = null;
@@ -892,6 +966,13 @@ export function createOfflineBrain(): OfflineBrainEngine {
       );
     }
 
+    // Domande su di lui («chi sei?», «sei stanco?»): si risponde del peluche, non della persona.
+    const aboutPet = petSelfAnswer(norm, input, salutoTenero);
+    if (aboutPet) {
+      storyJustTold = false;
+      return finish(aboutPet.reply, aboutPet.action, aboutPet.topic);
+    }
+
     // Tristezza, solitudine, paura, ansia e giornate buie: prima abbracciarsi, poi (se chiesto) ragionare.
     const feelsSad = /(?:\btriste\b|tristezza|giu\s+di\s+morale|giù\s+di\s+morale|mi\s+sento\s+(?:solo|sola)|solitudine|sono\s+sol[oa]\b|piango|piangere\b|malinconi|angoscia|\bansia\b|ansios[oa]|preoccupat[oa]\b|ho\s+paura|mi\s+fa\s+paura|paura\s+(?:di|che)|\bpanico\b|spaventat[oa]\b|delus[oa]\b|delusione|giornata\s+(?:no|storta|nera|buia)|cuore\s+spezzato)/i.test(userText)
       && !/che\s+cosa\s+(?:e|è)\s+(?:l['’]\s*)?ansia|ricetta|film\s+(?:triste|horror)/i.test(userText);
@@ -913,7 +994,7 @@ export function createOfflineBrain(): OfflineBrainEngine {
           : [
               `Miao… vieni qui a farti fare una coccola vera, ${salutoTenero}. Mi dispiace che ti senta giù: qui non devi dimostrare niente a nessuno. Raccontamelo piano se ti va, ho tutto il tempo per te.`,
               `${salutoTenero}, appoggia pure la tua giornata stanca qui vicino a me. Capita che un momento pesi più del solito, e non c'è niente di male nel sentirlo così. Vuoi raccontarmi che cosa ti è successo?`,
-              `Fusa lente e un posticino tiepido per te, ${salutoTenero}. Anche a me si stringe il cuoricino quando te sei giù, ma insieme il peso si divide. Che cosa ti ha rattristato oggi?`,
+              `Fusa lente e un posticino tiepido per te, ${salutoTenero}. Anche a me si stringe il cuoricino quando sei giù, ma insieme il peso si divide. Che cosa ti ha rattristato oggi?`,
             ];
       return finish(pickFresh(sadReplies, input, "comfort-sad"), "fusa", "momento difficile");
     }
@@ -928,7 +1009,7 @@ export function createOfflineBrain(): OfflineBrainEngine {
         ? [
             `Bau… ${salutoTenero}! Sentirtelo dire mi fa scodinzolare il cuore! Vieni qui: ti struscio la testa contro la spalla e ti lascio la leccatina più dolce della giornata.`,
             `Eccomi! Mi metto proprio accanto a te e non mi muovo, ${salutoTenero}. Anche io ti voglio un bene immenso: essere il tuo amico è la cosa più bella di tutte le mie giornate!`,
-            `Prendi questa abbracciata grande di peluche morbido, ${salutoTenero}! La medaglietta fa tin, ma dentro è il cuore che fa festa per te!`,
+            `Prendi questo abbraccio grande di peluche morbido, ${salutoTenero}! La medaglietta fa tin, ma dentro è il cuore che fa festa per te!`,
           ]
         : pet.kind === "cookie"
           ? [
@@ -938,7 +1019,7 @@ export function createOfflineBrain(): OfflineBrainEngine {
             ]
           : [
               `Miao… ${salutoTenero}, le mie fusa non stanno più nella gola dal piacere! Vieni qui che ti faccio una carezza con la guancia e resto vicino a te.`,
-              `Mi raggomito proprio nel tuo angolo del tappeto, ${salutoTenero}. Anche io ti voglio un bene enorme: mi fa stare bene sapere che tu ci sei e che giochi con me.`,
+              `Mi raggomitolo proprio nel tuo angolo del tappeto, ${salutoTenero}. Anche io ti voglio un bene enorme: mi fa stare bene sapere che tu ci sei e che giochi con me.`,
               `Ecco le mie fusa più soffici, quelle che faccio solo quando sono felice con te, ${salutoTenero}. Resta ancora un pochino così insieme a me, va?`,
             ];
       return finish(pickFresh(loveReplies, input, wantsCuddleFromUs ? "want-cuddle" : "love-back"), "fusa", "affetto vero");
@@ -957,7 +1038,7 @@ export function createOfflineBrain(): OfflineBrainEngine {
       recentStoryIndexes = [...recentStoryIndexes.slice(-6), idx];
       storyJustTold = true;
       const st = COZY_STORIES[idx]!;
-      const body = st.body.replaceAll("{SALUTO}", salutoTenero);
+      const body = st.body.replaceAll("a {SALUTO}", aName(salutoTenero)).replaceAll("{SALUTO}", salutoTenero);
       const intro = pickFresh(
         [
           `Sediamoci un momento sul tappeto, ${salutoTenero}: ti racconto «${st.title}».`,
@@ -988,7 +1069,7 @@ export function createOfflineBrain(): OfflineBrainEngine {
       storyJustTold = false;
       const nightReplies = pet.kind === "nina"
         ? [
-            `Dolce notte, ${salutoTenero}. Io mi raggomito qui vicino e ti tengo compagnia con le fusa pianissime mentre chiudi gli occhi. Sogni leggeri e belli, ci vediamo domani!`,
+            `Dolce notte, ${salutoTenero}. Io mi raggomitolo qui vicino e ti tengo compagnia con le fusa pianissime mentre chiudi gli occhi. Sogni leggeri e belli, ci vediamo domani!`,
             `Chiudi pure gli occhi con calma, ${salutoTenero}: la stanza si fa morbida e la luna veglia fuori dalla finestra. Appena torni mi trovi qui che ti faccio le fusa!`,
           ]
         : pet.kind === "buddy"
@@ -1026,7 +1107,7 @@ export function createOfflineBrain(): OfflineBrainEngine {
 
     /* --- 1) Indovinelli in corso o richiesti --- */
     const asksRiddle = /\b(indovinello|indovinelli|enigma|enigmi)\b/.test(norm) && !norm.includes("non mi piacciono gli indovinelli");
-    const wantsAnotherRiddle = asksRiddle || (/^(?:un\s+altro|altro|ancora|ne\s+vuoi\s+un\s+altro|fanname\s+un\s+altro)$/.test(norm) && lastPetNorm.includes("indovinello"));
+    const wantsAnotherRiddle = asksRiddle || (/^(?:un\s+altro|altro|ancora|ne\s+vuoi\s+un\s+altro|fammene\s+un\s+altro)$/.test(norm) && lastPetNorm.includes("indovinello"));
     if (wantsAnotherRiddle) {
       storyJustTold = false;
       const available = RIDDLES.map((_, i) => i).filter((i) => !recentRiddleIndexes.includes(i));
@@ -1096,7 +1177,7 @@ export function createOfflineBrain(): OfflineBrainEngine {
         const stato = activePlan.doneCelebrated
           ? "Li abbiamo completati tutti insieme!"
           : `Il prossimo passo che ci aspetta è il passo ${activePlan.nextIndex + 1} di ${activePlan.steps.length}.`;
-        return finish(`Ecco il nostro piano completo per ${activePlan.title}:\n${lines.join("\n")}\n\n${stato} Se sei pronto scrivimi «e poi?»!`, "nessuna", activePlan.goalKey);
+        return finish(`Ecco il nostro piano completo per ${activePlan.title}:\n${lines.join("\n")}\n\n${stato} Quando vuoi andare avanti scrivimi «e poi?»!`, "nessuna", activePlan.goalKey);
       }
     }
 
@@ -1455,7 +1536,7 @@ export function createOfflineBrain(): OfflineBrainEngine {
           pickFresh(
             [
               `Bene, allora andiamo avanti! Dimmi pure solo qual è la cosa che più ti gira per la testa adesso, anche con una frase semplice: io ti aiuto a metterla in ordine o in pochi passi facili.`,
-              `Ottimo! Raccontami pure dove ti sei fermato o cosa vorresti ottenere prima fra tutte, così la affrontiamo insieme senza correre!`,
+              `Ottimo! Raccontami pure a che punto sei o cosa vorresti ottenere prima fra tutte, così la affrontiamo insieme senza correre!`,
             ],
             input,
             "yes-followup",

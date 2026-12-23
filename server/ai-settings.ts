@@ -737,7 +737,7 @@ export function createAiManager(options: AiManagerOptions) {
       return {
         ok: false,
         models: [],
-        message: `Non sono riuscito a leggere i modelli (${redactSecret((err as Error).message, apiKey)}). Puoi comunque scrivere il modello a mano.`,
+        message: `Elenco dei modelli non disponibile (${redactSecret((err as Error).message, apiKey)}). Puoi comunque scrivere il modello a mano.`,
       };
     }
   }
@@ -755,8 +755,8 @@ export function createAiManager(options: AiManagerOptions) {
       try {
         const r = await completeFreeChat(
           [
-            { role: "system", content: "Sei un personaggio di peluche simpatico. Rispondi in italiano, in UNA sola frase breve (max 10 parole), al maschile (per esempio: Sono pronto a giocare con te!), senza asterischi e senza JSON." },
-            { role: "user", content: "Dimmi che sei pronto a chattare!" },
+            { role: "system", content: "Sei un personaggio di peluche simpatico. Rispondi in italiano, in UNA sola frase breve (max 10 parole), senza aggettivi al maschile o al femminile su di te (per esempio: Che bello chattare con te!), senza asterischi e senza JSON." },
+            { role: "user", content: "Salutami: iniziamo a chattare!" },
           ],
           { maxTokens: 120, timeoutBudgetMs: 22_000 },
         );
@@ -778,7 +778,7 @@ export function createAiManager(options: AiManagerOptions) {
             .trim()
             .slice(0, 110);
         };
-        const sample = cleanProbeSample(r.content) || "Ciao, sono pronto!";
+        const sample = cleanProbeSample(r.content) || "Ciao, eccomi qui!";
         return {
           ok: true,
           provider,
@@ -828,7 +828,7 @@ export function createAiManager(options: AiManagerOptions) {
         { provider, baseUrl, model, apiKey },
         [
           { role: "system", content: "Rispondi in italiano in massimo 8 parole, senza asterischi." },
-          { role: "user", content: `Di' che sei pronto a chattare in un messaggio breve e carino (solo testo, niente JSON).` },
+          { role: "user", content: `Salutami in un messaggio breve e carino, senza aggettivi al maschile o al femminile su di te (solo testo, niente JSON).` },
         ],
         { timeoutMs: 22_000, jsonMode: false, maxTokens: 160, temperature: 0.5 },
       );

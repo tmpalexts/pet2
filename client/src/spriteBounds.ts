@@ -32,6 +32,7 @@ import bIdle2 from "./assets/buddy/idle-2.webp";
 import bIdle3 from "./assets/buddy/idle-3.webp";
 import bImpasta0 from "./assets/buddy/impasta-0.webp";
 import bImpasta1 from "./assets/buddy/impasta-1.webp";
+import bInvito0 from "./assets/buddy/invito-0.webp";
 import bLeap0 from "./assets/buddy/leap-0.webp";
 import bLookL from "./assets/buddy/look-l.webp";
 import bLookR from "./assets/buddy/look-r.webp";
@@ -98,6 +99,7 @@ import cIdle2 from "./assets/coniglio/idle-2.webp";
 import cIdle3 from "./assets/coniglio/idle-3.webp";
 import cImpasta0 from "./assets/coniglio/impasta-0.webp";
 import cImpasta1 from "./assets/coniglio/impasta-1.webp";
+import cInvito0 from "./assets/coniglio/invito-0.webp";
 import cLeap0 from "./assets/coniglio/leap-0.webp";
 import cLookL from "./assets/coniglio/look-l.webp";
 import cLookR from "./assets/coniglio/look-r.webp";
@@ -128,12 +130,14 @@ import cSalto1 from "./assets/coniglio/salto-1.webp";
 import cSalto2 from "./assets/coniglio/salto-2.webp";
 import cSalto3 from "./assets/coniglio/salto-3.webp";
 import cSalto4 from "./assets/coniglio/salto-4.webp";
+import cSonnolenta0 from "./assets/coniglio/sonnolenta-0.webp";
 import cSpaventata0 from "./assets/coniglio/spaventata-0.webp";
 import cStalk0 from "./assets/coniglio/stalk-0.webp";
 import cStalk1 from "./assets/coniglio/stalk-1.webp";
 import cStalk2 from "./assets/coniglio/stalk-2.webp";
 import cStretch0 from "./assets/coniglio/stretch-0.webp";
 import cStretch1 from "./assets/coniglio/stretch-1.webp";
+import cTriste0 from "./assets/coniglio/triste-0.webp";
 import cWalk0 from "./assets/coniglio/walk-0.webp";
 import cWalk1 from "./assets/coniglio/walk-1.webp";
 import cWalk2 from "./assets/coniglio/walk-2.webp";
@@ -252,6 +256,7 @@ const RAW_BOXES: Array<[string, Box]> = [
   [bIdle3, [4, 9, 393, 447]],
   [bImpasta0, [5, 76, 390, 380]],
   [bImpasta1, [3, 55, 395, 401]],
+  [bInvito0, [23, 15, 354, 438]],
   [bLeap0, [16, 3, 427, 312]],
   [bLookL, [22, 2, 354, 453]],
   [bLookR, [32, 2, 335, 453]],
@@ -318,6 +323,7 @@ const RAW_BOXES: Array<[string, Box]> = [
   [cIdle3, [87, 4, 225, 470]],
   [cImpasta0, [5, 25, 391, 449]],
   [cImpasta1, [20, 3, 360, 473]],
+  [cInvito0, [23, 15, 354, 458]],
   [cLeap0, [101, 3, 258, 332]],
   [cLookL, [66, 4, 269, 470]],
   [cLookR, [62, 4, 278, 471]],
@@ -348,12 +354,14 @@ const RAW_BOXES: Array<[string, Box]> = [
   [cSalto2, [59, 4, 341, 330]],
   [cSalto3, [70, 4, 319, 331]],
   [cSalto4, [29, 5, 402, 330]],
+  [cSonnolenta0, [11, 24, 378, 449]],
   [cSpaventata0, [11, 3, 438, 371]],
   [cStalk0, [6, 41, 449, 293]],
   [cStalk1, [23, 4, 414, 330]],
   [cStalk2, [7, 6, 447, 328]],
   [cStretch0, [5, 55, 451, 279]],
   [cStretch1, [5, 124, 451, 210]],
+  [cTriste0, [40, 15, 320, 458]],
   [cWalk0, [26, 3, 408, 371]],
   [cWalk1, [8, 3, 443, 373]],
   [cWalk2, [6, 78, 448, 297]],
@@ -472,6 +480,7 @@ const RAW_AX: Array<[string, number]> = [
   [bIdle3, 155],
   [bImpasta0, 213],
   [bImpasta1, 223],
+  [bInvito0, 177],
   [bLeap0, 217],
   [bLookL, 181],
   [bLookR, 158],
@@ -538,6 +547,7 @@ const RAW_AX: Array<[string, number]> = [
   [cIdle3, 104],
   [cImpasta0, 195],
   [cImpasta1, 176],
+  [cInvito0, 177],
   [cLeap0, 131],
   [cLookL, 161],
   [cLookR, 112],
@@ -568,12 +578,14 @@ const RAW_AX: Array<[string, number]> = [
   [cSalto2, 201],
   [cSalto3, 158],
   [cSalto4, 194],
+  [cSonnolenta0, 189],
   [cSpaventata0, 218],
   [cStalk0, 234],
   [cStalk1, 208],
   [cStalk2, 222],
   [cStretch0, 214],
   [cStretch1, 256],
+  [cTriste0, 160],
   [cWalk0, 218],
   [cWalk1, 250],
   [cWalk2, 264],

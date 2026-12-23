@@ -17,6 +17,14 @@ export interface BodyMotion {
 export const MAX_BODY_STRETCH = 0.035;
 const STRETCH_GAIN = 0.5;
 
+/**
+ * Da seduto ad accucciato (o viceversa) la dissolvenza mostrerebbe due peluche, uno sopra l'altro: si cambia posa di netto.
+ * Fra pose sedute l'altezza varia al massimo del 15%, quelle a terra sono più basse di oltre il 20%.
+ */
+export function posesClash(heightA: number, heightB: number): boolean {
+  return Math.min(heightA, heightB) < Math.max(heightA, heightB) * 0.82;
+}
+
 const soften = (v: number): number => 1 + clampN((v - 1) * STRETCH_GAIN, -MAX_BODY_STRETCH, MAX_BODY_STRETCH);
 
 /**

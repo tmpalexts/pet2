@@ -9,7 +9,6 @@ import idle2 from "./assets/frames/idle-2.webp";
 import idle3 from "./assets/frames/idle-3.webp";
 import idle4 from "./assets/frames/idle-4.webp";
 import idle5 from "./assets/frames/idle-5.webp";
-import idle6 from "./assets/frames/idle-6.webp";
 import idle7 from "./assets/frames/idle-7.webp";
 import nanna0 from "./assets/frames2/nanna-0.webp";
 import nanna1 from "./assets/frames2/nanna-1.webp";
@@ -46,6 +45,7 @@ import corre2 from "./assets/frames2/corre-2.webp";
 import corre3 from "./assets/frames2/corre-3.webp";
 import agguato1 from "./assets/frames2/agguato-1.webp";
 import agguato2 from "./assets/frames2/agguato-2.webp";
+import agguato3 from "./assets/frames2/agguato-3.webp";
 import zampata0 from "./assets/frames2/zampata-0.webp";
 import zampata1 from "./assets/frames2/zampata-1.webp";
 import rotola0 from "./assets/frames2/rotola-0.webp";
@@ -97,7 +97,7 @@ import bRun1 from "./assets/buddy/run-1.webp";
 import bRun2 from "./assets/buddy/run-2.webp";
 import bRun3 from "./assets/buddy/run-3.webp";
 import bStalk0 from "./assets/buddy/stalk-0.webp";
-
+import bStalk1 from "./assets/buddy/stalk-1.webp";
 import bStalk2 from "./assets/buddy/stalk-2.webp";
 import bLeap0 from "./assets/buddy/leap-0.webp";
 
@@ -295,6 +295,8 @@ import { SPECIES_SIM_META } from "./engine/meta";
 import { endSession } from "./engine/modes";
 import { acceptsPointerDown } from "./features/scene/pointerGuard";
 import { gazeIdleIndex } from "./features/scene/gaze";
+import { newRest, restPose, type RestPose, type RestStyle } from "./engine/restPose";
+import { MAX_BODY_STRETCH, posesClash } from "./engine/bodyMotion";
 import { createRng } from "./engine/random";
 import {
   type ClipName, type Mode, type Sim, type FrameDef, type Emotion as EngineEmotion,
@@ -480,7 +482,8 @@ export const BUILD_VERSION = "v22.0.0";
 
 const F = (src: string, w: number, ar: number): FrameDef => ({ src, w, ar, img: null, broken: false, retries: 0, nextRetry: 0 });
 
-const IDLE_F = [idle0, idle1, idle2, idle3, idle4, idle5, idle6, idle7].map((s) => F(s, 1, 400 / 472));
+const IDLE_F = [idle0, idle1, idle2, idle3, idle4, idle5].map((s) => F(s, 1, 400 / 472)); /* idle-6 è uno sbadiglio: non è una posa di riposo */
+const SMILE_F = F(idle7, 1, 400 / 472);
 const WALK_F = [cammina0, cammina1, cammina2, cammina3, cammina4, cammina5, cammina6, cammina7].map((s) => F(s, 1.2, 424 / 350));
 const RUN_F = [corre0, corre1, corre2, corre3].map((s) => F(s, 1.3, 440 / 300));
 const BAT_F = [zampata0, zampata1].map((s) => F(s, 1.02, 399 / 478));
@@ -513,14 +516,21 @@ const SAD_F = F(triste0, 1.22, 561 / 460);
 /* Stesso set completo di clip per ogni personaggio: il motore usa solo
    il set del personaggio attivo. Un terzo personaggio = un nuovo set. */
 export interface FrameSet {
-  idle: FrameDef[]; walk: FrameDef[]; run: FrameDef[]; stalk: FrameDef[];
+  /* riposo da svegli (engine/restPose.ts): 0 neutra a occhi aperti, 1 palpebre a metà, 2 occhi chiusi,
+     3 orecchio, 4 sguardo a destra, 5 a sinistra. Sorriso e occhiolino solo per chi li ha. */
+  idle: FrameDef[]; smile?: FrameDef; wink?: FrameDef;
+  walk: FrameDef[]; run: FrameDef[]; stalk: FrameDef[];
   jump: FrameDef[]; bat: FrameDef[]; roll: FrameDef[]; eat: FrameDef[];
   groom: FrameDef[]; knead: FrameDef[]; stretch: FrameDef; yawn: FrameDef;
   voice: FrameDef; held: FrameDef[]; nanna: FrameDef[]; jump8: FrameDef[];
   roll4: FrameDef[]; purr: FrameDef[]; stretchSeq: FrameDef[];
   angry: FrameDef; angry2: FrameDef; love: FrameDef; scared: FrameDef; sad: FrameDef;
   happy: FrameDef; drowsy: FrameDef; hungry: FrameDef;
-  tail: FrameDef[]; rest: FrameDef;
+  tail: FrameDef[];
+  /** accucciato a occhi aperti: a pagnotta o con il muso sulle zampe */
+  loaf: FrameDef;
+  /** pronto a scattare, nei giochi */
+  ready: FrameDef;
   /* v16 pose rifinite per specie: invito al gioco, atterraggio basso, balzo pro,
      palla unica che dorme, risveglio e rituale nanna pulito senza frame vietati. */
   playBow: FrameDef; landPose: FrameDef; flightPro: FrameDef;
@@ -531,7 +541,7 @@ export interface FrameSet {
 const N_SIT = 400 / 472;
 const NINA_SET: FrameSet = {
   meal: [nAnnusa, nMangia, nSazio].map((x) => F(x, 1, 1)),
-  idle: IDLE_F, walk: WALK_F, run: RUN_F,
+  idle: IDLE_F, smile: SMILE_F, walk: WALK_F, run: RUN_F,
   stalk: [agguato1, agguato2, agguato1, agguato2].map((x) => F(x, 1, 440 / 280)),
   jump: [F(jump0, 1, N_SIT), F(jump1, 1, N_SIT), F(jump4, 1, N_SIT), F(jump5, 1, N_SIT)],
   bat: BAT_F,
@@ -546,14 +556,14 @@ const NINA_SET: FrameSet = {
   nanna: NANNA_F, jump8: JUMP8_F, roll4: ROLL4_F, purr: PURR_F,
   stretchSeq: STRETCH_SEQ_F,
   angry: ANGRY_F, angry2: ANGRY_F,
-  happy: IDLE_F[7] as FrameDef,
+  happy: SMILE_F,
   love: LOVE_F,
   scared: SCARED_F,
   sad: SAD_F,
   drowsy: F(purr0, 1, N_SIT),
   hungry: F(affamata0, 1, N_SIT),
   tail: [F(zampata0, 1, N_SIT), F(zampata1, 1, N_SIT)],
-  rest: IDLE_F[1] as FrameDef,
+  loaf: F(nanna5, 1, N_SIT), ready: F(agguato3, 1, 440 / 280),
   playBow: F(zampata0, 1, N_SIT),
   landPose: IDLE_F[0] as FrameDef,
   flightPro: F(jump1, 1, N_SIT),
@@ -570,9 +580,10 @@ const B_SIT = 400 / 460;
 const BUDDY_SET: FrameSet = {
   meal: [bAnnusa, bMangia, bSazio].map((x) => F(x, 1, 1)),
   /* battito (1 e 2): solo occhi chiusi, stessa testa della posa base. Sguardo (4 e 5): occhi aperti
-     (look-r li ha chiusi, resta tra gli asset). look-l è l'occhiolino e vive nei micro-movimenti (7). */
+     (look-r li ha chiusi, resta tra gli asset). look-l è l'occhiolino. rest-0 ha la testa grande la metà: non si usa. */
   idle: [F(bIdle0, 1, B_SIT), F(bIdle1, 1, B_SIT), F(bIdle1, 1, B_SIT), F(bIdle3, 1, B_SIT),
-         F(bIdle2, 1, B_SIT), F(bIdle3, 1, B_SIT), F(bIdle0, 1, B_SIT), F(bLookL, 1, B_SIT)],
+         F(bIdle2, 1, B_SIT), F(bIdle3, 1, B_SIT)],
+  wink: F(bLookL, 1, B_SIT),
   walk: [bWalk0, bWalk1, bWalk2, bWalk3, bWalk4, bWalk5, bWalk6, bWalk7].map((x) => F(x, 1, 460 / 330)),
   run: [bRun0, bRun1, bRun2, bRun3].map((x) => F(x, 1, 460 / 280)),
   stalk: [bStalk0, bStalk2, bStalk0, bStalk2].map((x) => F(x, 1, 460 / 290)),
@@ -599,7 +610,7 @@ const BUDDY_SET: FrameSet = {
   scared: F(bSpaventata0, 1, B_SIT),
   sad: F(bTriste0, 1, B_SIT),
   tail: [F(bBat0, 1, B_SIT), F(bBat1, 1, B_SIT)],
-  rest: F(bDrowsy0, 1, B_SIT),
+  loaf: F(bNanna5, 1, 460 / 420), ready: F(bStalk1, 1, 460 / 290),
   playBow: F(bInvito0, 1, B_SIT),
   landPose: F(bIdle0, 1, B_SIT),
   flightPro: F(bLeap0, 1, B_SIT),
@@ -619,7 +630,8 @@ const COOKIE_SET: FrameSet = {
   /* base frontale a occhi aperti, allineata al battito (1 socchiusi, 2 chiusi). Sguardo: idle-3 è
      girato a sinistra (5); a destra (4) resta frontale, perché non esiste una posa girata a destra. */
   idle: [F(cConiglioFoto, 1, C_SIT), F(cIdle0, 1, C_SIT), F(cIdle1, 1, C_SIT), F(cIdle3, 1, C_SIT),
-         F(cConiglioFoto, 1, C_SIT), F(cIdle3, 1, C_SIT), F(cIdle0, 1, C_SIT), F(cHappy0, 1, C_SIT)],
+         F(cConiglioFoto, 1, C_SIT), F(cIdle3, 1, C_SIT)],
+  smile: F(cHappy0, 1, C_SIT),
   walk: [cWalk0, cWalk1, cWalk2, cWalk3, cWalk4, cWalk5, cWalk6, cWalk7].map((x) => F(x, 1, 460 / 370)),
   run: [cRun0, cRun1, cRun2, cRun3].map((x) => F(x, 1, 460 / 330)),
   stalk: [cStalk1, cStalk2, cStalk1, cStalk2].map((x) => F(x, 1, 460 / 330)),
@@ -646,7 +658,7 @@ const COOKIE_SET: FrameSet = {
   scared: F(cSpaventata0, 1, C_SIT),
   sad: F(cTriste0, 1, C_SIT),
   tail: [F(cBat1, 1, C_SIT), F(cIdle0, 1, C_SIT)],
-  rest: F(cIdle0, 1, C_SIT),
+  loaf: F(cRest0, 1, C_SIT), ready: F(cStalk2, 1, 460 / 330),
   playBow: F(cInvito0, 1, C_SIT),
   landPose: F(cConiglioFoto, 1, C_SIT),
   flightPro: F(cLeap0, 1, 460 / 340),
@@ -655,12 +667,21 @@ const COOKIE_SET: FrameSet = {
   nannaRitual: [F(cIdle1, 1, C_SIT), F(cNanna0, 1, C_SIT), F(cRest0, 1, C_SIT)],
 };
 const setDefs = (set: FrameSet): FrameDef[] => [
-  set.angry, set.angry2, set.love, set.scared, set.sad, set.happy, set.drowsy, set.hungry, set.stretch, set.yawn, set.voice, set.rest,
+  set.angry, set.angry2, set.love, set.scared, set.sad, set.happy, set.drowsy, set.hungry, set.stretch, set.yawn, set.voice, set.loaf, set.ready,
+  ...(set.smile ? [set.smile] : []), ...(set.wink ? [set.wink] : []),
   set.playBow, set.landPose, set.flightPro, set.sleepPose, set.wakePose, ...set.nannaRitual,
   ...set.idle, ...set.walk, ...set.run, ...set.stalk, ...set.jump, ...set.bat,
   ...set.roll, ...set.eat, ...set.meal, ...set.groom, ...set.knead, ...set.held, ...set.nanna,
   ...set.jump8, ...set.roll4, ...set.purr, ...set.stretchSeq, ...set.tail,
 ];
+const REST_INDEX = { base: 0, half: 1, closed: 2, ear: 3, right: 4, left: 5 } as const;
+export function restFrameOf(set: FrameSet, pose: RestPose): FrameDef {
+  return (pose === "smile" ? set.smile : pose === "wink" ? set.wink : set.idle[REST_INDEX[pose]]) ?? (set.idle[0] as FrameDef);
+}
+/** Gesti di riposo che un personaggio non può fare. Cookie non ha una posa girata a destra (idle 4 è quella frontale). */
+export const REST_MISSING: Record<CharacterId, ReadonlySet<RestPose>> = {
+  nina: new Set<RestPose>(["wink"]), buddy: new Set<RestPose>(["smile"]), cookie: new Set<RestPose>(["wink", "right"]),
+};
 /** Misure della posa di pappa di un fotogramma; undefined per tutte le altre pose. */
 const MEAL_OF = new Map<FrameDef, MealPose>(
   ([["nina", NINA_SET], ["buddy", BUDDY_SET], ["cookie", COOKIE_SET]] as const)
@@ -1007,7 +1028,7 @@ export function App() {
     needs: { curiosita: 35, noia: 30, coccole: 35 },
     annoyance: 0, liftTimes: [], tapTimes: [], anger: 0, angerGoal: 0, sulking: false, liftAngry: false, liftFromY: 0, level: 0, hop: null, route: null, depth: 1, mindAcc: 0, mindMeta: initialMindMeta(), lastAngryAt: 0, lastInteract: 0, lastCall: 0, noAutoSleepUntil: 0, hideSide: 1, zoomLegs: 0,
     thought: null,
-    nextBlink: 0, blinkStart: -9999, earUntil: 0, nextEar: 0,
+    rest: newRest(0),
     hover: null,
     clip: "idle", clipTime: 0, phase: 0,
     curDef: IDLE_F[0] as FrameDef, lastGoodDef: null,
@@ -2955,8 +2976,7 @@ export function App() {
     if (!s0.ready) s0.x = sizeRef.current.w / 2;
     if (s0.y > floorLine()) s0.y = floorLine();
     s0.x = clampN(s0.x, 60, Math.max(120, sizeRef.current.w - 60));
-    s0.nextBlink = performance.now() + 1800;
-    s0.nextEar = performance.now() + 5200;
+    s0.rest = newRest(performance.now());
 
     const reducedMq = window.matchMedia("(prefers-reduced-motion: reduce)");
     let reduced = reducedMq.matches;
@@ -3191,6 +3211,14 @@ export function App() {
       } else if (touchPoseRef.current.def) {
         touchPoseRef.current = { def: null, until: 0 };
       }
+      const restFrame = (style: RestStyle): FrameDef => {
+        const look = s.finger?.down ? s.finger : s.hover && now - s.hover.t < 4200 ? s.hover : null;
+        const pose = restPose(s.rest, {
+          now, rng: rand, style, missing: REST_MISSING[s.character], reduced, touched: !!s.finger?.down,
+          gaze: look && Math.abs(look.x - s.x) > 60 ? gazeIdleIndex(look.x, s.x, s.face) : null,
+        });
+        return restFrameOf(set, pose);
+      };
       const alt = (frames: FrameDef[], dur: number) =>
         frames[Math.floor(s.clipTime / dur) % frames.length] as FrameDef;
       switch (c) {
@@ -3237,16 +3265,12 @@ export function App() {
           return set.angry as FrameDef;
         case "happy":
           return set.happy as FrameDef;
-        case "bored":
-          return set.rest as FrameDef;
         case "hungry":
           /* posa di richiesta ferma e leggibile (taglia identica) */
           return set.hungry as FrameDef;
         case "sleepy":
           /* sempre seduto assonnato (mai palla a terra alternata a seduta) */
           return alt([set.drowsy, set.drowsy, set.yawn] as FrameDef[], 2.4);
-        case "calm":
-          return alt([set.idle[0], set.idle[0], set.idle[3], set.idle[0]] as FrameDef[], 1.8);
         case "love":
           return set.love as FrameDef;
         case "scared":
@@ -3258,9 +3282,9 @@ export function App() {
         case "tail":
           return alt(set.tail, 0.45);
         case "hide":
-          return s.modeTime % 2.6 < 1.7 ? set.rest : (set.idle[4] as FrameDef);
+          return (s.modeTime % 2.6 < 1.7 ? set.idle[0] : set.idle[4]) as FrameDef;
         case "watch":
-          return alt([set.idle[0], set.idle[4], set.idle[0], set.idle[5], set.idle[6]] as FrameDef[], 1.8);
+          return restFrame("watch");
         case "playbow":
           return set.playBow;
         case "sleepRitual": {
@@ -3300,31 +3324,15 @@ export function App() {
         case "land":
           return s.modeTime < 0.48 ? set.landPose : (set.idle[0] as FrameDef);
         case "crouch":
-          return set.rest as FrameDef;
+          /* nei giochi si carica per il balzo; per conto suo si accuccia a riposare */
+          return s.mode === "session" ? set.ready : set.loaf;
         case "roll":
           return alt(set.roll4, 0.27);
         case "stretch":
           return set.stretch;
-        default: {
-          if (now >= s.nextBlink) { s.blinkStart = now; s.nextBlink = now + rand(3400, 6400); }
-          if (now >= s.nextEar) { s.earUntil = now + 240; s.nextEar = now + rand(6800, 13500); }
-          const blinkT = now - s.blinkStart;
-          if (blinkT < 85) return set.idle[1] as FrameDef;
-          if (blinkT < 200) return set.idle[2] as FrameDef;
-          if (blinkT < 285) return set.idle[1] as FrameDef;
-          if (now < s.earUntil) return set.idle[3] as FrameDef;
-          const look = s.finger?.down ? s.finger : s.hover && now - s.hover.t < 4200 ? s.hover : null;
-          if (look && Math.abs(look.x - s.x) > 60) {
-            return set.idle[gazeIdleIndex(look.x, s.x, s.face)] as FrameDef;
-          }
-          /* micro-movimenti: testa inclinata, sorriso, sbadiglio leggero:
-             tutti gli 8 fotogrammi idle entrano in scena a rotazione */
-          const cyc = (now / 14000) % 1;
-          const variant = Math.floor(now / 14000) % 4;
-          if (cyc > 0.9) return set.idle[6] as FrameDef;
-          if (cyc > 0.8) return set.idle[variant === 0 ? 4 : variant === 1 ? 5 : variant === 2 ? 7 : 3] as FrameDef;
-          return set.idle[0] as FrameDef;
-        }
+        default:
+          /* fermo, sereno o annoiato: occhi aperti e un piccolo gesto ogni tanto */
+          return restFrame("sit");
       }
     };
 
@@ -3373,7 +3381,11 @@ if (def !== s.curDef) {
         /* da o verso una posa in movimento niente dissolvenza: due sagome diverse sovrapposte sembrano due peluche */
         const poses = CHARACTERS[s.character].frames;
         const moving = (d: FrameDef) => poses.run.includes(d) || poses.walk.includes(d) || poses.jump.includes(d);
-        const hardCut = isGaitClip || s.mode === "session" || moving(def) || (prevCandidate !== null && moving(prevCandidate));
+        const tall = (d: FrameDef) => (spriteBoxFor(d.src)?.[3] ?? d.img?.naturalHeight ?? 460) * spriteScaleK(d.src);
+        const clash = prevCandidate !== null && !MEAL_OF.has(def) && !MEAL_OF.has(prevCandidate) && posesClash(tall(prevCandidate), tall(def));
+        /* si accuccia o si alza: il corpo si assesta con lo stesso piccolo rimbalzo delle altre animazioni */
+        if (clash && !reduced) s.visScaleY = 1 + (tall(def) < tall(prevCandidate) ? MAX_BODY_STRETCH : -MAX_BODY_STRETCH);
+        const hardCut = isGaitClip || s.mode === "session" || moving(def) || (prevCandidate !== null && moving(prevCandidate)) || clash;
         if (!hardCut && prevCandidate && now - s.fadeStart >= 135) {
           s.prevDrawDef = prevCandidate;
           s.fadeStart = now;
@@ -3760,7 +3772,10 @@ if (zzzRef.current) {
          Si entra in "held" SOLO quando il puntatore si sposta davvero (> 15px in onPointerMove). */
       const nowMs = performance.now();
       grabRef.current = { pending: true, downOnPet: true, startX: p.x, startY: p.y, pressStart: nowMs };
-      touchPoseRef.current = { def: s.curDef || null, until: nowMs + 1200 };
+      /* il tocco ferma il gesto di riposo: tenere il fotogramma di un battito lo lascerebbe a occhi chiusi */
+      const { idle, smile, wink } = CHARACTERS[s.character].frames;
+      const gesture = idle.indexOf(s.curDef) > 0 || s.curDef === smile || s.curDef === wink;
+      touchPoseRef.current = { def: (gesture ? idle[0] : s.curDef) || null, until: nowMs + 1200 };
       if (s.mode === "stalk" || s.mode === "chase") { s.mode = "sit"; s.nextThink = nowMs + 2200; }
       s.grabDX = p.x - s.x;
       s.grabDY = p.y - s.y;

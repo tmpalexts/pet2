@@ -1,0 +1,62 @@
+// Sequenze da riprodurre nell'anteprima: stesse immagini e stessi tempi di `pickFrame` in App.tsx.
+import type { FrameDef } from "../engine/types";
+import type { RestStyle } from "../engine/restPose";
+import type { FrameSet } from "../App";
+
+export type Step = readonly [FrameDef, number];
+export interface Clip { id: string; label: string; /** riposo vero, con gesti a caso */ rest?: RestStyle; steps: Step[] }
+
+const loop = (frames: FrameDef[], ms: number): Step[] => frames.map((d) => [d, ms] as const);
+
+export function clipsOf(s: FrameSet): Clip[] {
+  const base = s.idle[0]!;
+  return [
+    { id: "riposo", label: "Riposo", rest: "sit", steps: [] },
+    { id: "guarda", label: "Si guarda intorno", rest: "watch", steps: [] },
+    { id: "accucciato", label: "Si accuccia", steps: [[base, 1600], [s.loaf, 3200]] },
+    { id: "sbadiglio", label: "Sbadiglio", steps: [[base, 900], [s.yawn, 1050], [s.idle[2]!, 850]] },
+    { id: "sonno", label: "Assonnato", steps: loop([s.drowsy, s.drowsy, s.yawn], 2400) },
+    { id: "nanna", label: "Va a nanna", steps: [[s.nannaRitual[0]!, 1100], [s.nannaRitual[1]!, 1400], [s.nannaRitual[2]!, 900], [s.sleepPose, 2600]] },
+    { id: "sveglia", label: "Si sveglia", steps: [[s.sleepPose, 700], [s.yawn, 1050], [s.drowsy, 850], [base, 1400]] },
+    { id: "cammina", label: "Cammina", steps: loop(s.walk, 95) },
+    { id: "corre", label: "Corre", steps: loop(s.run, 90) },
+    { id: "agguato", label: "Agguato", steps: [...loop(s.stalk, 280), [s.ready, 900], ...loop(s.jump, 200), [s.landPose, 480]] },
+    { id: "zampata", label: "Zampata", steps: loop(s.bat, 420) },
+    { id: "rotola", label: "Rotola", steps: loop(s.roll4, 270) },
+    { id: "stira", label: "Si stira", steps: [[base, 900], [s.stretch, 2500]] },
+    { id: "pulizia", label: "Pulizia", steps: loop(s.groom.slice(0, 2), 1000) },
+    { id: "fusa", label: "Fusa", steps: loop(s.purr, 1400) },
+    { id: "impasta", label: "Impasta", steps: loop(s.knead, 850) },
+    { id: "voce", label: "Ti chiama", steps: loop([s.voice, s.voice, base], 850) },
+    { id: "pappa", label: "Pappa", steps: [[s.meal[0]!, 1100], [s.meal[1]!, 2800], [s.meal[2]!, 1500]] },
+    { id: "emozioni", label: "Emozioni", steps: loop([s.happy, base, s.love, base, s.sad, base, s.scared, base, s.angry, base, s.hungry, base], 1100) },
+    { id: "in-mano", label: "In mano", steps: loop(s.held, 160) },
+  ];
+}
+
+const USED: Partial<Record<keyof FrameSet, string>> = {
+  idle: "riposo", smile: "sorriso", wink: "occhiolino", walk: "cammina", run: "corre", stalk: "agguato", jump: "salto", bat: "zampata",
+  roll: "rotola", roll4: "rotola", eat: "leccarsi", groom: "pulizia", knead: "impasta", stretch: "stiracchiamento", yawn: "sbadiglio",
+  voice: "richiamo", held: "in mano", purr: "fusa", angry: "arrabbiato", love: "amore", scared: "spaventato", sad: "triste", happy: "felice",
+  drowsy: "assonnato", hungry: "affamato", tail: "coda", loaf: "accucciato", ready: "pronto a scattare", playBow: "invito al gioco",
+  landPose: "atterraggio", meal: "pappa", sleepPose: "dorme", nannaRitual: "va a nanna",
+};
+
+/** Ogni immagine una volta sola, con le animazioni che la usano davvero. */
+export function posesOf(s: FrameSet): { def: FrameDef; uses: string[] }[] {
+  const out = new Map<string, { def: FrameDef; uses: string[] }>();
+  for (const [key, label] of Object.entries(USED) as [keyof FrameSet, string][]) {
+    for (const def of ([] as (FrameDef | undefined)[]).concat(s[key])) {
+      if (!def) continue;
+      const seen = out.get(def.src) ?? { def, uses: [] };
+      if (!seen.uses.includes(label)) seen.uses.push(label);
+      out.set(def.src, seen);
+    }
+  }
+  return [...out.values()];
+}
+
+/** `…/idle-0-BxY12_ab.webp` -> `idle-0` */
+export function poseName(src: string): string {
+  return (src.split("/").pop() ?? src).replace(/\.webp.*$/, "").replace(/-(?=[\w-]{8}$)[\w-]{8}$/, "");
+}

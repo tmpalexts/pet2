@@ -26,6 +26,12 @@ npm run build:sources-zip # Rigenera client/src/assets/nina-sorgenti.zip (da lan
 npm run build             # Compila la build di produzione in client/dist/
 ```
 
+### Anteprima delle pose (`pose.html`)
+
+Pagina per controllare le immagini dei peluche: <http://localhost:5173/pose.html> in sviluppo, `/pose.html` nell'app compilata, <https://tmpalexts.github.io/pet2/docs/pose.html> online. Mostra una posa alla volta o un'animazione intera (anche a metà o a un quarto della velocità), due pose sovrapposte, la linea dei piedi, cinque sfondi per vedere gli aloni e la grandezza vera su telefono e computer. Per ogni immagine dice in quali animazioni è usata.
+
+Il riposo da svegli è deciso da `client/src/engine/restPose.ts` (durate e frequenze di battiti, sguardi, sorrisi e occhiolino) ed è lo stesso codice che gira nel gioco. Confronto prima/dopo: `docs/confronto-riposo.jpg`.
+
 ### Demo online (`npm run build:demo`)
 
 Scrive in `docs/` una versione che funziona **senza server**, adatta a GitHub Pages: <https://tmpalexts.github.io/pet2/>. Dopo una modifica all'app va rilanciato il comando e vanno salvati su git i file di `docs/`.

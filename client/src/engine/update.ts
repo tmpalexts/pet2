@@ -1168,6 +1168,7 @@ export function updateScene(simState: SimState, dt: number, now: number, input: 
             case "crouch": {
                 clip = "crouch";
                 bob = Math.sin(now / 1500) * 1.1;
+                scaleY = 1 + Math.sin(now / 1500) * 0.03; /* accucciato non ha un battito di ciglia: si vede respirare */
                 if (now >= s.modeEnd) {
                     s.mode = "sit";
                     s.nextThink = now + rand(8000, 12000);
@@ -1335,6 +1336,7 @@ export function updateScene(simState: SimState, dt: number, now: number, input: 
             case "loaf": {
                 clip = "crouch";
                 bob = Math.sin(now / 1700) * 1.0;
+                scaleY = 1 + Math.sin(now / 1700) * 0.03;
                 if (now >= s.modeEnd) {
                     s.mode = "sit";
                     s.nextThink = now + rand(9000, 14000);

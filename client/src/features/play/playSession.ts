@@ -647,7 +647,7 @@ export function stepSession(
         targetX = s.prop.x; clip = "walk"; speed = 240;
         if (near(s.prop.x, 16)) { enter("pose", 3.4); events.push("bathroom"); }
       } else if (s.phase === "pose") {
-        clip = "crouch"; targetX = petX;
+        clip = "idle"; targetX = petX;
         if (s.timer <= 0) { enter("done"); events.push("done"); }
       }
       break;

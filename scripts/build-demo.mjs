@@ -10,6 +10,6 @@ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const out = path.join(root, "docs");
 process.env.NINA_PROJECT_ROOT = root;
 fs.rmSync(path.join(out, "assets"), { recursive: true, force: true });
-fs.rmSync(path.join(out, "index.html"), { force: true });
+for (const page of ["index.html", "pose.html"]) fs.rmSync(path.join(out, page), { force: true });
 await build({ configFile: path.join(root, "vite.config.ts"), mode: "demo" });
 fs.writeFileSync(path.join(out, ".nojekyll"), ""); /* niente elaborazione Jekyll */

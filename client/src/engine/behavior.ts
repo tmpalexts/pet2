@@ -169,8 +169,10 @@ export function decideNextBehavior(s: SimState, now: number, input: SimInput): v
     if (now - s.lastInteract > 30000 || s.needs.noia > 65) {
         /* ogni tanto cambia posto dove aspettare: davanti al mare, sulla panca bassa o di nuovo giù. La noia non cala. */
         if (levels.length && rand(0, 1) < 0.22) { changeLevel(); if (s.route) delete s.route.then; return; }
-        s.mode = s.traits.pigra > 70 ? "loaf" : "sit";
-        s.modeEnd = now + rand(12000, 18000);
+        /* aspetta seduto; ogni tanto si accuccia o si stira, poi torna a guardarsi intorno */
+        const k = s.traits.pigra > 70 ? 0 : rand(0, 1);
+        s.mode = k < 0.24 ? "loaf" : k < 0.32 ? "stretch" : "sit";
+        s.modeEnd = now + (s.mode === "stretch" ? 2500 : rand(12000, 18000));
         s.nextThink = now + rand(12000, 18000);
         return;
     }

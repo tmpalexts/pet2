@@ -4,6 +4,7 @@ import assert from "node:assert/strict";
 
 import { updateScene } from "../client/src/engine/update";
 import { createRng } from "../client/src/engine/random";
+import { newRest } from "../client/src/engine/restPose";
 import { createSimRuntime, type SimState, type SimInput, type FrameDef, type CharacterId } from "../client/src/engine/types";
 import { SPECIES_SIM_META } from "../client/src/engine/meta";
 import { startSleepStatePure, startWakeStatePure, startWalkToPure } from "../client/src/engine/modes";
@@ -20,7 +21,7 @@ const fakeFrame: FrameDef = {
   src: "test-placeholder", w: 1, ar: 400 / 472, img: null, broken: false, retries: 0, nextRetry: 0,
 };
 
-function makeSim(character: CharacterId = "nina", seedHint = 1): SimState {
+function makeSim(character: CharacterId = "nina"): SimState {
   const w = 390;
   const h = 844;
   const gY = groundYFor(w, h, false);
@@ -52,7 +53,7 @@ function makeSim(character: CharacterId = "nina", seedHint = 1): SimState {
     lastInteract: 0, lastCall: 0, noAutoSleepUntil: 0, hideSide: 1, zoomLegs: 0,
     thought: null,
     modeStartWall: 0, sleepOverrideUntil: 0, lastPointerAt: 0,
-    nextBlink: seedHint * 1000, blinkStart: 0, earUntil: 0, nextEar: 3000,
+    rest: newRest(0),
     hover: null,
     clip: "idle", clipTime: 0, phase: 0,
     curDef: fakeFrame, lastGoodDef: null, prevDrawDef: null, fadeStart: 0, visBob: 0, visRot: 0,
@@ -111,7 +112,7 @@ function makeInputFactory(character: CharacterId, seed: number, reduced = false,
 // 2. Determinismo di `updateScene` su 10.000 step per tutte e 3 le specie + invarianti ad ogni step!
 for (const character of ["nina", "buddy", "cookie"] as const) {
   const runOnce = () => {
-    const s = makeSim(character, 42);
+    const s = makeSim(character);
     const makeInput = makeInputFactory(character, 777);
     const trace: { x: number; y: number; mode: string; sleeping: boolean; emotion: string }[] = [];
     for (let step = 0; step < 10000; step++) {
@@ -185,7 +186,7 @@ for (const character of ["nina", "buddy", "cookie"] as const) {
 // 3. Sessioni di gioco: una sessione esiste solo in modalità «session» (niente giochi congelati, niente peluche invisibile)
 const DT = 1 / 60;
 function startSessionSim(id: SessionId, seed = 5) {
-  const s = makeSim("nina", 42);
+  const s = makeSim("nina");
   const makeInput = makeInputFactory("nina", seed);
   let now = 1000;
   const events: string[] = [];
@@ -261,7 +262,7 @@ const EMOTIONS = ["arrabbiata", "amore", "felice", "triste", "spaventata", "anno
 
 /* Esegue 3 s di una modalità e riporta i massimi scostamenti disegnati. */
 function measureBody(character: CharacterId, reduced: boolean, prepare: (s: SimState, now: number) => void) {
-  const s = makeSim(character, 42);
+  const s = makeSim(character);
   const makeInput = makeInputFactory(character, 11, reduced);
   const t0 = 1000;
   prepare(s, t0);
@@ -302,7 +303,7 @@ for (const character of ["nina", "buddy", "cookie"] as const) {
 
 {
   // «riduci movimento» non blocca gli spostamenti: il peluche raggiunge comunque il punto toccato
-  const s = makeSim("nina", 42);
+  const s = makeSim("nina");
   const makeInput = makeInputFactory("nina", 11, true);
   startWalkToPure(s, 330, 95);
   s.nextThink = 1e9;
@@ -313,7 +314,7 @@ for (const character of ["nina", "buddy", "cookie"] as const) {
 {
   // Giocattolo di Cookie: con «riduci movimento» non dondola da solo
   const swing = (reduced: boolean) => {
-    const s = makeSim("cookie", 42);
+    const s = makeSim("cookie");
     const makeInput = makeInputFactory("cookie", 3, reduced);
     s.ball = { x: 200, y: groundYFor(390, 844, false), vx: 0, vy: 0, until: 1e9 };
     let max = 0;
@@ -340,7 +341,7 @@ console.log("✓ Test motore engine OK: Mulberry32 + 10.000 step deterministici 
 // 5. Dito o mouse che passa davanti: il peluche reagisce; se dorme, mangia o il puntatore è fermo no
 {
   const pass = (setup: (s: SimState) => void, opts: { reduced?: boolean; height?: number; still?: boolean; pressed?: boolean } = {}) => {
-    const s = makeSim("nina", 42);
+    const s = makeSim("nina");
     const makeInput = makeInputFactory("nina", 5, opts.reduced);
     setup(s);
     let now = 5000;
@@ -368,7 +369,7 @@ console.log("✓ Test motore engine OK: Mulberry32 + 10.000 step deterministici 
 
 // 5b. Finito un gioco il dito è ancora lì che si muove: un attimo di tregua, poi torna a reagire
 {
-  const s = makeSim("nina", 7);
+  const s = makeSim("nina");
   const makeInput = makeInputFactory("nina", 5);
   s.energy = 80;
   let now = 1000;
@@ -392,7 +393,7 @@ console.log("✓ Test motore engine OK: Mulberry32 + 10.000 step deterministici 
 
 // 6. Capricciosa nel motore: raggiunge gli oggetti veri della stanza e segnala quale ribalta; in piedi, li rispetta
 {
-  const s = makeSim("nina", 42);
+  const s = makeSim("nina");
   const makeInput = makeInputFactory("nina", 5);
   s.mindMeta.mondo = createWorld(0);
   s.session = startSession("capricciosa", 390, s.x);
@@ -427,7 +428,7 @@ console.log("✓ Test interazione OK: dito che passa davanti, capricciosa con ta
 
 // 7. Rabbia graduale: sale di 10 punti al secondo mentre è per aria, scende di 10 al secondo a terra, senza mai saltare.
 for (const character of ["nina", "buddy", "cookie"] as const) {
-  const s = makeSim(character, 42);
+  const s = makeSim(character);
   const makeInput = makeInputFactory(character, 5);
   const gY = groundYFor(390, 844, false);
   s.annoyance = 30;
@@ -529,7 +530,7 @@ console.log("✓ Test rabbia OK: dieci punti al secondo in su e in giù, senza s
 for (const [mode, id] of [["knead", "cushion"], ["nap", "rest"]] as const) {
   const makeInput = makeInputFactory("cookie", 5);
   const gY = groundYFor(390, 844, false);
-  const start = () => { const s = makeSim("cookie", 42); s.x = 150; s.giftUse = { id, x: 140, seat: 20 }; s.mode = mode; s.modeEnd = 6000; s.nextThink = 20000; return s; };
+  const start = () => { const s = makeSim("cookie"); s.x = 150; s.giftUse = { id, x: 140, seat: 20 }; s.mode = mode; s.modeEnd = 6000; s.nextThink = 20000; return s; };
   const s = start();
   let now = 1000, used = 0, zzz = 0;
   for (let i = 0; i < 60 * 9; i++) {
@@ -559,7 +560,7 @@ console.log("✓ Test regali nel motore OK: cuscino e angolino, seduta, fine e i
 
 // 8b. Dolcetto nel motore: mangia da seduto e poi è contento; con la fame che resta la calma dura un minuto, non di più
 for (const character of ["nina", "buddy", "cookie"] as const) {
-  const s = makeSim(character, 42);
+  const s = makeSim(character);
   const makeInput = makeInputFactory(character, 5);
   s.satiety = 12;
   let now = 1000;
@@ -588,7 +589,7 @@ console.log("✓ Test dolcetto nel motore OK: morsi, contentezza, un minuto di c
   for (const character of ["nina", "buddy", "cookie"] as const) for (const reduced of [false, true]) {
     const tag = `${character}${reduced ? " (riduci movimento)" : ""}`;
     const makeInput = makeInputFactory(character, 5, reduced, PW, true);
-    const s = makeSim(character, 42);
+    const s = makeSim(character);
     let now = 1000, prev = { x: s.x, y: s.y };
     const seen: number[] = [];
     const step = () => {
@@ -648,7 +649,7 @@ console.log("✓ Test dolcetto nel motore OK: morsi, contentezza, un minuto di c
   for (const together of [true, false]) {
     const tag = together ? "in compagnia" : "da solo";
     const makeInput = makeInputFactory("nina", 21, false, PW, true);
-    const s = makeSim("nina", 42); s.traits.pigra = 20;
+    const s = makeSim("nina"); s.traits.pigra = 20;
     const time = [0, 0, 0];
     let now = 1000, floating = 0;
     for (let i = 0; i < 60 * 1200; i++) {

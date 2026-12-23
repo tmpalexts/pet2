@@ -7,6 +7,7 @@ import type { MindEvent } from "../../../shared/animalMind";
 import type { SessionState, SessionEvent } from "../features/play/playSession";
 import type { WorldState } from "../../../shared/homeWorld";
 import type { Hop, LevelId, RoomLevel } from "./roomLevels";
+import type { RestState } from "./restPose";
 export type CharacterId = "nina" | "buddy" | "cookie";
 
 export type ClipName =
@@ -88,7 +89,7 @@ export interface Sim {
   lastInteract: number; lastCall: number; noAutoSleepUntil: number; hideSide: 1 | -1; zoomLegs: number;
   thought: { icon: string; text: string; until: number } | null;
   modeStartWall: number; sleepOverrideUntil: number; lastPointerAt: number;
-  nextBlink: number; blinkStart: number; earUntil: number; nextEar: number;
+  rest: RestState;
   /** ultimo passaggio del dito o del mouse sulla scena; `pressed` = dito appoggiato o tasto premuto */
   hover: { x: number; y: number; t: number; pressed?: boolean } | null;
   /* stato di rendering (mai in React) */

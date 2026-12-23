@@ -8,6 +8,13 @@ import { createSimRuntime, type SimState, type SimInput, type FrameDef, type Cha
 import { SPECIES_SIM_META } from "../client/src/engine/meta";
 import { startSleepStatePure, startWakeStatePure, startWalkToPure } from "../client/src/engine/modes";
 import { groundYFor } from "../client/src/engine/roomLayout";
+import { displayedBodyMotion, MAX_BODY_STRETCH } from "../client/src/engine/bodyMotion";
+import { createWorld, homeObjectBlock, knockObject, type ObjId } from "../shared/homeWorld";
+import { startSession, type SessionId } from "../client/src/features/play/playSession";
+import { footY, levelOf, roomLevels, seaSeatX } from "../client/src/engine/roomLevels";
+import { angerLevel, FASTIDIO_PRESA, isAngry, isLift, makePeace, MUSO_DA, PACE_SOTTO, provoke, RABBIA_AL_SECONDO, soothe, stepAnger } from "../client/src/engine/anger";
+import { readMind } from "../client/src/engine/mind";
+import { applyMindEvent } from "../shared/animalMind";
 
 const fakeFrame: FrameDef = {
   src: "test-placeholder", w: 1, ar: 400 / 472, img: null, broken: false, retries: 0, nextRetry: 0,
@@ -39,7 +46,7 @@ function makeSim(character: CharacterId = "nina", seedHint = 1): SimState {
     recentModes: [],
     game: null, brainInfo: { favorite: null, usualFeedHour: null, usualPlayHour: null, visits: 1, returns: 0, facts: [] },
     needs: { curiosita: 40, noia: 25, coccole: 30 },
-    annoyance: 10, liftTimes: [], tapTimes: [],
+    annoyance: 10, liftTimes: [], tapTimes: [], anger: 0, angerGoal: 0, sulking: false, liftAngry: false, liftFromY: 0, level: 0, hop: null, route: null, depth: 1,
     mindAcc: 0, lastAngryAt: 0,
     mindMeta: { fiducia: 60, abitudini: new Array<number>(24).fill(0), ultimaVisitaMs: 0, ultimaRabbiaMs: 0 },
     lastInteract: 0, lastCall: 0, noAutoSleepUntil: 0, hideSide: 1, zoomLegs: 0,
@@ -55,20 +62,23 @@ function makeSim(character: CharacterId = "nina", seedHint = 1): SimState {
   };
 }
 
-function makeInputFactory(character: CharacterId, seed: number) {
+function makeInputFactory(character: CharacterId, seed: number, reduced = false, petW = 126, withLevels = false) {
   const w = 390, h = 844;
+  const levels = withLevels ? roomLevels(w, h, false, petW) : [];
   const gY = groundYFor(w, h, false);
   const rng = createRng(seed);
   const rt = createSimRuntime();
   return (now: number): SimInput => ({
     w, h,
     groundY: gY,
-    ninaW: 126,
+    ninaW: petW,
+    levels,
+    wide: false,
     hEst: 110,
     jumpFrameCount: 4,
     localHour: 10, // ore 10:00 fisse (deterministico!)
     weekday: 3,    // mercoledì fisso
-    reduced: false,
+    reduced,
     soundEnabled: false,
     mustGiveName: false,
     chatOpen: false,
@@ -171,4 +181,466 @@ for (const character of ["nina", "buddy", "cookie"] as const) {
   assert.deepEqual(runA.final, runB.final, `${character}: dopo 10.000 step stesso seed deve dare lo stesso stato finale`);
   assert.deepEqual(runA.trace, runB.trace, `${character}: l'intera traccia temporale di 10.000 step deve essere identica`);
 }
+
+// 3. Sessioni di gioco: una sessione esiste solo in modalità «session» (niente giochi congelati, niente peluche invisibile)
+const DT = 1 / 60;
+function startSessionSim(id: SessionId, seed = 5) {
+  const s = makeSim("nina", 42);
+  const makeInput = makeInputFactory("nina", seed);
+  let now = 1000;
+  const events: string[] = [];
+  const step = () => {
+    now += DT * 1000;
+    const input = makeInput(now);
+    updateScene(s, DT, now, input);
+    for (const e of input.events) if (e.type === "session") events.push(e.event);
+  };
+  const stepUntil = (cond: () => boolean, seconds: number) => {
+    for (let i = 0; i < seconds * 60 && !cond(); i++) step();
+    return cond();
+  };
+  s.session = startSession(id, 390, s.x);
+  s.mode = "session";
+  return { s, step, stepUntil, events };
+}
+
+{
+  // Tocco sul pavimento, presa, chat, cambio profilo, azione della chat: ognuno porta il peluche in un'altra modalità
+  for (const mode of ["walk", "held", "meow", "sit", "headbutt", "purr"] as const) {
+    const { s, step, stepUntil } = startSessionSim("scatola");
+    assert.ok(stepUntil(() => s.session?.phase === "inside", 20), "scatola: il peluche deve entrare nella scatola");
+    s.mode = mode;
+    step();
+    assert.equal(s.session, null, `scatola interrotta da ${mode}: la sessione deve chiudersi (altrimenti il peluche resta invisibile)`);
+    assert.notEqual(s.mode, "session", `scatola interrotta da ${mode}: non deve restare in modalità gioco`);
+  }
+  // Pallina in bocca e poi nanna: la nanna vince e il gioco si chiude
+  const { s, step, stepUntil } = startSessionSim("pallina");
+  assert.ok(stepUntil(() => s.session?.carrying === true, 20), "pallina: deve prenderla in bocca");
+  s.sleeping = true;
+  step();
+  assert.equal(s.session, null, "nanna durante la pallina: la sessione deve chiudersi");
+  assert.ok(["sleep", "sleepRitual"].includes(s.mode), "nanna durante la pallina: deve dormire");
+}
+
+{
+  // Un gioco che nessuno interrompe NON viene chiuso prima del tempo e finisce da solo
+  const { s, stepUntil, events } = startSessionSim("percorsi");
+  stepUntil(() => !s.session, 60);
+  assert.ok(s.session && s.mode === "session", "percorsi: dopo 60 s il gioco è ancora in corso");
+  assert.ok(stepUntil(() => !s.session, 30), "percorsi: finisce da solo entro il tempo massimo");
+  assert.ok(events.includes("done"), "percorsi: la fine naturale emette «done»");
+}
+
+{
+  // Bagno interrotto PRIMA di arrivare: il bisogno resta e riparte. Interrotto DOPO: fatto, nessun secondo pasticcio.
+  const before = startSessionSim("bagno");
+  before.s.bladder = 95;
+  before.step();
+  before.s.mode = "walk";
+  before.step();
+  assert.ok(before.s.session?.id === "bagno" && before.s.mode === "session", "bagno interrotto in cammino: riparte");
+
+  const after = startSessionSim("bagno");
+  after.s.bladder = 95;
+  assert.ok(after.stepUntil(() => after.s.session?.phase === "pose", 20), "bagno: deve arrivare nell'angolo");
+  after.s.mode = "walk";
+  after.s.targetX = 200; after.s.speed = 60;
+  for (let i = 0; i < 60 * 20; i++) after.step();
+  assert.ok(!after.s.session, "bagno già fatto: non riparte");
+  assert.equal(after.events.filter((e) => e === "bathroom").length, 1, "bagno già fatto: un solo pasticcio");
+}
+console.log("✓ Test sessioni nel motore OK: interruzioni, nanna, fine naturale, bagno senza doppio pasticcio.");
+
+// 4. Movimento del corpo: «riduci movimento» ferma ogni oscillazione, altrimenti il molleggio resta entro il limite
+const BODY_MODES = [
+  "sit", "walk", "eat", "groom", "knead", "purr", "headbutt", "stretch", "yawn", "meow", "roll", "crouch", "loaf", "tail",
+  "watch", "hide", "bat", "land", "wake", "angry", "scared", "sad", "mischief", "askFood", "askCuddle", "sleep", "sleepRitual",
+] as const;
+const EMOTIONS = ["arrabbiata", "amore", "felice", "triste", "spaventata", "annoiata", "affamata", "assonnata"] as const;
+
+/* Esegue 3 s di una modalità e riporta i massimi scostamenti disegnati. */
+function measureBody(character: CharacterId, reduced: boolean, prepare: (s: SimState, now: number) => void) {
+  const s = makeSim(character, 42);
+  const makeInput = makeInputFactory(character, 11, reduced);
+  const t0 = 1000;
+  prepare(s, t0);
+  const max = { bob: 0, rot: 0, stretch: 0, clips: new Set<string>() };
+  for (let i = 0; i < 180; i++) {
+    const now = t0 + i * DT * 1000;
+    updateScene(s, DT, now, makeInput(now));
+    max.bob = Math.max(max.bob, Math.abs(s.visBob));
+    max.rot = Math.max(max.rot, Math.abs(s.visRot));
+    max.stretch = Math.max(max.stretch, Math.abs((s.visScaleY ?? 1) - 1), Math.abs((s.visSquashX ?? 1) - 1));
+    max.clips.add(String(s.simClip));
+  }
+  return max;
+}
+
+for (const character of ["nina", "buddy", "cookie"] as const) {
+  const cases: [string, (s: SimState, now: number) => void][] = [
+    ...BODY_MODES.map((mode): [string, (s: SimState, now: number) => void] => [mode, (s, now) => {
+      s.mode = mode; s.modeEnd = now + 9000; s.nextThink = now + 60000; s.modeStartWall = now; s.targetX = 330; s.speed = 60;
+      if (mode === "sleep" || mode === "sleepRitual") s.sleeping = true;
+    }]),
+    ...EMOTIONS.map((emotion): [string, (s: SimState, now: number) => void] => [`emozione ${emotion}`, (s, now) => {
+      s.emotionOverride = emotion; s.emotionUntil = now + 9000; s.nextThink = now + 60000;
+    }]),
+  ];
+  let moving = 0;
+  for (const [label, prepare] of cases) {
+    const still = measureBody(character, true, prepare);
+    assert.ok(still.bob === 0 && still.rot === 0 && still.stretch === 0, `${character}, ${label}: con «riduci movimento» il corpo deve stare fermo (bob ${still.bob}, rot ${still.rot}, forma ${still.stretch})`);
+    const full = measureBody(character, false, prepare);
+    assert.ok(full.stretch <= MAX_BODY_STRETCH + 1e-9, `${character}, ${label}: molleggio oltre il limite (${full.stretch})`);
+    if (full.bob > 0.2 || full.rot > 0.2) moving += 1;
+    if (label === "walk") assert.ok(full.stretch < 1e-9, `${character}: camminando il corpo non deve gonfiarsi`);
+    if (label === "sleep" || label === "land") assert.ok(full.stretch > 0.005, `${character}, ${label}: respiro o atterraggio devono vedersi`);
+  }
+  assert.ok(moving > 20, `${character}: senza «riduci movimento» le animazioni restano vive (${moving})`);
+}
+
+{
+  // «riduci movimento» non blocca gli spostamenti: il peluche raggiunge comunque il punto toccato
+  const s = makeSim("nina", 42);
+  const makeInput = makeInputFactory("nina", 11, true);
+  startWalkToPure(s, 330, 95);
+  s.nextThink = 1e9;
+  for (let i = 0; i < 60 * 8; i++) { const now = 1000 + i * DT * 1000; updateScene(s, DT, now, makeInput(now)); }
+  assert.ok(Math.abs(s.x - 330) < 45, `riduci movimento: la camminata arriva a destinazione (x=${s.x.toFixed(0)})`);
+}
+
+{
+  // Giocattolo di Cookie: con «riduci movimento» non dondola da solo
+  const swing = (reduced: boolean) => {
+    const s = makeSim("cookie", 42);
+    const makeInput = makeInputFactory("cookie", 3, reduced);
+    s.ball = { x: 200, y: groundYFor(390, 844, false), vx: 0, vy: 0, until: 1e9 };
+    let max = 0;
+    for (let i = 0; i < 120; i++) {
+      const now = 1000 + i * DT * 1000;
+      const input = makeInput(now);
+      input.toyDrag.active = true;
+      updateScene(s, DT, now, input);
+      max = Math.max(max, Math.abs(s.ballAngle ?? 0));
+    }
+    return max;
+  };
+  assert.equal(swing(true), 0, "giocattolo di Cookie: fermo con «riduci movimento»");
+  assert.ok(swing(false) > 5, "giocattolo di Cookie: dondola normalmente");
+}
+
+{
+  const raw = { bob: 4, rot: 2, scaleY: 0.52, squashX: 1.2 };
+  assert.deepEqual(displayedBodyMotion(raw, { reduced: false, held: true }), { bob: 4, rot: 2, scaleY: 1, squashX: 1 }, "in mano: forma originale");
+}
+console.log("✓ Test movimento del corpo OK: riduci movimento completo, molleggio entro il 3,5%, camminata invariata.");
 console.log("✓ Test motore engine OK: Mulberry32 + 10.000 step deterministici × 3 specie + invarianti (bisogni, nanna, held, groundY) verdi.");
+
+// 5. Dito o mouse che passa davanti: il peluche reagisce; se dorme, mangia o il puntatore è fermo no
+{
+  const pass = (setup: (s: SimState) => void, opts: { reduced?: boolean; height?: number; still?: boolean; pressed?: boolean } = {}) => {
+    const s = makeSim("nina", 42);
+    const makeInput = makeInputFactory("nina", 5, opts.reduced);
+    setup(s);
+    let now = 5000;
+    const modes = new Set<string>();
+    const gY = groundYFor(390, 844, false);
+    for (let i = 0; i < 40; i++) {
+      now += DT * 1000;
+      s.hover = { x: opts.still ? 230 : 60 + i * 8, y: gY - (opts.height ?? 60), t: now, pressed: opts.pressed };
+      updateScene(s, DT, now, makeInput(now));
+      modes.add(s.mode);
+    }
+    return modes;
+  };
+  const awake = (s: SimState) => { s.modeEnd = 99999; s.nextThink = 99999; };
+  assert.ok(pass(awake).has("bat"), "passaggio basso: zampata");
+  assert.ok(pass(awake, { height: 260 }).has("air"), "passaggio alto: salta per prenderlo");
+  assert.ok(pass(awake, { height: 260, reduced: true }).has("bat") && !pass(awake, { height: 260, reduced: true }).has("air"), "riduci movimento: zampata al posto del salto");
+  assert.ok(!pass(awake, { still: true }).has("bat"), "puntatore fermo: nessuna reazione");
+  assert.ok(!pass((s) => { awake(s); s.sleeping = true; s.mode = "sleep"; }).has("bat"), "mentre dorme non si sveglia per un dito che passa");
+  assert.ok(!pass((s) => { awake(s); s.mode = "eat"; s.bowlUntil = 99999; }).has("bat"), "la pappa non viene interrotta");
+  const walking = (s: SimState) => { awake(s); s.mode = "walk"; s.targetX = 330; s.speed = 60; };
+  assert.ok(pass(walking, { pressed: true }).has("bat"), "dito strisciato dal pavimento: conta anche se si era messo in cammino");
+  assert.ok(!pass(walking).has("bat"), "mouse che passa mentre cammina: non lo ferma");
+}
+
+// 5b. Finito un gioco il dito è ancora lì che si muove: un attimo di tregua, poi torna a reagire
+{
+  const s = makeSim("nina", 7);
+  const makeInput = makeInputFactory("nina", 5);
+  s.energy = 80;
+  let now = 1000;
+  let sweep = 0;
+  const step = () => {
+    now += DT * 1000;
+    sweep += 1;
+    const input = makeInput(now);
+    s.hover = { x: s.x + Math.sin(sweep / 6) * 90, y: input.groundY - 60, t: now, pressed: false };
+    updateScene(s, DT, now, input);
+  };
+  s.session = startSession("percorsi", 390, s.x);
+  s.mode = "session";
+  for (let i = 0; i < 30; i++) step();
+  s.session = null; s.mode = "sit"; s.modeEnd = now + 99999; s.nextThink = now + 99999;
+  const end = now;
+  let reactedAt = 0;
+  for (let i = 0; i < 60 * 6 && !reactedAt; i++) { step(); if (s.mode === "bat" || s.mode === "air") reactedAt = now - end; }
+  assert.ok(reactedAt >= 2400, `dopo un gioco: tregua prima di reagire al dito (${Math.round(reactedAt)} ms)`);
+}
+
+// 6. Capricciosa nel motore: raggiunge gli oggetti veri della stanza e segnala quale ribalta; in piedi, li rispetta
+{
+  const s = makeSim("nina", 42);
+  const makeInput = makeInputFactory("nina", 5);
+  s.mindMeta.mondo = createWorld(0);
+  s.session = startSession("capricciosa", 390, s.x);
+  s.mode = "session";
+  const knocked: string[] = [];
+  let now = 1000;
+  for (let i = 0; i < 60 * 60 && s.session; i++) {
+    now += DT * 1000;
+    const input = { ...makeInput(now), blockLeftPx: homeObjectBlock(s.mindMeta.mondo, "vaso", 126), blockRightPx: homeObjectBlock(s.mindMeta.mondo, "tazza", 126) };
+    updateScene(s, DT, now, input);
+    for (const e of input.events) {
+      if (e.type !== "session" || e.event !== "knock") continue;
+      const id = e.sess.targetObj as ObjId;
+      knocked.push(id);
+      s.mindMeta.mondo = knockObject(s.mindMeta.mondo!, id, "fallen");
+    }
+  }
+  assert.deepEqual([...knocked].sort(), ["tazza", "vaso"], "capricciosa: ribalta i due oggetti della stanza, una volta ciascuno");
+  assert.ok(s.mindMeta.mondo!.objects.every((o) => o.state === "fallen"), "capricciosa: restano per terra finché non si rimettono in piedi");
+  // rimessi in piedi mentre è lì accanto: si scosta con calma, senza scatti
+  s.mindMeta.mondo = createWorld(0);
+  s.x = 60; s.mode = "sit"; s.modeEnd = now + 9999; s.nextThink = now + 9999;
+  for (let i = 0; i < 90; i++) {
+    now += DT * 1000;
+    const before = s.x;
+    updateScene(s, DT, now, { ...makeInput(now), blockLeftPx: homeObjectBlock(s.mindMeta.mondo, "vaso", 126), blockRightPx: 0 });
+    assert.ok(Math.abs(s.x - before) < 6, `oggetto rimesso in piedi: niente salti (${(s.x - before).toFixed(1)} px)`);
+  }
+  assert.ok(s.x > 100, "oggetto rimesso in piedi: il peluche gli lascia il posto");
+}
+console.log("✓ Test interazione OK: dito che passa davanti, capricciosa con tazza e vaso veri.");
+
+// 7. Rabbia graduale: sale di 10 punti al secondo mentre è per aria, scende di 10 al secondo a terra, senza mai saltare.
+for (const character of ["nina", "buddy", "cookie"] as const) {
+  const s = makeSim(character, 42);
+  const makeInput = makeInputFactory(character, 5);
+  const gY = groundYFor(390, 844, false);
+  s.annoyance = 30;
+  const said: string[] = [];
+  const minds: string[] = [];
+  let now = 1000;
+  let last = s.anger;
+  const step = () => {
+    now += DT * 1000;
+    const input = makeInput(now);
+    updateScene(s, DT, now, input);
+    for (const e of input.events) {
+      if (e.type === "say") said.push(e.text);
+      if (e.type === "mind") { minds.push(e.kind); s.annoyance = applyMindEvent(readMind(s), e.kind, 0).irritazione; }
+    }
+    assert.ok(Math.abs(s.anger - last) <= RABBIA_AL_SECONDO * DT + 1e-6, `${character}: mai più di dieci punti al secondo (${last} → ${s.anger})`);
+    last = s.anger;
+  };
+  const seconds = (n: number) => { for (let i = 0; i < Math.round(n / DT); i++) step(); };
+  const lift = () => {
+    s.mode = "held"; s.grabStart = now; s.liftFromY = gY - 60; s.finger = { x: 195, y: gY - 180, down: true };
+    s.anchor = { x: 195, y: gY - 180 }; s.prevAnchor = { ...s.anchor };
+    s.liftAngry = true;
+  };
+  assert.ok(isLift(120, 120), `${character}: 120 px in su sono un sollevamento`);
+  lift();
+  assert.equal(angerLevel(s), 0, `${character}: appena sollevato la barra è ancora vuota`);
+  for (const sec of [1, 2, 3, 4]) {
+    seconds(1);
+    assert.equal(s.mode, "held", `${character}: mentre lo tieni su non diventa una coccola`);
+    assert.ok(Math.abs(s.anger - sec * 10) <= 1, `${character}: dopo ${sec} s è a ${s.anger.toFixed(1)}, atteso ${sec * 10}`);
+  }
+  assert.equal(s.emotion, "arrabbiata", `${character}: ormai si vede che è arrabbiato`);
+  seconds(8);
+  assert.equal(angerLevel(s), 100, `${character}: arrivata in cima si ferma`);
+
+  /* lo rimetto giù: scende con lo stesso passo */
+  s.finger = null; s.mode = "air"; s.vx = 0; s.vy = 0;
+  let landedAt = 0, passedAt = 0, sawAngryPose = false;
+  for (let i = 0; i < 60 * 16 && !passedAt; i++) {
+    const before = s.anger;
+    step();
+    if (!landedAt && s.mode === "land") landedAt = now;
+    if (!landedAt) continue;
+    assert.ok(s.anger <= before, `${character}: a terra la barra scende soltanto`);
+    if (s.anger > 0) assert.equal(s.emotion, "arrabbiata", `${character}: finché la barra non è vuota resta arrabbiato`);
+    else passedAt = now;
+    if (s.simClip === "angry") sawAngryPose = true;
+  }
+  const lasted = passedAt - landedAt;
+  assert.ok(lasted > 9800 && lasted < 10200, `${character}: da piena gli passa in dieci secondi (${Math.round(lasted)} ms)`);
+  assert.ok(sawAngryPose, `${character}: si vede la posa arrabbiata`);
+  assert.equal(minds.filter((k) => k === "angerPassed").length, 1, `${character}: «gli è passata» una volta sola`);
+  assert.ok(said.length >= 1 && !said.some((t) => /colpa|deluso|delusa|cattiv/i.test(t)), `${character}: parla senza far sentire in colpa (${said.join(" / ")})`);
+  seconds(1);
+  assert.notEqual(s.emotion, "arrabbiata", `${character}: dopo non è più arrabbiato`);
+
+  /* tenuto su due secondi: due secondi per sbollire */
+  lift(); seconds(2);
+  s.finger = null; s.mode = "sit"; s.y = gY; s.nextThink = now + 60000;
+  seconds(1);
+  assert.ok(Math.abs(s.anger - 10) <= 1.5, `${character}: un secondo a terra, dieci punti in meno (${s.anger.toFixed(1)})`);
+  seconds(1.2);
+  assert.equal(angerLevel(s), 0, `${character}: sollevato poco, passa presto`);
+}
+{
+  const mk = () => ({ anger: 0, angerGoal: 0, sulking: false, liftAngry: false, sleeping: false, mode: "sit" as const });
+  const run = (s: ReturnType<typeof mk>, sec: number, daily = 0) => { let passed = 0; for (let i = 0; i < sec * 60; i++) if (stepAnger(s, DT, daily)) passed++; return passed; };
+  /* preso quando è di cattivo umore: sale fino a lì e poi torna giù da solo */
+  const s = mk(); provoke(s);
+  assert.equal(s.anger, 0, "un dispetto non fa saltare la barra");
+  run(s, 2); assert.ok(Math.abs(s.anger - 20) < 0.5 && isAngry(s), "dopo due secondi è a 20 e tiene il muso");
+  let top = 0, passed = 0;
+  for (let i = 0; i < 60 * 8; i++) { if (stepAnger(s, DT)) passed++; top = Math.max(top, s.anger); }
+  assert.ok(Math.abs(top - FASTIDIO_PRESA) < 0.5 && s.anger === 0 && passed === 1, `sale fino a ${top.toFixed(1)} e passa da sola`);
+  /* carezze: sotto la soglia è pace subito, ma la barra scende con calma; sopra bisogna aspettare */
+  const calm = { ...mk(), anger: PACE_SOTTO - 1, sulking: true };
+  assert.equal(soothe(calm), true); assert.equal(isAngry(calm), false); assert.equal(calm.anger, PACE_SOTTO - 1, "fare pace non fa saltare la barra");
+  run(calm, 1); assert.ok(Math.abs(calm.anger - (PACE_SOTTO - 11)) < 0.5);
+  const cross = { ...mk(), anger: 90, sulking: true };
+  assert.equal(soothe(cross), false); assert.equal(isAngry(cross), true, "troppo arrabbiato: prima deve sbollire");
+  makePeace(cross); assert.ok(!isAngry(cross) && cross.anger === 90);
+  /* motivo di fondo (bisogni trascurati): la barra sale fin lì, senza muso, e lì si ferma */
+  const need = mk(); run(need, 10, 60);
+  assert.ok(Math.abs(need.anger - 60) < 1e-6 && !need.sulking);
+  assert.equal(run(need, 7), 0, "senza muso non dice «mi è passata»"); assert.equal(need.anger, 0);
+  /* sotto la soglia del muso non succede niente di visibile */
+  const brief = { ...mk(), mode: "held" as const, liftAngry: true };
+  run(brief as never, (MUSO_DA - 2) / RABBIA_AL_SECONDO); assert.equal(brief.sulking, false, "sollevato per un attimo: non tiene il muso");
+  /* chi dorme non si arrabbia */
+  const asleep = { ...mk(), sleeping: true }; provoke(asleep); run(asleep, 1); assert.equal(asleep.anger, 0);
+  assert.equal(isLift(10, 60), false, "una carezza di lato non è un sollevamento");
+  assert.equal(isLift(-40, 90), false, "tirare verso il basso non è un sollevamento");
+  assert.equal(isLift(5, 200), true, "portarlo in giro sì");
+}
+console.log("✓ Test rabbia OK: dieci punti al secondo in su e in giù, senza salti; carezze, bisogni e sonno.");
+
+// 8. Regali del Legame nel motore: sale sulla seduta, resta lì per tutto il tempo, l'effetto arriva solo se lo usa fino in fondo
+for (const [mode, id] of [["knead", "cushion"], ["nap", "rest"]] as const) {
+  const makeInput = makeInputFactory("cookie", 5);
+  const gY = groundYFor(390, 844, false);
+  const start = () => { const s = makeSim("cookie", 42); s.x = 150; s.giftUse = { id, x: 140, seat: 20 }; s.mode = mode; s.modeEnd = 6000; s.nextThink = 20000; return s; };
+  const s = start();
+  let now = 1000, used = 0, zzz = 0;
+  for (let i = 0; i < 60 * 9; i++) {
+    now += DT * 1000;
+    const input = makeInput(now);
+    updateScene(s, DT, now, input);
+    used += input.events.filter((e) => e.type === "gift" && e.id === id).length;
+    zzz += input.events.filter((e) => e.type === "burst" && e.kind === "zzz").length;
+    if (now > 2000 && now < 5900) assert.ok(s.mode === mode && Math.abs(s.x - 140) < 2 && Math.abs(gY - 20 - s.y) < 1.5, `${id}: seduto al suo posto (${s.x.toFixed(0)}, ${(gY - s.y).toFixed(1)})`);
+  }
+  assert.equal(used, 1, `${id}: usato una volta sola`);
+  assert.equal(s.giftUse, null, `${id}: alla fine scende`);
+  assert.ok(Math.abs(s.y - gY) < 1, `${id}: torna sul pavimento`);
+  if (mode === "nap") assert.ok(zzz >= 2 && !s.sleeping, "riposino: si vede che dorme, ma la nanna vera non parte");
+  /* interrotto a metà: nessun effetto */
+  const cut = start(); now = 1000; used = 0;
+  for (let i = 0; i < 60 * 9; i++) {
+    now += DT * 1000;
+    if (i === 60) { cut.mode = "sit"; cut.nextThink = now + 60000; }
+    const input = makeInput(now);
+    updateScene(cut, DT, now, input);
+    used += input.events.filter((e) => e.type === "gift").length;
+  }
+  assert.equal(used, 0, `${id}: interrotto, non vale`);
+}
+console.log("✓ Test regali nel motore OK: cuscino e angolino, seduta, fine e interruzione.");
+
+// 9. Stanza su tre piani: sale a gradini, scende con un salto solo, mangia sul tappeto, si posa sulla panca, guarda il mare
+{
+  const W = 390, H = 844, PW = 86;
+  const gY = groundYFor(W, H, false);
+  const levels = roomLevels(W, H, false, PW);
+  assert.equal(levels.length, 2);
+  for (const character of ["nina", "buddy", "cookie"] as const) for (const reduced of [false, true]) {
+    const tag = `${character}${reduced ? " (riduci movimento)" : ""}`;
+    const makeInput = makeInputFactory(character, 5, reduced, PW, true);
+    const s = makeSim(character, 42);
+    let now = 1000, prev = { x: s.x, y: s.y };
+    const seen: number[] = [];
+    const step = () => {
+      now += DT * 1000;
+      const input = makeInput(now);
+      input.ninaW = PW * (s.depth ?? 1);
+      updateScene(s, DT, now, input);
+      if (s.level !== seen[seen.length - 1]) seen.push(s.level ?? 0);
+      assert.ok(Number.isFinite(s.x) && Number.isFinite(s.y) && s.x >= 0 && s.x <= W, `${tag}: sempre in scena`);
+      return input.events;
+    };
+    const go = (level: 0 | 1 | 2, x: number, sec = 12) => {
+      s.mode = "walk"; s.speed = 104; s.targetX = s.x; s.nextThink = now + 1e6; s.route = { level, x };
+      for (let i = 0; i < sec * 60 && (s.route || s.hop); i++) { step(); s.nextThink = now + 1e6; }
+      assert.equal(s.level, level, `${tag}: arrivato al piano ${level}`);
+    };
+    seen.push(0);
+    go(2, seaSeatX(levels, false)!);
+    assert.deepEqual(seen, [0, 1, 2], `${tag}: sale un gradino alla volta (${seen})`);
+    assert.ok(Math.abs(s.x - seaSeatX(levels, false)!) < 12, `${tag}: al suo posto davanti al mare (${s.x.toFixed(0)})`);
+    for (let i = 0; i < 90; i++) step();
+    assert.ok(Math.abs(s.y - footY(levelOf(levels, 2), s.x, gY)) < 1, `${tag}: con le zampe sulla panca`);
+    assert.ok(Math.abs((s.depth ?? 1) - levels[1]!.depth) < 0.01, `${tag}: lassù è un po' più piccolo`);
+    go(0, 120);
+    assert.deepEqual(seen, [0, 1, 2, 0], `${tag}: scende con un salto solo`);
+    assert.ok(Math.abs(s.y - gY) < 1, `${tag}: di nuovo sul tappeto`);
+
+    /* sulla panca, arriva la pappa: scende e mangia sul tappeto per tutto il tempo */
+    go(1, 100);
+    s.mode = "eat"; s.modeTime = 0; s.modeEnd = now + 6000; s.bowlUntil = now + 6000; s.bowlX = 150; s.dir = 1;
+    let eating = 0;
+    for (let i = 0; i < 60 * 9; i++) { step(); if (s.mode === "eat" && !s.hop) { eating++; assert.ok(s.level === 0 && Math.abs(s.y - gY) < 1.5, `${tag}: mangia sul tappeto`); } }
+    assert.ok(eating / 60 > 5.3, `${tag}: la pappa non si accorcia per il salto (${(eating / 60).toFixed(1)} s)`);
+
+    /* lasciato sopra la panca ci si posa sopra; lasciato sopra il tappeto arriva a terra */
+    for (const [x, from, want] of [[90, 60, 1], [Math.round((levels[1]!.min + levels[1]!.max) / 2), 60, 2]] as const) {
+      const bench = levelOf(levels, want);
+      s.mode = "held"; s.finger = { x, y: footY(bench, x, gY) - from, down: true }; s.anchor = { x, y: footY(bench, x, gY) - from }; s.prevAnchor = { ...s.anchor };
+      s.x = x; s.y = footY(bench, x, gY) - from + 30; step();
+      s.finger = null; s.mode = "air"; s.x = x; s.y = footY(bench, x, gY) - 20; s.vx = 0; s.vy = 0;
+      for (let i = 0; i < 60 && (s.mode as string) !== "land"; i++) step();
+      assert.equal(s.level, want, `${tag}: si posa sulla panca ${want}`);
+    }
+    /* con le zampe appena sotto il bordo sale sulla panca; molto più in basso cade sul tappeto */
+    for (const [below, want] of [[PW * 0.2, 1], [PW * 0.8, 0]] as const) {
+      const y = footY(levelOf(levels, 1), 90, gY) + below;
+      s.mode = "held"; s.x = 90; s.y = y; s.finger = { x: 90, y: y - 80, down: true }; s.anchor = { x: 90, y: y - 80 }; s.prevAnchor = { ...s.anchor }; step();
+      s.finger = null; s.mode = "air"; s.x = 90; s.y = y; s.vx = 0; s.vy = 0;
+      for (let i = 0; i < 90 && (s.mode as string) !== "land"; i++) step();
+      assert.equal(s.level, want, `${tag}: lasciato ${Math.round(below)} px sotto il bordo finisce al piano ${want}`);
+    }
+    prev = { x: s.x, y: s.y };
+    for (let i = 0; i < 40; i++) { step(); assert.ok(Math.hypot(s.x - prev.x, s.y - prev.y) < 40, `${tag}: nessuno scatto`); prev = { x: s.x, y: s.y }; }
+  }
+
+  /* con qualcuno accanto e lasciato solo: usa tutti e tre i piani, senza mai restare a mezz'aria */
+  for (const together of [true, false]) {
+    const tag = together ? "in compagnia" : "da solo";
+    const makeInput = makeInputFactory("nina", 21, false, PW, true);
+    const s = makeSim("nina", 42); s.traits.pigra = 20;
+    const time = [0, 0, 0];
+    let now = 1000, floating = 0;
+    for (let i = 0; i < 60 * 1200; i++) {
+      now += DT * 1000;
+      s.energy = 80; s.satiety = 80; s.needs.coccole = 20;
+      if (together) { s.lastInteract = now - 5000; s.needs.noia = 20; }
+      const input = makeInput(now); input.ninaW = PW * (s.depth ?? 1);
+      updateScene(s, DT, now, input);
+      time[s.level ?? 0]!++;
+      const off = Math.abs(s.y - footY(levelOf(levels, s.level), s.x, gY));
+      if (!s.hop && !["air", "session", "held"].includes(s.mode) && !s.airTarget && Math.abs(s.vy) < 1 && off > 4) floating++;
+    }
+    assert.ok(time.every((t) => t > 60 * 40), `${tag}: usa tutti i piani: ${time.map((t) => Math.round(t / 60)).join(" / ")} s`);
+    assert.ok(floating < 60, `${tag}: mai sospeso a mezz'aria (${floating} fotogrammi)`);
+  }
+}
+console.log("✓ Test tre piani OK: gradini, discesa, pappa sul tappeto, posarsi sulle panche, tempo su ogni piano.");

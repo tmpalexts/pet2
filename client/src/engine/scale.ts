@@ -35,15 +35,6 @@ export function computePetWidth(W: number, H: number, sizeScale = 1): number {
 export const V21_DESKTOP_NOMINAL_WIDTH = 102;
 
 /**
- * Fattore visivo di ciotola (contenitore 76x53 scalato attorno alla sua base).
- * Sul telefono verticale resta 1 come in v21.
- */
-export function bowlVisualScale(W: number, H: number, sizeScale = 1): number {
-  if (!isWideStage(W, H)) return 1;
-  return computePetWidth(W, H, sizeScale) / V21_DESKTOP_NOMINAL_WIDTH;
-}
-
-/**
  * Fattore proporzionale per contatti, offset della testa e soglie del gioco interattivo.
  * Su telefono verticale vale sempre 1 -> offset invariati rispetto alla v21.
  */

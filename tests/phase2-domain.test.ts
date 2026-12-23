@@ -256,6 +256,7 @@ function assert(cond: unknown, message: string): void {
   assert(decideRoomIntentProgress(wIntent, { x: 400, mode: "walk", sleeping: false }, 1200).kind === "keep_walking", "finestra: cammina verso walkX");
   assert(decideRoomIntentProgress(wIntent, { x: wIntent.targetX - 10, mode: "walk", sleeping: false }, 2200).kind === "start_watch", "finestra: arrivata entra in watch");
   assert(decideRoomIntentProgress(wIntent, { x: wIntent.targetX, mode: "sit", sleeping: true }, 2200).kind === "none", "se dorme non fa la stanza da sveglia");
+  assert(decideRoomIntentProgress(wIntent, { x: 80, mode: "session", sleeping: false }, 1200).kind === "none", "gioco o bagno in corso: la passeggiata verso la finestra non lo interrompe");
 
   const cIntent = makeRoomIntent("cushions", 300, 1440, 1000);
   assert(decideRoomIntentProgress(cIntent, { x: 305, mode: "walk", sleeping: false }, 2500).kind === "start_play", "cuscini: arrivata fa gioco/salto");

@@ -38,14 +38,14 @@ export interface AiPresetPublic {
 export const AI_PRESETS: AiPresetPublic[] = [
   {
     id: "offline",
-    label: "Motore offline integrato (consigliato)",
+    label: "Motore offline integrato (senza Internet)",
     shortLabel: "Motore offline",
     baseUrl: "",
     defaultModel: "Motore Nina/Buddy/Cookie integrato",
     modelSuggestions: [],
     needsKey: false,
     keyHint: "Nessuna chiave, nessun account e nessuna connessione Internet: funziona subito qui sul computer.",
-    hint: "La scelta predefinita per le nuove installazioni: risponde subito sul tuo computer con la personalità del peluche, i ricordi salvati e tante attività. I messaggi restano sul tuo dispositivo e non vengono inviati su Internet.",
+    hint: "Risponde subito sul tuo computer con la personalità del peluche, i ricordi salvati e tante attività. I messaggi restano sul tuo dispositivo e non vengono inviati su Internet. È anche il ripiego automatico quando l'AI gratuita online non risponde.",
   },
   {
     id: "ollama",
@@ -61,14 +61,14 @@ export const AI_PRESETS: AiPresetPublic[] = [
   },
   {
     id: "free",
-    label: "AI online gratis (usa Internet)",
+    label: "AI online gratis (predefinita, usa Internet)",
     shortLabel: "AI gratis online",
     baseUrl: "https://oai.endpoints.kepler.ai.cloud.ovh.net/v1",
     defaultModel: "Rotazione automatica gratuita",
     modelSuggestions: [],
     needsKey: false,
     keyHint: "Nessuna chiave, nessun account, nessuna carta: ma richiede Internet e i messaggi della chat vengono inviati su Internet.",
-    hint: "Invia i messaggi a servizi AI su Internet (OVHcloud Europa / Kilo Gateway) senza bisogno di chiavi. Può essere una scelta per un adulto che consente l'invio dei messaggi online; il consiglio per giocare in tranquillità è il Motore offline integrato. Se non c'è Internet o è occupato usa il cervello offline sul PC.",
+    hint: "La scelta predefinita per le nuove installazioni: nessuna chiave e nessun account. I messaggi della chat, il nome e i ricordi usati per rispondere vanno a servizi AI su Internet: prima OVHcloud (Europa), poi Kilo Gateway, dove i fornitori gratuiti possono registrare i testi e usarli per migliorare i loro modelli. Se non c'è Internet o i servizi sono occupati risponde il cervello offline sul PC.",
   },
   {
     id: "gemini",
@@ -110,6 +110,9 @@ export const AI_PRESETS: AiPresetPublic[] = [
 export function getPreset(id: AiProviderId): AiPresetPublic {
   return AI_PRESETS.find((p) => p.id === id) || AI_PRESETS.find((p) => p.id === "offline")!;
 }
+
+/** Motore usato quando non è mai stata salvata una scelta. */
+export const DEFAULT_AI_PROVIDER: AiProviderId = "free";
 
 export interface StoredAiConfig {
   provider: AiProviderId;
@@ -320,6 +323,7 @@ export function createAiManager(options: AiManagerOptions) {
   const filePath = path.join(storageDir, "ai-settings.json");
   fs.mkdirSync(storageDir, { recursive: true });
 
+  /* finché nessuno ha scritto in chat non c'è un «ultimo motore» usato davvero (at: 0) */
   let lastEngine: EngineUsageInfo = {
     provider: "offline",
     label: "Motore offline",
@@ -364,10 +368,12 @@ export function createAiManager(options: AiManagerOptions) {
   }
 
   function loadStored(): StoredAiConfig {
-    // Nuove installazioni (nessun file salvato) partono SICURE sul Motore offline integrato!
+    // Nuove installazioni (nessun file salvato): AI gratuita online, con ripiego automatico offline.
+    // Se invece il file esiste ma è illeggibile restiamo offline: chi aveva scelto di non usare
+    // Internet non deve ritrovarsi online per colpa di un file rovinato.
     const fallback = defaultsFor("offline");
     try {
-      if (!fs.existsSync(filePath)) return fallback;
+      if (!fs.existsSync(filePath)) return { ...defaultsFor(DEFAULT_AI_PROVIDER), updatedAt: 0 };
       const raw = JSON.parse(fs.readFileSync(filePath, "utf8")) as Partial<StoredAiConfig>;
       const provider: AiProviderId = isAiProvider(raw.provider) ? raw.provider : "offline";
       const def = defaultsFor(provider);

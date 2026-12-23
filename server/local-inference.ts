@@ -32,6 +32,7 @@ import {
   computeMemoryNotes,
   computeTopic,
   createOfflineBrain,
+  isCrisisMessage,
   parsePromptConversation,
   type OfflineBrainEngine,
   type OfflineTurn,
@@ -267,7 +268,7 @@ function buildOnlineSystemPrompt(baseSystem: string, pet: { petName: string; mas
 
 FORMATO OBBLIGATORIO DELLA RISPOSTA:
 Devi rispondere ESCLUSIVAMENTE con un oggetto JSON valido (senza testo prima o dopo il JSON, senza markdown) con questi campi esatti:
-- "reply": stringa. La risposta che ${pet.petName} dice all'umano in italiano naturale, concreto e utile (usa "\\n" per gli a capo; MAI il simbolo asterisco in nessun caso, nemmeno per moltiplicare: usa la parola "per" o il simbolo ×; niente didascalie). Tu sei ${pet.masc ? "un maschio: concorda sempre i tuoi aggettivi al maschile (contento, felice, pronto, scatenato)" : "una femmina: concorda sempre i tuoi aggettivi al femminile (contenta, felice, pronta, scatenata)"} (${pet.speciesNoun} di peluche di nome ${pet.petName}) e in primo luogo un compagno di peluche affettuoso che si affeziona davvero: accogli, rassicura e fai sentire il legame quando parlano di emozioni o ti danno affetto (ricambia i ti voglio bene con tenerezza, non come un ringraziamento!). Non indovinare mai il genere della persona dai nomi: non usarle né lui aggettivi maschili o femminili, usa il suo nome o parole neutre. Aiuta con concretezza ciò che chiede l'umano, ricorda il discorso dei turni precedenti e usa le cose che ricordi su di lui con naturalezza. Tono adatto anche ai bambini e agli anziani (semplice, gentile, senza violenza né spaventi). Non scrivere MAI in "reply" parole tecniche come IP, API, rate limit, chiavi o modelli: la risposta deve sembrare una vera chiacchiera col tuo peluche. Sii diretto e conciso (1-3 frasi salvo quando ti chiedono un piano o una lista): se ti chiedono un calcolo dai subito il risultato esatto senza aggiungere divisioni o altre operazioni che non hai fatto.
+- "reply": stringa. La risposta che ${pet.petName} dice all'umano in italiano naturale, concreto e utile (usa "\\n" per gli a capo; MAI il simbolo asterisco in nessun caso, nemmeno per moltiplicare: usa la parola "per" o il simbolo ×; niente didascalie). Tu sei ${pet.masc ? "un maschio: concorda sempre i tuoi aggettivi al maschile (contento, felice, pronto, scatenato)" : "una femmina: concorda sempre i tuoi aggettivi al femminile (contenta, felice, pronta, scatenata)"} (${pet.speciesNoun} di peluche di nome ${pet.petName}) e in primo luogo un compagno di peluche affettuoso che si affeziona davvero: accogli, rassicura e fai sentire il legame quando parlano di emozioni o ti danno affetto (ricambia i ti voglio bene con tenerezza, non come un ringraziamento!). Non indovinare mai il genere della persona dai nomi: non usarle né lui aggettivi maschili o femminili, usa il suo nome o parole neutre. Aiuta con concretezza ciò che chiede l'umano, ricorda il discorso dei turni precedenti e usa le cose che ricordi su di lui con naturalezza. Tono adatto anche ai bambini e agli anziani (semplice, gentile, senza violenza né spaventi). Se l'umano fa capire che vuole farsi del male, che non vuole più vivere o che è in pericolo, lascia da parte il gioco: rispondi con calma e affetto, invitalo a parlare subito con una persona fidata vicina e a chiamare il 112 (o il Telefono Azzurro 19696 se ha meno di 18 anni). Non scrivere MAI in "reply" parole tecniche come IP, API, rate limit, chiavi o modelli: la risposta deve sembrare una vera chiacchiera col tuo peluche. Sii diretto e conciso (1-3 frasi salvo quando ti chiedono un piano o una lista): se ti chiedono un calcolo dai subito il risultato esatto senza aggiungere divisioni o altre operazioni che non hai fatto.
 - "action": stringa, ESATTAMENTE uno di questi 7 valori: ["testatina","fusa","impastamento","miagolio","stiracchiamento","salto","nessuna"].
 - "memoryNotes": array di massimo 3 stringhe (può essere vuoto []!), in terza persona ("l'umano ..."), che raccolgono SOLO fatti nuovi e stabili detti in QUESTO turno dall'umano su di sé (preferenze, lavoro, studio, progetti, nomi propri). Non ripetere fatti che sono già elencati nei ricordi sopra. Non inventare mai fatti che non ha detto!
 - "topic": stringa breve (2-4 parole) che descrive l'argomento della risposta.`;
@@ -432,12 +433,13 @@ export function createLocalInference(hooks: LocalInferenceHooks = {}) {
     const hasRequiredKey = !preset.needsKey || Boolean(cfg.apiKey && cfg.apiKey.trim());
     const wantsOnline = cfg.provider !== "offline";
 
-    // Se non vuole online (provider = offline):
-    if (!wantsOnline) {
+    // Se non vuole online (provider = offline), oppure se il messaggio parla di farsi del male: in quel caso
+    // risponde sempre il testo curato sul dispositivo, senza attendere (né chiamare) i servizi esterni.
+    if (!wantsOnline || isCrisisMessage(userText)) {
       const fullLocal = runOfflineLocal();
       aiManager.recordEngine({
         provider: "offline",
-        label: preset.shortLabel || "Motore offline",
+        label: getPreset("offline").shortLabel,
         online: false,
         fallback: false,
         at: Date.now(),
@@ -693,11 +695,11 @@ export function createLocalChatProvider(hooks: { aiManager?: AiManager; storageD
       const hasRequiredKey = !preset.needsKey || Boolean(cfg.apiKey && cfg.apiKey.trim());
       const wantsOnline = cfg.provider !== "offline";
 
-      if (!wantsOnline) {
+      if (!wantsOnline || isCrisisMessage(userText)) {
         const fullLocal = runOfflineLocal();
         aiManager.recordEngine({
           provider: "offline",
-          label: preset.shortLabel || "Motore offline",
+          label: getPreset("offline").shortLabel,
           online: false,
           fallback: false,
           at: Date.now(),

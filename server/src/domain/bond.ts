@@ -21,7 +21,7 @@ export const BOND_THRESHOLDS: Readonly<Record<BondGiftId, number>> = Object.free
 export const CARE_BOND = Object.freeze({ feed: 4, cuddle: 2 });
 
 /** Bonus affettuoso quando si accontenta un desiderio chiesto davvero dal peluche. */
-export const WISH_BOND_REASONS = ["wish_food", "wish_cuddle", "wish_play", "wish_rest", "round_complete", "game_palla"] as const;
+export const WISH_BOND_REASONS = ["wish_food", "wish_cuddle", "wish_play", "wish_rest", "round_complete", "game_palla", "game_sfida"] as const;
 export type BondRewardReason = (typeof WISH_BOND_REASONS)[number];
 
 export const REWARD_BOND_POINTS: Readonly<Record<BondRewardReason, number>> = Object.freeze({
@@ -31,6 +31,7 @@ export const REWARD_BOND_POINTS: Readonly<Record<BondRewardReason, number>> = Ob
   wish_rest: 8,
   round_complete: 18,
   game_palla: 12,
+  game_sfida: 12,
 });
 
 /** Cooldown anti-raffica/doppio click per non moltiplicare i punti dello stesso evento per sbaglio. */
@@ -41,6 +42,7 @@ export const REWARD_COOLDOWN_MS: Readonly<Record<BondRewardReason, number>> = Ob
   wish_rest: 120_000,
   round_complete: 12_000,
   game_palla: 45_000,
+  game_sfida: 12_000,
 });
 
 /** Coccole ravvicinate: al massimo 4 coccole su 5 minuti danno briciole di Legame (le altre restano coccole con cuoricini!). */
@@ -155,7 +157,7 @@ export function bondTitleIt(level: number): string {
 }
 
 export function bondGiftName(gift: BondGiftId): string {
-  if (gift === "cushion") return "Cuscino morbido del tappeto";
+  if (gift === "cushion") return "Cuscino morbido della stanza";
   if (gift === "toy") return "Giocattolo speciale";
   return "Angolino del riposo";
 }

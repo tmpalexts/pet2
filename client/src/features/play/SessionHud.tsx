@@ -1,0 +1,93 @@
+// Cartoncino del gioco in corso (regola, punti, cuori, barra) e cartoncino del risultato con le stelle.
+import type { CSSProperties, ReactNode } from "react";
+import { PLAY_SESSION_MODES, PUNTI_META, VITE_MAX, type SessionId, type SessionOutcome } from "./playSession";
+
+const modeOf = (id: string) => PLAY_SESSION_MODES.find((m) => m.id === id);
+
+export function StarIcon({ on, size = 16 }: { on: boolean; size?: number }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" aria-hidden="true" className="shrink-0">
+      <path d="M12 2.6 14.8 8.7 21.4 9.4 16.4 13.8 17.9 20.4 12 17 6.1 20.4 7.6 13.8 2.6 9.4 9.2 8.7Z" fill={on ? "#f9c23c" : "#f6e9e0"} stroke={on ? "#d98a1f" : "#dcc4b6"} strokeWidth="1.5" strokeLinejoin="round" />
+    </svg>
+  );
+}
+function HeartPip({ on }: { on: boolean }) {
+  return (
+    <svg width="17" height="17" viewBox="0 0 24 24" aria-hidden="true" className="shrink-0">
+      <path d="M12 20.4 C5 15.4 2.6 11.8 2.6 8.4 C2.6 5.4 4.9 3.4 7.4 3.4 C9.4 3.4 11.1 4.5 12 6.2 C12.9 4.5 14.6 3.4 16.6 3.4 C19.1 3.4 21.4 5.4 21.4 8.4 C21.4 11.8 19 15.4 12 20.4 Z" fill={on ? "#ec4899" : "#fbeaf1"} stroke={on ? "#be2f74" : "#e5bccd"} strokeWidth="1.5" strokeLinejoin="round" />
+    </svg>
+  );
+}
+
+export interface SessionHudProps {
+  id: string; punti: number; vite: number; serie: number; gauge?: number;
+  /** portafortuna: true = pronto, false = già usato in questa partita */
+  scudo?: boolean; toy?: ReactNode;
+  style?: CSSProperties; onStop: () => void;
+}
+
+export function SessionHud({ id, punti, vite, serie, gauge, scudo, toy, style, onStop }: SessionHudProps) {
+  const mode = modeOf(id);
+  return (
+    <div data-testid="session-hud" className="pointer-events-none absolute z-[21] rounded-2xl bg-[#fffdf9]/95 px-3 py-2 shadow-md ring-1 ring-pink-200/80" style={style}>
+      <div className="flex items-center justify-between gap-2">
+        <span className="font-display text-[14px] font-extrabold leading-tight text-[#43253a]">{mode?.label ?? "In bagno"}</span>
+        <button type="button" data-ui data-testid="session-stop" onClick={onStop} aria-label={`Ferma ${mode?.label ?? "gioco"}`} className="pointer-events-auto min-h-9 rounded-full bg-[#fff1f6] px-3 text-xs font-bold text-[#5a2b47] ring-1 ring-pink-200">
+          Ferma ×
+        </button>
+      </div>
+      {mode && (
+        <>
+          <p className="mt-1 text-[12px] font-semibold leading-snug text-[#6d4a5e]">{mode.rule}</p>
+          <div className="mt-1.5 flex items-center justify-between gap-3">
+            <div key={`p${punti}`} className={`flex items-center gap-0.5 ${punti > 0 ? "hud-pop" : ""}`}>
+              {Array.from({ length: PUNTI_META }, (_, i) => <StarIcon key={i} on={i < punti} />)}
+              {serie >= 2 && <span className="ml-1 rounded-full bg-[#fff0c9] px-1.5 text-[11px] font-extrabold text-[#8a5510]">{serie} di fila</span>}
+            </div>
+            <div key={`v${vite}`} data-testid="session-hearts" className={`flex items-center gap-0.5 ${vite < VITE_MAX ? "hud-shake" : ""}`}>
+              {scudo !== undefined && (
+                <span data-testid="session-charm" data-ready={scudo ? "true" : "false"} className={`mr-1 flex h-6 w-6 items-center justify-center rounded-full ring-1 ${scudo ? "bg-[#fff0c9] ring-[#e9b949]" : "bg-[#f6eef2] opacity-45 ring-[#e0ccd6] grayscale"}`} title={scudo ? "Portafortuna pronto: salva il primo cuore perso" : "Portafortuna già usato in questa partita"}>
+                  <span className="block h-[18px] w-[18px] origin-[50%_61%] -translate-y-[11%] scale-[1.9]">{toy}</span>
+                </span>
+              )}
+              {Array.from({ length: VITE_MAX }, (_, i) => <HeartPip key={i} on={i < vite} />)}
+            </div>
+          </div>
+          <div className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-[#f8e3da]" style={{ opacity: gauge === undefined ? 0 : 1 }} aria-hidden="true">
+            <div className="h-full w-full origin-left rounded-full bg-[#f59e0b]" style={{ transform: `scaleX(${(gauge ?? 0).toFixed(3)})` }} />
+          </div>
+          <span className="sr-only" role="status">{`Punti ${punti} su ${PUNTI_META}, cuori ${Math.max(0, vite)} su ${VITE_MAX}${scudo ? ", portafortuna pronto" : ""}`}</span>
+        </>
+      )}
+    </div>
+  );
+}
+
+export interface SessionResultView {
+  id: SessionId; esito: SessionOutcome; stars: number; serie: number;
+  /** Legame ricevuto: null = in arrivo o non previsto */
+  gained: number | null; capReached: boolean;
+}
+
+export function SessionResult({ result, petName, style, onAgain, onClose }: { result: SessionResultView; petName: string; style?: CSSProperties; onAgain: () => void; onClose: () => void }) {
+  const { id, esito, stars, serie, gained, capReached } = result;
+  const title = esito === "vinta" ? "Hai vinto tu!" : esito === "persa" ? `Stavolta vince ${petName}` : "Pari e patta";
+  const note = esito === "vinta"
+    ? gained ? `Premio: +${gained} di Legame` : capReached ? "Il Legame di oggi è al massimo, le stelle restano tue." : "Le stelle restano tue."
+    : esito === "persa" ? "Niente premio, e la serie di vittorie riparte. Rivincita?" : "Niente premio, ma la serie resta intatta.";
+  return (
+    <div data-ui data-testid="session-result" data-esito={esito} role="status" onPointerDown={(e) => e.stopPropagation()} className="bubble-pop absolute z-[23] rounded-2xl bg-[#fffdf9]/97 px-4 py-3 text-center shadow-lg ring-1 ring-pink-200" style={style}>
+      <p className="font-display text-[16px] font-extrabold text-[#43253a]">{title}</p>
+      {esito === "vinta" && (
+        <div className="my-1 flex justify-center gap-1" role="img" aria-label={`${stars} stelle su ${VITE_MAX}`}>
+          {Array.from({ length: VITE_MAX }, (_, i) => <StarIcon key={i} on={i < stars} size={30} />)}
+        </div>
+      )}
+      <p className="text-[12.5px] font-semibold leading-snug text-[#6d4a5e]">{note}{esito === "vinta" && serie >= 2 ? ` ${serie} vittorie di fila!` : ""}</p>
+      <div className="mt-2 flex justify-center gap-2">
+        <button type="button" data-testid="session-again" onClick={onAgain} aria-label={`Gioca ancora a ${modeOf(id)?.label ?? "questo gioco"}`} className="min-h-9 rounded-full bg-[#0c7f5b] px-4 font-display text-[13px] font-extrabold text-white shadow-sm active:scale-95">Ancora</button>
+        <button type="button" data-testid="session-close" onClick={onClose} className="min-h-9 rounded-full bg-[#fff1f6] px-4 text-[13px] font-bold text-[#5a2b47] ring-1 ring-pink-200 active:scale-95">Chiudi</button>
+      </div>
+    </div>
+  );
+}

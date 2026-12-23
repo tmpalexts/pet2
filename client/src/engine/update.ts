@@ -4,18 +4,27 @@
 // né import di immagini `.webp` (i metadati della specie arrivano da `input.meta`).
 // Tutti gli effetti esterni escono come eventi su `input.events` (applicati poi dal layer visivo).
 
-import type { SimState, SimInput, SimEvent, ClipName, Emotion, CharacterId } from "./types";
+import { dailyAnger, isAngry, RABBIA_AL_SECONDO, stepAnger } from "./anger";
+import { depthOf, footY, hopAt, landingLevel, levelOf, makeHop, objectPlaces, routeStep, type LevelId } from "./roomLevels";
+import type { SimState, SimInput, SimEvent, Mode, ClipName, Emotion, CharacterId } from "./types";
 import { clampN, moveToward, damp, GRAV, applyJump } from "./physics";
 import { decideNextBehavior, pickLineFor } from "./behavior";
 import { gameContactScale } from "./scale";
 import type { SayKey } from "./lines";
 import { advanceMind } from "../../../shared/animalMind";
 import { startSession, stepSession, tickBladder, BLADDER_TRIP_AT } from "../features/play/playSession";
+import { enforceSessionMode } from "./modes";
+import { pointerTease } from "./tease";
+import { displayedBodyMotion } from "./bodyMotion";
+import { mealPetX, mealStep, placeMeal } from "./meal";
 import { createWorld, bisogniArrabbiato, tickAngerDamage } from "../../../shared/homeWorld";
 import { readMind, writeMind } from "./mind";
 
 /** Durata del risveglio in secondi di simulazione (fasi: sleepPose <0.7, yawn 0.7-1.75, drowsy >=1.75). */
 const WAKE_SIM_S = 2.4;
+
+/** Quello che si fa solo sul tappeto. Riposare, guardare, pulirsi, fare le fusa e dormire vanno bene anche sulle panche. */
+const ON_THE_RUG: ReadonlySet<Mode> = new Set<Mode>(["chase", "stalk", "eat", "ball", "playtime", "roll", "zoomies", "hide", "askFood", "askCuddle", "explore", "mischief", "game"]);
 
 export function updateScene(simState: SimState, dt: number, now: number, input: SimInput): SimEvent[] {
   const s = simState;
@@ -23,8 +32,25 @@ export function updateScene(simState: SimState, dt: number, now: number, input: 
   events.length = 0;
   const rt = input.rt;
   const { w: W, h: H } = input;
-  const gY = input.groundY;
+  const ground = input.groundY;
+  const petW0 = input.frontPetW ?? input.ninaW;
+  /* piani della stanza: `gY` è la linea delle zampe dove si trova adesso (tappeto o panca) */
+  const levels = input.levels ?? [];
+  if (s.level && !levelOf(levels, s.level)) { s.level = 0; s.hop = null; s.route = null; }
+  if (s.mode === "held") {
+    if (s.lastMode !== "held") s.heldFrom = s.level ?? 0;
+    s.level = 0; s.hop = null; s.route = null;
+  }
+  if (s.mode !== "air") s.perch = false;
+  else if (s.lastMode === "held") s.perch = true;
+  if (s.mode === "air") s.hop = null;
+  let gY = footY(levelOf(levels, s.level), s.x, ground);
   const half = input.ninaW / 2;
+  const xAtStart = s.x;
+  /* spazio degli oggetti in piedi ai bordi; la Capricciosa invece ci va apposta */
+  const naughty = s.session?.id === "capricciosa";
+  const blockLeft = naughty ? 0 : input.blockLeftPx ?? 0;
+  const blockRight = naughty ? 0 : input.blockRightPx ?? 0;
   let bob = 0;
   let rot = 0;
   let squashX = 1;
@@ -52,6 +78,12 @@ export function updateScene(simState: SimState, dt: number, now: number, input: 
     applyJump(s, tx, ty, now, power);
     if (input.soundEnabled) events.push({ type: "sound", name: "jump", character: s.character });
   } };
+  /* balzo fra due piani della stanza: mentre dura, quello che stava per fare aspetta */
+  const startHop = (to: LevelId, x: number) => {
+    s.hop = makeHop(levels, s.x, s.y, to, x, ground, input.reduced);
+    s.vx = 0; s.vy = 0;
+    if (input.soundEnabled) events.push({ type: "sound", name: "jump", character: s.character });
+  };
 
 
     /* PRIORITA' ESPLICITA, una sola regola: sollevata vince su tutto;
@@ -63,6 +95,7 @@ export function updateScene(simState: SimState, dt: number, now: number, input: 
         s.modeTime = 0;
         s.modeEnd = now + 4200;
     }
+    enforceSessionMode(s);
 
 
     if (s.mode !== s.lastMode) {
@@ -82,7 +115,7 @@ export function updateScene(simState: SimState, dt: number, now: number, input: 
     }
 
 
-    if (s.mode === "eat" && !s.sleeping && soundRef.current) {
+    if (s.mode === "eat" && mealStep(s.modeTime * 1000) === 1 && !s.sleeping && soundRef.current) {
         if (now >= rt.nextEatChewAt) {
             playSound("eat", s.character);
             rt.nextEatChewAt = now + rand(1120, 1320);
@@ -137,7 +170,7 @@ export function updateScene(simState: SimState, dt: number, now: number, input: 
             b.vx = 0;
             b.vy = 0;
             b.x = clampN(b.x, 28, W - 28);
-            b.y = clampN(b.y, 75, gY);
+            b.y = clampN(b.y, 75, ground);
         }
         else {
             const steps = Math.max(1, Math.ceil(dt / (1 / 240)));
@@ -146,8 +179,8 @@ export function updateScene(simState: SimState, dt: number, now: number, input: 
                 b.vy += GRAV * 0.85 * h;
                 b.x += b.vx * h;
                 b.y += b.vy * h;
-                if (b.y >= gY) {
-                    b.y = gY;
+                if (b.y >= ground) {
+                    b.y = ground;
                     b.vy = Math.abs(b.vy) > 180 ? -b.vy * 0.55 : 0;
                     b.vx *= 0.995;
                 }
@@ -176,13 +209,23 @@ export function updateScene(simState: SimState, dt: number, now: number, input: 
         s.prevBallX = b.x;
         if (s.character === "cookie") {
             const rock = toyDragRef.current.active
-                ? Math.sin(now / 150) * 14
-                : (s.mode === "game" ? Math.sin(now / 360) * 6 : 0) + clampN(b.vx * 0.045, -24, 24);
+                ? (reduced ? 0 : Math.sin(now / 150) * 14)
+                : (s.mode === "game" && !reduced ? Math.sin(now / 360) * 6 : 0) + clampN(b.vx * 0.045, -24, 24);
             s.ballAngle = rock;
         } else if (!reduced) {
             s.ballAngle = (s.ballAngle ?? 0) + (toyDragRef.current.active ? Math.sin(now / 120) * 0.8 : dxMove * (180 / (Math.PI * 23)));
         }
     }
+
+
+    /* rabbia: dieci punti al secondo in su e in giù; quando si svuota non lascia strascichi */
+    if (stepAnger(s, dt, dailyAnger(s, now))) {
+        events.push({ type: "mind", kind: "angerPassed" });
+        if (s.mode === "angry") { s.mode = "sit"; s.vx = 0; }
+        if (s.mode === "sit") { s.nextThink = now + 2600; sayRef.current(pickLine("calmed"), 2200); }
+    }
+    else if (isAngry(s) && s.mode === "sit")
+        s.nextThink = Math.max(s.nextThink, now + (s.anger / RABBIA_AL_SECONDO) * 1000 + 600); /* il muso si tiene da fermi */
 
 
     if (s.bowlUntil && now > s.bowlUntil) {
@@ -295,6 +338,8 @@ export function updateScene(simState: SimState, dt: number, now: number, input: 
         let emo: Emotion = "serena";
         if (s.sleeping)
             emo = "dorme";
+        else if (isAngry(s))
+            emo = "arrabbiata";
         else if (s.emotionOverride && now < s.emotionUntil)
             emo = s.emotionOverride;
         else if (s.mode === "angry" || s.annoyance > 58 - s.traits.arrabbiata * 0.25)
@@ -313,7 +358,7 @@ export function updateScene(simState: SimState, dt: number, now: number, input: 
             emo = "annoiata";
         else if (s.happiness > 68 && s.energy > 45)
             emo = "felice";
-        const targetIntensity = emo === "arrabbiata" ? clampN(45 + s.annoyance * 0.55, 0, 100)
+        const targetIntensity = emo === "arrabbiata" ? clampN(isAngry(s) ? 35 + s.anger * 0.6 : 45 + s.annoyance * 0.55, 0, 100)
             : emo === "amore" ? clampN(55 + s.happiness * 0.45, 0, 100)
                 : emo === "affamata" ? clampN(105 - s.satiety, 0, 100)
                     : emo === "assonnata" ? clampN(100 - s.energy, 0, 100)
@@ -354,8 +399,55 @@ export function updateScene(simState: SimState, dt: number, now: number, input: 
     /* --- dito: inseguimento con smoothing ma reattivo --- */
     const fingerActive = !!(s.finger?.down) && s.mode !== "held" && !s.sleeping && s.mode !== "sleepRitual" && s.mode !== "sleep";
 
+    /* --- dito o mouse che gli passa davanti: prova ad acchiapparlo --- */
+    const tease = pointerTease(s, input, now, gY);
+    if (tease) {
+        if (tease.kind === "leap")
+            jumpRef.current(tease.x, tease.y + input.ninaW * 0.6, 1);
+        else {
+            s.mode = "bat";
+            s.modeTime = 0;
+            s.modeEnd = now + 700;
+            s.vx = 0;
+        }
+        s.dir = tease.x >= s.x ? 1 : -1;
+        if (now - s.lastCatchMsg > 9000) {
+            s.lastCatchMsg = now;
+            sayRef.current(pickLine("stalk"), 1500);
+        }
+    }
 
-    if (fingerActive && s.finger && s.mode !== "air" && s.mode !== "eat" && s.mode !== "purr") {
+
+    /* pappa, giochi e corse si fanno sul tappeto: se è su una panca prima scende */
+    if (s.level && !s.hop && (ON_THE_RUG.has(s.mode) || (s.mode === "session" && !naughty))) {
+        const near = clampN(s.targetX, s.x - petW0 * 0.9, s.x + petW0 * 0.9);
+        const x = s.mode === "eat" && s.bowlX ? mealPetX(s.character, 0, s.bowlX, s.dir, petW0)
+            : ["askFood", "explore", "hide", "askCuddle"].includes(s.mode) ? near : s.x;
+        startHop(0, clampN(x, Math.min(58, W / 2), Math.max(W - 58, W / 2)));
+    }
+
+    if (s.hop) {
+        const h = s.hop, ms = dt * 1000;
+        h.t += dt;
+        const p = hopAt(h);
+        s.x = p.x; s.y = p.y; s.vx = 0; s.vy = 0;
+        if (Math.abs(h.x1 - h.x0) > 6) s.dir = h.x1 > h.x0 ? 1 : -1;
+        clip = reduced ? "walk" : "leap";
+        const jumpLen = Math.max(1, input.jumpFrameCount);
+        s.playLeapIdx = Math.min(jumpLen - 1, Math.floor(p.k * jumpLen));
+        /* il tempo dell'azione in corso non passa mentre è in volo */
+        s.modeTime = Math.max(0, s.modeTime - dt);
+        s.modeEnd += ms; s.modeStartWall += ms; s.nextThink += ms;
+        if (s.bowlUntil) s.bowlUntil += ms;
+        if (p.k >= 1) {
+            s.level = h.to; s.hop = null;
+            gY = footY(levelOf(levels, s.level), s.x, ground);
+            s.y = gY;
+            if (!reduced) { s.visScaleY = 0.9; s.visSquashX = 1.05; }
+            if (soundRef.current) playSound("land", s.character);
+        }
+    }
+    else if (fingerActive && s.finger && s.mode !== "air" && s.mode !== "eat" && s.mode !== "purr") {
         const f = s.finger;
         const dx = f.x - s.x;
         const fingerHigh = f.y < gY - 118;
@@ -420,9 +512,9 @@ export function updateScene(simState: SimState, dt: number, now: number, input: 
                    e' una coccola. Si lascia andare in fusa (memoria del piacere). */
                 const heldMs = now - s.grabStart;
                 const slowStroke = heldMs > 1400 && s.grabMoved > 30 && s.grabMoved < 190
-                    && s.anchor.y > gY - 190;
+                    && s.anchor.y > footY(levelOf(levels, s.heldFrom), s.x, ground) - 190;
                 const longPress = heldMs > 1050 && s.grabMoved < 26;
-                if (!s.sleeping && (slowStroke || longPress)) {
+                if (!s.sleeping && !s.liftAngry && (slowStroke || longPress)) {
                     s.finger = null;
                     events.push({ type: "mind", kind: "gentle" });
                     s.rewards.cuddle += 1;
@@ -432,6 +524,8 @@ export function updateScene(simState: SimState, dt: number, now: number, input: 
                     s.modeEnd = now + 4600;
                     s.vx = 0;
                     s.vy = 0;
+                    s.level = s.heldFrom ?? 0; /* la coccola lo lascia dov'era, anche sulla panca */
+                    gY = footY(levelOf(levels, s.level), s.x, ground);
                     s.y = gY;
                     sayRef.current(pickLine("stroke"), 3000);
                     burstRef.current("heart", 8);
@@ -463,8 +557,9 @@ export function updateScene(simState: SimState, dt: number, now: number, input: 
                 const L = Math.max(46, hEst * 0.55); /* perno -> centro di massa */
                 const steps = Math.max(1, Math.ceil(dt / (1 / 240)));
                 const hh = dt / steps;
+                const cross = s.liftAngry ? 25 + s.anger * 0.6 : s.annoyance; /* si dimena, di più se scocciato */
                 for (let i = 0; i < steps; i++) {
-                    const struggle = Math.sin(s.modeTime * (8.6 + s.annoyance * 0.05)) * (0.85 + s.annoyance * 0.03); /* si dimena, di piu' se scocciata */
+                    const struggle = Math.sin(s.modeTime * (8.6 + cross * 0.05)) * (0.85 + cross * 0.03);
                     const alpha = -(GRAV / L) * Math.sin(s.theta)
                         - (accX / L) * Math.cos(s.theta)
                         + (accY / L) * Math.sin(s.theta) * 0.55
@@ -497,10 +592,21 @@ export function updateScene(simState: SimState, dt: number, now: number, input: 
                 clip = s.vy > 300 || (s.vy > 120 && Math.abs(s.vx) < 130) ? "fall" : "leap";
                 const steps = Math.max(1, Math.ceil(dt / (1 / 240)));
                 const h = dt / steps;
+                /* lasciato cadere si posa sulla prima panca che trova; se salta da una panca ci ricade, o finisce sul tappeto */
+                const under = s.perch ? levels : levels.filter((l) => l.id === s.level);
+                gY = ground;
+                /* lasciato con le zampe appena sotto il bordo di una panca: ci sale, invece di scivolare davanti al mobile */
+                if (s.perch && s.modeTime <= dt * 1.5 && s.vy > -200) {
+                    const near = landingLevel(levels, s.x, s.y - petW0 * 0.3, s.y);
+                    if (near) s.y = footY(near, s.x, ground) - 1;
+                }
                 for (let i = 0; i < steps; i++) {
+                    const prevY = s.y;
                     s.vy += GRAV * h;
                     s.x += s.vx * h;
                     s.y += s.vy * h;
+                    const bench = s.vy > 0 ? landingLevel(under, s.x, prevY, s.y) : null;
+                    if (bench) { gY = footY(bench, s.x, ground); s.level = bench.id; break; }
                     if (s.x < half * 0.7) {
                         s.x = half * 0.7;
                         s.vx = Math.abs(s.vx) * 0.65;
@@ -531,6 +637,7 @@ export function updateScene(simState: SimState, dt: number, now: number, input: 
                 }
                 if (s.y >= gY) {
                     s.y = gY;
+                    if (gY === ground) s.level = 0;
                     const impact = s.vy;
                     if (impact > 1580) {
                         s.vy = -impact * 0.34;
@@ -543,7 +650,8 @@ export function updateScene(simState: SimState, dt: number, now: number, input: 
                         s.landImpact = impact;
                         s.mode = "land";
                         s.modeEnd = now + 600;
-                        if (impact > 1250 && !s.sleeping) {
+                        if (isAngry(s)) { /* arrabbiato: la battuta arriva quando si è sistemato sulle zampe */ }
+                        else if (impact > 1250 && !s.sleeping) {
                             s.emotionOverride = "felice";
                             s.emotionUntil = now + 2600;
                             burstRef.current("sparkle", 5);
@@ -567,7 +675,12 @@ export function updateScene(simState: SimState, dt: number, now: number, input: 
                 scaleY = 1 - k * 0.08;
                 squashX = 1 + k * 0.05;
                 s.landImpact = 0;
-                if (now >= s.modeEnd) {
+                if (now >= s.modeEnd && isAngry(s)) {
+                    /* di nuovo a terra: batte la zampa, si scosta un po' e poi tiene il muso */
+                    s.mode = "angry"; s.modeEnd = now + Math.min(3000, (s.anger / RABBIA_AL_SECONDO) * 1000); s.lastAngryAt = now;
+                    sayRef.current(pickLine("putDown"), 2800);
+                }
+                else if (now >= s.modeEnd) {
                     s.mode = "sit";
                     s.modeEnd = now + 7000;
                     s.nextThink = now + rand(9000, 14000);
@@ -612,21 +725,41 @@ export function updateScene(simState: SimState, dt: number, now: number, input: 
                 clip = "knead";
                 bob = Math.sin(s.modeTime * 3.2) * 1.0;
                 rot = Math.sin(s.modeTime * 2.4) * 1.0;
+                if (s.giftUse && Math.floor(s.modeTime / 1.3) !== Math.floor((s.modeTime - dt) / 1.3)) burstRef.current("heart", 1);
                 if (now >= s.modeEnd) {
+                    if (s.giftUse) events.push({ type: "gift", id: s.giftUse.id });
                     s.mode = "sit";
                     s.nextThink = now + rand(8000, 12000);
                 }
                 break;
             }
+            case "nap": {
+                clip = "sleep";
+                const breath = Math.sin(s.modeTime * 1.9);
+                bob = breath * 1.4;
+                scaleY = 1 + breath * 0.02;
+                squashX = 1 + breath * 0.008;
+                s.vx = 0;
+                if (Math.floor((s.modeTime + 0.9) / 1.8) !== Math.floor((s.modeTime + 0.9 - dt) / 1.8)) burstRef.current("zzz", 1);
+                if (now >= s.modeEnd) {
+                    if (s.giftUse) events.push({ type: "gift", id: s.giftUse.id });
+                    s.mode = "stretch"; s.modeStartWall = now; s.modeEnd = now + 2200;
+                    s.nextThink = now + rand(9000, 13000);
+                }
+                break;
+            }
             case "eat": {
                 clip = "eat";
-                /* masticata realistica: piccoli morsi ritmati, testa che si abbassa a ogni boccone */
-                bob = Math.abs(Math.sin(s.modeTime * 7.2)) * 2.4;
-                rot = Math.sin(s.modeTime * 7.2) * 1.2 * s.dir;
-                if (Math.floor(s.modeTime * 3.6) !== Math.floor((s.modeTime - dt) * 3.6)) playSound("eat");
-                s.vx = moveToward(s.vx, 0, 900 * dt);
-                if (s.bowlX)
-                    s.dir = s.bowlX >= s.x ? 1 : -1;
+                /* annusa, mangia, si siede soddisfatto: la ciotola resta ferma e il corpo le si accosta
+                   (engine/meal.ts). I morsi li disegna la posa: qui niente dondolio, muoverebbe anche la ciotola. */
+                const step = mealStep(s.modeTime * 1000);
+                if (step === 1 && Math.floor(s.modeTime * 3.6) !== Math.floor((s.modeTime - dt) * 3.6)) playSound("eat");
+                s.vx = 0;
+                if (!s.bowlX) {
+                    const at = placeMeal(s.character, s.x, petW0, W);
+                    s.bowlX = at.bowlX; s.dir = at.dir;
+                }
+                s.x = mealPetX(s.character, step, s.bowlX, s.dir, petW0);
                 if (now >= s.modeEnd) {
                     s.mode = "sit";
                     s.modeEnd = now + 6000;
@@ -768,22 +901,51 @@ export function updateScene(simState: SimState, dt: number, now: number, input: 
             case "session": {
                 /* v23: sessione di gioco a modalità: la macchina a stati decide dove andare, che gesto fare ed eventi */
                 if (!s.session) { s.mode = "sit"; s.modeTime = 0; break; }
-                const edgeLo = Math.max(half * 0.55, 58) + (input.blockLeftPx ?? 0);
-                const edgeHi = W - Math.max(half * 0.55, 58) - (input.blockRightPx ?? 0);
-                const tick = stepSession(s.session, dt, W, s.x, s.dir, { min: edgeLo, max: edgeHi });
+                /* capricciosa: tazza e vaso stanno sulle panche, prima bisogna salirci */
+                const places = objectPlaces(W, ground, petW0, levels, input.wide ?? false);
+                const prey = naughty && s.session.phase === "sneak" ? places.find((p) => p.id === s.session?.targetObj) : undefined;
+                if (prey && prey.level !== (s.level ?? 0)) {
+                    const leg = routeStep(levels, s.level ?? 0, s.x, { level: prey.level, x: prey.x + (prey.x < W / 2 ? 1 : -1) * petW0 * 0.62 }, petW0, W);
+                    const dd = leg.walkTo - s.x, pace = Math.sign(dd) * Math.min(Math.abs(dd), 1.25 * petW0 * dt);
+                    s.x += pace; s.vx = dt > 0 ? pace / dt : 0;
+                    if (Math.abs(pace) > 1e-6) { s.dir = pace > 0 ? 1 : -1; gaitPose(); }
+                    s.face = s.dir; clip = "stalk";
+                    s.session = { ...s.session, t: s.session.t + dt };
+                    if (leg.hop && Math.abs(leg.walkTo - s.x) < 2) startHop(leg.hop.to, leg.hop.x);
+                    break;
+                }
+                const bench = levelOf(levels, s.level);
+                const edgeLo = bench ? bench.min : Math.max(half * 0.55, 58) + blockLeft;
+                const edgeHi = bench ? bench.max : W - Math.max(half * 0.55, 58) - blockRight;
+                const hv = s.hover;
+                const tick = stepSession(s.session, dt, W, s.x, s.dir, { min: edgeLo, max: edgeHi }, {
+                    petW: input.ninaW,
+                    pointer: hv ? { x: hv.x, h: gY - hv.y, age: Math.max(0, now - hv.t) / 1000, down: !!hv.pressed } : null,
+                    objects: (s.mindMeta.mondo ?? createWorld(now)).objects.map((o) => ({ id: o.id, x: places.find((p) => p.id === o.id)!.x, up: o.state === "up" })),
+                });
                 s.session = tick.sess;
                 clip = tick.clip;
                 s.targetX = tick.targetX;
-                const dd = tick.targetX - s.x;
-                const step = Math.sign(dd) * Math.min(Math.abs(dd), tick.speed * dt);
-                s.x = clampN(s.x + step, 14, W - 14);
-                if (Math.abs(step) > 1e-6) s.dir = step > 0 ? 1 : -1;
+                if (tick.air) {
+                    /* balzo verso il dito: la traiettoria è dell'arco. Con «riduci movimento» scatta rasoterra. */
+                    s.x = tick.air.x; s.y = gY - (reduced ? 0 : tick.air.lift);
+                    s.vx = 0; s.dir = tick.air.dir;
+                    const jumpLen = Math.max(1, input.jumpFrameCount);
+                    s.playLeapIdx = Math.min(jumpLen - 1, Math.floor(tick.air.k * jumpLen));
+                }
+                else {
+                    const dd = tick.targetX - s.x;
+                    const step = Math.sign(dd) * Math.min(Math.abs(dd), tick.speed * dt);
+                    s.x = clampN(s.x + step, 14, W - 14);
+                    if (Math.abs(step) > 1e-6) s.dir = step > 0 ? 1 : -1;
+                    else if (tick.faceX !== undefined && Math.abs(tick.faceX - s.x) > 12) s.dir = tick.faceX > s.x ? 1 : -1;
+                    /* Passo reale anche in sessione: la fase del passo avanza solo mentre il peluche si
+                       sposta, così la corsa e la camminata scorrono di fotogramma in fotogramma. */
+                    if (Math.abs(step) > 1e-6 && dt > 0) { s.vx = step / dt; gaitPose(); }
+                    else s.vx = 0;
+                }
                 s.face = s.dir;
-                /* Passo reale anche in sessione: la fase del passo avanza solo mentre il peluche si
-                   sposta, così la corsa e la camminata scorrono di fotogramma in fotogramma. */
-                if (Math.abs(step) > 1e-6 && dt > 0) { s.vx = step / dt; gaitPose(); }
-                else s.vx = 0;
-                for (const e of tick.events) events.push({ type: "session", id: tick.sess.id, event: e });
+                for (const e of tick.events) events.push({ type: "session", id: tick.sess.id, event: e, sess: tick.sess });
                 if (tick.sess.phase === "done") {
                     if (tick.sess.id === "bagno") s.bladder = 0;
                     s.session = null; s.mode = "sit"; s.modeTime = 0;
@@ -928,6 +1090,20 @@ export function updateScene(simState: SimState, dt: number, now: number, input: 
                 break;
             }
             case "walk": {
+                /* una meta su un altro piano, o fuori dalla panca: ci si arriva a balzi */
+                const at = levelOf(levels, s.level);
+                if (!s.route && at && (s.targetX < at.min - 6 || s.targetX > at.max + 6)) s.route = { level: 0, x: s.targetX };
+                if (s.route) {
+                    const leg = routeStep(levels, s.level ?? 0, s.x, s.route, petW0, W);
+                    s.targetX = leg.walkTo;
+                    if (leg.hop) {
+                        const left = steer(leg.walkTo, Math.max(90, Math.min(s.speed, 128)), 760, 5);
+                        clip = locomotionClip();
+                        gaitPose();
+                        if (Math.abs(left) < 12) startHop(leg.hop.to, leg.hop.x);
+                        break;
+                    }
+                }
                 const forcedRun = now < (s.forceRunUntil ?? 0);
                 const running = forcedRun || s.speed > 130;
                 // Tap sul pavimento: si avvicina con una camminata allegra ma calma (niente corsa frenetica).
@@ -951,6 +1127,12 @@ export function updateScene(simState: SimState, dt: number, now: number, input: 
                     s.modeTime = 0;
                     s.modeEnd = now + rand(8500, 11000);
                     s.nextThink = now + rand(8500, 11000);
+                    if (s.route?.then) {
+                        s.mode = s.route.then;
+                        s.nextThink = s.modeEnd + 2500;
+                    }
+                    if (s.route?.dir) s.dir = s.route.dir;
+                    s.route = null;
                 }
                 break;
             }
@@ -1153,7 +1335,7 @@ export function updateScene(simState: SimState, dt: number, now: number, input: 
                 break;
             }
             case "askFood": {
-                if (Math.abs(s.targetX - s.x) > 14 && now < s.modeEnd) {
+                if (Math.abs(s.targetX - s.x) > 5 && now < s.modeEnd) {
                     steer(s.targetX, 52, 320, 2.2);
                     clip = "walk";
                     gaitPose();
@@ -1204,7 +1386,7 @@ export function updateScene(simState: SimState, dt: number, now: number, input: 
                 s.vx = 0;
                 s.dir = awayDir;
                 if (now >= s.modeEnd) {
-                    events.push({ type: "mind", kind: "angryEpisodeEnd" });
+                    if (!isAngry(s)) events.push({ type: "mind", kind: "angryEpisodeEnd" });
                     s.mode = "sit";
                     s.vx = 0;
                     s.nextThink = now + rand(8000, 12000);
@@ -1269,21 +1451,42 @@ export function updateScene(simState: SimState, dt: number, now: number, input: 
     }
 
 
+    if (s.giftUse && s.mode !== "knead" && s.mode !== "nap") s.giftUse = null; /* fa altro: il regalo non è più in uso */
+    if (s.route && s.mode !== "walk") s.route = null; /* ha cambiato idea: la meta non vale più */
     /* integrazione a terra: attrito morbido quando non guida */
-    if (s.mode !== "held" && s.mode !== "air") {
+    if (!s.hop && s.mode !== "held" && s.mode !== "air") {
         if (!steering)
             s.vx = moveToward(s.vx, 0, 1050 * dt);
-        s.x += s.vx * dt;
-        if (s.mode !== "game") {
-            s.y += (gY - s.y) * damp(11, dt);
-            if (Math.abs(gY - s.y) < 0.5)
-                s.y = gY;
+        /* la sessione ha già spostato il peluche: qui la velocità serve solo al passo */
+        if (s.mode !== "session")
+            s.x += s.vx * dt;
+        /* sul cuscino o sull'angolino sta seduto più in alto */
+        const floor = gY - (s.giftUse ? s.giftUse.seat : 0);
+        if (s.giftUse) s.x += (s.giftUse.x - s.x) * damp(7, dt);
+        if (s.mode !== "game" && !s.session?.leap) {
+            s.y += (floor - s.y) * damp(11, dt);
+            if (Math.abs(floor - s.y) < 0.5)
+                s.y = floor;
         }
     }
 
 
-    if (s.mode !== "held" && s.mode !== "air")
-        s.x = clampN(s.x, Math.max(half * 0.55, 58) + (input.blockLeftPx ?? 0), W - Math.max(half * 0.55, 58) - (input.blockRightPx ?? 0));
+    const standing = levelOf(levels, s.level);
+    if (s.hop) { /* in volo fra due piani: la traiettoria è già decisa */ }
+    else if (standing && s.mode !== "held" && s.mode !== "air") {
+        /* sulla panca non si va oltre il bordo; chi ci cade sull'orlo si sistema con calma */
+        if (s.x < standing.min) s.x = Math.min(standing.min, Math.max(s.x, xAtStart) + 160 * dt);
+        else if (s.x > standing.max) s.x = Math.max(standing.max, Math.min(s.x, xAtStart) - 160 * dt);
+    }
+    else if (s.mode !== "held" && s.mode !== "air") {
+        const edge = Math.max(half * 0.55, 58);
+        s.x = clampN(s.x, edge, W - edge);
+        /* accanto agli oggetti in piedi non si entra; chi è già lì (dopo un dispetto) si scosta con calma, senza scatti */
+        const lo = edge + blockLeft;
+        const hi = W - edge - blockRight;
+        if (s.x < lo) s.x = xAtStart < lo ? Math.min(lo, Math.max(s.x, xAtStart) + 160 * dt) : lo;
+        else if (s.x > hi) s.x = xAtStart > hi ? Math.max(hi, Math.min(s.x, xAtStart) - 160 * dt) : hi;
+    }
     else if (s.mode === "air")
         s.x = clampN(s.x, half * 0.55, W - half * 0.55);
 
@@ -1298,7 +1501,7 @@ export function updateScene(simState: SimState, dt: number, now: number, input: 
     /* posa dell'emozione: da fermo/accucciato l'espressione si legge sul
        corpo (supplica se affamata, orecchie basse se triste, ecc.) */
     if (!s.sleeping && s.mode !== "held" && s.mode !== "air"
-        && (s.emotionOverride && now < s.emotionUntil)
+        && (isAngry(s) || (s.emotionOverride && now < s.emotionUntil))
         && ["sit", "watch"].includes(s.mode)
         && clip !== "walk" && clip !== "run") {
         const emoClip: Partial<Record<Emotion, ClipName>> = {
@@ -1351,11 +1554,15 @@ export function updateScene(simState: SimState, dt: number, now: number, input: 
         }
     }
 
-  /* Valori visivi accumulati (identici alla v21): il renderer li legge per disegnare. */
-  s.visBob += (bob - s.visBob) * damp(9, dt);
-  s.visRot += (rot - s.visRot) * damp(7, dt);
-  s.visScaleY = scaleY;
-  s.visSquashX = squashX;
+  /* più lontano = un po' più piccolo, senza scatti */
+  s.depth = (s.depth ?? 1) + (depthOf(levelOf(levels, s.hop ? s.hop.to : s.level)) - (s.depth ?? 1)) * damp(8, dt);
+
+  /* Valori visivi accumulati: il renderer li legge per disegnare. «Riduci movimento» si applica qui, per tutte le modalità. */
+  const shown = displayedBodyMotion({ bob, rot, scaleY, squashX }, { reduced, held: s.mode === "held" });
+  s.visBob += (shown.bob - s.visBob) * damp(9, dt);
+  s.visRot += (shown.rot - s.visRot) * damp(7, dt);
+  s.visScaleY = (s.visScaleY ?? 1) + (shown.scaleY - (s.visScaleY ?? 1)) * damp(14, dt);
+  s.visSquashX = (s.visSquashX ?? 1) + (shown.squashX - (s.visSquashX ?? 1)) * damp(14, dt);
   s.simClip = clip;
   return events;
 }

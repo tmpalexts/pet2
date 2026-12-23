@@ -5,6 +5,8 @@
 import { recallBubbleLine } from "../companionText";
 import { linesForCharacter, type SayKey } from "./lines";
 import { clampN } from "./physics";
+import { askForMeal } from "./meal";
+import { objectPlaces, seaSeatX } from "./roomLevels";
 import type { SimState, SimInput, Mode } from "./types";
 import { GRUMPY_AT, sensitivity } from "../../../shared/animalMind";
 
@@ -79,12 +81,37 @@ export function decideNextBehavior(s: SimState, now: number, input: SimInput): v
     const brainInfo = s.brainInfo;
     const tr = s.traits;
     const say = (t: string, ms = 2400) => sayRef.current(t, ms);
+    /* le panche: su quella bassa si accuccia, da quella alta guarda il mare. Falso se lo schermo ha un piano solo. */
+    const levels = input.levels ?? [];
+    const climbTo = (to: 1 | 2): boolean => {
+        const bench = levels[to - 1];
+        if (!bench) return false;
+        const x = to === 2 ? seaSeatX(levels, input.wide ?? false)! : rand(bench.min + (bench.max - bench.min) * 0.4, bench.max);
+        s.route = to === 2 ? { level: 2, x, then: "watch", dir: 1 } : { level: 1, x, then: "loaf" };
+        s.mode = "walk"; s.speed = rand(84, 104) * (reduced ? 0.7 : 1); s.targetX = s.x;
+        return true;
+    };
+    /* da giù sale volentieri; da su dopo un po' scende o si sposta di gradino */
+    const changeLevel = () => {
+        const to = s.level ? (rand(0, 1) < 0.55 ? 0 : s.level === 1 ? 2 : 1) : rand(0, 1) < 0.4 ? 1 : 2;
+        if (to && climbTo(to as 1 | 2)) return;
+        s.mode = "walk"; s.speed = rand(60, 80); s.targetX = s.x;
+        s.route = { level: 0, x: rand(W * 0.25, W * 0.75) };
+    };
     /* 1. fame: va alla ciotola e chiede pappa per nome */
     if (s.satiety < 36) {
-        s.bowlX = clampN(W * (s.x < W / 2 ? 0.78 : 0.22), 48, W - 48);
-        s.bowlUntil = now + 6000;
+        const petW = input.frontPetW ?? input.ninaW, world = s.mindMeta.mondo;
+        const busy = world ? [
+            ...world.messes.map((m) => m.x * W),
+            ...objectPlaces(W, input.groundY, petW, levels, input.wide ?? false)
+                .filter((p) => world.objects.some((o) => o.id === p.id && o.state !== "up"))
+                .flatMap((p) => [p.pivot, p.pivot + p.dir * petW]),
+        ] : [];
+        const at = askForMeal(s.character, s.x, petW, W, busy);
+        s.bowlX = at.bowlX;
+        s.bowlUntil = now + 7000;
         setBowlOn(true);
-        s.targetX = clampN(s.bowlX + (s.bowlX > s.x ? -60 : 60), 52, W - 52);
+        s.targetX = clampN(at.petX, 52, W - 52);
         s.mode = "askFood";
         s.modeEnd = now + 7000;
         rt.nextAskSoundAt = now + 700;
@@ -122,7 +149,6 @@ export function decideNextBehavior(s: SimState, now: number, input: SimInput): v
         s.modeEnd = now + 4300;
         s.vx = 0;
         s.vy = 0;
-        s.y = groundY();
         actRef.current.mutate("sleep");
         return;
     }
@@ -139,6 +165,8 @@ export function decideNextBehavior(s: SimState, now: number, input: SimInput): v
     /* Inattività vera dell'umano: il pet non organizza feste da solo che cancellano la noia;
        resta annoiato (posa bored se noia > 60, emotion 'annoiata') in attesa della persona! */
     if (now - s.lastInteract > 30000 || s.needs.noia > 65) {
+        /* ogni tanto cambia posto dove aspettare: davanti al mare, sulla panca bassa o di nuovo giù. La noia non cala. */
+        if (levels.length && rand(0, 1) < 0.22) { changeLevel(); if (s.route) delete s.route.then; return; }
         s.mode = s.traits.pigra > 70 ? "loaf" : "sit";
         s.modeEnd = now + rand(12000, 18000);
         s.nextThink = now + rand(12000, 18000);
@@ -204,6 +232,7 @@ export function decideNextBehavior(s: SimState, now: number, input: SimInput): v
     const curScore = s.needs.curiosita * (0.7 + tr.curiosa / 100);
     if (curScore > 70) {
         s.needs.curiosita = 14;
+        if (levels.length && s.level !== 2 && rand(0, 1) < 0.5) { climbTo(2); return; }
         if (rand(0, 1) < 0.35) {
             s.hideSide = s.x < W / 2 ? -1 : 1;
             s.targetX = s.hideSide < 0 ? 58 : W - 58;
@@ -325,10 +354,11 @@ export function decideNextBehavior(s: SimState, now: number, input: SimInput): v
         { w: Math.max(0, s.annoyance - GRUMPY_AT) * 0.3 * irrSens, run: () => {
             s.mode = "walk"; s.targetX = s.x > input.w / 2 ? 70 : input.w - 70; s.speed = rand(44, 60);
         } },
+        { w: levels.length ? 14 + tr.curiosa * 0.14 : 0, run: changeLevel },
     ];
     const learn = (n: number) => 1 + Math.min(n, 14) * 0.07;
     const optionModes: Mode[] = ["loaf", "groom", "knead", "headbutt", "watch", "walk",
-        "stalk", "roll", "stretch", "yawn", "meow", "crouch", "mischief", "angry", "angry", "walk"];
+        "stalk", "roll", "stretch", "yawn", "meow", "crouch", "mischief", "angry", "angry", "walk", "walk"];
     options.forEach((o, i) => {
         if (i === 2 || i === 3)
             o.w *= learn(s.rewards.cuddle);

@@ -1,10 +1,12 @@
 // Tipi puri del motore di scena (Lotto 4C): zero import di `.webp`, zero `HTMLDivElement`, zero React a runtime.
 // Gli unici tipi DOM presenti sono `HTMLImageElement` (solo tipo di tipo, mai costruzione/runtime).
 
+import type { UsableGift } from "../../../shared/roomGifts";
 import type { RingStyleId } from "../rings";
 import type { MindEvent } from "../../../shared/animalMind";
 import type { SessionState, SessionEvent } from "../features/play/playSession";
 import type { WorldState } from "../../../shared/homeWorld";
+import type { Hop, LevelId, RoomLevel } from "./roomLevels";
 export type CharacterId = "nina" | "buddy" | "cookie";
 
 export type ClipName =
@@ -18,7 +20,12 @@ export type Mode =
   | "chase" | "stalk" | "bat" | "air" | "held" | "land" | "eat" | "sleep" | "sleepRitual" | "ball" | "playtime"
   | "yawn" | "wake" | "purr" | "knead"
   | "zoomies" | "tail" | "hide" | "headbutt" | "askFood" | "askCuddle" | "explore" | "watch" | "loaf"
-  | "angry" | "scared" | "sad" | "mischief" | "game" | "session";
+  | "angry" | "scared" | "sad" | "mischief" | "game" | "session"
+  /** riposino sull'angolino sbloccato: dorme otto secondi senza che la stanza diventi notte */
+  | "nap";
+
+/** Meta su un piano della stanza; `then` = cosa fa appena arrivato. */
+export interface Route { level: LevelId; x: number; then?: "watch" | "loaf"; dir?: 1 | -1 }
 
 export type Emotion = "arrabbiata" | "amore" | "felice" | "triste" | "spaventata" | "annoiata" | "affamata" | "assonnata" | "serena" | "dorme";
 
@@ -60,6 +67,14 @@ export interface Sim {
     visits: number; returns: number; facts: string[] } | null;
   needs: { curiosita: number; noia: number; coccole: number };
   annoyance: number; liftTimes: number[]; tapTimes: number[];
+  /** regalo del Legame in uso: dove si siede e quanto è alta la seduta */
+  giftUse?: { id: UsableGift; x: number; seat: number } | null;
+  /** rabbia 0–100, fin dove sta salendo (0 = niente la spinge), se tiene il muso, se in questa presa si è già arrabbiato, altezza del dito all'inizio */
+  anger: number; angerGoal: number; sulking: boolean; liftAngry: boolean; liftFromY: number;
+  /** piano della stanza (0 tappeto, 1 panca bassa, 2 panca alta), balzo in corso, meta da raggiungere, grandezza in prospettiva */
+  level?: LevelId; hop?: Hop | null; route?: Route | null; depth?: number;
+  /** piano da cui è stato preso in mano; se lasciato cadere può posarsi su una panca */
+  heldFrom?: LevelId; perch?: boolean;
   /** v22: mente animale — minuti di simulazione accumulati dall'ultimo avanzamento, fiducia/abitudini/date e ultimo sfogo. */
   mindAcc: number;
   /** Orologio di simulazione (secondi): cresce con dt, non con il tempo di parete. Gli intenti della stanza lo usano. */
@@ -70,7 +85,8 @@ export interface Sim {
   thought: { icon: string; text: string; until: number } | null;
   modeStartWall: number; sleepOverrideUntil: number; lastPointerAt: number;
   nextBlink: number; blinkStart: number; earUntil: number; nextEar: number;
-  hover: { x: number; y: number; t: number } | null;
+  /** ultimo passaggio del dito o del mouse sulla scena; `pressed` = dito appoggiato o tasto premuto */
+  hover: { x: number; y: number; t: number; pressed?: boolean } | null;
   /* stato di rendering (mai in React) */
   clip: ClipName; clipTime: number; phase: number;
   curDef: FrameDef; lastGoodDef: FrameDef | null;
@@ -78,6 +94,8 @@ export interface Sim {
   lastRenderedDef: FrameDef | null; lastRenderedPrev: FrameDef | null; lastRenderedCh: CharacterId;
   gameNextBinky: number; gameJumpAt: number; gameLastNudge: number;
   smoothW: number; smoothH: number;
+  /** fotogramma del balzo in corso */
+  playLeapIdx?: number;
   ballAngle?: number; prevBallX?: number; simClip?: ClipName; visScaleY?: number; visSquashX?: number;
 }
 
@@ -112,6 +130,10 @@ export interface SimRuntime {
   playLeapIdx: number;
   playKickKey: string | number;
   lastLineByKey: Record<string, string>;
+  /** Passaggi del dito o del mouse davanti al peluche (vedi `tease.ts`). */
+  teaseLast?: { x: number; y: number; t: number };
+  teasePath?: number;
+  nextTeaseAt?: number;
 }
 
 export function createSimRuntime(): SimRuntime {
@@ -136,6 +158,11 @@ export interface SimInput {
   h: number;
   groundY: number;
   ninaW: number;
+  /** Larghezza del peluche in primo piano, senza la prospettiva del piano su cui sta (come `ninaW` se manca). */
+  frontPetW?: number;
+  /** Piani rialzati della stanza; vuoto o assente = si vive solo sul tappeto. */
+  levels?: readonly RoomLevel[];
+  wide?: boolean;
   /** Altezza stimata in px della posa tenuta (usata per il pendolo in `held`, calcolata dal catalogo in vista). */
   hEst: number;
   /** Numero di fotogrammi di salto della specie (indice fase balzo `playLeapIdx`, senza import `.webp`!). */
@@ -174,7 +201,9 @@ export type SimEvent =
   | { type: "jump"; tx: number; ty: number; power?: number }
   | { type: "ui"; key: "ballOn" | "bowlOn" | "sleeping"; value: boolean | null }
   | { type: "mind"; kind: MindEvent }
-  | { type: "session"; id: string; event: SessionEvent };
+  /** regalo usato fino in fondo: il server applica l'effetto */
+  | { type: "gift"; id: UsableGift }
+  | { type: "session"; id: SessionState["id"]; event: SessionEvent; sess: SessionState };
 
 export type SimState = Sim;
 

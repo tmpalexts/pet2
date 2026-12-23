@@ -20,7 +20,11 @@ function ninaLocalBackendPlugin(): Plugin {
   };
 }
 
-export default defineConfig({
+export default defineConfig(({ mode }) => {
+  /* `--mode demo`: versione senza server per GitHub Pages, vedi client/src/demo e scripts/build-demo.mjs */
+  const demo = mode === "demo";
+  const demoFile = (name: string) => path.join(projectRoot, "client/src/demo", name);
+  return {
   root: path.join(projectRoot, "client"),
   // Asset relativi: funzionano sia nella root sia dietro il proxy dell'anteprima live.
   base: "./",
@@ -41,13 +45,19 @@ export default defineConfig({
     strictPort: true,
     allowedHosts: ["localhost", "127.0.0.1", ".e2b.app"],
   },
+  define: { __NINA_DEMO__: JSON.stringify(demo) },
   resolve: {
+    alias: demo ? [
+      { find: /^node:(path|fs|crypto)$/, replacement: demoFile("nodeStub.ts") },
+      { find: /^.*\/nina-sorgenti\.zip$/, replacement: demoFile("sourcesUrl.ts") },
+    ] : [],
     dedupe: ["react", "react-dom"],
   },
   build: {
-    outDir: path.join(projectRoot, "client/dist"),
-    emptyOutDir: true,
+    outDir: path.join(projectRoot, demo ? "docs" : "client/dist"),
+    emptyOutDir: !demo,
     // Non convertire immagini o lo zip sorgenti in data URI: servili come file.
     assetsInlineLimit: 0,
   },
+  };
 });

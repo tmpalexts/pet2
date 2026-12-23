@@ -9,6 +9,8 @@ Ci sono tre compagni diversi, ognuno con la sua voce, le sue pose e il suo modo 
 - **Cookie** — il coniglietto bianco e marrone chiaro dalle orecchie lunghe: un po’ timido all’inizio, poi affettuosissimo (personaggio maschio: parla di sé al maschile, per esempio *contento* oppure *«mi sono scaldato le orecchie»*).
   Il nome di ciascuno dei tre può essere cambiato nelle **Impostazioni**.
 
+> 🎮 **Provalo subito nel browser: <https://tmpalexts.github.io/pet2/>** (demo online: nomi, ricordi e progressi restano salvati solo nel tuo browser).
+
 > 📖 **Per installarlo e avviarlo sul tuo PC (Windows, macOS, Linux)** leggi la guida completa passo passo in **[`README-LOCALE.md`](./README-LOCALE.md)**. Basta Node.js: non serve Bun, non serve creare account.
 
 ---
@@ -18,7 +20,7 @@ Ci sono tre compagni diversi, ognuno con la sua voce, le sue pose e il suo modo 
 - **Un primo incontro accogliente, non un modulo burocratico**: al primo avvio ti chiede *«Come posso chiamarti?»*, ti fa conoscere subito Nina, Buddy e Cookie con le loro fotografie e il loro carattere e ti lascia scegliere con quale peluche cominciare. Dopo che scrivi il tuo nome ti risponde con le sue parole (e fa i salti di gioia). Finché non hai scritto un nome i bottoni d’azione aspettano, così sa subito come chiamarti.
 - **Ti saluta quando torni, senza rimproveri**: se torni dopo un’oretta o dopo giorni, o nei giorni speciali insieme (7°, 30°, 100°, 365°…), ricevi un piccolo fumetto affettuoso e cuoricini sulla scena — niente finestre grandi che bloccano il gioco e nessuna frase tipo *«mi hai abbandonato»*.
 - **Le assenze non fanno star male il tuo amico**: mentre sei via a scuola, a lavoro o a riposare, fame, felicità ed energia scendono solo piano e si fermano a soglie di tranquillità (rispettivamente **35, 55 e 42 su 100** in veglia). Non torni mai a trovarlo morente di fame o in lacrime per colpa tua.
-- **Niente paura per i giochi normali**: puoi coccolarlo tenendogli il dito sopra fermo (non resta *appeso* per il tempo che lo tieni premuto!), sollevarlo trascinandolo, farlo volare in un lancio giocoso e giocare con la pallina, il gomitolo o la carota-gioco senza che ogni atterraggio lo terrorizzi. Se lo sollevi cinquanta volte di fila non si arrabbia con te: dice una battuta buffa sull’«ascensore».
+- **Niente paura per i giochi normali**: puoi coccolarlo tenendogli il dito sopra fermo (non resta *appeso* per il tempo che lo tieni premuto!), sollevarlo trascinandolo, farlo volare in un lancio giocoso e giocare con la pallina, il gomitolo o la carota-gioco senza che ogni atterraggio lo terrorizzi. Essere tenuto in aria però non gli piace: la barra **Rabbia** sale di 10 punti al secondo e scende alla stessa velocità quando lo rimetti giù; una carezza lo calma.
 - **Ricordi che ritornano nella vita di tutti i giorni**: quando ti dice che si ricorda che *ami disegnare* o che *stai studiando giapponese*, te lo dice con parole tue (*«Ami disegnare: me lo ricordo sempre!»*), non leggendo un modulo anagrafico.
 - **Chat che prima è compagnia e poi (se vuoi) aiuto**:
   - Quando dici **«ti voglio bene»** non risponde *«non c’è di che, mi fa piacere aiutarti»*: ricambia l’affetto come fa un amico di peluche!

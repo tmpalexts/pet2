@@ -37,6 +37,9 @@ def should_skip(path: Path) -> bool:
     # Cartella storica del vecchio shim locale dismessa (non piu' una dipendenza)
     if rel.parts[:2] == ("packages", "space-sdk"):
         return True
+    # Demo online gia' compilata (npm run build:demo): si ricrea dai sorgenti
+    if rel.parts[:2] == ("docs", "assets") or rel.as_posix() == "docs/index.html":
+        return True
     name = path.name
     if name == "ai-settings.json" or name.startswith(".env"):
         return True

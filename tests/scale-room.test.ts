@@ -1,5 +1,5 @@
 // Test unitari puri per Lotto 1A (taglia adattiva) e Lotto 1B (geometria stanza wide/portrait).
-import { computeBasePetWidth, computePetWidth, bowlVisualScale, gameContactScale, isWideStage } from "../client/src/engine/scale";
+import { computeBasePetWidth, computePetWidth, gameContactScale, isWideStage } from "../client/src/engine/scale";
 import {
   groundYFor,
   projectRoomPoint,
@@ -23,7 +23,6 @@ for (const [w, h] of [[320, 700], [390, 844], [375, 812], [430, 932], [834, 1112
   assert(Math.abs(computePetWidth(w, h, 1.35) - expectedBase * 1.35) < 1e-9, `sizeScale telefono a ${w}x${h}`);
   assert(!isWideStage(w, h), `portrait non e' wide a ${w}x${h}`);
   assert(groundYFor(w, h, false) === h - 140, `groundY portrait invariato a ${w}x${h}`);
-  assert(bowlVisualScale(w, h, 1.2) === 1, `ciotola portrait invariata a ${w}x${h}`);
   assert(gameContactScale(w, h, 1) === 1, `gameContactScale portrait = 1 a ${w}x${h}`);
 }
 
@@ -75,7 +74,7 @@ assert(ROOM_WIDE_IMAGE.width / ROOM_WIDE_IMAGE.height === 1.6, "immagine wide ra
 // 6) Hotspot stanza: centri clic sullo schermo, non sovrapposti alla zona header e dentro groundY, attivi in hitTest
 for (const [w, h, wide] of [[1440, 900, true], [1366, 768, true], [1920, 1080, true], [390, 844, false], [320, 700, false]] as const) {
   const rects = computeRoomHotspotRects(w, h, wide);
-  assert(rects.length === 3, `3 hotspot stanza a ${w}x${h}`);
+  assert(rects.length === (wide ? 3 : 2), `hotspot stanza a ${w}x${h}: in verticale i cuscini a terra non ci sono`);
   for (const r of rects) {
     assert(r.x >= 0 && r.x + r.w <= w, `hotspot ${r.id} orizzontale dentro schermo (${r.x}..${r.x + r.w}) a ${w}`);
     assert(r.y >= 110 && r.cy <= groundYFor(w, h, wide) + 12, `hotspot ${r.id} tra header e suolo (${r.y}..${r.y + r.h}) a ${w}x${h}`);
@@ -84,12 +83,12 @@ for (const [w, h, wide] of [[1440, 900, true], [1366, 768, true], [1920, 1080, t
   }
   assert(hitTestRoomHotspots(w / 2, 5, rects) === null, `toccando sopra la testata in alto (y=5) non scatta hotspot a ${w}`);
 }
-// Sulla wide PC i centri corrispondono davvero agli oggetti dipinti (finestra dx, cuscini sx, cesto estremo dx)
+// Sulla wide PC i centri corrispondono davvero agli oggetti dipinti (finestra dx, cuscini sx, coperte sotto la panca alta)
 const hw = computeRoomHotspotRects(1440, 900, true);
 const cWin = hw.find((r) => r.id === "window")!;
 const cCus = hw.find((r) => r.id === "cushions")!;
 const cBas = hw.find((r) => r.id === "basket")!;
-assert(cCus.cx < 300 && cWin.cx > 1100 && cBas.cx > 1280, `posizioni wide oggetti reali: cuscini ${cCus.cx}, finestra ${cWin.cx}, cesto ${cBas.cx}`);
+assert(cCus.cx < 300 && cWin.cx > 1100 && cBas.cx > 1000 && cBas.cx < 1130, `posizioni wide oggetti reali: cuscini ${cCus.cx}, finestra ${cWin.cx}, coperte ${cBas.cx}`);
 
 // 7) Umore a parole condiviso gentile e coerente coi pavimenti di assenza (35, 55, 42 -> MAI triste/affamata!)
 assert(moodFromStats({ satiety: 35, happiness: 55, energy: 42, sleeping: false }) === "serena", "ai pavimenti di assenza l'umore e' serena, mai crudo");

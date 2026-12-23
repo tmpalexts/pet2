@@ -4,7 +4,7 @@
 // né import di immagini `.webp` (i metadati della specie arrivano da `input.meta`).
 // Tutti gli effetti esterni escono come eventi su `input.events` (applicati poi dal layer visivo).
 
-import { dailyAnger, isAngry, RABBIA_AL_SECONDO, stepAnger } from "./anger";
+import { dailyAnger, isAngry, RABBIA_AL_SECONDO, stepAnger, treatWait } from "./anger";
 import { depthOf, footY, hopAt, landingLevel, levelOf, makeHop, objectPlaces, routeStep, type LevelId } from "./roomLevels";
 import type { SimState, SimInput, SimEvent, Mode, ClipName, Emotion, CharacterId } from "./types";
 import { clampN, moveToward, damp, GRAV, applyJump } from "./physics";
@@ -17,6 +17,7 @@ import { enforceSessionMode } from "./modes";
 import { pointerTease } from "./tease";
 import { displayedBodyMotion } from "./bodyMotion";
 import { mealPetX, mealStep, placeMeal } from "./meal";
+import { TREAT_CHEW_MS, treatBites } from "./treat";
 import { createWorld, bisogniArrabbiato, tickAngerDamage } from "../../../shared/homeWorld";
 import { readMind, writeMind } from "./mind";
 
@@ -247,7 +248,7 @@ export function updateScene(simState: SimState, dt: number, now: number, input: 
             {
                 const mm = readMind(s);
                 const base = mm.mondo ?? createWorld(now);
-                const latch = bisogniArrabbiato(base.arrabbiatoBisogni, { satiety: s.satiety, happiness: s.happiness, energy: s.energy });
+                const latch = treatWait(s, now) === 0 && bisogniArrabbiato(base.arrabbiatoBisogni, { satiety: s.satiety, happiness: s.happiness, energy: s.energy });
                 const r = tickAngerDamage({ ...base, arrabbiatoBisogni: latch }, 5, () => rand(0, 1));
                 writeMind(s, { ...mm, mondo: r.world });
                 if (latch && !s.sleeping) { s.emotionOverride = "arrabbiata"; s.emotionUntil = now + 6000; }
@@ -342,7 +343,7 @@ export function updateScene(simState: SimState, dt: number, now: number, input: 
             emo = "arrabbiata";
         else if (s.emotionOverride && now < s.emotionUntil)
             emo = s.emotionOverride;
-        else if (s.mode === "angry" || s.annoyance > 58 - s.traits.arrabbiata * 0.25)
+        else if (s.mode === "angry" || (s.annoyance > 58 - s.traits.arrabbiata * 0.25 && treatWait(s, now) === 0))
             emo = "arrabbiata";
         else if (s.mode === "scared")
             emo = "spaventata";
@@ -447,7 +448,7 @@ export function updateScene(simState: SimState, dt: number, now: number, input: 
             if (soundRef.current) playSound("land", s.character);
         }
     }
-    else if (fingerActive && s.finger && s.mode !== "air" && s.mode !== "eat" && s.mode !== "purr") {
+    else if (fingerActive && s.finger && s.mode !== "air" && s.mode !== "eat" && s.mode !== "treat" && s.mode !== "purr") {
         const f = s.finger;
         const dx = f.x - s.x;
         const fingerHigh = f.y < gY - 118;
@@ -764,6 +765,23 @@ export function updateScene(simState: SimState, dt: number, now: number, input: 
                     s.mode = "sit";
                     s.modeEnd = now + 6000;
                     s.nextThink = now + rand(8000, 12000);
+                }
+                break;
+            }
+            case "treat": {
+                /* il dolcetto: tre morsi da seduto, poi si lecca i baffi. Il biscotto in bocca lo disegna la scena. */
+                clip = "treat";
+                s.vx = 0;
+                const ms = s.modeTime * 1000, before = ms - dt * 1000;
+                if (treatBites(ms) > treatBites(before) && soundRef.current) playSound("eat", s.character);
+                if (ms < TREAT_CHEW_MS) scaleY = reduced ? 1 : 1 - 0.022 * Math.abs(Math.sin(s.modeTime * 8.5));
+                else if (before < TREAT_CHEW_MS) {
+                    s.emotionOverride = "felice"; s.emotionUntil = s.modeEnd + 2600;
+                    burstRef.current("heart", 3);
+                }
+                if (now >= s.modeEnd) {
+                    s.mode = "sit";
+                    s.nextThink = now + rand(6000, 9000);
                 }
                 break;
             }
@@ -1107,7 +1125,7 @@ export function updateScene(simState: SimState, dt: number, now: number, input: 
                 const forcedRun = now < (s.forceRunUntil ?? 0);
                 const running = forcedRun || s.speed > 130;
                 // Tap sul pavimento: si avvicina con una camminata allegra ma calma (niente corsa frenetica).
-                const walkMaxSpd = forcedRun ? Math.max(s.speed, 230) : (running ? 145 : Math.min(Math.max(s.speed, 48), 95));
+                const walkMaxSpd = forcedRun ? Math.max(s.speed, 230) : (running ? (s.route?.hurry ? 230 : 145) : Math.min(Math.max(s.speed, 48), 95));
                 const dx = steer(s.targetX, running ? walkMaxSpd : s.speed, running ? 2800 : 560, running ? (forcedRun ? 3.0 : 7.2) : 2.1);
                 clip = locomotionClip();
                 gaitPose();

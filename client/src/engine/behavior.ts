@@ -6,6 +6,7 @@ import { recallBubbleLine } from "../companionText";
 import { linesForCharacter, type SayKey } from "./lines";
 import { clampN } from "./physics";
 import { askForMeal } from "./meal";
+import { treatWait } from "./anger";
 import { objectPlaces, seaSeatX } from "./roomLevels";
 import type { SimState, SimInput, Mode } from "./types";
 import { GRUMPY_AT, sensitivity } from "../../../shared/animalMind";
@@ -106,6 +107,7 @@ export function decideNextBehavior(s: SimState, now: number, input: SimInput): v
             ...objectPlaces(W, input.groundY, petW, levels, input.wide ?? false)
                 .filter((p) => world.objects.some((o) => o.id === p.id && o.state !== "up"))
                 .flatMap((p) => [p.pivot, p.pivot + p.dir * petW]),
+            ...(s.treatX == null ? [] : [s.treatX]),
         ] : [];
         const at = askForMeal(s.character, s.x, petW, W, busy);
         s.bowlX = at.bowlX;
@@ -323,6 +325,7 @@ export function decideNextBehavior(s: SimState, now: number, input: SimInput): v
        (apprendimento) e senza ripetere le ultime azioni (anti-ripetizione) */
     /* Quanto le sgarbate lo toccano davvero: dipende dalla fiducia appresa (v22). */
     const irrSens = sensitivity({ fiducia: s.mindMeta.fiducia });
+    const calm = treatWait(s, now) > 0; /* ha appena mangiato il dolcetto: niente sfoghi */
     const options: {
         w: number;
         run: () => void;
@@ -343,9 +346,9 @@ export function decideNextBehavior(s: SimState, now: number, input: SimInput): v
                 say(pickLine("meow"), 2400); } },
         { w: 8, run: () => { s.mode = "crouch"; s.modeEnd = now + rand(5000, 8000); } },
         { w: Math.max(0, tr.dispettosa - 58) * 0.1, run: () => { s.mode = "mischief"; s.modeEnd = now + 3800; } },
-        { w: Math.max(0, tr.arrabbiata - 68) * 0.06, run: () => { s.mode = "angry"; s.modeEnd = now + 2800; s.emotionOverride = "arrabbiata"; s.emotionUntil = now + 2800; } },
+        { w: calm ? 0 : Math.max(0, tr.arrabbiata - 68) * 0.06, run: () => { s.mode = "angry"; s.modeEnd = now + 2800; s.emotionOverride = "arrabbiata"; s.emotionUntil = now + 2800; } },
         /* v22: rabbia e ritiro nascono dall'irritazione reale (non solo dal tratto). Dopo uno sfogo c'è una pausa. */
-        { w: Math.max(0, s.annoyance - 45) * 0.6 * irrSens * (now - s.lastAngryAt > 60000 ? 1 : 0), run: () => {
+        { w: calm ? 0 : Math.max(0, s.annoyance - 45) * 0.6 * irrSens * (now - s.lastAngryAt > 60000 ? 1 : 0), run: () => {
             s.mode = "angry"; s.modeEnd = now + 3800; s.lastAngryAt = now;
             s.emotionOverride = "arrabbiata"; s.emotionUntil = now + 3800;
             say(pickLine("angry"), 3000);

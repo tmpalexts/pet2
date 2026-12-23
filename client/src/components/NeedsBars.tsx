@@ -149,7 +149,7 @@ export function NeedsBars({ satiety, happiness, energy, anger, sleeping, moodLab
           color="#e11d48"
           trackColor="#ffe4e6"
           steady
-          extraHint={a > 0 ? "Gli passa da sola; una carezza aiuta" : "Si arrabbia se lo sollevi"}
+          extraHint={a > 0 ? "Gli passa da sola; una carezza aiuta e il dolcetto la toglie subito" : "Si arrabbia se lo sollevi"}
           icon={
             <svg viewBox="0 0 24 24" className="h-5 w-5" aria-hidden="true">
               <path d="M12 2.8c.6 3-3.9 4.9-5.4 8.3C4.7 15.6 7.4 21 12.1 21c4.6 0 7.3-3.8 6.6-8-.4-2.4-1.8-3.8-2.4-5.6-.9.9-1.3 1.9-1.4 3C13.9 8.3 14.3 5 12 2.8Z" fill={a > 0 ? "#fb7185" : "#fff1f2"} stroke={a > 0 ? "#e11d48" : "#d9a3b0"} strokeWidth="1.6" strokeLinejoin="round" />

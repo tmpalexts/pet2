@@ -16,7 +16,7 @@ const ts = createRequire(path.join(process.cwd(), "package.json"))("typescript")
 
 /* --- tutti i testi del gioco --- */
 /** Qui le parole da evitare sono nominate apposta: il filtro e la regola data ai motori AI. */
-const RULES = (file: string, text: string) => file.endsWith("shared/plainWords.ts") || /niente allusioni|mai allusioni/i.test(text);
+const RULES = (file: string, text: string) => path.basename(file) === "plainWords.ts" || /niente allusioni|mai allusioni/i.test(text);
 const found: string[] = [];
 let read = 0;
 function scan(file: string) {

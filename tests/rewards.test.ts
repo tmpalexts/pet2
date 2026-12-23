@@ -1,7 +1,7 @@
 // Statistiche veritiere, premi un gioco alla volta, oggetti che aiutano, carattere letto dai cursori.
 import assert from "node:assert/strict";
 import { applyEffect, changeText, FULL_AT, heartLimit, raise } from "../shared/petStats";
-import { GAME_ORDER, nextPrize, openGames, pointsFor, prizePath } from "../shared/gameUnlocks";
+import { BELLY_POINTS, GAME_ORDER, nextPrize, openGames, pointsFor, prizePath } from "../shared/gameUnlocks";
 import { FAVORITE_GAMES, GAME_IDS, plays } from "../shared/gameCatalog";
 import { applyRoomObject, ROOM_OBJECT_IDS, ROOM_OBJECTS } from "../shared/roomObjects";
 import { careProfile } from "../shared/careProfile";
@@ -73,6 +73,7 @@ for (const pet of PETS) {
   assert.deepEqual([...openGames(pet, 0)].sort(), [...FAVORITE_GAMES[pet]].sort(), `${pet}: si parte con i due preferiti`);
   const path = prizePath(pet);
   assert.equal(new Set(path.map((p) => p.at)).size, path.length, `${pet}: un premio alla volta`);
+  assert.deepEqual(path.filter((p) => p.kind === "belly").map((p) => p.at), [BELLY_POINTS], `${pet}: i grattini sulla pancia sono un premio`);
   let open = 2;
   for (let points = 0; points <= 160; points++) {
     const now = openGames(pet, points).length;

@@ -49,6 +49,8 @@ export const SAY = {
   found: ["Trovata! Mi hai scoperta, {nome}!", "Ecco, ero qui! Complimenti, {nome}!", "Nascondino finito: coccole in premio?"],
   fetch: ["Te la riporto! Ancora, {nome}!", "Preso e riportato: sono bravissima!", "Uno! Ne mancano due, {nome}!"],
   stroke: ["Carezza lenta… così mi piace, {nome}.", "Mmm, continua così… fusa fusa.", "La tua mano è il mio posto preferito."],
+  bellyAsk: ["La pancia è tutta tua, {nome}. Grattini?", "Mi fido di te: pancia all'aria!", "Qui, qui! Proprio sulla pancia."],
+  bellyJoy: ["Oh sì, proprio lì… fusa fusa fusa.", "Più su… ecco. Perfetto.", "Mmm, {nome}, i tuoi grattini sono i migliori."],
 };
 
 /* Buddy: stesse situazioni, voce da cagnolino fedele ed entusiasta. */
@@ -100,6 +102,8 @@ export const SAY_BUDDY: Record<keyof typeof SAY, string[]> = {
   found: ["Trovato! Mi hai scoperto, {nome}! Bau!", "Ecco, ero qui! Complimenti, {nome}!", "Nascondino finito: coccole in premio?"],
   fetch: ["Te la riporto! Ancora, {nome}! Bau!", "Presa e riportata: sono bravissimo!", "Una! Ne mancano due, {nome}!"],
   stroke: ["Carezza lenta… così mi piace, {nome}. Scodinzolo.", "Mmm, continua così…", "La tua mano è il mio posto preferito, {nome}."],
+  bellyAsk: ["Pancia all'aria! Gratta, gratta, {nome}!", "Ecco la pancia! È per te.", "Grattini? Qui, qui, qui!"],
+  bellyJoy: ["Sììì! La zampa va da sola!", "Ancora! Non smettere, {nome}!", "Bau… che meraviglia, proprio lì."],
 };
 
 /* Cookie: stesse situazioni, voce da coniglietto dolce e curioso. */
@@ -151,6 +155,8 @@ export const SAY_COOKIE: Record<keyof typeof SAY, string[]> = {
   found: ["Trovato! Mi hai scoperto, {nome}! Squittio!", "Ecco, ero qui! Complimenti, {nome}!", "Nascondino finito: coccole in premio?"],
   fetch: ["Te la riporto! Ancora, {nome}!", "Presa e riportata a saltelli: bravissimo!", "Una! Ne mancano due, {nome}!"],
   stroke: ["Carezza lenta… così mi piace, {nome}. Fusa dolci.", "Mmm, continua così… naso che freme.", "La tua mano è il mio posto preferito, {nome}."],
+  bellyAsk: ["Flop! Se fai piano, puoi grattarmi la pancia.", "Mi fido di te, {nome}: ecco la pancia.", "Pancia morbida, grattini leggeri?"],
+  bellyJoy: ["Che bello… il naso freme tutto.", "Piano così, {nome}. Perfetto.", "Mmm, mi viene da scalciare!"],
 };
 
 

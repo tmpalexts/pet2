@@ -22,14 +22,18 @@ export function openGames(pet: PetId, points: number, won: readonly string[] = [
   return GAME_IDS.filter((id) => plays(pet, id) && (pointsFor(pet, id) <= points || won.includes(id)));
 }
 
-export type Prize = { kind: "game"; id: GameId; at: number; label: string } | { kind: "gift"; id: RoomGiftId; at: number; label: string };
+/** Punti a cui il peluche si fida abbastanza da mettersi a pancia in su. */
+export const BELLY_POINTS = 35;
+
+export type Prize = { kind: "game"; id: GameId; at: number; label: string } | { kind: "gift"; id: RoomGiftId; at: number; label: string }
+  | { kind: "belly"; id: "pancia"; at: number; label: string };
 const GIFT_LABEL: Record<RoomGiftId, string> = { cushion: "il cuscino", toy: "il giocattolo speciale", rest: "l'angolino del riposo" };
 
 /** Tutti i premi di un peluche, dal più vicino al più lontano. */
 export function prizePath(pet: PetId): Prize[] {
   const games = GAME_ORDER[pet].map((id): Prize => ({ kind: "game", id, at: pointsFor(pet, id), label: gameLabel(id) })).filter((p) => p.at > 0);
   const gifts = GIFT_IDS.map((id): Prize => ({ kind: "gift", id, at: GIFT_POINTS[id], label: GIFT_LABEL[id] }));
-  return [...games, ...gifts].sort((a, b) => a.at - b.at);
+  return [...games, ...gifts, { kind: "belly", id: "pancia", at: BELLY_POINTS, label: "i grattini sulla pancia" } satisfies Prize].sort((a, b) => a.at - b.at);
 }
 
 /** Il prossimo premio, da che punteggio si parte e quanto manca. Null quando sono finiti. */

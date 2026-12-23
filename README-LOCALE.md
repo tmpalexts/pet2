@@ -233,6 +233,7 @@ Ogni peluche parte con i suoi **due giochi preferiti** e il suo giocattolo a man
 | 10 | Pallina | Pallina | Farfalla |
 | 18 | *Cuscino* | *Cuscino* | *Cuscino* |
 | 28 | Scatola | Corda | Pallina |
+| 35 | *Grattini sulla pancia* | *Grattini sulla pancia* | *Grattini sulla pancia* |
 | 42 | Corda | Acqua | Corda |
 | 54 | *Giocattolo speciale* | *Giocattolo speciale* | *Giocattolo speciale* |
 | 70 | Capricciosa | Agguato | Capricciosa |
@@ -245,6 +246,14 @@ Ogni peluche parte con i suoi **due giochi preferiti** e il suo giocattolo a man
 - All’apertura compare `data-testid="game-unlock-toast"` con «Giochiamo». Non copre mai una partita in corso.
 - **Chi giocava già** non perde niente: i giochi vinti prima dei premi restano aperti. L’elenco si salva una volta sola per profilo nel `localStorage` (`nina-giochi-aperti-v1`) e arriva alla chat con ogni messaggio.
 - In chat il peluche non propone un gioco chiuso: se glielo chiedi, dice a quanti punti si apre.
+
+**Grattini sulla pancia** (`client/src/engine/belly.ts`, modalità `belly`). Da 35 punti, accarezzandolo due volte di fila (con il dito, il mouse o il pulsante Coccole) il peluche si mette a pancia in su; se è su una panca prima scende. Una manina mostra il gesto finché non arriva la tua.
+
+- Passando il dito o il mouse avanti e indietro sulla pancia socchiude gli occhi e la zampa scalcia. Valgono anche i tocchi e il pulsante Coccole. Finché è a pancia in su il dito gratta e non lo prende in braccio.
+- Ogni due secondi e mezzo di grattini valgono una coccola, con la pazienza del suo carattere: quando ne ha abbastanza lo dice e se ne va. Tolta la mano si rialza dopo circa tre secondi; se nessuno lo gratta, dopo nove, senza perdere niente.
+- Chi è dolce, dormiglione, giocherellone o equilibrato ogni tanto si mette a pancia in su da solo.
+- Il cartoncino (`data-testid="belly-unlock-toast"`) si vede una volta sola per profilo e peluche, anche a chi aveva già i punti (`nina-grattini-visti-v1` nel `localStorage`). «Prova i grattini» c'è anche nella carta Amicizia delle Impostazioni.
+- Fotogrammi `pancia-0..2.webp`: aspetta, beato, scalcia. Si rifanno con `python3 scripts/prepara-grattini.py` dalle sorgenti in `sprite-src-grattini/`.
 
 ### 5.5 Oggetti della stanza
 

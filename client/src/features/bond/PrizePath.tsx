@@ -1,11 +1,17 @@
 // I premi del Legame, in ordine: giochi e regali aperti, il prossimo e quanto manca.
 import { offerLabel, type PetId } from "../../../../shared/gameCatalog";
-import { nextPrize, openGames, prizePath, type Prize } from "../../../../shared/gameUnlocks";
+import { BELLY_POINTS, nextPrize, openGames, prizePath, type Prize } from "../../../../shared/gameUnlocks";
 import { ROOM_OBJECTS, ROOM_OBJECT_IDS, type RoomObjectId } from "../../../../shared/roomObjects";
 import { STAT_LABEL, type StatKey } from "../../../../shared/petStats";
 import { GIFT_PURPOSE } from "../../../../shared/roomGifts";
 import { GameIcon } from "../play/GameGuide";
 import { RoomGiftPreview } from "./RoomDecor";
+import panciaNina from "../../assets/frames2/pancia-1.webp";
+import panciaBuddy from "../../assets/buddy/pancia-1.webp";
+import panciaCookie from "../../assets/coniglio/pancia-1.webp";
+
+const BELLY_IMG: Record<PetId, string> = { nina: panciaNina, buddy: panciaBuddy, cookie: panciaCookie };
+const bellyHow = (petName: string) => `Accarezza ${petName} due volte di fila: si mette a pancia in su. Poi passa il dito o il mouse avanti e indietro sulla pancia.`;
 
 export const pointsWord = (n: number): string => `${n} ${n === 1 ? "punto" : "punti"}`;
 /** «Corda» o «il cuscino»: i giochi fra virgolette, i regali con il loro articolo. */
@@ -41,17 +47,18 @@ export function NextPrize({ pet, points, won, compact = false }: { pet: PetId; p
 /** Il cartoncino di un premio appena arrivato, uguale per giochi e regali. `hint`: come si gioca, in una riga. */
 export function PrizeToast({ prize, pet, petName, hint, onUse, onLater }: { prize: Prize; pet: PetId; petName: string; hint?: string; onUse: () => void; onLater: () => void }) {
   const game = prize.kind === "game";
-  const what = game ? `${petName} l'ha imparato a ${pointsWord(prize.at)} di Legame.${hint ? ` ${hint}.` : ""}` : `${GIFT_PURPOSE[prize.id].does}${prize.id === "toy" ? "" : " Toccalo nella stanza quando vuoi."}`;
+  const belly = prize.kind === "belly";
+  const what = belly ? bellyHow(petName) : game ? `${petName} l'ha imparato a ${pointsWord(prize.at)} di Legame.${hint ? ` ${hint}.` : ""}` : `${GIFT_PURPOSE[prize.id].does}${prize.id === "toy" ? "" : " Toccalo nella stanza quando vuoi."}`;
   return (
-    <div data-ui data-testid={game ? "game-unlock-toast" : "bond-unlock-toast"} role="status" onPointerDown={(e) => e.stopPropagation()}
+    <div data-ui data-testid={game ? "game-unlock-toast" : belly ? "belly-unlock-toast" : "bond-unlock-toast"} role="status" onPointerDown={(e) => e.stopPropagation()}
       className="bubble-pop absolute left-1/2 top-[24%] [@media(max-height:480px)]:left-[58%] z-[35] flex w-[min(340px,90vw)] -translate-x-1/2 flex-col items-center rounded-[1.8rem] bg-white/96 px-5 py-4 text-center shadow-xl ring-2 ring-pink-200 [@media(max-height:480px)]:top-3">
-      <span className={`flex h-20 items-center justify-center ${game ? "w-20 rounded-3xl bg-[#fff1f6]" : "w-32 scale-[0.82]"}`} aria-hidden="true">
-        {game ? <span className="block scale-[1.9]"><GameIcon id={prize.id} character={pet} /></span> : <RoomGiftPreview gift={prize.id} character={pet} />}
+      <span className={`flex h-20 items-center justify-center ${game ? "w-20 rounded-3xl bg-[#fff1f6]" : belly ? "w-44" : "w-32 scale-[0.82]"}`} aria-hidden="true">
+        {game ? <span className="block scale-[1.9]"><GameIcon id={prize.id} character={pet} /></span> : belly ? <img src={BELLY_IMG[pet]} alt="" draggable={false} className="max-h-full max-w-full" /> : <RoomGiftPreview gift={prize.id} character={pet} />}
       </span>
-      <p className="mt-2 font-display text-[17px] font-extrabold leading-snug text-[#6b2f50]">{game ? "Nuovo gioco" : "Nuovo regalo"}: {prizeName(prize)}!</p>
+      <p className="mt-2 font-display text-[17px] font-extrabold leading-snug text-[#6b2f50]">{game ? "Nuovo gioco" : belly ? "Nuova coccola" : "Nuovo regalo"}: {prizeName(prize)}!</p>
       <p className="mt-1 text-[13px] font-semibold leading-snug text-[#6d4a5e]">{what}</p>
       <div className="mt-2.5 flex flex-wrap justify-center gap-2">
-        <button type="button" data-testid={game ? "game-unlock-play" : "bond-unlock-use"} onClick={onUse} className="min-h-11 rounded-full bg-pink-600 px-5 font-display text-[13px] font-extrabold text-white shadow active:scale-95">{game || prize.id === "toy" ? "Giochiamo" : "Provalo subito"}</button>
+        <button type="button" data-testid={game ? "game-unlock-play" : belly ? "belly-unlock-try" : "bond-unlock-use"} onClick={onUse} className="min-h-11 rounded-full bg-pink-600 px-5 font-display text-[13px] font-extrabold text-white shadow active:scale-95">{game || prize.id === "toy" ? "Giochiamo" : belly ? "Prova i grattini" : "Provalo subito"}</button>
         <button type="button" onClick={onLater} className="min-h-11 rounded-full bg-[#fff1f6] px-4 text-[13px] font-bold text-[#5a2b47] ring-1 ring-pink-200 active:scale-95">Più tardi</button>
       </div>
     </div>
@@ -77,6 +84,22 @@ export function GamePrizes({ pet, points, won }: { pet: PetId; points: number; w
         );
       })}
     </ul>
+  );
+}
+
+/** I grattini sulla pancia nella carta Amicizia: come si fanno, e un pulsante per provarli. */
+export function BellyPrize({ pet, petName, points, onTry }: { pet: PetId; petName: string; points: number; onTry: () => void }) {
+  const open = points >= BELLY_POINTS;
+  return (
+    <div data-testid="belly-prize" data-open={open ? "true" : "false"} className={`mt-2 flex items-center gap-2.5 rounded-2xl p-2 ring-1 ${open ? "bg-white ring-pink-100" : "bg-white/60 ring-black/5"}`}>
+      <img src={BELLY_IMG[pet]} alt="" draggable={false} className={`w-[84px] shrink-0 ${open ? "" : "opacity-50 grayscale"}`} />
+      <div className="min-w-0 flex-1">
+        <p className="font-display text-[12.5px] font-extrabold leading-tight text-[#43253a]">Grattini sulla pancia</p>
+        <p className="mt-0.5 flex items-center gap-0.5 text-[11px] font-semibold text-[#8a6a7d]">{open ? "Sbloccati!" : <><LockIcon className="h-3 w-3" />{BELLY_POINTS} punti</>}</p>
+        <p className="mt-0.5 text-[12px] font-medium leading-snug text-[#5c3650]">{bellyHow(petName)} Più durano, più sale il Cuore.</p>
+        {open && <button type="button" data-testid="belly-try" onClick={onTry} className="mt-1.5 min-h-11 rounded-full bg-pink-100 px-4 font-display text-[12px] font-extrabold text-pink-900 transition active:scale-95">Prova i grattini</button>}
+      </div>
+    </div>
   );
 }
 

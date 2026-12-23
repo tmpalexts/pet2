@@ -19,6 +19,7 @@ import { displayedBodyMotion } from "./bodyMotion";
 import { mealPetX, mealStep, placeMeal } from "./meal";
 import { TREAT_CHEW_MS, treatBites } from "./treat";
 import { temperPause } from "./temperActs";
+import { BELLY_HALF } from "./belly";
 import { createWorld, bisogniArrabbiato, tickAngerDamage } from "../../../shared/homeWorld";
 import { readMind, writeMind } from "./mind";
 
@@ -26,7 +27,7 @@ import { readMind, writeMind } from "./mind";
 const WAKE_SIM_S = 2.4;
 
 /** Quello che si fa solo sul tappeto. Riposare, guardare, pulirsi, fare le fusa e dormire vanno bene anche sulle panche. */
-const ON_THE_RUG: ReadonlySet<Mode> = new Set<Mode>(["chase", "stalk", "eat", "ball", "playtime", "roll", "zoomies", "hide", "askFood", "askCuddle", "explore", "mischief", "game"]);
+const ON_THE_RUG: ReadonlySet<Mode> = new Set<Mode>(["chase", "stalk", "eat", "ball", "playtime", "roll", "zoomies", "hide", "askFood", "askCuddle", "explore", "mischief", "game", "belly"]);
 
 export function updateScene(simState: SimState, dt: number, now: number, input: SimInput): SimEvent[] {
   const s = simState;
@@ -348,7 +349,7 @@ export function updateScene(simState: SimState, dt: number, now: number, input: 
             emo = "arrabbiata";
         else if (s.mode === "scared")
             emo = "spaventata";
-        else if (s.mode === "headbutt" || s.mode === "purr" || s.mode === "knead" || s.mode === "askCuddle")
+        else if (s.mode === "headbutt" || s.mode === "purr" || s.mode === "knead" || s.mode === "askCuddle" || s.mode === "belly")
             emo = "amore";
         else if (s.mode === "eat")
             emo = "felice"; /* sta già mangiando: «Affamata» a pappa quasi finita non avrebbe senso */
@@ -451,7 +452,7 @@ export function updateScene(simState: SimState, dt: number, now: number, input: 
             if (soundRef.current) playSound("land", s.character);
         }
     }
-    else if (fingerActive && s.finger && s.mode !== "air" && s.mode !== "eat" && s.mode !== "treat" && s.mode !== "purr") {
+    else if (fingerActive && s.finger && s.mode !== "air" && s.mode !== "eat" && s.mode !== "treat" && s.mode !== "purr" && s.mode !== "belly") {
         const f = s.finger;
         const dx = f.x - s.x;
         const fingerHigh = f.y < gY - 118;
@@ -1211,6 +1212,23 @@ export function updateScene(simState: SimState, dt: number, now: number, input: 
                 }
                 break;
             }
+            case "belly": {
+                clip = "belly";
+                const b = s.belly ??= { at: null, careAt: 0 };
+                if (!b.asked) { b.asked = true; sayRef.current(pickLine("bellyAsk"), 3000); }
+                /* disteso occupa il doppio: rotolando si sposta quanto basta per starci tutto */
+                const edge = Math.min(W / 2, petW0 * BELLY_HALF + 6);
+                s.x += (clampN(s.x, edge, W - edge) - s.x) * damp(9, dt);
+                const flop = reduced ? 0 : 1 - clampN(s.modeTime / 0.35, 0, 1);
+                const wriggle = !reduced && b.at !== null && s.modeTime - b.at < 0.5;
+                rot = flop * 9 + (wriggle ? Math.sin(s.modeTime * 17) * 0.9 : 0);
+                scaleY = 1 + Math.sin(s.modeTime * 2.1) * 0.014;
+                if (now >= s.modeEnd) {
+                    s.mode = "sit";
+                    s.nextThink = now + rand(6000, 9000);
+                }
+                break;
+            }
             case "stalk": {
                 clip = "stalk";
                 rot = Math.sin(s.modeTime * 6) * 1.0;
@@ -1497,6 +1515,7 @@ export function updateScene(simState: SimState, dt: number, now: number, input: 
         s.nextThink = Math.min(s.nextThink, now + temperPause(s, rand));
     }
     if (s.giftUse && s.mode !== "knead" && s.mode !== "nap") s.giftUse = null; /* fa altro: il regalo non è più in uso */
+    if (s.belly && s.mode !== "belly") s.belly = null;
     if (s.route && s.mode !== "walk") s.route = null; /* ha cambiato idea: la meta non vale più */
     /* integrazione a terra: attrito morbido quando non guida */
     if (!s.hop && s.mode !== "held" && s.mode !== "air") {

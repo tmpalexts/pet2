@@ -17,6 +17,7 @@ import { angerLevel, FASTIDIO_PRESA, giveTreat, isAngry, isLift, makePeace, MUSO
 import { readMind } from "../client/src/engine/mind";
 import { applyMindEvent } from "../shared/animalMind";
 import { cuddledEnough, leaveAfterCuddles } from "../client/src/engine/temperActs";
+import { BELLY_ASK_MS, BELLY_CARE_S, BELLY_HALF, BELLY_JOY_MS, bellyFrame, scratchBelly, startBelly } from "../client/src/engine/belly";
 import { NEUTRAL_TRAITS, PATIENCE, TEMPER_ORDER, TEMPER_PRESETS, temperLines } from "../shared/temperament";
 
 const fakeFrame: FrameDef = {
@@ -716,6 +717,39 @@ console.log("✓ Test dolcetto nel motore OK: morsi, contentezza, un minuto di c
   }
 }
 console.log("✓ Test tre piani OK: gradini, discesa, pappa sul tappeto, posarsi sulle panche, tempo su ogni piano.");
+
+/* ---------------- Grattini sulla pancia ---------------- */
+for (const ch of ["nina", "buddy", "cookie"] as const) for (const from of ["bordo", "panca"] as const) {
+  const PW = 86, s = makeSim(ch), makeInput = makeInputFactory(ch, 7, false, PW, true);
+  s.traits = { ...NEUTRAL_TRAITS };
+  let now = 60000; const said: string[] = [];
+  const run = (ms: number) => { for (const end = now + ms; now < end;) { now += 1000 / 60; const input = makeInput(now); updateScene(s, 1 / 60, now, input); for (const e of input.events) if (e.type === "say") said.push(e.text); } };
+  if (from === "bordo") s.x = 30;
+  else { const bench = roomLevels(390, 844, false, PW)[0]!; s.level = bench.id; s.x = (bench.min + bench.max) / 2; s.y = footY(bench, s.x, groundYFor(390, 844, false)); }
+  startBelly(s, now);
+  run(2500);
+  assert.equal(s.mode, "belly"); assert.equal(s.level, 0, "a pancia in su si sta sul tappeto");
+  assert.ok(s.x > PW * BELLY_HALF && s.x < 390 - PW * BELLY_HALF, `${ch}, ${from}: disteso ci sta tutto (${Math.round(s.x)})`);
+  assert.ok(said.length === 1, "lo chiede una volta sola"); assert.equal(bellyFrame(s, false), 0);
+  /* la mano va avanti e indietro: scalcia, e ogni due secondi e mezzo vale una coccola */
+  const frames = new Set<number>(); let cares = 0;
+  for (let i = 0; i < 100; i++) { if (scratchBelly(s, now)) cares++; run(100); frames.add(bellyFrame(s, false)); assert.equal(bellyFrame(s, true), 2, "con movimento ridotto la zampa resta ferma"); }
+  assert.deepEqual([...frames].sort(), [1, 2]);
+  assert.ok(cares >= 3 && cares <= Math.floor(12.5 / BELLY_CARE_S), `dieci secondi di grattini: ${cares} coccole`);
+  assert.ok(s.mode === "belly", "finché lo gratti resta lì");
+  run(1500); assert.equal(bellyFrame(s, false), 1, "tolta la mano resta beato");
+  run(BELLY_JOY_MS); assert.ok(s.mode !== "belly" && !s.belly && !scratchBelly(s, now), "poi si rialza da solo");
+  /* se nessuno lo gratta si rialza e non è successo niente */
+  const before = [s.happiness, s.anger]; s.mode = "sit"; startBelly(s, now); run(BELLY_ASK_MS + 200);
+  assert.ok((s.mode as string) !== "belly"); assert.deepEqual([s.happiness, s.anger], before);
+}
+/* di sua iniziativa lo fa solo dopo il premio, e solo chi ama farsi coccolare */
+for (const [id, open, does] of [["coccolona", true, true], ["coccolona", false, false], ["arrabbiata", true, false]] as const) {
+  const s = makeSim("nina"), makeInput = makeInputFactory("nina", 3, false, 86, true); s.traits = { ...TEMPER_PRESETS[id] }; s.bellyOpen = open;
+  let seen = false;
+  for (let i = 0; i < 30 * 400; i++) { s.satiety = 70; s.happiness = 75; s.energy = 80; const now = 60000 + i * (1000 / 30); updateScene(s, 1 / 30, now, makeInput(now)); seen ||= s.mode === "belly"; }
+  assert.equal(seen, does, `${id}, premio ${open ? "aperto" : "chiuso"}`);
+}
 
 /* ---------------- Carattere: si riconosce guardando, su tutti e tre ---------------- */
 {

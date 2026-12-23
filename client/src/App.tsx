@@ -48,6 +48,9 @@ import agguato2 from "./assets/frames2/agguato-2.webp";
 import agguato3 from "./assets/frames2/agguato-3.webp";
 import zampata0 from "./assets/frames2/zampata-0.webp";
 import zampata1 from "./assets/frames2/zampata-1.webp";
+import pancia0 from "./assets/frames2/pancia-0.webp";
+import pancia1 from "./assets/frames2/pancia-1.webp";
+import pancia2 from "./assets/frames2/pancia-2.webp";
 import rotola0 from "./assets/frames2/rotola-0.webp";
 import rotola1 from "./assets/frames2/rotola-1.webp";
 import eat0 from "./assets/frames/eat-0.webp";
@@ -129,6 +132,9 @@ import bHappy0 from "./assets/buddy/happy-0.webp";
 import bBark0 from "./assets/buddy/bark-0.webp";
 import bBat0 from "./assets/buddy/bat-0.webp";
 import bBat1 from "./assets/buddy/bat-1.webp";
+import bPancia0 from "./assets/buddy/pancia-0.webp";
+import bPancia1 from "./assets/buddy/pancia-1.webp";
+import bPancia2 from "./assets/buddy/pancia-2.webp";
 import bRoll0 from "./assets/buddy/roll-0.webp";
 import bRoll1 from "./assets/buddy/roll-1.webp";
 
@@ -200,6 +206,9 @@ import cBark0 from "./assets/coniglio/bark-0.webp";
 
 import cBat0 from "./assets/coniglio/bat-0.webp";
 import cBat1 from "./assets/coniglio/bat-1.webp";
+import cPancia0 from "./assets/coniglio/pancia-0.webp";
+import cPancia1 from "./assets/coniglio/pancia-1.webp";
+import cPancia2 from "./assets/coniglio/pancia-2.webp";
 import cRoll0 from "./assets/coniglio/roll-0.webp";
 import cRoll1 from "./assets/coniglio/roll-1.webp";
 
@@ -265,8 +274,10 @@ import { careProfile } from "../../shared/careProfile";
 import { applyCareEffectPure, BASE_NEEDS } from "../../server/src/domain/needs";
 import { NEUTRAL_TRAITS, temperName, temperOf, type TemperId } from "../../shared/temperament";
 import { cuddledEnough, leaveAfterCuddles, temperPace } from "./engine/temperActs";
-import { openGames, pointsFor, prizePath, type Prize } from "../../shared/gameUnlocks";
-import { forgetKeptOpen, loadKeptOpen } from "./features/bond/unlockedGames";
+import { bellyFrame, scratchBelly, startBelly } from "./engine/belly";
+import maninaImg from "./assets/oggetti/manina.webp";
+import { BELLY_POINTS, openGames, pointsFor, prizePath, type Prize } from "../../shared/gameUnlocks";
+import { firstBellyNews, forgetKeptOpen, loadKeptOpen } from "./features/bond/unlockedGames";
 import { LockIcon, NextPrize, PrizeToast } from "./features/bond/PrizePath";
 import ninaPallaImg from "./assets/oggetti/nina-palla.webp";
 import buddyPallaImg from "./assets/oggetti/buddy-palla.webp";
@@ -547,6 +558,8 @@ export interface FrameSet {
   sleepPose: FrameDef; wakePose: FrameDef; nannaRitual: FrameDef[];
   /** sdraiato a rosicchiare: bocca aperta e bocca chiusa sull'oggetto (solo Buddy) */
   chew?: Record<ChewItem, FrameDef[]>;
+  /** a pancia in su: aspetta, beato, scalcia (engine/belly.ts) */
+  belly: FrameDef[];
 }
 const N_SIT = 400 / 472;
 const NINA_SET: FrameSet = {
@@ -556,6 +569,7 @@ const NINA_SET: FrameSet = {
   jump: [F(jump0, 1, N_SIT), F(jump1, 1, N_SIT), F(jump4, 1, N_SIT), F(jump5, 1, N_SIT)],
   bat: BAT_F,
   roll: ROLL_F,
+  belly: [pancia0, pancia1, pancia2].map((x) => F(x, 1.7, 689 / 342)),
   eat: EAT_F,
   groom: GROOM_F,
   knead: KNEAD_F,
@@ -600,6 +614,7 @@ const BUDDY_SET: FrameSet = {
   jump: [F(bSalto1, 1, B_SIT), F(bLeap0, 1, B_SIT), F(bSalto3, 1, B_SIT), F(bSalto0, 1, B_SIT)],
   bat: [bBat0, bBat1].map((x) => F(x, 1, B_SIT)),
   roll: [bRoll0, bRoll1].map((x) => F(x, 1, 460 / 340)),
+  belly: [bPancia0, bPancia1, bPancia2].map((x) => F(x, 1.9, 764 / 299)),
   eat: [F(bEat1, 1, B_SIT), F(bEat1, 1, B_SIT), F(bEat1, 1, B_SIT)],
   groom: [bGroom0, bGroom0].map((x) => F(x, 1, B_SIT)),
   knead: [bImpasta0, bImpasta0, bImpasta0].map((x) => F(x, 1, B_SIT)),
@@ -652,6 +667,7 @@ const COOKIE_SET: FrameSet = {
   jump: [F(cSalto1, 1, 460 / 340), F(cLeap0, 1, 460 / 340), F(cSalto2, 1, 460 / 340), F(cSalto3, 1, 460 / 340)],
   bat: [F(cBat0, 1, C_SIT), F(cBat1, 1, C_SIT)],
   roll: [cRoll0, cRoll1].map((x) => F(x, 1, 460 / 340)),
+  belly: [cPancia0, cPancia1, cPancia2].map((x) => F(x, 1.7, 688 / 290)),
   eat: [cEat1, cEat1, cEat1].map((x) => F(x, 1, C_SIT)),
   groom: [cGroom0, cGroom0].map((x) => F(x, 1, C_SIT)),
   knead: [F(cBat1, 1, C_SIT), F(cIdle0, 1, C_SIT), F(cBat1, 1, C_SIT)],
@@ -686,7 +702,7 @@ const setDefs = (set: FrameSet): FrameDef[] => [
   set.playBow, set.landPose, set.flightPro, set.sleepPose, set.wakePose, ...set.nannaRitual,
   ...set.idle, ...set.walk, ...set.run, ...set.stalk, ...set.jump, ...set.bat,
   ...set.roll, ...set.eat, ...set.meal, ...set.groom, ...set.knead, ...set.held, ...set.nanna,
-  ...set.jump8, ...set.roll4, ...set.purr, ...set.stretchSeq, ...set.tail,
+  ...set.jump8, ...set.roll4, ...set.belly, ...set.purr, ...set.stretchSeq, ...set.tail,
   ...(set.chew ? [...set.chew.bone, ...set.chew.slipper] : []),
 ];
 const REST_INDEX = { base: 0, half: 1, closed: 2, ear: 3, right: 4, left: 5 } as const;
@@ -1753,6 +1769,36 @@ export function App() {
   /* una cura vera di oggi: riempie i tre pallini della scheda */
   const countCare = () => homeMutate((w) => registerCare(w, Date.now()));
 
+  /* chi continua ad accarezzarlo, dopo il premio, gli fa mostrare la pancia */
+  const wantsBelly = (s: Sim) => Boolean(s.bellyOpen) && !s.hop && (s.mode === "purr" || s.mode === "askCuddle");
+  function lieOnBack(now: number) {
+    const s = sim.current;
+    s.finger = null; s.samples = []; s.route = null; roomIntentRef.current = null;
+    grabRef.current.pending = false; touchPoseRef.current = { def: null, until: 0 };
+    s.bowlUntil = 0; setBowlOn(false);
+    startBelly(s, now);
+    firstBellyNews(activeProfileIdRef.current, s.character); /* già visto: il cartoncino non serve più */
+    s.emotionOverride = "felice"; s.emotionUntil = s.modeEnd;
+    s.lastInteract = now; s.lastCall = now; s.lastLocalActionAt = now;
+  }
+  /* un grattino: con il dito che va avanti e indietro, un tocco o il pulsante Coccole. A lungo vale come le coccole, con la stessa pazienza */
+  function scratchNow(now: number) {
+    const s = sim.current;
+    const first = s.belly?.at == null;
+    const care = scratchBelly(s, now);
+    s.lastInteract = now; s.lastCall = now; s.lastLocalActionAt = now;
+    s.emotionOverride = "amore"; s.emotionUntil = now + 3200;
+    if (now - scratchHeartRef.current > 420) { scratchHeartRef.current = now; burst("heart", 1); }
+    if (first) { say(pickLine("bellyJoy"), 2400); if (soundRef.current) playSound("cuddle", s.character); }
+    if (!care || enoughCuddles(now)) return;
+    if (Math.random() < 0.5) say(pickLine("bellyJoy"), 2400);
+    s.needs.coccole = Math.max(0, s.needs.coccole - 15);
+    applyMindLocal("gentle");
+    countCare();
+    showCare("cuddle");
+    act.mutate("cuddle");
+  }
+
   /* carezza col dito o col mouse: la stessa cura del pulsante Coccole, con un gesto più breve */
   function strokePet(now: number) {
     const s = sim.current;
@@ -1762,9 +1808,12 @@ export function App() {
     applyMindLocal("gentle");
     countCare();
     showCare("cuddle");
-    s.mode = "purr"; s.modeTime = 0; s.modeStartWall = now; s.modeEnd = now + 2400;
-    s.nextThink = now + 5200; s.vx = 0;
-    s.emotionOverride = "amore"; s.emotionUntil = now + 3200;
+    if (wantsBelly(s)) lieOnBack(now);
+    else {
+      s.mode = "purr"; s.modeTime = 0; s.modeStartWall = now; s.modeEnd = now + 2400;
+      s.nextThink = now + 5200; s.vx = 0;
+      s.emotionOverride = "amore"; s.emotionUntil = now + 3200;
+    }
     burst("heart", 6);
     act.mutate("cuddle");
   }
@@ -1773,6 +1822,7 @@ export function App() {
     const s = sim.current;
     const now = performance.now();
     if (mustGiveNameRef.current) return;
+    if (action === "cuddle" && s.mode === "belly") { scratchNow(now); return; }
     if (action !== "play" && s.mode === "game") stopInteractivePlayLocal(true);
     s.lastLocalActionAt = now;
     s.modeStartWall = now;
@@ -1832,7 +1882,8 @@ export function App() {
       s.emotionOverride = "amore"; s.emotionUntil = now + 6000;
       s.vx = 0;
       s.bowlUntil = 0; setBowlOn(false);
-      s.mode = "purr"; s.modeEnd = now + 4600; s.nextThink = now + 12000;
+      if (wantsBelly(s)) lieOnBack(now);
+      else { s.mode = "purr"; s.modeEnd = now + 4600; s.nextThink = now + 12000; }
       burst("heart", 7);
     } else if (action === "play") {
       /* v23: «Gioca» apre la scelta del gioco; se un gioco è già in corso lo ferma come prima */
@@ -2031,7 +2082,7 @@ export function App() {
   /* ================= FASE 2: desideri (2A), round dei 5 punti (2B), stanza toccabile (2C), Amicizia/regali (2D) ================= */
   const roomIntentRef = useRef<RoomIntent | null>(null);
   const finishGiftRef = useRef<(gift: UsableGift) => void>(() => {});
-  const pendingGiftRef = useRef<{ gift: UsableGift; until: number } | null>(null);
+  const pendingGiftRef = useRef<{ gift: UsableGift | "belly"; until: number } | null>(null);
   /* dolcetto che calma: fino a quando ricordarsi che l'ha chiesto, se è nella mano, e cosa si vede sul tappeto */
   const pendingTreatRef = useRef(0);
   const treatDragRef = useRef(false);
@@ -2065,7 +2116,7 @@ export function App() {
     if (!prizeWaiting) return;
     const t = window.setInterval(() => {
       const now = performance.now();
-      if (now >= prizeFromRef.current && now - sim.current.lastPointerAt > 1500) setPrizeReady(true);
+      if (now >= prizeFromRef.current && now - sim.current.lastPointerAt > 1500 && !scratchRef.current) setPrizeReady(true);
     }, 250);
     return () => window.clearInterval(t);
   }, [prizeWaiting]);
@@ -2075,6 +2126,7 @@ export function App() {
   const bondUnlockedForActive: BondGiftId[] = (state?.bond?.[characterUi]?.unlockedIds ?? []) as BondGiftId[];
   const bondPoints = state?.bond?.[characterUi]?.points ?? 0;
   const gamesOpen = openGames(characterUi, bondPoints, keptGames);
+  sim.current.bellyOpen = bondPoints >= BELLY_POINTS && !prizes.some((p) => p.kind === "belly"); /* prima arriva il cartoncino, poi lo fa */
 
   useEffect(() => {
     const bond = state?.bond;
@@ -2086,7 +2138,8 @@ export function App() {
     /* appena cambiato profilo si legge prima lo stato vecchio e poi il suo: quello che ha già non si festeggia */
     if (!before || performance.now() - since < 1500) return;
     const had = before.points[characterUi];
-    const fresh = prizePath(characterUi).filter((p) => p.at > had && p.at <= now[characterUi] && !(p.kind === "game" && keptGames.includes(p.id)));
+    const fresh = prizePath(characterUi).filter((p) => p.at <= now[characterUi]
+      && (p.kind === "belly" ? firstBellyNews(activeProfileId, characterUi) : p.at > had && !(p.kind === "game" && keptGames.includes(p.id))));
     if (fresh.length > 0) {
       setPrizes((q) => [...q, ...fresh]);
       burstRef.current("heart", 12);
@@ -2116,6 +2169,23 @@ export function App() {
     if (bondCelebration) closePrize(gift === "toy" ? undefined : 9000); /* prima si vede che cosa fa il regalo */
     if (gift === "toy") { onChooseSpecialToy(true); setPlayPicker(true); return; }
     goToGift(gift, true);
+  };
+
+  /* «Prova i grattini», dal cartoncino o dalle impostazioni: si mette a pancia in su e aspetta la mano */
+  const onTryBelly = () => {
+    setSettingsOpen(false); settingsOpenRef.current = false;
+    if (bondCelebration) closePrize(9000);
+    const s = sim.current;
+    if (bondPoints < BELLY_POINTS || s.session) return;
+    if (s.sleeping) { say("Shh… adesso sto dormendo.", 2200); return; }
+    if (isAngry(s)) { say(pickLine("sulky"), 1800); return; }
+    if (s.mode === "game" || playUi) stopInteractivePlayLocal(true);
+    if (s.hop || !canTriggerRoomHotspot({ sleeping: false, inGame: false, mustGiveName: mustGiveNameRef.current, modalOpen: false, mode: s.mode, onPet: false })) {
+      pendingGiftRef.current = { gift: "belly", until: performance.now() + 12000 };
+      say("Finisco e arrivo!", 1800);
+      return;
+    }
+    lieOnBack(performance.now());
   };
 
   /* Valutazione gentile dei desideri: timer controllato (mai un secondo loop rAF!). */
@@ -2513,7 +2583,7 @@ export function App() {
     if (waiting && !intent) {
       const { mode, sleeping, session } = sim.current;
       if (now > waiting.until || sleeping || session) pendingGiftRef.current = null;
-      else if (canTriggerRoomHotspot({ sleeping, inGame: mode === "game", mustGiveName: false, modalOpen: false, mode, onPet: false })) { pendingGiftRef.current = null; goToGift(waiting.gift, true); }
+      else if (canTriggerRoomHotspot({ sleeping, inGame: mode === "game", mustGiveName: false, modalOpen: false, mode, onPet: false })) { pendingGiftRef.current = null; if (waiting.gift === "belly") onTryBelly(); else goToGift(waiting.gift, true); }
       return;
     }
     if (pendingTreatRef.current && !intent) {
@@ -2999,6 +3069,7 @@ export function App() {
     /* durante la prima presentazione (nome non ancora scelto) non dire frasi di risveglio contraddittorie */
     if (!s.name && r.kind === "wake") return;
     const justStartedLocally = now - s.lastLocalActionAt < 6000;
+    if (r.kind === "cuddle" && s.mode === "belly") return; /* a pancia in su parla già lui */
     if (r.kind === "play" && justStartedLocally) return; /* il gioco parla da sé, anche se è già finito («È già tutto per terra!») */
     say(r.message, 3200);
 
@@ -3313,7 +3384,7 @@ export function App() {
         "idle", "walk", "run", "stalk", "leap", "fall", "held", "land", "roll",
         "eat", "groom", "purr", "knead", "stretch", "sleep", "sleepRitual", "bat", "meow",
         "yawn", "wake", "crouch", "zoomies", "tail", "hide", "headbutt", "watch",
-        "angry", "love", "scared", "sad", "happy", "bored", "hungry", "sleepy", "calm", "playbow", "chew",
+        "angry", "love", "scared", "sad", "happy", "bored", "hungry", "sleepy", "calm", "playbow", "chew", "belly",
       ],
       force: (what: string) => {
         const s = sim.current;
@@ -3323,6 +3394,7 @@ export function App() {
         else if (what === "run") { s.forceRunUntil = now + 6500; s.targetX = s.x < W / 2 ? W - 68 : 68; s.speed = 280; s.vx = (s.targetX >= s.x ? 1 : -1) * 235; s.dir = s.vx >= 0 ? 1 : -1; s.mode = "walk"; s.nextThink = now + 9000; }
         else if (what === "groom") { s.mode = "groom"; s.modeEnd = now + 4200; }
         else if (what === "roll") { s.mode = "roll"; s.rollStart = now; s.modeEnd = now + 1900; }
+        else if (what === "belly") startBelly(s, now);
         else if (what === "meow") { s.mode = "meow"; s.modeEnd = now + 2200; sayRef.current(s.character === "buddy" ? "Bau bau!" : s.character === "cookie" ? "Squittio!" : "Miao!", 2000); }
         else if (what === "crouch") { s.mode = "crouch"; s.modeEnd = now + 3600; }
         else if (what === "knead") { s.mode = "knead"; s.modeEnd = now + 3600; }
@@ -3363,7 +3435,7 @@ export function App() {
       const set = CHARACTERS[s.character].frames;
       /* Tocco col dito/mouse: tiene esattamente lo stesso fotogramma, quindi nessuna variazione
          di posa, larghezza o altezza ("corpo che pompa"), e mai penzolamento. */
-      if (!["held", "air", "sleep", "sleepRitual", "playtime", "game", "eat", "session", "treat"].includes(s.mode)) {
+      if (!["held", "air", "sleep", "sleepRitual", "playtime", "game", "eat", "session", "treat", "belly"].includes(s.mode)) {
         if (!grabRef.current.pending && touchPoseRef.current.def && now >= touchPoseRef.current.until) {
           touchPoseRef.current = { def: null, until: 0 };
         }
@@ -3501,6 +3573,8 @@ export function App() {
           return s.mode === "session" ? set.ready : set.loaf;
         case "roll":
           return alt(set.roll4, 0.27);
+        case "belly":
+          return set.belly[bellyFrame(s, reduced)] as FrameDef;
         case "stretch":
           return set.stretch;
         default:
@@ -3558,7 +3632,8 @@ if (def !== s.curDef) {
         const clash = prevCandidate !== null && !MEAL_OF.has(def) && !MEAL_OF.has(prevCandidate) && posesClash(tall(prevCandidate), tall(def));
         /* si accuccia o si alza: il corpo si assesta con lo stesso piccolo rimbalzo delle altre animazioni */
         if (clash && !reduced) s.visScaleY = 1 + (tall(def) < tall(prevCandidate) ? MAX_BODY_STRETCH : -MAX_BODY_STRETCH);
-        const hardCut = isGaitClip || s.mode === "session" || moving(def) || (prevCandidate !== null && moving(prevCandidate)) || clash;
+        const kicks = def === poses.belly[2] || s.curDef === poses.belly[2]; /* la zampa scatta: due zampe in dissolvenza sembrerebbero di troppo */
+        const hardCut = isGaitClip || kicks || s.mode === "session" || moving(def) || (prevCandidate !== null && moving(prevCandidate)) || clash;
         if (!hardCut && prevCandidate && now - s.fadeStart >= 135) {
           s.prevDrawDef = prevCandidate;
           s.fadeStart = now;
@@ -3696,6 +3771,16 @@ if (def.img && def.img.complete && def.img.naturalWidth > 0) {
         }
       }
 ctx.globalAlpha = 1;
+if (s.mode === "belly" && s.belly && s.belly.at === null && !s.hop && s.modeTime > 0.5) {
+        /* aspetta i grattini: una manina mostra il gesto finché non arriva la tua */
+        const hand = canvasImg(maninaImg);
+        if (hand) {
+          const hw = ninaW() * 0.36, swing = reduced ? 0 : Math.sin(s.modeTime * 5) * ninaW() * 0.2;
+          ctx.globalAlpha = Math.min(1, (s.modeTime - 0.5) / 0.3);
+          ctx.drawImage(hand, s.x + face * ninaW() * 0.12 + swing - hw * 0.25, s.y - dhMain * 0.62, hw, (hw * hand.naturalHeight) / hand.naturalWidth);
+          ctx.globalAlpha = 1;
+        }
+      }
 if (!hiddenInBox) drawPetRings({
         ctx,
         cx: s.mode === "held" ? s.anchor.x + Math.sin(s.theta) * h * 0.42 : poseCx,
@@ -3891,6 +3976,9 @@ if (zzzRef.current) {
     return { x: e.clientX - (r?.left ?? 0), y: e.clientY - (r?.top ?? 0) };
   };
 
+  /** dito che gratta la pancia, e dove ha dato l'ultimo grattino */
+  const scratchRef = useRef<{ id: number; x: number; y: number } | null>(null);
+  const scratchHeartRef = useRef(0);
   /** dito che sta giocando in una sessione (uno alla volta) */
   const sessionPidRef = useRef<number | null>(null);
   const onPointerDown = (e: React.PointerEvent) => {
@@ -3920,6 +4008,13 @@ if (zzzRef.current) {
     const w = ninaW() * s.curDef.w;
     const hgt = w / s.curDef.ar;
     const onNina = Math.abs(p.x - s.x) < Math.max(w / 2 + 58, 92) && p.y > s.y - hgt - 64 && p.y < s.y + 34; /* presa generosa invariata in assoluto nonostante la taglia ridotta */
+    if (s.mode === "belly" && Math.abs(p.x - s.x) < (s.drawW ?? w) / 2 + 14 && p.y > s.y - (s.drawH ?? hgt) - 26 && p.y < s.y + 22) {
+      /* a pancia in su la mano gratta: finché il dito resta giù non lo si prende in braccio */
+      scratchRef.current = { id: e.pointerId, ...p };
+      scratchNow(performance.now());
+      try { (e.currentTarget as HTMLElement).setPointerCapture?.(e.pointerId); } catch { /* webview vecchi */ }
+      return;
+    }
     /* un regalo nella stanza: il tocco lo usa, a meno che il dito non sia proprio sul corpo del peluche */
     if (!s.sleeping && !["game", "hide", "held", "air"].includes(s.mode)) {
       const body = { x: s.x, y: s.y, w, h: hgt };
@@ -4027,6 +4122,13 @@ if (zzzRef.current) {
   const onPointerMove = (e: React.PointerEvent) => {
     const s = sim.current;
     const p = pointerPos(e);
+    const rub = scratchRef.current;
+    if (rub && rub.id === e.pointerId) {
+      if (Math.hypot(p.x - rub.x, p.y - rub.y) < 12) return;
+      rub.x = p.x; rub.y = p.y;
+      if (s.mode === "belly") scratchNow(performance.now());
+      return;
+    }
     if (!s.finger || s.finger.id !== e.pointerId) {
       if (e.isPrimary === false) return; /* un secondo dito non sposta il bersaglio */
       s.hover = { x: p.x, y: p.y, t: performance.now(), pressed: e.buttons > 0 };
@@ -4086,6 +4188,7 @@ if (zzzRef.current) {
 
   const onPointerUp = (e: React.PointerEvent) => {
     const s = sim.current;
+    if (scratchRef.current?.id === e.pointerId) { scratchRef.current = null; return; }
     if (sessionPidRef.current === e.pointerId) {
       /* fine del tocco durante un gioco: chi tiene la palla la lancia adesso */
       sessionPidRef.current = null;
@@ -4163,7 +4266,7 @@ if (zzzRef.current) {
   useEffect(() => {
     const stage = stageRef.current;
     if (!stage) return;
-    const block = (ev: TouchEvent) => { const s = sim.current; if (s.finger?.down || (s.session && s.session.id !== "bagno")) ev.preventDefault(); };
+    const block = (ev: TouchEvent) => { const s = sim.current; if (s.finger?.down || scratchRef.current || (s.session && s.session.id !== "bagno")) ev.preventDefault(); };
     stage.addEventListener("touchmove", block, { passive: false });
     return () => stage.removeEventListener("touchmove", block);
   }, []);
@@ -4693,7 +4796,7 @@ if (zzzRef.current) {
           <PrizeToast
             prize={bondCelebration} pet={characterUi} petName={charDef.name}
             hint={modesFor(characterUi).find((m) => m.id === bondCelebration.id)?.hint}
-            onUse={() => { if (bondCelebration.kind === "gift") { onUseBondGift(bondCelebration.id); return; } closePrize(); startSessionUi(bondCelebration.id); }}
+            onUse={() => { if (bondCelebration.kind === "belly") { onTryBelly(); return; } if (bondCelebration.kind === "gift") { onUseBondGift(bondCelebration.id); return; } closePrize(); startSessionUi(bondCelebration.id); }}
             onLater={() => closePrize()}
           />
         )}
@@ -4879,6 +4982,7 @@ if (zzzRef.current) {
               energyUi={energyUi}
               petIdleImg={characterUi === "buddy" ? bIdle0 : characterUi === "cookie" ? cIdle0 : idle0}
               onUseBondGift={onUseBondGift}
+              onTryBelly={onTryBelly}
               specialToyActive={specialToyUi}
               onChooseSpecialToy={onChooseSpecialToy}
               keptGames={keptGames}

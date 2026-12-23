@@ -5,6 +5,7 @@ import { startMischief } from "./modes";
 import { treatWait } from "./anger";
 import { seaSeatX } from "./roomLevels";
 import type { Mode, SimInput, SimState } from "./types";
+import { startBelly } from "./belly";
 import { temperLines, temperOf, PATIENCE, type TemperId } from "../../../shared/temperament";
 
 /** Quanto resta fermo fra una cosa e l'altra (ms). */
@@ -90,6 +91,9 @@ export function actByTemper(s: SimState, now: number, input: SimInput, show = fa
     s.mode = mode; s.modeEnd = now + ms; s.vx = 0;
     input.events.push({ type: "burst", kind: "heart", count: 2 });
   };
+  /* si mette a pancia in su da solo; quello che vuole lo dice già lui */
+  const flop = () => { startBelly(s, now); rt.nextTemperLineAt = Math.max(rt.nextTemperLineAt ?? 0, now + 12000); };
+  const belly = (w: number): Act => ({ w: s.bellyOpen ? w : 0, mode: "belly", run: flop });
   const bench = levels.length > 0;
   const troubleReady = now - rt.lastMischiefAt > 22000;
   const zoomReady = !reduced && s.energy > 45 && now - rt.lastZoomiesAt > 16000;
@@ -106,12 +110,14 @@ export function actByTemper(s: SimState, now: number, input: SimInput, show = fa
       { w: 10, mode: "loaf", run: stay("loaf", 8000, 12000) },
       { w: 8, mode: "roll", run: roll },
       { w: 6, mode: "stretch", run: stay("stretch", 2500) },
+      belly(6),
     ],
     coccolona: [
       { w: 18, mode: "askCuddle", run: () => { s.mode = "askCuddle"; s.targetX = clampN(W / 2 + rand(-30, 30), 60, W - 60); s.modeEnd = now + 6500; } },
       { w: 26, mode: "knead", run: love("knead", 7500) },
       { w: 22, mode: "purr", run: love("purr", 5200) },
       { w: 18, mode: "headbutt", run: love("headbutt", 4200) },
+      belly(18),
       { w: Math.abs(s.x - W / 2) > 70 || here ? 18 : 0, mode: "walk", run: () => goTo(W / 2 + rand(-34, 34), "loaf", 66) },
     ],
     curiosa: [
@@ -143,11 +149,13 @@ export function actByTemper(s: SimState, now: number, input: SimInput, show = fa
       { w: 14, mode: "tail", run: stay("tail", 3000) },
       { w: 14, mode: "stalk", run: pounce },
       { w: 10, mode: "explore", run: explore(84) },
+      belly(8),
     ],
     pigra: [
       { w: 40, mode: "loaf", run: stay("loaf", 14000, 22000) },
       { w: 26, mode: "nap", run: stay("nap", 12000, 18000) },
       { w: 16, mode: "yawn", run: stay("yawn", 1900) },
+      belly(10),
       { w: 10, mode: "crouch", run: stay("crouch", 7000, 11000) },
       { w: 8, mode: "stretch", run: stay("stretch", 2500) },
       { w: bench && !here ? 8 : 0, mode: "walk", run: () => climb(1, "loaf") },

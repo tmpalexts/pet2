@@ -24,6 +24,20 @@ export function forgetKeptOpen(profileId: string): void {
   } catch { /* memoria del browser non disponibile */ }
 }
 
+/* I grattini si annunciano una volta sola, anche a chi aveva già i punti quando sono arrivati. */
+const BELLY_KEY = "nina-grattini-visti-v1";
+/** Vero la prima volta che lo si chiede per quel profilo e quel peluche; da lì in poi falso. */
+export function firstBellyNews(profileId: string, pet: string): boolean {
+  if (!profileId) return false;
+  try {
+    const raw: unknown = JSON.parse(window.localStorage.getItem(BELLY_KEY) ?? "[]");
+    const seen = Array.isArray(raw) ? raw : [], me = `${profileId}:${pet}`;
+    if (seen.includes(me)) return false;
+    window.localStorage.setItem(BELLY_KEY, JSON.stringify([...seen, me]));
+    return true;
+  } catch { return false; }
+}
+
 export function loadKeptOpen(profileId: string, records: GameRecords): GameId[] {
   if (!profileId) return []; /* profilo non ancora caricato */
   try {

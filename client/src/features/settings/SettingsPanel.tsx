@@ -5,7 +5,7 @@ import { useQuery } from "@tanstack/react-query";
 import RingStylePicker from "../../RingPreview";
 import { SoundCredits } from "../../components/SoundCredits";
 import { RoomGiftPreview } from "../bond/RoomDecor";
-import { GamePrizes, NextPrize, ObjectPrizes } from "../bond/PrizePath";
+import { BellyPrize, GamePrizes, NextPrize, ObjectPrizes } from "../bond/PrizePath";
 import { NEUTRAL_TRAITS, TEMPER_COLOR, TEMPER_ORDER, TEMPER_PRESETS, temperName, temperOf, temperSeen, type TemperId } from "../../../../shared/temperament";
 import { prettyFactLabel } from "../../companionText";
 import { cleanChatText } from "../chat/cleanChatText";
@@ -191,6 +191,7 @@ export interface CharacterSectionProps {
   energyUi: number | null | undefined;
   petIdleImg: string;
   onUseBondGift: (gift: BondGiftId) => void;
+  onTryBelly: () => void;
   specialToyActive: boolean;
   onChooseSpecialToy: (active: boolean) => void;
   /** giochi vinti prima dei premi, che restano aperti */
@@ -203,7 +204,7 @@ export function CharacterSection({
   charDef, characterUi, characterCards, petNamesUi, switchCharacter,
   petNameDrafts, setPetNameDrafts, petNameErrors, setPetNameErrors, submitPetName, savePetName, resetNames,
   state, confirmClearMem, setConfirmClearMem, clearMemory, ringUi, toggleRing, ringStyleUi, chooseRingStyle,
-  emotionUi, energyUi, petIdleImg, onUseBondGift, specialToyActive, onChooseSpecialToy, keptGames, cushions, children,
+  emotionUi, energyUi, petIdleImg, onUseBondGift, onTryBelly, specialToyActive, onChooseSpecialToy, keptGames, cushions, children,
 }: CharacterSectionProps & { /** il carattere: subito sotto al personaggio */ children?: ReactNode }) {
   const petLabel = petNamesUi[characterUi] || charDef.name;
   return (
@@ -367,6 +368,8 @@ export function CharacterSection({
       );
       })}
       </ul>
+      <h5 className="mt-3 font-display text-[13px] font-extrabold text-[#5c3650]">Coccole speciali</h5>
+      <BellyPrize pet={characterUi} petName={petLabel} points={bEntry.points || 0} onTry={onTryBelly} />
       <h5 className="mt-3 font-display text-[13px] font-extrabold text-[#5c3650]">Oggetti da toccare</h5>
       <ObjectPrizes cushions={cushions} />
       </>
@@ -1094,6 +1097,7 @@ export interface SettingsPanelProps {
   energyUi: number | null | undefined;
   petIdleImg: string;
   onUseBondGift: (gift: BondGiftId) => void;
+  onTryBelly: () => void;
   specialToyActive: boolean;
   onChooseSpecialToy: (active: boolean) => void;
   /** giochi vinti prima dei premi, che restano aperti */
@@ -1148,7 +1152,7 @@ export default function SettingsPanel(props: SettingsPanelProps) {
           confirmClearMem={props.confirmClearMem} setConfirmClearMem={props.setConfirmClearMem} clearMemory={props.clearMemory}
           ringUi={props.ringUi} toggleRing={props.toggleRing} ringStyleUi={props.ringStyleUi} chooseRingStyle={props.chooseRingStyle}
           emotionUi={props.emotionUi} energyUi={props.energyUi} petIdleImg={props.petIdleImg}
-          onUseBondGift={props.onUseBondGift} specialToyActive={props.specialToyActive} onChooseSpecialToy={props.onChooseSpecialToy} keptGames={props.keptGames} cushions={props.cushions}
+          onUseBondGift={props.onUseBondGift} onTryBelly={props.onTryBelly} specialToyActive={props.specialToyActive} onChooseSpecialToy={props.onChooseSpecialToy} keptGames={props.keptGames} cushions={props.cushions}
         >
           <TraitsSection
             charDef={charDef} characterUi={traitsProps.characterUi} draftTraits={draftTraits} setDraftTraits={setDraftTraits}

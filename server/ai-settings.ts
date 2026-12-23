@@ -266,6 +266,9 @@ class AiStatusError extends Error {
   }
 }
 
+/** Il servizio non ha proprio risposto: rete assente, indirizzo irraggiungibile o richiesta fermata dal browser (CORS). */
+class AiUnreachableError extends Error {}
+
 export interface OnlineCallOptions {
   timeoutMs?: number;
   jsonMode?: boolean;
@@ -300,6 +303,8 @@ export const FREE_CANDIDATES: FreeCandidate[] = [
   { lane: "ovh", laneLabel: "OVHcloud", baseUrl: FREE_OVH_BASE, model: "DeepSeek-V4.1-Flash-1017", modelLabel: "DeepSeek Flash" },
   { lane: "kilo", laneLabel: "Kilo", baseUrl: FREE_KILO_BASE, model: "upstage/solar-mini-4-5-free", modelLabel: "Solar Mini", extraBody: { reasoning: { enabled: false } } },
   { lane: "kilo", laneLabel: "Kilo", baseUrl: FREE_KILO_BASE, model: "nvidia/nemotron-3.5-super-vl:free", modelLabel: "Nemotron Super", extraBody: { reasoning: { enabled: false } } },
+  /* sceglie Kilo fra i modelli gratuiti del momento: resta valido quando i due qui sopra cambiano */
+  { lane: "kilo", laneLabel: "Kilo", baseUrl: FREE_KILO_BASE, model: "kilo-auto/free", modelLabel: "scelta automatica", extraBody: { reasoning: { enabled: false } } },
 ];
 
 export interface OnlineCallResult {
@@ -308,9 +313,42 @@ export interface OnlineCallResult {
   latencyMs: number;
 }
 
+/** Dove si conserva la scelta del motore: un file privato sul PC, il browser nella demo online. */
+export interface AiConfigStore {
+  /** null = nessuno ha mai scelto */
+  read(): string | null;
+  write(text: string): void;
+}
+
 export interface AiManagerOptions {
-  storageDir: string; // di norma path.dirname(dbPath): local-data in uso normale, /tmp... nei test
+  /** cartella del file sul PC: di norma path.dirname(dbPath), /tmp... nei test; non serve se c'è `store` */
+  storageDir?: string;
+  store?: AiConfigStore;
+  /** variabili d'ambiente da cui leggere chiavi e indirizzi alternativi; nel browser non ce ne sono */
+  env?: Record<string, string | undefined>;
+  /** motore usato finché nessuno sceglie */
+  defaultProvider?: AiProviderId;
+  /** testi dei motori mostrati nelle Impostazioni */
+  presets?: AiPresetPublic[];
+  /** indirizzo del sito, quando le chiamate partono dal browser: lì valgono le regole CORS dei servizi */
+  webOrigin?: string;
   log?: (msg: string) => void;
+}
+
+/** File con permessi 0600, scritto in modo atomico. */
+function fileStore(storageDir: string): AiConfigStore {
+  const filePath = path.join(storageDir, "ai-settings.json");
+  fs.mkdirSync(storageDir, { recursive: true });
+  return {
+    read: () => (fs.existsSync(filePath) ? fs.readFileSync(filePath, "utf8") : null),
+    write(text) {
+      const tmpPath = path.join(storageDir, `.ai-settings-${process.pid}-${Date.now()}.tmp`);
+      fs.writeFileSync(tmpPath, text, { encoding: "utf8", mode: 0o600 });
+      try { fs.chmodSync(tmpPath, 0o600); } catch { /* su sistemi senza chmod non bloccare */ }
+      fs.renameSync(tmpPath, filePath);
+      try { fs.chmodSync(filePath, 0o600); } catch { /* idem */ }
+    },
+  };
 }
 
 export interface ChatMessageWire {
@@ -319,9 +357,9 @@ export interface ChatMessageWire {
 }
 
 export function createAiManager(options: AiManagerOptions) {
-  const storageDir = options.storageDir;
-  const filePath = path.join(storageDir, "ai-settings.json");
-  fs.mkdirSync(storageDir, { recursive: true });
+  const store = options.store ?? fileStore(options.storageDir ?? path.join(process.cwd(), "local-data"));
+  const env = options.env ?? process.env;
+  const { webOrigin } = options;
 
   /* finché nessuno ha scritto in chat non c'è un «ultimo motore» usato davvero (at: 0) */
   let lastEngine: EngineUsageInfo = {
@@ -359,12 +397,12 @@ export function createAiManager(options: AiManagerOptions) {
     // Il pool gratuito "free" non deve MAI prendere chiavi dall'ambiente e inviarle via!
     if (provider === "free") return "";
     if (provider === "gemini") {
-      return (process.env.GEMINI_API_KEY || process.env.NINA_API_KEY || process.env.OPENAI_API_KEY || "").trim();
+      return (env.GEMINI_API_KEY || env.NINA_API_KEY || env.OPENAI_API_KEY || "").trim();
     }
     if (provider === "groq") {
-      return (process.env.GROQ_API_KEY || process.env.NINA_API_KEY || process.env.OPENAI_API_KEY || "").trim();
+      return (env.GROQ_API_KEY || env.NINA_API_KEY || env.OPENAI_API_KEY || "").trim();
     }
-    return (process.env.NINA_API_KEY || process.env.OPENAI_API_KEY || "").trim();
+    return (env.NINA_API_KEY || env.OPENAI_API_KEY || "").trim();
   }
 
   function loadStored(): StoredAiConfig {
@@ -373,8 +411,9 @@ export function createAiManager(options: AiManagerOptions) {
     // Internet non deve ritrovarsi online per colpa di un file rovinato.
     const fallback = defaultsFor("offline");
     try {
-      if (!fs.existsSync(filePath)) return { ...defaultsFor(DEFAULT_AI_PROVIDER), updatedAt: 0 };
-      const raw = JSON.parse(fs.readFileSync(filePath, "utf8")) as Partial<StoredAiConfig>;
+      const text = store.read();
+      if (text === null) return { ...defaultsFor(options.defaultProvider ?? DEFAULT_AI_PROVIDER), updatedAt: 0 };
+      const raw = JSON.parse(text) as Partial<StoredAiConfig>;
       const provider: AiProviderId = isAiProvider(raw.provider) ? raw.provider : "offline";
       const def = defaultsFor(provider);
       let cfg: StoredAiConfig = {
@@ -395,7 +434,7 @@ export function createAiManager(options: AiManagerOptions) {
       }
       return cfg;
     } catch (err) {
-      options.log?.(`Impossibile leggere ${filePath}, uso configurazione sicura predefinita: ${(err as Error).message}`);
+      options.log?.(`Impossibile leggere la scelta del motore AI, uso configurazione sicura predefinita: ${(err as Error).message}`);
       return fallback;
     }
   }
@@ -408,16 +447,7 @@ export function createAiManager(options: AiManagerOptions) {
       apiKey: cfg.apiKey,
       updatedAt: Date.now(),
     };
-    // Scrittura atomica + permessi 0600 sul file finale (e sul temporaneo fin dal primo istante).
-    const tmpPath = path.join(storageDir, `.ai-settings-${process.pid}-${Date.now()}.tmp`);
-    fs.writeFileSync(tmpPath, JSON.stringify(clean, null, 2) + "\n", { encoding: "utf8", mode: 0o600 });
-    try {
-      fs.chmodSync(tmpPath, 0o600);
-    } catch { /* su sistemi senza chmod non bloccare */ }
-    fs.renameSync(tmpPath, filePath);
-    try {
-      fs.chmodSync(filePath, 0o600);
-    } catch { /* idem */ }
+    store.write(JSON.stringify(clean, null, 2) + "\n");
   }
 
   function publicPayload() {
@@ -435,7 +465,7 @@ export function createAiManager(options: AiManagerOptions) {
       onlineConfigured: cfg.provider !== "offline" && (!preset.needsKey || Boolean(cfg.apiKey)),
       updatedAt: cfg.updatedAt,
       lastEngine,
-      providers: AI_PRESETS,
+      providers: options.presets ?? AI_PRESETS,
     };
   }
 
@@ -465,7 +495,8 @@ export function createAiManager(options: AiManagerOptions) {
       }
     }
 
-    const headers: Record<string, string> = { "Content-Type": "application/json", "User-Agent": "nina-tamagotchi/1.0" };
+    /* dal browser solo intestazioni che i servizi accettano da un sito: uno User-Agent nostro farebbe fallire il controllo CORS */
+    const headers: Record<string, string> = webOrigin ? { "Content-Type": "application/json" } : { "Content-Type": "application/json", "User-Agent": "nina-tamagotchi/1.0" };
     // Chiave SOLO nell'header Authorization, mai nell'URL. Per Ollama/server senza chiave la omettiamo se assente.
     if (cfg.apiKey) headers.Authorization = `Bearer ${cfg.apiKey}`;
 
@@ -486,11 +517,12 @@ export function createAiManager(options: AiManagerOptions) {
         throw new Error(`Il modello non ha risposto entro ${Math.round(timeoutMs / 1000)} secondi (timeout).`);
       }
       if (cfg.provider === "ollama" || /127\.0\.0\.1|localhost/.test(baseUrl)) {
+        if (webOrigin) throw new Error(`Non riesco a contattare Ollama/servizio locale su ${baseUrl}. Avvialo permettendo questo sito (OLLAMA_ORIGINS=${webOrigin}) e, se il browser chiede di accedere ai dispositivi locali, accetta.`);
         throw new Error(
           `Non riesco a contattare Ollama/servizio locale su ${baseUrl}${code ? ` (${code})` : ""}. Verifica che sia avviato e che il modello "${cfg.model}" sia scaricato (es. ollama run ${cfg.model}).`,
         );
       }
-      throw new Error(`Nessuna connessione con il server del modello (${code || "rete non raggiungibile"}).`);
+      throw new AiUnreachableError(`Nessuna connessione con il server del modello (${code || (webOrigin ? "rete assente, oppure il servizio non accetta richieste da un sito web" : "rete non raggiungibile")}).`);
     }
 
     const latencyMs = Date.now() - started;
@@ -546,7 +578,7 @@ export function createAiManager(options: AiManagerOptions) {
     const startedAll = Date.now();
     const deadline = startedAll + (freeOpts.timeoutBudgetMs ?? 24_000);
     const laneBase = (c: FreeCandidate): string => {
-      const envUrl = c.lane === "ovh" ? process.env.NINA_FREE_OVH_URL : process.env.NINA_FREE_KILO_URL;
+      const envUrl = c.lane === "ovh" ? env.NINA_FREE_OVH_URL : env.NINA_FREE_KILO_URL;
       return (envUrl && envUrl.trim() ? envUrl : c.baseUrl).trim().replace(/\/+$/, "");
     };
     const now0 = Date.now();
@@ -560,7 +592,7 @@ export function createAiManager(options: AiManagerOptions) {
     };
     const fresh = FREE_CANDIDATES.filter(isAvailableNow);
     /* Se abbiamo appena fatto tante chat e tutti risultano "in pausa" per qualche secondo,
-       proviamo comunque i due modelli Kilo (che non hanno un limite di 2 al minuto ma orario)
+       proviamo comunque i modelli Kilo (che non hanno un limite di 2 al minuto ma orario)
        che non siano in cooldown attivo per errori di quota. */
     let queue = fresh.length > 0
       ? fresh
@@ -581,8 +613,11 @@ export function createAiManager(options: AiManagerOptions) {
 
     let saw429 = false;
     let sawHttpError = false;
+    /* dal browser: reti che non hanno proprio risposto. Se l'altra risponde, Internet c'è e per un po' non le riproviamo */
+    const unreachable = new Set<FreeCandidate["lane"]>();
 
     for (const cand of interleaved) {
+      if (unreachable.has(cand.lane)) continue;
       const leftMs = deadline - Date.now();
       if (leftMs < 1400) break;
       const k = freeKeyOf(cand);
@@ -601,6 +636,7 @@ export function createAiManager(options: AiManagerOptions) {
           },
         );
         if (r.content && r.content.trim().length >= 2) {
+          for (const c of FREE_CANDIDATES) if (unreachable.has(c.lane)) freeCooldownUntil.set(freeKeyOf(c), Date.now() + 10 * 60_000);
           return {
             content: r.content.trim(),
             asJson: false,
@@ -625,6 +661,7 @@ export function createAiManager(options: AiManagerOptions) {
           sawHttpError = true;
           freeCooldownUntil.set(k, Date.now() + 40_000);
         } else {
+          if (webOrigin && err instanceof AiUnreachableError) unreachable.add(cand.lane);
           freeCooldownUntil.set(k, Date.now() + (looksTimeout ? 35_000 : 25_000));
         }
         // Passa subito al candidato successivo senza bloccare l'utente.
@@ -887,20 +924,14 @@ export function createAiManager(options: AiManagerOptions) {
     res.end(payload);
   }
 
-  /** Middleware HTTP dedicato alle rotte /api/ai-*. Ritorna true se la rotta è stata gestita. */
-  async function handleHttp(req: IncomingMessage, res: ServerResponse, pathname: string): Promise<boolean> {
-    if (pathname !== "/api/ai-status" && pathname !== "/api/ai-settings" && pathname !== "/api/ai-test" && pathname !== "/api/ai-models") {
-      return false;
-    }
+  type AiHttpReply = { status: number; body: unknown };
 
+  /** Le rotte /api/ai-* senza niente di Node: sul PC le chiama `handleHttp`, nella demo il browser. */
+  async function handleJson(method: string, pathname: string, body: Record<string, unknown>): Promise<AiHttpReply> {
     try {
-      if (req.method === "GET" && (pathname === "/api/ai-status" || pathname === "/api/ai-settings")) {
-        sendJson(res, 200, publicPayload());
-        return true;
-      }
+      if (method === "GET" && (pathname === "/api/ai-status" || pathname === "/api/ai-settings")) return { status: 200, body: publicPayload() };
 
-      if (req.method === "POST" && pathname === "/api/ai-settings") {
-        const body = await readRequestBody(req);
+      if (method === "POST" && pathname === "/api/ai-settings") {
         const cur = loadStored();
         const nextProvider: AiProviderId = isAiProvider(body.provider) ? body.provider : cur.provider;
         const preset = getPreset(nextProvider);
@@ -931,37 +962,37 @@ export function createAiManager(options: AiManagerOptions) {
         const warn = preset.needsKey && !apiKey
           ? `Configurazione salvata per ${preset.shortLabel}, ma manca la chiave API: finché non la inserisci risponderò col motore locale offline.`
           : undefined;
-        sendJson(res, 200, warn ? { ...payload, warning: warn } : payload);
-        return true;
+        return { status: 200, body: warn ? { ...payload, warning: warn } : payload };
       }
 
-      if (req.method === "POST" && (pathname === "/api/ai-test" || pathname === "/api/ai-models")) {
-        if (!allowSensitiveCall(req)) {
-          sendJson(res, 429, { ok: false, message: "Troppe prove o richieste modelli in poco tempo: aspetta un minuto e riprova con calma." });
-          return true;
-        }
-      }
+      if (method === "POST" && pathname === "/api/ai-test") return { status: 200, body: await testConnection(body) };
+      if (method === "POST" && pathname === "/api/ai-models") return { status: 200, body: await listModels(body) };
+      return { status: 405, body: { ok: false, message: "Metodo HTTP non consentito per questa rotta." } };
+    } catch (err) {
+      return { status: 400, body: { ok: false, message: redactSecret((err as Error).message || "Richiesta non valida.") } };
+    }
+  }
 
-      if (req.method === "POST" && pathname === "/api/ai-test") {
-        const body = await readRequestBody(req);
-        const result = await testConnection(body);
-        sendJson(res, 200, result);
-        return true;
-      }
-
-      if (req.method === "POST" && pathname === "/api/ai-models") {
-        const body = await readRequestBody(req);
-        const result = await listModels(body);
-        sendJson(res, 200, result);
-        return true;
-      }
-
-      sendJson(res, 405, { ok: false, message: "Metodo HTTP non consentito per questa rotta." });
+  /** Middleware HTTP dedicato alle rotte /api/ai-*. Ritorna true se la rotta è stata gestita. */
+  async function handleHttp(req: IncomingMessage, res: ServerResponse, pathname: string): Promise<boolean> {
+    if (pathname !== "/api/ai-status" && pathname !== "/api/ai-settings" && pathname !== "/api/ai-test" && pathname !== "/api/ai-models") {
+      return false;
+    }
+    const post = req.method === "POST";
+    if (post && (pathname === "/api/ai-test" || pathname === "/api/ai-models") && !allowSensitiveCall(req)) {
+      sendJson(res, 429, { ok: false, message: "Troppe prove o richieste modelli in poco tempo: aspetta un minuto e riprova con calma." });
       return true;
+    }
+    let body: Record<string, unknown> = {};
+    try {
+      if (post && pathname !== "/api/ai-status") body = await readRequestBody(req);
     } catch (err) {
       sendJson(res, 400, { ok: false, message: redactSecret((err as Error).message || "Richiesta non valida.") });
       return true;
     }
+    const reply = await handleJson(req.method ?? "GET", pathname, body);
+    sendJson(res, reply.status, reply.body);
+    return true;
   }
 
   function useFreeDefault(): StoredAiConfig {
@@ -974,6 +1005,7 @@ export function createAiManager(options: AiManagerOptions) {
 
   return {
     handleHttp,
+    handleJson,
     loadStored,
     useFreeDefault,
     completeStructuredChat,

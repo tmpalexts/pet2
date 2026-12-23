@@ -349,7 +349,9 @@ export function updateScene(simState: SimState, dt: number, now: number, input: 
             emo = "spaventata";
         else if (s.mode === "headbutt" || s.mode === "purr" || s.mode === "knead" || s.mode === "askCuddle")
             emo = "amore";
-        else if (s.satiety < 32 || s.mode === "askFood" || s.mode === "eat")
+        else if (s.mode === "eat")
+            emo = "felice"; /* sta già mangiando: «Affamata» a pappa quasi finita non avrebbe senso */
+        else if (s.satiety < 32 || s.mode === "askFood")
             emo = "affamata";
         else if (s.energy < 32 || (s.energy < 55 && (s.mode === "loaf" || s.mode === "yawn" || s.mode === "crouch")))
             emo = "assonnata";

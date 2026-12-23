@@ -1,0 +1,48 @@
+// Motori AI della demo online: la logica è quella dell'app (`server/ai-settings.ts`), ma le chiamate partono dal browser
+// di chi gioca e la scelta, con l'eventuale chiave, resta nel suo `localStorage`.
+// Finché nessuno sceglie risponde il motore integrato: un sito aperto per prova non manda messaggi in rete senza chiedere.
+import { AI_PRESETS, createAiManager, type AiPresetPublic, type AiProviderId } from "../../../server/ai-settings";
+
+export const DEMO_AI_STORAGE_KEY = "nina-demo-ai-v1";
+
+type KeyValue = Pick<Storage, "getItem" | "setItem">;
+
+const FALLBACK = "Se non risponde nessuno, risponde il motore integrato nel browser.";
+/** Dove i testi dell'app parlano di «PC» o di «scelta predefinita». */
+const TEXTS: Partial<Record<AiProviderId, Partial<AiPresetPublic>>> = {
+  offline: {
+    keyHint: "Nessuna chiave, nessun account: funziona subito in questa pagina.",
+    hint: "Risponde in questa pagina con la personalità del peluche e i ricordi salvati. I messaggi restano nel browser. È anche il ripiego automatico quando un'AI online non risponde.",
+  },
+  free: {
+    label: "AI online gratis (usa Internet)",
+    hint: `Nessuna chiave e nessun account. I messaggi della chat, il nome e i ricordi usati per rispondere vanno a OVHcloud (Europa) o a Kilo Gateway, dove i fornitori gratuiti possono registrare i testi e usarli per migliorare i loro modelli. ${FALLBACK}`,
+  },
+  gemini: { hint: `Usa i server di Google su Internet: i messaggi scritti nella chat vengono inviati a Google. ${FALLBACK}` },
+  groq: { hint: `Risposte molto veloci dai server di Groq: i messaggi della chat vengono inviati su Internet. ${FALLBACK}` },
+  ollama: { hint: `Il modello gira sul tuo computer: i messaggi non vanno su Internet. Ollama deve essere acceso sullo stesso computer e accettare questo sito. ${FALLBACK}` },
+};
+const DEMO_AI_PRESETS: AiPresetPublic[] = AI_PRESETS.map((p) => ({ ...p, ...TEXTS[p.id] }));
+
+export function createBrowserAi(storage: KeyValue | null, webOrigin: string) {
+  /* se il browser blocca il salvataggio, la scelta vale finché la pagina resta aperta */
+  let memory: string | null = null;
+  return createAiManager({
+    store: {
+      read() {
+        if (memory !== null) return memory;
+        try { return storage?.getItem(DEMO_AI_STORAGE_KEY) ?? null; } catch { return null; }
+      },
+      write(text) {
+        if (memory === null && storage) {
+          try { storage.setItem(DEMO_AI_STORAGE_KEY, text); return; } catch { /* da qui in poi solo in memoria */ }
+        }
+        memory = text;
+      },
+    },
+    env: {},
+    defaultProvider: "offline",
+    presets: DEMO_AI_PRESETS,
+    webOrigin,
+  });
+}

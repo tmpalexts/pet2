@@ -67,11 +67,11 @@ La [guida completa](./README-LOCALE.md) spiega salvataggi, profili, impostazioni
 | Installazione | Nessuna | Node.js |
 | Stanza, giochi e regali | Sì | Sì |
 | Salvataggi | Nel browser | Database SQLite sul computer |
-| Chat | Motore integrato | AI online gratuita, motore integrato o altri servizi |
+| Chat | Motore integrato; a scelta AI online gratuita, Gemini, Groq o Ollama | AI online gratuita, motore integrato o altri servizi |
 
 ## Chat e privacy
 
-- **Demo:** risponde sempre il motore integrato, che funziona nel browser e non invia i messaggi in rete.
+- **Demo:** si parte dal motore integrato, che funziona nel browser e non invia i messaggi in rete. Finché non scegli, la chat propone l'AI gratuita e spiega dove vanno i messaggi; gli altri motori sono nelle Impostazioni. Scelta e chiave restano nel browser.
 - **App:** il motore predefinito è un'AI online gratuita. Messaggi, nome e ricordi usati per rispondere arrivano a servizi esterni (OVHcloud e Kilo Gateway), e alcuni fornitori possono registrarli. Quando non sono raggiungibili risponde il motore integrato.
 - **Per tenere tutto sul computer,** per esempio con i bambini, scegli il motore offline in **Impostazioni → Motore AI della chat**.
 

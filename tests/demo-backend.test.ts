@@ -46,6 +46,78 @@ const chat = await run<{ reply: string }>(a, "chatNina", { message: "Ciao, come 
 globalThis.fetch = realFetch;
 assert.ok(chat.reply.trim().length > 2);
 
+/* motori AI: gli stessi dell'app, chiamati dal browser */
+type Call = { url: string; headers: Record<string, string>; body: string };
+type Status = { provider: string; hasKey: boolean; updatedAt: number; lastEngine: { online: boolean; fallback: boolean; label: string } | null; providers: { id: string; label: string; hint: string }[] };
+const aiStore = fakeStorage();
+const ai = createBrowserBackend(aiStore, "https://esempio.github.io");
+const me = (await run<Bundle>(ai, "profileList")).activeId;
+await run(ai, "profileConfirmName", { id: me, name: "Dora" }, me);
+const status = async (b = ai) => (await b.ai.handleJson("GET", "/api/ai-status", {})).body as Status;
+const settings = (body: Record<string, unknown>) => ai.ai.handleJson("POST", "/api/ai-settings", body);
+const talk = (message: string) => run<{ reply: string }>(ai, "chatNina", { message, history: [] }, me);
+/** Finge la rete: `answer` dice cosa risponde ogni indirizzo, `null` = richiesta fermata dal browser. */
+const online = async <T>(answer: (url: string) => string | null, fn: () => Promise<T>): Promise<{ out: T; calls: Call[] }> => {
+  const calls: Call[] = [];
+  globalThis.fetch = (async (url: string, init: RequestInit) => {
+    calls.push({ url: String(url), headers: init.headers as Record<string, string>, body: String(init.body ?? "") });
+    const text = answer(String(url));
+    if (text === null) throw new TypeError("Failed to fetch");
+    return new Response(JSON.stringify({ choices: [{ message: { content: JSON.stringify({ reply: text, action: "nessuna", memoryNotes: [], topic: "" }) } }] }), { status: 200 });
+  }) as unknown as typeof fetch;
+  try { return { out: await fn(), calls }; } finally { globalThis.fetch = realFetch; }
+};
+
+/* senza una scelta non parte nessun messaggio, e lo stato lo dice */
+const atStart = await status();
+assert.equal(atStart.provider, "offline");
+assert.equal(atStart.updatedAt, 0, "nessuno ha ancora scelto: la chat può proporre l'AI gratuita");
+assert.equal(atStart.providers.length, 6, "ci sono tutti i motori dell'app");
+for (const p of atStart.providers) assert.ok(!/sul PC|predefinita/.test(`${p.label} ${p.hint}`), `${p.id}: testo dell'app nella demo`);
+assert.equal((await online(() => "no", () => talk("Ciao!"))).calls.length, 0);
+
+/* AI gratuita: se un servizio non accetta richieste dai siti si passa subito all'altro, e poi non lo si riprova */
+assert.equal((await settings({ provider: "free" })).status, 200);
+const kiloOnly = (url: string) => (url.includes("kilo.ai") ? "Che bella giornata per giocare insieme!" : null);
+const freeA = await online(kiloOnly, () => talk("Che facciamo oggi?"));
+assert.match(freeA.out.reply, /bella giornata/);
+assert.equal(freeA.calls.filter((c) => c.url.includes("ovh.net")).length, 1);
+for (const c of freeA.calls) assert.deepEqual(Object.keys(c.headers), ["Content-Type"], "intestazioni che superano il controllo CORS, nessuna chiave");
+const engine = (await status()).lastEngine!;
+assert.ok(engine.online && !engine.fallback && engine.label.startsWith("Kilo"));
+const freeB = await online(kiloOnly, () => talk("E dopo?"));
+assert.ok(freeB.calls.length > 0 && freeB.calls.every((c) => c.url.includes("kilo.ai")));
+
+/* messaggi di crisi mai in rete; senza rete risponde il motore integrato e lo dice */
+const crisis = await online(() => "no", () => talk("voglio morire"));
+assert.equal(crisis.calls.length, 0);
+assert.match(crisis.out.reply, /112/);
+const down = await online(() => null, () => talk("Ci sei?"));
+assert.ok(down.out.reply.trim().length > 2);
+assert.ok((await status()).lastEngine!.fallback);
+
+/* chiave personale: resta nel browser, va solo al servizio scelto, non torna mai indietro, sparisce cambiando motore */
+const KEY = "AIza-prova-1234567890";
+const saved = await settings({ provider: "gemini", apiKey: KEY });
+assert.ok(!JSON.stringify(saved.body).includes(KEY));
+const reopenedAi = await status(createBrowserBackend(aiStore));
+assert.ok(reopenedAi.provider === "gemini" && reopenedAi.hasKey, "la scelta resta riaprendo la pagina");
+const gem = await online(() => "Eccomi, giochiamo a palla?", () => talk("Giochiamo?"));
+assert.match(gem.out.reply, /palla/);
+assert.ok(gem.calls.length === 1 && gem.calls[0]!.url.startsWith("https://generativelanguage.googleapis.com/"));
+assert.equal(gem.calls[0]!.headers.Authorization, `Bearer ${KEY}`);
+assert.ok(!gem.calls[0]!.body.includes(KEY));
+await settings({ provider: "offline" });
+assert.ok(![...aiStore.raw.values()].some((v) => v.includes(KEY)));
+assert.equal((await online(() => "no", () => talk("Ciao di nuovo"))).calls.length, 0);
+assert.ok((await status()).updatedAt > 0, "chi ha scelto non riceve più l'invito");
+
+/* salvataggio bloccato: la scelta vale finché la pagina resta aperta */
+const noStore = createBrowserBackend({ getItem: () => { throw new Error("no"); }, setItem: () => { throw new Error("no"); } });
+await noStore.ai.handleJson("POST", "/api/ai-settings", { provider: "free" });
+assert.equal((await status(noStore)).provider, "free");
+assert.equal((await noStore.ai.handleJson("DELETE", "/api/ai-status", {})).status, 405);
+
 /* mosse contemporanee: nessuna si perde */
 const pre = (await run<State>(a, "getState", {}, anna)).state;
 await Promise.all([run(a, "doAction", { action: "cuddle" }, anna), run(a, "doAction", { action: "tap" }, anna), run(a, "getState", {}, bruno), run(a, "doAction", { action: "cuddle" }, anna)]);

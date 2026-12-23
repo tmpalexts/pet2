@@ -44,9 +44,9 @@ export function sessionLine(id: SessionId, event: SessionEvent, sess: SessionSta
     case "knock": return `Ops! Giù ${obj}…`;
     case "nothing": return "È già tutto per terra! Rimettiamo in piedi qualcosa?";
     case "bark": return "Grrr! Che tiro alla fune!";
-    case "hurry": return "Mi scappa! Torno subito…";
+    case "hurry": return "Mi scappa, mi scappa! Permesso!";
     case "bathroom": return "Fischietto e faccio finta di niente…";
-    case "relief": return "Fatto! Ci pensi tu con «Pulisci»?";
+    case "relief": return "Fiuu, che sollievo! Ci pensi tu con «Pulisci»?";
     case "grab":
       if (id === "rosicchia") return participated(sess) ? null : CHEW[sess.prop.kind === "bone" ? "lasciato" : "preso"];
       if (id === "pallina" || id === "riporto") return "Presa al volo!";

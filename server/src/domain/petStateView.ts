@@ -60,7 +60,7 @@ export function toStatePure(row: PetRow, now: Date, hoursAway = 0): PetState {
     emotionRing: row.emotionRing,
     carattere: carattereOf(row),
     hoursAway: Math.round(hoursAway * 10) / 10,
-    bond: bondViewFromStored(parseStoredBond(row.bondJson)),
+    bond: bondViewFromStored(parseStoredBond(row.bondJson), now.getTime()),
     mind: parseMind(row.mindJson, now.getTime()),
   };
 }

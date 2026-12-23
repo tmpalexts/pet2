@@ -13,7 +13,7 @@ import type { CharacterId, Sim } from "../../engine/types";
 import type { RingStyleId } from "../../rings";
 import type { ProfileSummaryItem } from "../../api";
 import type { PetState } from "../../../../server/src/domain/stateSchema";
-import { bondGiftName, bondLevel, bondTitleIt, type BondGiftId } from "../../../../server/src/domain/bond";
+import { bondGiftName, bondLevel, bondTitleIt, DAILY_BOND_MAX, type BondGiftId } from "../../../../server/src/domain/bond";
 
 export type SettingsCharacterId = CharacterId;
 
@@ -196,6 +196,7 @@ export interface CharacterSectionProps {
   onChooseSpecialToy: (active: boolean) => void;
   /** giochi vinti prima dei premi, che restano aperti */
   keptGames: readonly string[];
+  loanGame: string | null;
   /** in questa stanza i cuscini a terra ci sono */
   cushions: boolean;
 }
@@ -204,7 +205,7 @@ export function CharacterSection({
   charDef, characterUi, characterCards, petNamesUi, switchCharacter,
   petNameDrafts, setPetNameDrafts, petNameErrors, setPetNameErrors, submitPetName, savePetName, resetNames,
   state, confirmClearMem, setConfirmClearMem, clearMemory, ringUi, toggleRing, ringStyleUi, chooseRingStyle,
-  emotionUi, energyUi, petIdleImg, onUseBondGift, onTryBelly, specialToyActive, onChooseSpecialToy, keptGames, cushions, children,
+  emotionUi, energyUi, petIdleImg, onUseBondGift, onTryBelly, specialToyActive, onChooseSpecialToy, keptGames, loanGame, cushions, children,
 }: CharacterSectionProps & { /** il carattere: subito sotto al personaggio */ children?: ReactNode }) {
   const petLabel = petNamesUi[characterUi] || charDef.name;
   return (
@@ -289,7 +290,7 @@ export function CharacterSection({
                       )}
       <div data-testid="bond-card" className="mt-4 rounded-2xl bg-gradient-to-b from-[#fff5fa] to-[#fffaf5] p-3.5 ring-1 ring-pink-200/90">
       {(() => {
-      const bEntry = state?.bond?.[characterUi] ?? { points: 0, unlockedIds: [] as BondGiftId[] };
+      const bEntry = state?.bond?.[characterUi] ?? { points: 0, dayFull: false, unlockedIds: [] as BondGiftId[] };
       const pts = Math.max(0, Math.round(bEntry.points || 0));
       const unlocked = (bEntry.unlockedIds || []) as BondGiftId[];
       const lvl = bondLevel(pts);
@@ -307,10 +308,11 @@ export function CharacterSection({
       ))}
       <span className="ml-2 text-[12.5px] font-bold text-[#7c4a63]">{pts} punti di Legame</span>
       </div>
-      <div className="mt-2"><NextPrize pet={characterUi} points={bEntry.points || 0} won={keptGames} /></div>
-      <p className="mt-1.5 text-[12px] font-medium leading-snug text-[#8a6a7d]">I punti arrivano giocando, con la pappa, le coccole e i desideri. Non si perdono mai, neanche se cancelli la memoria.</p>
+      <div className="mt-2"><NextPrize pet={characterUi} points={bEntry.points || 0} won={keptGames} full={bEntry.dayFull} /></div>
+      <p className="mt-1.5 text-[12px] font-medium leading-snug text-[#8a6a7d]">I punti arrivano giocando, con la pappa, le coccole e i desideri. Non si perdono mai, neanche se cancelli la memoria. Ogni giorno se ne possono fare fino a {DAILY_BOND_MAX}.</p>
       <h5 className="mt-3 font-display text-[13px] font-extrabold text-[#5c3650]">Giochi</h5>
-      <GamePrizes pet={characterUi} points={bEntry.points || 0} won={keptGames} />
+      <p className="mt-0.5 text-[12px] font-medium leading-snug text-[#8a6a7d]">Si parte con la pallina. Ogni giorno puoi provare un gioco chiuso, a scelta: tocca «Gioca» e poi il suo lucchetto.</p>
+      <GamePrizes pet={characterUi} points={bEntry.points || 0} won={keptGames} loan={loanGame} />
       <h5 className="mt-3 font-display text-[13px] font-extrabold text-[#5c3650]">Regali per la stanza</h5>
       <ul className="mt-2.5 space-y-2" aria-label="Regali dell'Amicizia">
       {GIFT_IDS.map((gift) => {
@@ -1102,6 +1104,7 @@ export interface SettingsPanelProps {
   onChooseSpecialToy: (active: boolean) => void;
   /** giochi vinti prima dei premi, che restano aperti */
   keptGames: readonly string[];
+  loanGame: string | null;
   /** in questa stanza i cuscini a terra ci sono */
   cushions: boolean;
   profiles: ProfilesSectionProps;
@@ -1152,7 +1155,7 @@ export default function SettingsPanel(props: SettingsPanelProps) {
           confirmClearMem={props.confirmClearMem} setConfirmClearMem={props.setConfirmClearMem} clearMemory={props.clearMemory}
           ringUi={props.ringUi} toggleRing={props.toggleRing} ringStyleUi={props.ringStyleUi} chooseRingStyle={props.chooseRingStyle}
           emotionUi={props.emotionUi} energyUi={props.energyUi} petIdleImg={props.petIdleImg}
-          onUseBondGift={props.onUseBondGift} onTryBelly={props.onTryBelly} specialToyActive={props.specialToyActive} onChooseSpecialToy={props.onChooseSpecialToy} keptGames={props.keptGames} cushions={props.cushions}
+          onUseBondGift={props.onUseBondGift} onTryBelly={props.onTryBelly} specialToyActive={props.specialToyActive} onChooseSpecialToy={props.onChooseSpecialToy} keptGames={props.keptGames} loanGame={props.loanGame} cushions={props.cushions}
         >
           <TraitsSection
             charDef={charDef} characterUi={traitsProps.characterUi} draftTraits={draftTraits} setDraftTraits={setDraftTraits}
@@ -1223,6 +1226,11 @@ export default function SettingsPanel(props: SettingsPanelProps) {
                     {settingsNotice && <p role="status" className="mt-6 rounded-2xl bg-emerald-50 px-4 py-2.5 text-[13.5px] font-semibold text-emerald-700">{settingsNotice}</p>}
                     <div className="mt-7 border-t border-pink-100 pt-4 text-center">
                       <p className="text-[12px] font-bold text-[#8a6a7d]">{petNamesUi.nina}, {petNamesUi.buddy} &amp; {petNamesUi.cookie} · versione {version}</p>
+                      <p data-testid="project-credit" className="mt-1 text-[12px] font-semibold leading-snug text-[#6d4a5e]">
+                        Ideato e diretto da <b className="font-extrabold">Clelia Vecchiet</b><br />
+                        <a href="mailto:clelia.vecchiet@gmail.com" className="inline-flex min-h-11 items-center underline decoration-pink-200 underline-offset-4">clelia.vecchiet@gmail.com</a>
+                      </p>
+                      <p className="text-[12px] font-medium leading-snug text-[#8a6a7d]">Gratis per uso personale, a scuola e senza scopo di lucro. Non si può vendere (licenza PolyForm Noncommercial 1.0.0).</p>
                       <button
                         type="button"
                         onClick={() => { void downloadSources(); }}

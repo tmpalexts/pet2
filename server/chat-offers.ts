@@ -1,8 +1,8 @@
 // Che cosa si può proporre con un pulsante sotto una risposta in chat. Puro.
 // Decide quello che ha scritto chi gioca, mai il testo di un'AI: vale uguale con qualsiasi motore
 // e le uniche voci possibili sono quelle dell'elenco chiuso `CHAT_OFFERS`.
-import { pointsFor } from "../shared/gameUnlocks";
-import { FAVORITE_GAMES, gameLabel, offerLabel, plays, type ChatOffer, type GameId, type PetId } from "../shared/gameCatalog";
+import { GAME_ORDER, pointsFor } from "../shared/gameUnlocks";
+import { gameLabel, offerLabel, plays, type ChatOffer, type GameId, type PetId } from "../shared/gameCatalog";
 import { normalizeIt } from "./offline-tools";
 
 /** Aperture e code che non cambiano la domanda: «ma sei stanco oggi?», «ciao Nina, chi sei?». */
@@ -58,6 +58,8 @@ export function lockedGameAsked(message: string, pet: PetId, open?: readonly Gam
 export function chatOffers(message: string, pet: PetId, state: { energy?: number; sleeping?: boolean; open?: readonly GameId[] } = {}): ChatOffer[] {
   const norm = normalizeIt(message);
   const isOpen = (id: GameId) => !state.open || state.open.includes(id);
+  /* prima i due che gli somigliano di più, se li ha già; la pallina c'è sempre */
+  const best = [...GAME_ORDER[pet].slice(1), "pallina" as const].filter(isOpen).slice(0, 2);
   const { energy = 60, sleeping = false } = state;
   const nap: ChatOffer[] = sleeping ? [] : ["nanna"];
   switch (chatWish(norm)) {
@@ -65,22 +67,22 @@ export function chatOffers(message: string, pet: PetId, state: { energy?: number
     case "gioco": {
       if (energy < TIRED_BELOW) return nap;
       const said = saidGames(norm, pet).filter(isOpen);
-      return said.length ? said : FAVORITE_GAMES[pet].filter(isOpen);
+      return said.length ? said : best;
     }
     case "notte": return nap;
-    case "stanco": return energy < TIRED_BELOW ? nap : energy > LIVELY_ABOVE ? FAVORITE_GAMES[pet].filter(isOpen) : [];
+    case "stanco": return energy < TIRED_BELOW ? nap : energy > LIVELY_ABOVE ? best : [];
     default: return [];
   }
 }
 
 /** Per i motori online: quali pulsanti vedrà chi legge, così la risposta non ne promette altri. */
 export function offersHint(offers: readonly ChatOffer[], locked: GameId | null = null): string {
-  const later = locked ? ` Il gioco «${gameLabel(locked)}» non è ancora aperto: si apre giocando insieme e facendo punti di Legame. Dillo con allegria.` : "";
+  const later = locked ? ` Il gioco «${gameLabel(locked)}» non è ancora aperto: si apre giocando insieme e facendo punti di Legame, oppure si prova per un giorno scegliendolo in «Gioca». Dillo con allegria.` : "";
   if (!offers.length) return later;
   return `${later} Sotto la tua risposta l'app mostra ${offers.length > 1 ? "i pulsanti" : "il pulsante"} ${offers.map((o) => `«${offerLabel(o)}»`).join(" e ")}: invita a toccar${offers.length > 1 ? "ne uno" : "lo"} e non proporre altri giochi o attività.`;
 }
 
 /** Che cosa risponde se gli chiedono un gioco ancora chiuso. */
 export function lockedText(id: GameId, pet: PetId): string {
-  return `«${gameLabel(id)}» non lo so ancora fare: lo imparo a ${pointsFor(pet, id)} punti di Legame, giocando e stando insieme.`;
+  return `«${gameLabel(id)}» non lo so ancora fare: lo imparo a ${pointsFor(pet, id)} punti di Legame, giocando e stando insieme. Ma ogni giorno te ne presto uno da provare: scegli in «Gioca».`;
 }

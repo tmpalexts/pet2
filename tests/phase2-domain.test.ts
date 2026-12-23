@@ -117,8 +117,9 @@ function assert(cond: unknown, message: string): void {
 {
   let s = createEmptyStoredBond();
   assert(bondLevel(0) === 1 && bondLevel(18) === 2 && bondLevel(54) === 3 && bondLevel(108) === 4, "livelli Legame 1..4");
+  s = applyBondGainPure(s, "nina", 12, { nowMs: 500 }).stored;
   const r1 = applyBondGainPure(s, "nina", REWARD_BOND_POINTS.round_complete, { nowMs: 1000 });
-  assert(r1.gained === 18 && r1.unlockedNow.includes("cushion"), "primo round dei 5 punti sblocca il cuscino!");
+  assert(r1.gained === 8 && r1.unlockedNow.includes("cushion"), "una vittoria piena e un round dei 5 punti: arriva il cuscino, già il primo giorno");
   assert(bondViewFromStored(r1.stored).nina.unlockedIds.includes("cushion") && bondViewFromStored(r1.stored).buddy.points === 0 && bondViewFromStored(r1.stored).cookie.points === 0, "Legame solo di Nina, non di Buddy o Cookie!");
   assert(unlockedGifts(17).length === 0 && unlockedGifts(54).join() === "cushion,toy" && unlockedGifts(108).length === 3, "tre regali, uno per soglia");
 
@@ -136,7 +137,7 @@ function assert(cond: unknown, message: string): void {
   // Cooldown sul motivo (round completo non duplicato da doppio click) e clearMemory non applicabile a bond.
   const dup1 = applyBondGainPure(sc, "buddy", REWARD_BOND_POINTS.round_complete, { nowMs: 20_000, reasonKey: "round_complete", cooldownMs: 20_000 });
   const dup2 = applyBondGainPure(dup1.stored, "buddy", REWARD_BOND_POINTS.round_complete, { nowMs: 21_000, reasonKey: "round_complete", cooldownMs: 20_000 });
-  assert(dup1.gained === 18 && dup2.gained === 0, "stesso evento entro cooldown non conta due volte");
+  assert(dup1.gained === 8 && dup2.gained === 0, "stesso evento entro cooldown non conta due volte");
 
   // Salvataggio e rilettura robusta anche con JSON corrotto o numeri strani.
   const json = serializeStoredBond(dup1.stored);

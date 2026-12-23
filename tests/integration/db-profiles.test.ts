@@ -205,7 +205,13 @@ async function runSuite() {
 
         // Aiutiamo A ad avere punti Legame via completeGame e a salvare un ricordo via brainJson/DB
         const cg = await backend.executeAction("completeGame", {}, "p-anna") as any;
-        assert.ok(cg.state.bond.buddy.points >= 18, "completeGame deve dare bonus Legame al personaggio attivo (buddy)");
+        assert.equal(cg.state.bond.buddy.points, stA.bond.buddy.points + 8, "completeGame deve dare bonus Legame al personaggio attivo (buddy)");
+        // Venti punti al giorno: finiti quelli, vincere fa salire il Cuore ma il Legame aspetta domani
+        assert.ok(cg.state.bond.buddy.points === 20 && cg.state.bond.buddy.dayFull && !cg.state.bond.cookie.dayFull);
+        const late = await backend.executeAction("gameReward", { game: "sfida", stars: 3 }, "p-anna") as any;
+        assert.ok(late.gained === 0 && late.capReached && late.state.bond.buddy.points === 20 && /^Cuore \+/.test(late.change), `tetto del giorno: ${late.change}`);
+        const bond = JSON.parse((raw.prepare("SELECT bond_json FROM pet_profile_state WHERE profile_id = 'p-anna'").get() as { bond_json: string }).bond_json);
+        raw.prepare("UPDATE pet_profile_state SET bond_json = ? WHERE profile_id = 'p-anna'").run(JSON.stringify({ ...bond, oggi: { ...bond.oggi, giorno: "2020-01-01" }, lastByReason: {} }));
         // Premio dei giochi a punti: vale in base alle stelle, non si raddoppia col doppio invio, stelle inventate rifiutate
         const prize = await backend.executeAction("gameReward", { game: "sfida", stars: 3 }, "p-anna") as any;
         assert.equal(prize.gained, 12, "tre stelle: 12 di Legame");

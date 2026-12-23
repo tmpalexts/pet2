@@ -29,13 +29,12 @@ const DAY = 24 * 3600 * 1000;
   assert(broken.danniTotali === 1, "rottura: conta nei danni");
 }
 
-/* 2. Sporco: pipì e pupù, pulisci tutto, tetto di sicurezza */
+/* 2. Sporco: la pipì, pulisci tutto, tetto di sicurezza */
 {
-  let w = addMess(createWorld(NOW), "pipi", 0.4);
-  w = addMess(w, "pupu", 0.6);
-  assert(w.messes.length === 2 && w.messes[0]!.kind === "pipi", "sporco: pipì e pupù registrati");
-  for (let i = 0; i < 20; i++) w = addMess(w, "pipi", 0.5);
-  assert(w.messes.length <= 3, "sporco: mai più di 3, anche se nessuno pulisce");
+  let w = addMess(createWorld(NOW), 0.4);
+  assert(w.messes.length === 1 && w.messes[0]!.kind === "pipi", "sporco: pipì registrata");
+  for (let i = 0; i < 20; i++) w = addMess(w, 0.5);
+  assert(w.messes.length === 1, "sporco: mai più di una, anche se nessuno pulisce");
   assert(cleanMesses(w).messes.length === 0, "pulisci: via tutto lo sporco");
 }
 
@@ -83,7 +82,7 @@ const DAY = 24 * 3600 * 1000;
 /* 6. Persistenza tollerante dentro la mente */
 {
   let w = knockObject(createWorld(NOW), "vaso", "broken");
-  w = addMess(w, "pipi", 0.3);
+  w = addMess(w, 0.3);
   const m = { ...createMind(NOW), mondo: w };
   const round = parseMind(serializeMind(m), NOW);
   assert(round.mondo && round.mondo.objects.find((o) => o.id === "vaso")!.state === "broken", "salvataggio: il vaso rotto resta rotto");

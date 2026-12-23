@@ -545,7 +545,7 @@ export const Actions = {
       });
       const b = parseBrain(next.brainJson);
       /* una risposta doppia non premia due volte: né il Legame né il Cuore */
-      if (gain.gained > 0) {
+      if (gain.counted) {
         next.happiness = raiseHeart(row, GAME_HEART.round);
         b.lastSeenAt = now.getTime();
         b.events = [...b.events.slice(-39), { t: now.getTime(), kind: "round", detail: "Cinque punti insieme" }];
@@ -584,14 +584,14 @@ export const Actions = {
         reasonKey,
         cooldownMs: REWARD_COOLDOWN_MS[reasonKey],
       });
-      if (gain.gained > 0) {
+      if (gain.counted) {
         next.happiness = raiseHeart(row, GAME_HEART.perStar * (args.game === "sfida" ? args.stars ?? 1 : 1));
         b.lastSeenAt = now.getTime();
         b.events = [...b.events.slice(-39), { t: now.getTime(), kind: "premio", detail: args.game }];
         next.brainJson = JSON.stringify(b);
       }
       await savePet(ctx, next);
-      return { state: toState(next, now), unlockedNow: gain.unlockedNow, gained: gain.gained, capReached: false, change: changeText(row, next) };
+      return { state: toState(next, now), unlockedNow: gain.unlockedNow, gained: gain.gained, capReached: gain.counted && gain.gained === 0, change: changeText(row, next) };
     },
   }),
 

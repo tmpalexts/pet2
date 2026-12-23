@@ -237,16 +237,16 @@ function startSessionSim(id: SessionId, seed = 5) {
 }
 
 {
-  // Bagno interrotto PRIMA di arrivare: il bisogno resta e riparte. Interrotto DOPO: fatto, nessun secondo pasticcio.
+  // Pipì interrotta PRIMA di arrivare: gli scappa ancora e riparte. Interrotta DOPO: fatta, nessun secondo pasticcio.
   const before = startSessionSim("bagno");
-  before.s.bladder = 95; before.s.lastInteract = -9000;
+  before.s.leak = true;
   before.step();
   before.s.mode = "walk";
   before.step();
   assert.ok(before.s.session?.id === "bagno" && before.s.mode === "session", "bagno interrotto in cammino: riparte");
 
   const after = startSessionSim("bagno");
-  after.s.bladder = 95;
+  after.s.leak = true;
   assert.ok(after.stepUntil(() => after.s.session?.phase === "pose", 20), "bagno: deve arrivare nell'angolo");
   assert.ok(after.stepUntil(() => after.s.session?.phase === "away", 20), "bagno: ha fatto e si sposta");
   after.s.mode = "walk";
@@ -261,7 +261,7 @@ for (const character of ["nina", "buddy", "cookie"] as const) {
   const makeInput = makeInputFactory(character, 5, false, 126, true);
   const levels = roomLevels(390, 844, false, 126);
   s.level = 2; s.x = (levelOf(levels, 2)!.min + levelOf(levels, 2)!.max) / 2; s.y = footY(levelOf(levels, 2)!, s.x);
-  s.bladder = 95; s.mindMeta.mondo = createWorld(0);
+  s.leak = true; s.mindMeta.mondo = createWorld(0);
   const seen: string[] = [], events: string[] = [];
   let now = 10_000, chat = true, faced = true;
   const go = (seconds: number, until: () => boolean = () => false) => {
@@ -275,20 +275,51 @@ for (const character of ["nina", "buddy", "cookie"] as const) {
   go(20);
   assert.equal(events.length, 0, `${character}: con la chat aperta aspetta, non si vedrebbe`);
   chat = false;
-  s.route = { level: 1, x: 80 }; s.mode = "walk"; s.lastInteract = now;
-  go(3);
-  assert.equal(events.length, 0, `${character}: chi gli ha appena chiesto qualcosa viene prima`);
   go(60, () => events.includes("done"));
   assert.deepEqual(events, ["hurry", "bathroom", "relief", "done"], `${character}: bagno completo`);
   assert.ok(seen.length > 3.5 * 60 && faced, `${character}: la posa si vede per qualche secondo, sul tappeto e verso la stanza`);
-  assert.equal(s.bladder, 0);
-  assert.equal(readMind(s).mondo!.bisogno, 0, `${character}: il valore corrente finisce nel salvataggio`);
+  assert.equal(s.leak, false);
   /* con tazza e vaso rovesciati negli angoli sceglie un posto libero, altrimenti non si vedrebbe */
   s.mindMeta.mondo = knockObject(knockObject(createWorld(0), "tazza", "fallen"), "vaso", "fallen");
-  s.bladder = 95; s.level = 0; s.hop = null; s.route = null; s.mode = "sit"; s.y = groundYFor(390, 844, false); events.length = 0;
+  s.leak = true; s.level = 0; s.hop = null; s.route = null; s.mode = "sit"; s.y = groundYFor(390, 844, false); events.length = 0;
   let mat = 0;
   go(60, () => { if (s.session?.phase === "pose") mat = s.session.prop.x; return events.includes("done"); });
   assert.ok(events.includes("relief") && mat > 390 * 0.3 && mat < 390 * 0.7, `${character}: angoli occupati, tappetino in mezzo (${mat.toFixed(0)})`);
+}
+for (const character of ["nina", "buddy", "cookie"] as const) for (const [how, seconds, allowed, want] of [
+  ["troppo a lungo", 17, true, true], ["messo giù dopo l'avviso", 13.5, true, false], ["già capitata oggi", 40, false, false],
+] as const) {
+  /* tenuto su per davvero, poi posato: scappa solo oltre il limite e solo se oggi non è già capitata */
+  const s = makeSim(character), makeInput = makeInputFactory(character, 7, false, 126, true), events: string[] = [];
+  const said: string[] = [], floor = groundYFor(390, 844, false);
+  let now = 10_000;
+  const go = (secs: number) => {
+    for (let i = 0; i < secs * 60; i++, now += DT * 1000) {
+      const input = { ...makeInput(now), leakAllowed: allowed };
+      updateScene(s, DT, now, input);
+      for (const e of input.events) { if (e.type === "session") events.push(e.event); else if (e.type === "say") said.push(e.text); }
+    }
+  };
+  s.anchor = { x: 200, y: 300 }; s.prevAnchor = { ...s.anchor }; s.finger = { x: 200, y: 300, id: 1, down: true } as unknown as typeof s.finger;
+  s.mode = "held"; s.liftAngry = true; s.heldFrom = 0; s.grabStart = now; s.grabMoved = 300;
+  go(seconds);
+  assert.equal(events.length, 0, `${character}, ${how}: finché è in mano aspetta`);
+  s.finger = null; s.mode = "air"; s.vx = 0; s.vy = 0; s.y = floor - 60;
+  go(25);
+  assert.equal(events.includes("relief"), want, `${character}, ${how}: ${events.join(",")}`);
+  assert.equal(said.some((t) => /pipì/.test(t)), allowed, `${character}, ${how}: avvisa solo se può capitare (${said.join(" | ")})`);
+  if (want) assert.ok(s.anger < 100 && !s.sulking, `${character}: dopo il muso gli è passato`);
+}
+for (const [vy, anger, want] of [[1400, 100, true], [300, 100, false], [1400, 60, false]] as const) {
+  /* lo spavento: un volo forte, ma solo a barra già piena */
+  const s = makeSim("nina"), makeInput = makeInputFactory("nina", 9, false, 126, true), events: string[] = [];
+  s.mode = "air"; s.liftAngry = true; s.anger = anger; s.sulking = true; s.vx = 0; s.vy = vy; s.y = groundYFor(390, 844, false) - 60;
+  for (let i = 0, now = 10_000; i < 60 * 25; i++, now += DT * 1000) {
+    const input = { ...makeInput(now), leakAllowed: true };
+    updateScene(s, DT, now, input);
+    for (const e of input.events) if (e.type === "session") events.push(e.event);
+  }
+  assert.equal(events.includes("relief"), want, `caduta a ${vy} con rabbia ${anger}: ${events.join(",")}`);
 }
 console.log("✓ Test sessioni nel motore OK: interruzioni, nanna, fine naturale, bagno (anche da un mobile) senza doppio pasticcio.");
 

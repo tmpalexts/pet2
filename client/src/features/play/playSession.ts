@@ -130,7 +130,7 @@ export interface SessionTick {
 
 export type SessionEvent =
   | "grab" | "drop" | "pounce" | "hide" | "splash" | "knock" | "bark" | "marker" | "done"
-  /* bagno: gli scappa, si accuccia, ha fatto */
+  /* pipì: gli scappa, si accuccia, ha fatto */
   | "hurry" | "bathroom" | "relief"
   | "throw" | "alert" | "nothing" | "slip"
   /* esiti per il giocatore */
@@ -708,7 +708,7 @@ export function stepSession(
       s.prop.x = clampN(s.prop.x, edge, W - edge);
       if (s.phase === "toCorner") {
         if (s.t <= dt) events.push("hurry");
-        targetX = s.prop.x; clip = "walk"; speed = 170;
+        targetX = s.prop.x; clip = "run"; speed = 250; /* di corsa: gli scappa! */
         if (near(clampX(s.prop.x), 16)) { enter("pose", BATHROOM_S); events.push("bathroom"); }
       } else if (s.phase === "pose") {
         /* di lato, con il muso verso la stanza */

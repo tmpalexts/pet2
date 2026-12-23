@@ -303,7 +303,8 @@ import { Treat } from "./features/treat/Treat";
 import { drawTreatInMouth, TREAT_IMG } from "./features/treat/treatArt";
 import { footY, hitLevel, landingLevel, levelOf, objectPlaces, roomLevels, seaSeatX, type LevelId } from "./engine/roomLevels";
 import { BOWL_ONLY, MEAL_MS, MEAL_POSES, mealChew, mealScale, mealStep, placeMeal, type MealPose } from "./engine/meal";
-import { bladderAfterMeal } from "../../shared/bathroom";
+import { canLeak } from "../../shared/bathroom";
+import { borrow, canBorrow, loanNow } from "../../shared/gameLoan";
 import { createWorld, knockObject, repairObject, addMess, relieve, cleanMesses, registerCare, dayNumber, homeObjectBlock, careCard, growthStage, type WorldState, type ObjId } from "../../shared/homeWorld";
 import { WishBubble } from "./features/wish/WishBubble";
 import {
@@ -1637,7 +1638,7 @@ export function App() {
 
   const chat = useMutation({
     mutationFn: (args: { message: string; history: { role: "user" | "nina"; text: string }[]; localHour: number; weekday: string; profileAtSend: string }) =>
-      api.chatNina({ message: args.message, history: args.history, localHour: args.localHour, weekday: args.weekday, wonGames: keptGames }),
+      api.chatNina({ message: args.message, history: args.history, localHour: args.localHour, weekday: args.weekday, wonGames: loan && !keptGames.includes(loan) ? [...keptGames, loan] : keptGames }),
     onSuccess: (data, variables) => {
       // Se l'utente ha cambiato profilo mentre l'AI stava pensando, NON riversiamo la risposta dell'altra persona qui!
       if (variables.profileAtSend !== activeProfileIdRef.current) return;
@@ -1880,8 +1881,6 @@ export function App() {
       showCare("feed");
       s.emotionOverride = "felice"; s.emotionUntil = now + 4200;
       applyMindLocal("feed");
-      s.bladder = bladderAfterMeal(s.bladder ?? 0, s.mindMeta.mondo?.mangiato ?? false);
-      homeMutate((w) => ({ ...w, mangiato: true }));
       positionBowlForMeal();
       s.bowlUntil = now + MEAL_MS; setBowlOn("piena");
       s.vx = 0; if (!s.level && !s.hop) s.y = groundY(); /* dalla panca scende con un balzo */
@@ -1916,7 +1915,7 @@ export function App() {
     setPlayPicker(false);
     setSessionResult(null);
     if (mustGiveNameRef.current) return;
-    if (!gamesOpen.includes(id)) { say(`Quel gioco lo imparo a ${pointsFor(s.character, id)} punti di Legame, {nome}!`, 3000); return; }
+    if (!gamesOpen.includes(id) && loanNow(s.mindMeta.mondo?.prestito, s.character, Date.now()) !== id) { say(`Quel gioco lo imparo a ${pointsFor(s.character, id)} punti di Legame, {nome}!`, 3000); return; }
     if (s.sleeping) applyLocalAction("wake");
     if (s.mode === "game" || playUi) stopInteractivePlayLocal(false);
     s.game = null; s.ball = null; setBallOn(false);
@@ -1934,6 +1933,12 @@ export function App() {
     countCare();
     actRef.current.mutate("play");
   }
+  /** «Provalo oggi»: un gioco chiuso, a scelta, fino a mezzanotte. */
+  function borrowGame(id: GameId) {
+    if (mustGiveNameRef.current || !canBorrow(sim.current.mindMeta.mondo?.prestito, Date.now())) return;
+    homeMutate((w) => ({ ...w, prestito: borrow(id, Date.now()) }));
+    startSessionUi(id);
+  }
   function stopSessionUi() {
     const s = sim.current;
     endSession(s);
@@ -1949,8 +1954,8 @@ export function App() {
       homeMutate((w) => knockObject(w, target, "fallen"));
       applyMindLocal("mischief");
     } else if (event === "relief") {
-      sim.current.bladder = 0;
-      homeMutate((w) => relieve(w, sess.prop.x / Math.max(1, sizeRef.current.w)));
+      sim.current.leak = false;
+      homeMutate((w) => relieve(w, sess.prop.x / Math.max(1, sizeRef.current.w), Date.now()));
     } else if (event === "point") burst("star", 3);
     else if (event === "heart") burst("heart", 4);
     else if (event === "done" && id !== "bagno") { finishSessionUi(id, sess); return; }
@@ -2138,7 +2143,11 @@ export function App() {
 
   const bondUnlockedForActive: BondGiftId[] = (state?.bond?.[characterUi]?.unlockedIds ?? []) as BondGiftId[];
   const bondPoints = state?.bond?.[characterUi]?.points ?? 0;
-  const gamesOpen = openGames(characterUi, bondPoints, keptGames);
+  const bondFull = state?.bond?.[characterUi]?.dayFull ?? false;
+  /* il gioco chiuso preso in prestito per oggi: si gioca come gli altri, ma i premi restano quelli dei punti */
+  const loan = loanNow(homeView?.world.prestito, characterUi, Date.now());
+  const loanFree = canBorrow(homeView?.world.prestito, Date.now());
+  const gamesOpen = openGames(characterUi, bondPoints, loan ? [...keptGames, loan] : keptGames);
   sim.current.bellyOpen = bondPoints >= BELLY_POINTS && !prizes.some((p) => p.kind === "belly"); /* prima arriva il cartoncino, poi lo fa */
 
   useEffect(() => {
@@ -3295,7 +3304,7 @@ export function App() {
         return {
           mode: s.mode, clip: s.clip,
           session: s.session ? { id: s.session.id, phase: s.session.phase, timer: Math.round(s.session.timer * 100) / 100, t: Math.round(s.session.t * 10) / 10, propX: Math.round(s.session.prop.x), propY: Math.round(s.session.prop.y), x: Math.round(s.x), targetX: Math.round(s.targetX ?? -1), carrying: s.session.carrying, punti: s.session.punti, vite: s.session.vite, leap: !!s.session.leap } : null,
-          bladder: Math.round(s.bladder ?? -1),
+          leak: !!s.leak, brim: s.brim ? { over: Math.round(s.brim.over), held: Math.round(s.brim.held * 10) / 10 } : null,
           frame: ((s.lastRenderedDef || s.curDef).img?.currentSrc || (s.lastRenderedDef || s.curDef).src).split("/").pop(),
           src: (s.lastRenderedDef || s.curDef).src,
           drawnSrc: (s.lastRenderedDef || s.curDef).src,
@@ -3344,12 +3353,12 @@ export function App() {
           roomHotspots: computeRoomHotspotRects(sizeRef.current.w, sizeRef.current.h, wideRoomRef.current),
         };
       },
-      bladder: (v: number) => { sim.current.bladder = v; },
+      leak: () => { sim.current.leak = true; },
       say: (text: string, ms?: number) => sayRef.current(text, ms),
       /* v23 (debug E2E): mondo della casa — dispetto, macchia, rabbia, stato corrente */
       home: {
         knock: (id: ObjId) => { const s = sim.current; s.mindMeta.mondo = knockObject(s.mindMeta.mondo ?? createWorld(Date.now()), id, "fallen"); scheduleMindSync(); },
-        mess: (kind: "pipi" | "pupu", x: number) => { const s = sim.current; s.mindMeta.mondo = addMess(s.mindMeta.mondo ?? createWorld(Date.now()), kind, x); scheduleMindSync(); },
+        mess: (x: number) => { const s = sim.current; s.mindMeta.mondo = addMess(s.mindMeta.mondo ?? createWorld(Date.now()), x); scheduleMindSync(); },
         anger: (on: boolean) => { const s = sim.current; s.mindMeta.mondo = { ...(s.mindMeta.mondo ?? createWorld(Date.now())), arrabbiatoBisogni: on }; scheduleMindSync(); },
         state: () => sim.current.mindMeta.mondo ?? null,
       },
@@ -3892,6 +3901,7 @@ if (zzzRef.current) {
           localHour: new Date().getHours(),
           weekday: new Date().getDay(),
           reduced,
+          leakAllowed: canLeak(s.mindMeta.mondo, Date.now()),
           soundEnabled: soundRef.current,
           mustGiveName: mustGiveNameRef.current,
           chatOpen: chatOpenRef.current,
@@ -3971,7 +3981,7 @@ if (zzzRef.current) {
     const now = Date.now();
     const mind = parseMind(raw, now);
     writeMind(sim.current, applyVisit(mind, now, new Date(now).getHours()));
-    sim.current.bladder = mind.mondo?.bisogno ?? 0; /* riprende da dove era rimasto */
+    sim.current.leak = false; sim.current.brim = undefined;
     mindLoadedRef.current = true;
     scheduleMindSync();
   };
@@ -4585,7 +4595,7 @@ if (zzzRef.current) {
         {sessionResult && !sessionView && !bondCelebration && (
           <SessionResult
             result={sessionResult} petName={charDef.name}
-            prize={<NextPrize pet={characterUi} points={bondPoints} won={keptGames} compact />}
+            prize={<NextPrize pet={characterUi} points={bondPoints} won={keptGames} full={bondFull} compact />}
             onAgain={() => startSessionUi(sessionResult.id)} onClose={() => setSessionResult(null)}
             style={hudPanel(330)}
           />
@@ -4615,15 +4625,21 @@ if (zzzRef.current) {
           />
         )}
         {playPicker && (
-          <div data-ui data-testid="play-picker" role="dialog" aria-label="Scegli un gioco" className="absolute left-2 right-2 z-[30] rounded-2xl bg-white/95 p-2 shadow-lg ring-1 ring-pink-200" style={{ bottom: 104 }}>
+          <div data-ui data-testid="play-picker" role="dialog" aria-label="Scegli un gioco" className="absolute left-2 right-2 z-[30] overflow-y-auto rounded-2xl bg-white/95 p-2 shadow-lg ring-1 ring-pink-200" style={{ bottom: 104, maxHeight: "calc(100% - 112px)" }}>
             <div className="mb-1 flex items-center justify-between px-1">
               <span className="text-xs font-semibold text-[#5a2b47]">Che gioco facciamo?{gameRecords.serie >= 2 ? ` · ${gameRecords.serie} vittorie di fila` : ""}</span>
               <button type="button" aria-label="Chiudi" onClick={() => setPlayPicker(false)} className="rounded-full px-2 text-sm text-[#5a2b47]">×</button>
             </div>
             <div className="mb-1.5 px-1" aria-live="polite">
               {lockedTap && !gamesOpen.includes(lockedTap)
-                ? <p data-testid="locked-note" className="flex items-center gap-1 text-[12px] font-bold leading-snug text-[#a3195b]"><LockIcon />{`«${offerLabel(lockedTap)}» si apre a ${pointsFor(characterUi, lockedTap)} punti: ne avete ${Math.floor(bondPoints)}.`}</p>
-                : <NextPrize pet={characterUi} points={bondPoints} won={keptGames} compact />}
+                ? <div className="flex min-h-11 items-center justify-between gap-2">
+                  <p data-testid="locked-note" className="flex items-center gap-1 text-[12px] font-bold leading-snug text-[#a3195b]"><LockIcon />{`«${offerLabel(lockedTap)}» si apre a ${pointsFor(characterUi, lockedTap)} punti: ne avete ${Math.floor(bondPoints)}.${loanFree ? "" : " Per oggi il prestito è già scelto: domani puoi provare un altro gioco."}`}</p>
+                  {loanFree && <button type="button" data-testid="borrow-game" onClick={() => borrowGame(lockedTap)} className="min-h-11 shrink-0 rounded-full bg-pink-600 px-4 font-display text-[13px] font-extrabold text-white shadow active:scale-95">Provalo oggi</button>}
+                </div>
+                : <>
+                  <NextPrize pet={characterUi} points={bondPoints} won={keptGames} full={bondFull} compact />
+                  {loanFree && modesFor(characterUi).some((m) => !gamesOpen.includes(m.id)) && <p data-testid="loan-hint" className="mt-1 text-[12px] font-semibold leading-snug text-[#6d4a5e]">Oggi puoi provarne uno chiuso: toccalo.</p>}
+                </>}
             </div>
             <div className="grid grid-cols-3 gap-1.5 landscape:grid-cols-5 portrait:min-[380px]:grid-cols-4">
               <button type="button" data-testid="play-mode-toy" onClick={() => { setPlayPicker(false); startOrStopInteractivePlay(); }} className={PICK}>
@@ -4643,6 +4659,7 @@ if (zzzRef.current) {
                   <GameIcon id={m.id} character={characterUi} />
                   <span className="flex flex-col items-center gap-0.5">
                   <span>{m.label}</span>
+                  {m.id === loan && <span data-testid="loan-today" className="whitespace-nowrap text-[11px] font-bold text-[#a3195b]">In prova oggi</span>}
                   <span className="flex" role="img" aria-label={`Record: ${gameRecords.stelle[m.id] ?? 0} stelle su 3`}>{[0, 1, 2].map((i) => <StarIcon key={i} on={i < (gameRecords.stelle[m.id] ?? 0)} size={13} />)}</span>
                   </span>
                 </button>
@@ -4832,7 +4849,7 @@ if (zzzRef.current) {
             petName={charDef.name} character={characterUi} masc={charDef.masc} sleeping={sleepingUi} {...statsUi}
             mood={!state ? "Sta arrivando…" : emotionLabelFor(shownEmotion, charDef.masc).replace(" di coccole", "") /* breve: intero sta nelle impostazioni */} moodColor={EMOTION_META[shownEmotion].ring}
             needsCare={!sleepingUi && statsUi.anger > 0 && !!homeView?.world.arrabbiatoBisogni}
-            growth={homeView ? { day: homeView.day, stage: growthStage(homeView.day), ...careCard(homeView.world, homeView.day), temper: temperName(temperOf(state?.traits ?? sim.current.traits).id, characterUi), prize: <NextPrize pet={characterUi} points={bondPoints} won={keptGames} /> } : null}
+            growth={homeView ? { day: homeView.day, stage: growthStage(homeView.day), ...careCard(homeView.world, homeView.day), temper: temperName(temperOf(state?.traits ?? sim.current.traits).id, characterUi), prize: <NextPrize pet={characterUi} points={bondPoints} won={keptGames} full={bondFull} /> } : null}
             ownerName={localName ?? state?.ownerName ?? null}
             onRename={() => { setNameDraft(localName ?? state?.ownerName ?? ""); setEditingName(true); }}
             slim={slimHud} playing={gameOn} cardRef={cardRef} gain={gameOn || bondCelebration ? null : gain}
@@ -5012,6 +5029,7 @@ if (zzzRef.current) {
               specialToyActive={specialToyUi}
               onChooseSpecialToy={onChooseSpecialToy}
               keptGames={keptGames}
+              loanGame={loan}
               cushions={wideRoomUi}
               profiles={{
                 activeProfileId,

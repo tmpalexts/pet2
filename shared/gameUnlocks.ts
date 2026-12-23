@@ -1,16 +1,18 @@
-// Un gioco alla volta: ogni peluche parte con i suoi due preferiti e gli altri si aprono con i punti di Legame.
+// Un gioco alla volta: tutti partono con la sola pallina e gli altri giochi si aprono con i punti di Legame.
+// Un gioco chiuso si può provare per un giorno: `gameLoan.ts`.
 // I punti si contano sul server e non scendono mai: un gioco aperto resta aperto.
 import { FAVORITE_GAMES, GAME_IDS, gameLabel, plays, type GameId, type PetId } from "./gameCatalog";
 import { GIFT_IDS, GIFT_POINTS, type RoomGiftId } from "./roomGifts";
 
-/** In che ordine ognuno impara i giochi: prima quelli che gli somigliano di più. */
+/** In che ordine ognuno impara i giochi: la pallina c'è subito, poi vengono quelli che gli somigliano di più. */
 export const GAME_ORDER: Readonly<Record<PetId, readonly GameId[]>> = {
-  nina: [...FAVORITE_GAMES.nina, "pallina", "scatola", "corda", "capricciosa", "percorsi", "acqua", "riporto"],
-  buddy: [...FAVORITE_GAMES.buddy, "pallina", "corda", "acqua", "agguato", "farfalla", "scatola", "percorsi"],
-  cookie: [...FAVORITE_GAMES.cookie, "farfalla", "pallina", "corda", "capricciosa", "acqua", "agguato", "riporto"],
+  nina: ["pallina", ...FAVORITE_GAMES.nina, "scatola", "corda", "capricciosa", "percorsi", "acqua", "riporto"],
+  buddy: ["pallina", ...FAVORITE_GAMES.buddy, "corda", "acqua", "agguato", "farfalla", "scatola", "percorsi"],
+  cookie: ["pallina", ...FAVORITE_GAMES.cookie, "farfalla", "corda", "capricciosa", "acqua", "agguato", "riporto"],
 };
-/** Punti di Legame per il primo, secondo, terzo… gioco dell'ordine. I regali stanno in mezzo (18, 54, 108). */
-export const GAME_POINTS = [0, 0, 10, 28, 42, 70, 90, 126, 150] as const;
+/** Punti di Legame per il primo, secondo, terzo… gioco dell'ordine. I regali stanno in mezzo (18, 54, 108).
+ *  Con il tetto di punti al giorno (`DAILY_BOND_MAX`) arriva almeno un premio ogni giorno, per otto giorni. */
+export const GAME_POINTS = [0, 10, 22, 28, 42, 70, 90, 126, 150] as const;
 
 export function pointsFor(pet: PetId, id: GameId): number {
   const i = GAME_ORDER[pet].indexOf(id);

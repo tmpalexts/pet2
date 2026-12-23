@@ -26,8 +26,8 @@ export function LockIcon({ className = "h-3.5 w-3.5" }: { className?: string }) 
   );
 }
 
-/** Barra verso il prossimo premio, con le parole accanto: si capisce anche senza il colore. */
-export function NextPrize({ pet, points, won, compact = false }: { pet: PetId; points: number; won: readonly string[]; compact?: boolean }) {
+/** Barra verso il prossimo premio, con le parole accanto: si capisce anche senza il colore. `full`: i punti di oggi sono finiti. */
+export function NextPrize({ pet, points, won, full = false, compact = false }: { pet: PetId; points: number; won: readonly string[]; full?: boolean; compact?: boolean }) {
   const next = nextPrize(pet, points, won);
   if (!next) return <p data-testid="next-prize" className="text-[12px] font-bold text-[#6b3552]">Avete sbloccato tutti i premi!</p>;
   const { prize, from, missing } = next;
@@ -40,6 +40,7 @@ export function NextPrize({ pet, points, won, compact = false }: { pet: PetId; p
       <div role="progressbar" aria-label={`Punti verso ${prizeName(prize)}`} aria-valuemin={from} aria-valuemax={prize.at} aria-valuenow={Math.round(points)} className="mt-1 h-2 w-full overflow-hidden rounded-full bg-pink-100">
         <div className="h-full rounded-full bg-[#ec4899] motion-safe:transition-[width] motion-safe:duration-700" style={{ width: `${Math.round(share * 100)}%` }} />
       </div>
+      {full && <p data-testid="day-full" className="mt-1 text-[12px] font-semibold leading-snug text-[#6d4a5e]">Per oggi i punti sono finiti: a domani!</p>}
     </div>
   );
 }
@@ -65,20 +66,20 @@ export function PrizeToast({ prize, pet, petName, hint, onUse, onLater }: { priz
   );
 }
 
-/** Tutti i giochi con il loro punteggio: aperti, o con il lucchetto. */
-export function GamePrizes({ pet, points, won }: { pet: PetId; points: number; won: readonly string[] }) {
+/** Tutti i giochi con il loro punteggio: aperti, in prova per oggi (`loan`), o con il lucchetto. */
+export function GamePrizes({ pet, points, won, loan = null }: { pet: PetId; points: number; won: readonly string[]; loan?: string | null }) {
   const later = prizePath(pet).filter((p): p is Extract<Prize, { kind: "game" }> => p.kind === "game");
   const games = [...openGames(pet, 0).map((id) => ({ id, label: offerLabel(id), at: 0 })), ...later];
   return (
     <ul data-testid="game-prizes" aria-label="Giochi" className="mt-2 grid grid-cols-2 gap-1.5 min-[420px]:grid-cols-3">
       {games.map((p) => {
-        const open = points >= p.at || won.includes(p.id);
+        const own = points >= p.at || won.includes(p.id), open = own || p.id === loan;
         return (
           <li key={p.id} data-open={open ? "true" : "false"} className={`flex items-center gap-1.5 rounded-xl px-2 py-1.5 ring-1 ${open ? "bg-white ring-pink-100" : "bg-white/60 ring-black/5"}`}>
             <span className={`flex h-7 w-7 shrink-0 items-center justify-center overflow-hidden ${open ? "" : "opacity-50 grayscale"}`} aria-hidden="true"><GameIcon id={p.id} character={pet} /></span>
             <span className="min-w-0 leading-tight">
               <span className="block truncate font-display text-[12px] font-extrabold text-[#43253a]">{p.label}</span>
-              <span className="flex items-center gap-0.5 text-[11px] font-semibold text-[#8a6a7d]">{open ? "Aperto" : <><LockIcon className="h-3 w-3" />{p.at} punti</>}</span>
+              <span className="flex items-center gap-0.5 text-[11px] font-semibold text-[#8a6a7d]">{own ? "Aperto" : open ? "In prova oggi" : <><LockIcon className="h-3 w-3" />{p.at} punti</>}</span>
             </span>
           </li>
         );

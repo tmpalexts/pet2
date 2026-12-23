@@ -18,7 +18,7 @@ export function enforceSleepPriority(s: Sim, now: number): void {
  *  Il bagno già avvenuto (fase «away») conta come fatto; se lo si interrompe prima, gli scappa ancora e ci torna. */
 export function endSession(s: Sim): void {
   if (!s.session) return;
-  if (s.session.id === "bagno" && s.session.phase === "away") s.bladder = 0;
+  if (s.session.id === "bagno" && s.session.phase === "away") s.leak = false;
   s.session = null;
   if (s.mode === "session") { s.mode = "sit"; s.modeTime = 0; }
 }

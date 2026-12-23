@@ -18,7 +18,6 @@ import { applyResult, parseRecords, EMPTY_RECORDS } from "../client/src/features
 import { sessionEndLine, sessionLine } from "../client/src/features/play/sessionLines";
 import { PROP_SIZE, placeProp, RUN_MOUTH } from "../client/src/features/play/propLayout";
 import { sfidaBond } from "../shared/gameRewards";
-import { BLADDER_TRIP_AT, tickBladder } from "../shared/bathroom";
 
 let passed = 0;
 let failed = 0;
@@ -206,21 +205,6 @@ function run(id: SessionId, seconds: number, petX0 = W * 0.2) {
     const r = run(m.id, 120, W * 0.4);
     assert(r.sess.t <= 75 + 1, `${m.id}: non supera la durata massima (${r.sess.t.toFixed(1)}s)`);
   }
-}
-
-/* 8. Vescica: cresce da sveglio, ferma da addormentato, limitata a 100 */
-{
-  let v = 0;
-  let minutesToTrip = -1;
-  for (let i = 0; i < 4 * 60 * 60; i++) {
-    v = tickBladder(v, 1, true);
-    if (minutesToTrip < 0 && v >= BLADDER_TRIP_AT) minutesToTrip = i / 60;
-  }
-  assert(minutesToTrip >= 18 && minutesToTrip <= 22, `vescica: a digiuno scatta il bagno dopo circa 20 minuti da svegli (${minutesToTrip.toFixed(0)} min)`);
-  assert(v <= 100, "vescica: resta ≤100");
-  const asleep = tickBladder(10, 3600, false);
-  assert(asleep === 10, "vescica: non cresce mentre dorme");
-  assert(tickBladder(99.9, 3600, true) === 100, "vescica: tetto a 100");
 }
 
 /* 9. Punti e cuori. Un giocatore simulato con riflessi umani contro uno che non reagisce, su telefono e su PC. */

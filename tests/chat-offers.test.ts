@@ -58,9 +58,12 @@ try {
   const hello = await talk("ciao");
   assert.ok(sent.length === 1 && !sent[0]!.includes("Sotto la tua risposta"));
   assert.deepEqual([hello.action, hello.offers], ["nessuna", []]);
-  const play = await talk("Giochiamo a farfalla?");
-  assert.deepEqual(play.offers, ["farfalla"]);
-  assert.match(sent[1]!, /il pulsante «Farfalla»/);
+  const play = await talk("Giochiamo a palla?");
+  assert.deepEqual(play.offers, ["pallina"]);
+  assert.match(sent[1]!, /il pulsante «Pallina»/);
+  const shut = await talk("Giochiamo a farfalla?");
+  assert.deepEqual(shut.offers, ["pallina"], "all'inizio c'è solo la pallina: propone quella");
+  assert.ok(/«Farfalla» non è ancora aperto/.test(sent[2]!) && /il pulsante «Pallina»/.test(sent[2]!));
   for (const o of play.offers) assert.ok((CHAT_OFFERS as readonly string[]).includes(o));
 } finally {
   globalThis.fetch = realFetch;
@@ -70,4 +73,10 @@ await backend.ai.handleJson("POST", "/api/ai-settings", { provider: "offline" })
 assert.ok((await talk("a".repeat(CHAT_MAX_CHARS))).reply.length > 0);
 await assert.rejects(() => talk("a".repeat(CHAT_MAX_CHARS + 1)));
 assert.equal(gameLabel("riporto"), "Riporto");
+/* giochi aperti: mai un elenco vuoto, prima quelli che gli somigliano, e il prestito conta */
+for (const pet of ["nina", "buddy", "cookie"] as const) {
+  assert.deepEqual(chatOffers("giochiamo?", pet, { ...awake, open: ["pallina"] }), ["pallina"]);
+  assert.deepEqual(chatOffers("giochiamo?", pet, { ...awake, open: ["pallina", FAVORITE_GAMES[pet][1]] }), [FAVORITE_GAMES[pet][1], "pallina"]);
+  assert.deepEqual(chatOffers("sei stanco?", pet, { energy: 95, open: ["pallina", "acqua"] }), ["acqua", "pallina"]);
+}
 console.log("✓ Pulsanti in chat OK");

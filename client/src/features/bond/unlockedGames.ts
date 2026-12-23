@@ -1,22 +1,24 @@
 // Giochi già vinti prima che esistessero i premi: restano aperti a chi li giocava, per profilo e solo in questo browser.
 // Si fotografano una volta sola: da lì in poi un gioco si apre soltanto con i punti di Legame.
+// La «v2» è di quando si parte con la sola pallina: chi giocava già tiene tutto quello che aveva vinto fino a quel giorno.
 import { GAME_IDS, type GameId } from "../../../../shared/gameCatalog";
 import type { GameRecords } from "../play/gameRecords";
 
-const KEY = "nina-giochi-aperti-v1";
+const KEY = "nina-giochi-aperti-v2", OLD_KEY = "nina-giochi-aperti-v1";
 
-/** Legge l'elenco del profilo; se `raw` non ce l'ha ancora lo crea dai record di adesso. */
-export function keptOpen(raw: unknown, profileId: string, records: GameRecords): { ids: GameId[]; all: Record<string, unknown>; fresh: boolean } {
+/** Legge l'elenco del profilo; se `raw` non ce l'ha ancora lo crea dai record di adesso e dall'elenco di prima (`before`). */
+export function keptOpen(raw: unknown, profileId: string, records: GameRecords, before: unknown = null): { ids: GameId[]; all: Record<string, unknown>; fresh: boolean } {
   const all = raw && typeof raw === "object" && !Array.isArray(raw) ? (raw as Record<string, unknown>) : {};
   const saved = all[profileId];
   if (Array.isArray(saved)) return { ids: GAME_IDS.filter((id) => saved.includes(id)), all, fresh: false };
-  const ids = GAME_IDS.filter((id) => (records.stelle[id] ?? 0) > 0);
+  const old = before && typeof before === "object" ? (before as Record<string, unknown>)[profileId] : null;
+  const ids = GAME_IDS.filter((id) => (records.stelle[id] ?? 0) > 0 || (Array.isArray(old) && old.includes(id)));
   return { ids, all: { ...all, [profileId]: ids }, fresh: true };
 }
 
-const readAll = (): unknown => JSON.parse(window.localStorage.getItem(KEY) ?? "{}");
+const readAll = (key = KEY): unknown => JSON.parse(window.localStorage.getItem(key) ?? "{}");
 
-/** «Ricomincia da capo»: si riparte dai due giochi preferiti. */
+/** «Ricomincia da capo»: si riparte dalla pallina. */
 export function forgetKeptOpen(profileId: string): void {
   try {
     const { all } = keptOpen(readAll(), profileId, { stelle: {}, serie: 0, serieMax: 0 });
@@ -41,7 +43,7 @@ export function firstBellyNews(profileId: string, pet: string): boolean {
 export function loadKeptOpen(profileId: string, records: GameRecords): GameId[] {
   if (!profileId) return []; /* profilo non ancora caricato */
   try {
-    const { ids, all, fresh } = keptOpen(readAll(), profileId, records);
+    const { ids, all, fresh } = keptOpen(readAll(), profileId, records, readAll(OLD_KEY));
     if (fresh) window.localStorage.setItem(KEY, JSON.stringify(all));
     return ids;
   } catch { return []; }

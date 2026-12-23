@@ -53,9 +53,12 @@ export interface Sim {
   landImpact: number;
   airTarget: { x: number; y: number } | null;
   ball: { x: number; y: number; vx: number; vy: number; until: number } | null;
-  /** v23: sessione di gioco a modalità (pallina, agguato, capricciosa, bagno…) e bisogno di bagno 0..100 */
+  /** v23: sessione di gioco a modalità (pallina, agguato, capricciosa, bagno…) */
   session?: SessionState | null;
-  bladder?: number;
+  /** rabbia oltre il pieno (`stepBrim`): punti sopra 100, secondi passati al massimo, se ha già avvisato */
+  brim?: { over: number; held: number; warned: boolean };
+  /** gli scappa: appena ha le zampe a terra corre sul tappetino */
+  leak?: boolean;
   bowlUntil: number; bowlX: number;
   lastCatchMsg: number; lastTapCall: number; rollStart: number;
   sleeping: boolean; energy: number; happiness: number; satiety: number; ready: boolean;
@@ -195,6 +198,8 @@ export interface SimInput {
   /** Giorno della settimana 0–6 (0 = domenica) iniettato da chi chiama `updateScene`. */
   weekday: number;
   reduced: boolean;
+  /** oggi la pipì può ancora scappargli (una al giorno, shared/bathroom.ts) */
+  leakAllowed?: boolean;
   soundEnabled: boolean;
   mustGiveName: boolean;
   chatOpen: boolean;

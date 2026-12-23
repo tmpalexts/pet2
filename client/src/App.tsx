@@ -3775,9 +3775,9 @@ if (s.mode === "belly" && s.belly && s.belly.at === null && !s.hop && s.modeTime
         /* aspetta i grattini: una manina mostra il gesto finché non arriva la tua */
         const hand = canvasImg(maninaImg);
         if (hand) {
-          const hw = ninaW() * 0.36, swing = reduced ? 0 : Math.sin(s.modeTime * 5) * ninaW() * 0.2;
+          const hw = ninaW() * 0.36, swing = reduced ? 0 : Math.sin(s.modeTime * 5) * ninaW() * 0.16;
           ctx.globalAlpha = Math.min(1, (s.modeTime - 0.5) / 0.3);
-          ctx.drawImage(hand, s.x + face * ninaW() * 0.12 + swing - hw * 0.25, s.y - dhMain * 0.62, hw, (hw * hand.naturalHeight) / hand.naturalWidth);
+          ctx.drawImage(hand, s.x + Math.sign(face) * ninaW() * 0.32 + swing - hw * 0.25, s.y - dhMain * 0.62, hw, (hw * hand.naturalHeight) / hand.naturalWidth);
           ctx.globalAlpha = 1;
         }
       }

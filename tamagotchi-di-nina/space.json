@@ -1,0 +1,8 @@
+{
+  "description": "Tre amici di peluche — Nina (gattina), Buddy (cagnolino) e Cookie (coniglietto) — che si affezionano davvero: ricordano il tuo nome e le tue cose, ti salutano quando torni senza sensi di colpa per l’assenza, fanno le fusa e raccontano storie ambientate nella stanza. Primo incontro con scelta del compagno, multi-profilo separato per scheda, 16 stili di cerchio, chat online gratuita senza chiave di default con motore offline italiano affettuoso integrato (anche senza internet).",
+  "entry": "client/dist/index.html",
+  "name": "Nina, Buddy e Cookie — Il tuo amico di peluche",
+  "platformVersion": 33,
+  "runtime": "typescript",
+  "slug": "tamagotchi-di-nina"
+}

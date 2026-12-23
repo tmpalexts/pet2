@@ -1,0 +1,282 @@
+# Guida completa all’avvio locale — Nina, Buddy e Cookie (v19)
+
+Questa guida spiega come avviare, usare e provare in sicurezza **Nina, Buddy e Cookie** sul tuo computer con **Node.js + npm + Vite + SQLite**.
+
+- **Nessun Bun richiesto**, nessun account obbligatorio.
+- **Tre personaggi** a scelta per ciascun profilo: **Nina** (gattina, personaggio femmina), **Buddy** (cagnolino golden, maschio) e **Cookie** (coniglietto bianco e marrone, maschio). Tutti e tre possono essere rinominati dalle Impostazioni; il nome che hai dato al tuo compagno viene usato nella scena, nei fumetti e nella chat.
+- **Due motori per parlare**:
+  1. **AI gratis online (senza chiave)** — predefinita su una nuova installazione: prova più modelli online gratuiti alternandoli da solo quando uno è occupato, senza chiedere chiavi da registrare.
+  2. **Offline integrato** — motore italiano scritto per questo gioco che risponde sul tuo computer **anche senza internet**, dando risposte affettuose e naturali (coccole, comfort quando sei giù, storie della stanza, indovinelli, piani in passi, riassunti, conti e curiosità).
+
+> **Cosa vedi se i servizi online non rispondono?** La chat **continua a funzionare**: passa automaticamente al motore offline integrato. **Non vedi banner d’errore sulla scena o sopra la chat**: l’indicatore onesto dell’ultimo motore usato (`data-testid="last-engine-status"`) si trova in **⚙️ Impostazioni → «Motore AI della chat»**, lontano dai momenti di gioco.
+
+---
+
+## 1. Comandi principali
+
+```bash
+npm install
+npm run dev               # Ambiente di sviluppo su http://localhost:5173 (usa local-data/)
+npm run preview           # Build di produzione servita su 0.0.0.0:4173 (con backend locale attivo)
+
+npm run typecheck         # Controllo tipi TypeScript (tsc) su tutto il progetto
+npm test                  # Test unitari sul cervello offline, affetto, ricordi e tono (pochi secondi)
+
+npm run build:sources-zip # Rigenera client/src/assets/nina-sorgenti.zip (da lanciare PRIMA di build!)
+npm run build             # Compila la build di produzione in client/dist/
+```
+
+### Perché `npm run build:sources-zip` va fatto prima di `npm run build`?
+
+L’app incorpora il file `client/src/assets/nina-sorgenti.zip` dentro la build come collegamento scaricabile dalle Impostazioni (in fondo: *«Scarica il codice sorgente (.zip, per sviluppatori)»*).
+Quindi la sequenza corretta per pubblicare una versione aggiornata è sempre:
+
+```bash
+npm run typecheck
+npm test
+npm run build:sources-zip
+npm run build
+```
+
+**Sicurezza dell’archivio zip:** lo script `scripts/make-sources-zip.py` non include mai `local-data/`, database `*.sqlite*` (né `-wal` / `-shm`), `ai-settings.json`, file `.env*`, `node_modules/`, cartelle `dist/` o altri file `.zip` annidati. Il nome con cui lo salva il browser è `tamagotchi-di-nina-buddy-cookie-sorgenti.zip`.
+
+---
+
+## 2. Salvataggi, isolamento dei dati e test sicuri
+
+L’app salva tutto sul computer che la esegue, in due posti che stanno sempre nella **stessa cartella**:
+
+1. Il **database SQLite** (`local-data/nina.sqlite` di default, oppure il file indicato dalla variabile d’ambiente `NINA_DB_PATH`).
+2. Il piccolo file **`ai-settings.json`** con il motore AI scelto nelle Impostazioni (scritto in modo atomico e con permessi `0600` dove il sistema lo consente; nessuna chiave viene salvata nel browser).
+
+### Provare senza toccare il proprio salvataggio vero
+
+Per fare prove, automazioni o esperimenti usa **sempre** una cartella separata con `NINA_DB_PATH`:
+
+```bash
+NINA_DB_PATH=/tmp/nina-prova/nina.sqlite npx vite preview --host 0.0.0.0 --port 4185 --strictPort
+```
+
+Così sia `nina.sqlite` sia `ai-settings.json` nascono in `/tmp/nina-prova/` e `local-data/` non viene neanche sfiorata.
+
+Per impostare sul **solo server di test** il motore integrato offline (utile per test rapidi senza aspettare risposte dalla rete esterna), basta chiamare `POST /api/ai-settings` su quel server isolato con:
+
+```json
+{ "provider": "offline" }
+```
+
+> ⚠️ **Attenzione ai profili di un database nuovo di zecca:**
+> - Al primo avvio su un DB vuoto l’app crea il primo profilo **senza nome**, quindi **compare correttamente la finestra di primo incontro** (`name-gate-modal`) con scelta fra Nina, Buddy e Cookie e i campi del tuo nome.
+> - Se invece prepari profili tramite le API di gestione profili (`profileCreate`), fallo **solo dopo** una prima chiamata `getState` su quel database (`POST /actions` con `{ "action": "getState", "args": {} }`): in questo modo la riga base del gioco viene creata prima e i profili che crei con un nome (per esempio `"Anna"`) partono già col loro `ownerName` impostato (senza mostrare la richiesta del nome).
+> - Se vuoi che un profilo di prova abbia già un personaggio diverso da Nina, usa l’azione `chooseCharacter` con header `x-nina-profile-id` uguale all’`id` di quel profilo e verifica che `ownerName` e `character` corrispondano a ciò che ti aspetti prima di aprire il browser sul quel profilo.
+
+---
+
+## 3. Primo incontro, profili multipli e ritorno nella stanza
+
+### 3.1 «Come posso chiamarti?» (il primo nome)
+
+Finché un profilo non ha un nome (`ownerName` vuoto), `mustGiveName` resta attivo:
+
+- Compare il riquadro centrale **`[data-testid="name-gate-modal"]`** (`role="dialog"`, `aria-modal="true"`), che scorre col dito anche sugli schermi piccoli o quando la tastiera del telefono occupa mezzo schermo.
+- Vedi le tre anteprime dei compagni con il loro nome e un breve carattere (*Dolce e coccolona* Nina, *Festoso e leale* Buddy, *Timido ma affettuoso* Cookie). Toccarne una evidenzia la carta (`gate-species-nina`, `gate-species-buddy`, `gate-species-cookie`) e cambia subito il peluche che si vede dietro nella stanza.
+- Se non tocchi nessuna carta resta quella preselezionata (il compagno predefinito del profilo).
+- Scrivi il nome in `[data-testid="first-name-input"]` e premi **`Inizia a giocare!`** (o Invio).
+  - Se avevi scelto un personaggio diverso da quello attuale, l’app lo salva sul server **prima** del tuo nome (niente stati misti o sovrascritture!).
+  - La finestra si chiude, spariscono i blocchi sui bottoni e il peluche ti saluta subito nel fumetto con il tuo nome (*FIRST_MEET_SALUTI*), facendo una testatina e stelline di cuori.
+- Se esistono già altri profili completi, sotto la finestra c’è anche il gruppo *«Hai già un profilo su questo dispositivo?»* per riprendere uno di quelli con un tocco.
+
+### 3.2 Cambio nome successivo (piccola modifica online)
+
+Dopo il primo nome puoi cambiarlo quando vuoi:
+
+- Toccando la tua pillola col nome rosa in alto nella scena (`aria-label` che contiene *Tocca per cambiare nome*), che apre una casellina sopra i comandi con il campo `aria-label="Nuovo nome con cui ti chiama il personaggio"`.
+- Oppure dalle **Impostazioni → «Come deve chiamarti»**.
+
+Cambiare il nome con cui ti chiama il peluche **non** cancella ricordi, statistiche o chat, e **non** riapre la richiesta obbligatoria del primo nome.
+
+### 3.3 Multi-profilo isolato per scheda del browser
+
+In **Impostazioni → «Persone che giocano»** (`data-testid="profiles-section"`) puoi:
+
+- Passare da un profilo all’altro, **Aggiungere una persona**, **Rinominare** o **Eliminare** un profilo (con conferma inline; deve sempre restare almeno un profilo).
+- Ogni profilo possiede **il proprio nome di persona (`ownerName`), il proprio personaggio e il nome di quel personaggio, carattere, dimensione, statistiche, `brain_json` (memoria) e chat salvata**.
+- Ogni **scheda del browser** conserva in `sessionStorage` (chiave `"nina-client-profile-id"`) l’identificativo del profilo che stai usando tu e lo invia al backend nell’intestazione `x-nina-profile-id`. Così due persone con due schede diverse non si calpestano i salvataggi.
+
+### 3.4 Saluto al ritorno senza sensi di colpa
+
+Quando rientri con un profilo che ha già un nome, non trovi schermate intermedie né pannelli da chiudere: **si gioca subito nella scena**. Dopo circa un secondo, se c’è qualcosa di bello da dire (sei stato via almeno mezz’ora o molte ore, oppure è uno dei giorni speciali insieme come 7, 14, 30, 50, 100, 200 o 365 giorni), il personaggio ti saluta **una sola volta** con un piccolo fumetto caldo, una testatina e cuoricini — come *«Che gioia rivederti! Le mie fusa ti stavano proprio aspettando»*. Non ci sono mai frasi che ti fanno sentire in colpa per aver lavorato, studiato o dormito.
+
+---
+
+## 4. Come funziona l’amore senza colpa (bisogni e tempo lontano)
+
+Le statistiche di gioco sono tre: **sazietà** (fame/pancia piena), **felicità** e **energia**.
+
+- **In veglia** scendono lentamente col passare delle ore lontano dal gioco (taratura indicativa: circa `-2,5` sazietà, `-1,5` felicità e `-2` energia all’ora) e **si fermano a un pavimento di tranquillità**: rispettivamente **sazietà 35**, **felicità 55** ed **energia 42**.
+  - Chi ha statistiche già più basse non viene *curato gratis* solo perché è passato del tempo: il tempo non porta mai magicamente da 10 a 50 una statistica bassa, ferma semplicemente la discesa!
+- **Durante la nanna** l’energia sale di circa **20 punti al minuto** (1200 all’ora) fino a **100**. Dopo una breve nanna il compagno è di nuovo pieno di energie.
+- Nella nanna compare la **luna illuminata e la notte stellata (`SleepSkyArt`)**, tre **`Z` che salgono (`.zzz`)** e la barra di ricarica energia; il bottone Nanna diventa **«Sveglia»**.
+  - Mentre il peluche dorme davvero non riceve animazioni contraddittorie di pasto o gioco in piedi: i comandi mostrano una risposta coerente col riposo, mentre il bottone **«Sveglia»** lo risveglia con calma. (Scegliendo **Gioca** parte invece una partita vera, che se serve sveglia dolcemente il compagno iniziando con una palla da inseguire.)
+  - Suggerimento pratico per i test automatici: se riusi un profilo su un database di prova, prima di verificare l’apparizione della ciotola (`.bowl-drop`) o delle fusa controlla che il personaggio non sia addormentato, e in caso contrario tocca prima **«Sveglia»**.
+
+---
+
+## 5. Interazioni di tutti i giorni (bottoni, tocco e gioco interattivo)
+
+Sotto la scena trovi una barra con 5 bottoni grandi e leggibili che entrano senza sbavare da destra a sinistra anche su **320 px di larghezza** (`nav[aria-label^="Cosa vuoi fare"]`):
+
+### 5.1 I quattro bottoni delle azioni + Chat
+
+1. **Pappa** — ciotola illustrata che scende con animazione morbida (`bowl-drop`) e aroma delicato (`bowl-aroma`), posa da pasto per circa **2,8 secondi** e riempimento della sazietà; poi la ciotola se ne va senza restare incastrata.
+2. **Coccole** — fusa/affetto (`purr`) per circa **3,4 secondi**, emozione `amore` e nuvoletta di cuoricini illustrati.
+3. **Gioca / Ferma gioco** — **gioco interattivo continuo**:
+   - Premendo **Gioca** compare **un solo** giocattolo ridotto e curato in scena — **gomitolo** per Nina, **pallina** per Buddy, **carota-gioco** per Cookie — con alone morbido sotto e **insieme di massimo un giocattolo alla volta**.
+   - Il giocattolo interattivo è l’elemento `[data-testid="play-toy"]` (dimensione base 96×96 px nella posizione calcolata, con punto comodo per afferrarlo attorno al centro-visibile, es. `(x + 48, y + 59)`). Ha `aria-label` specifico della specie (*«Gomitolo da trascinare»*, *«Pallina da trascinare»*, *«Carota-gioco da trascinare»*) quando il gioco è attivo.
+   - Il gioco **non scade più da solo dopo 3,6 secondi**: continua in modalità `mode = "game"` finché premi **«Ferma gioco»** (o un altro bottone come Pappa, Coccole o Nanna, che ferma e pulisce il gioco).
+   - **Trascinare e lanciare il giocattolo:** afferra il giocattolo (`pointer-events-auto`, `touch-none` su di lui), muovilo per la stanza e lascialo: rotola/rimbalza col moto che gli hai dato e il peluche lo insegue e ci gioca.
+   - **Toccare una zona libera della stanza mentre giochi** sposta/lancia il giocattolo là e il peluche corre a raggiungerlo.
+   - **Ferma gioco** (bottone arancione, con `aria-label="Ferma gioco"` quando attivo) spegne la modalità gioco in modo pulito: toglie il giocattolo e riporta il compagno tranquillo in posizione di seduta. Premere Coccole, Pappa o Nanna durante il gioco lo chiude altrettanto pulitamente.
+4. **Nanna / Sveglia** — avvia la breve preparazione alla nanna e poi la posa rilassata «a palla» fissa con respiro morbido e la luna della nanna (`SleepSkyArt` montata prima del `<canvas>`); **«Sveglia»** riporta alla veglia con una breve animazione e un bello stiracchiarsi.
+5. **Chat** — apre la chat del tuo peluche (chiusura dal bottone con `aria-label` che inizia per *Chiudi la chat*).
+
+### 5.2 Dito sul peluche: coccola, sollevamento e lanci senza trauma
+
+La regola è **solo la distanza percorsa** del puntatore/dito, non quanto a lungo tieni fermo:
+
+| Cosa fai sul peluche | Effetto reale nella v19 |
+|---|---|
+| **Tocco o click breve** (non superi ~15 px di movimento prima di rilasciare) | **Coccola vera**: modalità `purr`, emozione `amore` per alcuni secondi, cuoricini e aumento di felicità. **Non entra mai in `held`** e non resta sospeso per aria. |
+| **Tieni premuto a lungo ma FERMO** (anche 2–5 secondi, oltre 15 px non ti muovi) | Non viene *appeso* per il tempo! Continua a stare nella sua posa sul pavimento e quando lo lasci riceve una bella coccola (`purr` + cuoricini). |
+| **Sollevamento con trascinamento** (muovi sopra di lui il puntatore di oltre **15 px** tenendolo premuto) | Lo sollevi davvero: entra in `mode = "held"` con il corpo che penzola e oscilla dolcemente col pendolo fisico sotto le dita, come un peluche vero. |
+| **Sollevi e lasci molte volte di fila** (5+ volte in 25 s) | Non si offende e non entra in modalità *arrabbiato* contro di te: risponde con una battuta scherzosa (*«Che solletico quassù… che dici, facciamo un saltino sul pavimento?»*) e resta affettuoso. |
+| **Lancio verso l’alto** (rilasciandolo mentre sale veloce) | Lo interpreta come un **gioco** (`emotion` felice, battute *«Wheeeee!»*, *«Volooo!»*) invece di spaventarlo. Quando tocca terra con l’atterraggio il rimbalzo è morbido, buffo e festoso (non più *«tremavo»* per un saltino). |
+
+I tocchi ripetuti molto ravvicinati sul corpo (quando lo muovi di appena qualche pixel, da fermo) sono accolti con fusa; dopo tanti tocchetti in pochi secondi dice solo qualche parola buffa senza diventare arrabbiato con chi lo ama.
+
+*(Resta disponibile — pur essendo molto rara nel gioco tranquillo di default e guidata dal cursore «Arrabbiato / irritabile» nei tratti se qualcuno lo alza alto apposta — la modalità umore *arrabbiato* con una delle pose già esistenti, pensata come espressione della personalità regolabile, non come punizione per chi gioca.)*
+
+---
+
+## 6. La chat e i momenti che creano legame
+
+Nella chat trovi:
+
+- **Intestazione pulita** con il visino del tuo personaggio, *«Chat con …»* e la chiusura in alto a destra.
+- **Piccoli collegamenti compatti** in un’unica fila leggera (`data-testid="chat-compact-links"`):
+  - *Apri nel browser (duck.ai)* per il metodo manuale tramite scheda esterna;
+  - *Motore AI…* per aprire direttamente la sezione **Motore AI della chat** nelle Impostazioni.
+  Sotto trovi anche un piccolo testo d’aiuto per capire cosa significa aprire Duck.ai sul browser senza parlare di `API pubbliche` inutili.
+- **Stato iniziale (chat vuota, prima di aver scritto)** (`data-testid="chat-empty-welcome"`):
+  - Foto del personaggio e saluto col tuo nome se già lo sa;
+  - La descrizione della sua personalità (`welcomeBlurb` di `companionText.ts`);
+  - **4 pulsanti di suggerimento** (`data-testid="chat-starter-chip"`) che inviano subito quel messaggio esattamente come se lo avessi scritto tu:
+    1. *Come stai oggi?* — ti risponde dicendoti come si sente a parole sue (niente cruscotti «sazietà 70/100»!), e ti chiede come stai tu;
+    2. *{Nome del tuo peluche}, raccontami una storia* — ti racconta una delle **10 storie della stanza** scritte per questo gioco, collocate proprio nella stanza con la finestra sul mare, il tappeto rosa, il cestino col cuore e la luna (funziona offline!). Dopo una storia puoi scrivere anche *«un’altra storia»* e non ricevi subito la stessa: ne ruota altre;
+    3. *Facciamo un indovinello!* — parte un indovinello; anche se in mezzo ci scrivi *«sono triste»* il gioco si mette da parte e prima ti ascolta con affetto (non ti punisce dicendo *«sbagliato»* a una tristezza!);
+    4. *Ti voglio bene* — ricambia l’affetto davvero (fusa per Nina, scodinzolii per Buddy, testatine e orecchie rosa per Cookie).
+- **Placeholder morbido**: *«Scrivi a [Nome] come ti viene…»* (non solo *«Chiedi aiuto a…»*), e puoi inviare anche con **Invio** dalla tastiera (con `Shift+Invio` vai a capo).
+- **Come i motori usano il tono**:
+  - Online, il prompt di sistema istruisce il modello a parlare come un compagno di peluche affettuoso, con 2–4 frasi naturali (e poche frasi calde quando serve conforto), senza asterischi (`*fusa*`), senza inventare di essere un animale reale in carne e ossa se glielo chiedono direttamente, e senza nomi di termini tecnici nella risposta.
+  - Offline integrato, le risposte di comfort e affetto sono già scritte e curate in italiano con concordanza corretta sul personaggio (*Nina* parla di sé al femminile, *Buddy* e *Cookie* al maschile, es. Cookie *«mi sono scaldato le orecchie»*, mai «scaldata»).
+  - **Verso la persona che gioca non viene indovinato il genere**: gli aggettivi come *amico/amica*, *bravo/brava*, *caro/cara*, *stanco/stanca* riferiti a chi scrive non vengono associati al solo nome (non sappiamo se chi si chiama *Andrea* o *Claudia* o *Domenica* si sente `o` o `a`!). Quando non c’è ancora il nome si usa un tenero sostantivo neutro come *«tesoro»* o si parla direttamente con *«tu»* e con il nome appena si conosce.
+
+### Supporto umano nei momenti di vera crisi
+
+Il cervello offline (e il prompt online) include una priorità speciale per la sicurezza personale: messaggi che parlano di farsi del male o non voler più vivere ricevono subito una risposta seria, vicina e rispettosa che invita a rivolgersi **adesso** a una persona fidata presente e ai numeri di emergenza **112** (e **Telefono Azzurro 19696** per giovani e famiglie). Non sono scherzi né testi da pianificazione.
+
+---
+
+## 7. I ricordi e cancellare senza rimpianti
+
+I ricordi nascono da ciò che racconti in chat (preferenze, abitudini, cose che ami, allergie, progetti) e dalle abitudini del gioco (orari abituali, coccole preferite, ritorni).
+
+- In scena, di tanto in tanto, il compagno li rievoca naturalmente (*recallBubbleLine*): invece di leggere *«mi ricordo: ama disegnare»*, dice *«Ami disegnare: me lo ricordo sempre, Clelia!»* e non ripete a casaccio battute tipo «ti chiami Clelia» fuori contesto.
+- In **Impostazioni → «I ricordi di …»** vedi in italiano corretto le cose che ricorda (es. *«Ami la pizza»*, *«Stai studiando storia»*, *«Ti chiami Anna»*), le info sui giorni trascorsi insieme e i contatori delle azioni (*pappe, coccole, giochi, nanne*) che non ingombrano più la scena principale.
+- **Cancella memoria** (`aria-label="Cancella la memoria dei personaggi"`):
+  - **Non è più a un solo click accidentale!** Al primo tocco compare il riquadro di conferma `data-testid="clear-memory-confirm-box"`.
+  - Premendo **«No, tienili pure»** (`data-testid="confirm-clear-memory-no"`) non succede nulla e tutti i ricordi restano.
+  - Premendo **«Sì, cancella i ricordi»** (`data-testid="confirm-clear-memory-yes"`) vengono dimenticati i ricordi (`facts`) e svuotati i messaggi della chat **di quel solo profilo**, insieme ai piani e indovinelli che erano solo in memoria temporanea di sessione (`clearSession()`). **Il tuo nome resta salvato e la finestra del primo nome NON ricompare.**
+- **Ricomincia da capo** (`data-testid="reset-section"`, bottone `data-testid="open-reset-btn"` e conferma `confirm-reset-yes`): azzera invece **tutto il profilo attivo** (nome di chi gioca, ricordi, statistiche, tratti, chat, carattere e nome dei personaggi, riportando anche il compagno selezionato a Nina come sul primo avvio). **Non** cancella gli altri profili e **non** cambia il motore della chat impostato nelle Impostazioni (che è una scelta condivisa sul dispositivo: si cambia solo da «Motore AI della chat»). Al termine ricompare la finestra del primo incontro dove scegli di nuovo il compagno e scrivi il tuo nome.
+
+---
+
+## 8. Personaggi, carattere, dimensione e cerchi
+
+Nelle Impostazioni trovi, sempre visibili senza dover aprire sottomenù nascosti (per comodità di chi non usa la vista e per chi usa tecnologie assistive):
+
+- **Personaggio** (tre carte con foto e nome, `aria-label` come *«Gioca con Buddy»* o *«Buddy è il personaggio attivo»*). Cambiando personaggio su un profilo, statistiche e carattere restano del tuo profilo; i 3 personaggi hanno i propri nomi (modificabili nella sezione **Nomi dei personaggi**, con il tasto *Ripristina nomi originali*).
+- **Cerchio emozione**: interruttore on/off (`aria-pressed`) che salva sul database e nella preferenza locale (`localStorage` chiave `"nina-ring-v16"`), più il **selettore con anteprima dei 16 stili** (`RingStylePicker`):
+  1. `Aura Emozione`
+  2. `Alone Morbido`
+  3. `Anelli dei Bisogni`
+  4. `Cerchio del Legame`
+  5. `Sogni Notturni`
+  6. `Emozione + Bisogni`
+  7. `Automatico (Stagioni & Feste)`
+  8. `Natale Magico`
+  9. `Capodanno & Fuochi`
+  10. `Halloween Notte`
+  11. `Pasqua Primaverile`
+  12. `San Valentino`
+  13. `Primavera in Fiore`
+  14. `Sole d'Estate`
+  15. `Foglie d'Autunno`
+  16. `Inverno Cristallino`
+  Ogni stile ha bottone `aria-label="Scegli stile cerchio: …"` con il nome esatto indicato qui sopra. L’etichetta dell’emozione in alto è presente anche quando il cerchio colorato è spento.
+- **Motore AI della chat** (`#ai-online-panel`, `aria-label="Motore AI della chat"`):
+  - Le **6 scelte** (`role="radio"`, `aria-label` che inizia per `Scegli motore: …` seguito da `shortLabel`, per esempio `AI gratis online` per il `free` predefinito, `Motore locale` per l’offline integrato, poi `Gemini`, `Groq`, `Ollama` e `Personalizzato`):
+  - Lo stato del motore usato di recente (`data-testid="last-engine-status"`) con onestà se l’ultima risposta arriva dal servizio online o dal fallback integrato sul computer.
+  - Campi specifici per modello/chiave (`ai-model-input` dove previsto) e test connessione solo per i motori che li prevedono.
+- **Carattere** (`I cursori cambiano subito comportamento, emozioni, nuvolette e tono in chat. Si salvano da soli.`):
+  - Preset con `aria-label` che iniziano per `Preset carattere ` (per esempio `Preset carattere Dolce`, `Preset carattere Esploratore` o `Esploratrice`, `Preset carattere Monello` o `Monella`, `Preset carattere Principino` o `Principessa` concordati con la specie) e `aria-label="Ripristina il carattere equilibrato"`.
+  - Sei slider 0–100 con `id` stabili: `#trait-coccolona`, `#trait-curiosa`, `#trait-dispettosa`, `#trait-arrabbiata`, `#trait-giocosa`, `#trait-pigra`.
+- **Dimensione** (`#nina-size`, da 70% a 135%, con testo neutro *«Più piccolo o più grande sul monitor»* per non dire «più piccola» quando il compagno è Buddy o Cookie).
+
+---
+
+## 9. Accessibilità, mobile e interfaccia pulita
+
+- **Pinch-to-zoom abilitato**: il meta `viewport` in `client/index.html` non contiene `user-scalable=no`, così puoi avvicinare le dita sullo schermo per leggere più grande.
+- **Palette sempre coerente e riposante**: `:root` usa `color-scheme: light` e non cambia in modo parziale se il sistema operativo del telefono è in modalità scura (così non si ottengono pannelli bianchi con scritte pensate per sfondo scuro).
+- **Focus da tastiera ben visibile**: `:focus-visible` mostra un bordo di 3 px rosa acceso (`#db2777`) anche sui bottoni con classi utilitarie.
+- **Movimento ridotto (`prefers-reduced-motion: reduce`)**:
+  - Le regole CSS dedicate sono **in fondo assoluto a `theme.css`** e usano `animation: none !important`, vincendo così anche le animazioni della ciotola (`.bowl-drop`, `.bowl-aroma`, `.bowl-nibble`) e dell’alone del giocattolo (`.toy-halo`), più stelline, cuoricini, `Z` del sonno e animazioni della chat;
+  - Anche il JavaScript controlla `matchMedia("(prefers-reduced-motion: reduce)")` in tempo reale per non generare scie di particelle animate e per regolare la velocità di passeggio.
+- **Scorrimento touch dei pannelli**: lo sfondo della stanza usa `touch-action: none` solo quando non ci sono modali aperte (per trascinare il peluche senza che la pagina scatti); quando apri **Impostazioni**, **Chat**, **Rinomina nome** o il **primo incontro**, lo sfondo passa a `touch-pan-y` e i contenitori scrollabili hanno `touch-pan-y` esplicito con `touch-action: pan-y pinch-zoom`.
+- **HUD discreto e leggibile in cima**: nome del compagno + stato d’animo e giorno, tre indicatori chiari pastello con icona universale (ciotola/pesce/osso/carota per la fame, cuore per le coccole, fulmine per l’energia) e pillola dell’emozione con emoji coerente. I bottoni ⚙️ Impostazioni e Suoni sono bianchi morbidi da **44×44 px**. Il numero di versione non compare più sulla scena: sta solo in fondo alle Impostazioni (`BUILD_VERSION = "v19"`).
+- **Navigazione mobile fluida**: i cinque comandi in basso hanno larghezza flessibile (`flex-1`, `min-w-0`) e altezza minima comoda (58 px) — niente bottoni che sbordano a 320×568 px.
+
+---
+
+## 10. Test unitari e test automatici end-to-end (E2E)
+
+### Unit test integrati (`npm test`)
+
+Eseguono senza avviare server né aprire database (`scripts/run-unit-tests.mjs` compila `tests/unit.test.ts` con l’`esbuild` già incluso fra le dipendenze e lo lancia in `/tmp`, poi lo cancella):
+
+- Controllano che i **4 chip iniziali della chat funzionino davvero sul motore offline** per Nina, Buddy e Cookie;
+- Controllano che il «come stai» non mostri percentuali cruscotto (`sazietà 70/100`), che *«ti voglio bene»* non riceva risposte da servizio clienti e che il comfort per tristezza, solitudine e paura venga prima di piani e quiz;
+- Verificano che Cookie sia *scaldato* e mai *scaldato al femminile*, niente aggettivi femminili per Buddy/Cookie riferiti a loro stessi e niente `amico mio` attribuito a chi non ci ha detto il proprio nome;
+- Verificano la rotazione delle **10 storie** (otto richieste di fila → otto racconti diversi, tutti col nome della persona, senza che *«Ciao»* dopo le storie ne chieda un’altra);
+- Verificano la risposta di sostegno per crisi personali con riferimento al **112**, la trasformazione dei ricordi (*«Ami…»*, *«non ti piace…»*) e i saluti di ritorno senza sensi di colpa.
+
+### Collaudi E2E con Playwright (consigliati su istanze isolate!)
+
+Se scrivi o esegui test automatici con browser reale:
+
+1. Usa **sempre** un database separato in `/tmp` tramite `NINA_DB_PATH=/tmp/.../nina.sqlite` e una porta libera dedicata (`--strictPort` su una porta libera scelta da te, **diversa da 5173 di default dev e diversa dalla 4173 se l’utente sta giocando lì**).
+2. Non eseguire click automatici, `doAction`, `profileCreate`/`profileDelete`/`profileResetAll` sulla sessione reale di chi sta usando il gioco.
+3. Ricordati che la nanna resta salvata sul DB di prova: se riusi profili diversi in test diversi, assicurati che siano svegli prima di cercare il bottone *Nanna*.
+4. Ricordati che `window.__nina` (hook di collaudo presente in `App.tsx`) espone `state()`, `brain(patch)`, `simulateInactivity(seconds)` e `force(...)` per simulare situazioni (`sad`, `love`, `emotion:...`, ecc.) senza aspettare minuti di gioco vero. Non rimuoverlo se modifichi `App.tsx`.
+5. I campi intercettati dall’integrazione `local-inference.ts` nella stringa `system` (`Sei Nome, gattina/cagnolino/coniglietto di peluche`, `Il tuo umano si chiama ...:`, `Il tuo carattere è soprattutto ...`, `Cose che ricordi di ... dalle conversazioni passate:`, `Ultimi argomenti di cui avete parlato:`, `nel gioco ora sei ... (sazietà ..., felicità ..., energia ...)`) sono contratti tecnici interni: vanno mantenuti compatibili se modifichi `chatNina` in `server/src/actions.ts`.
+
+## 11. Novità v22–v23: mente animale, mondo della casa e sessioni di gioco
+
+**Mente animale (v22).** Il peluche ha bisogni interiori che evolvono anche a pagina chiusa: quando sei lontano si annoia con calma e sente la mancanza, senza punizioni. Se viene maltrattato (per esempio sollevato di continuo o svegliato di colpo) si arrabbia, e la rabbia scende con il tempo, nel sonno e con le cure gentili. La fiducia cresce con le visite, e il peluche impara le tue abitudini orarie. I dati stanno nella colonna `mind_json` del profilo e si sincronizzano con il server.
+
+**Mondo della casa (v23).** Nella stanza ci sono sempre la tazza e il vaso. Il peluche può farli cadere, e in quel caso compare il bottone «Rimetti» per ogni oggetto: si ripristinano uno alla volta. Se si rompono, restano rotti finché non li rimetti a posto. Quando fa pipì o pupù compare una macchia e il bottone «Pulisci» la toglie. Sotto 20 di bisogni il peluche è arrabbiato finché non si recupera (sopra 25), e la rabbia può far cadere o rompere gli oggetti. In alto a destra vedi il giorno, lo stadio di crescita (Cucciolo, Giovane, Adulto), le stelle e le cure del giorno: tre cure in un giorno danno una stella. Oggetti, macchie, stelle e crescita si salvano sul server e restano anche dopo il reset giornaliero della mente.
+
+**Sessioni di gioco (v23).** «Gioca» apre la scelta tra nove modalità: pallina, agguato, scatola, corda, farfalla, percorsi, riporto, acqua e capricciosa. Nel riporto il peluche prende la pallina e la riporta in bocca (con lo sprite dedicato). La modalità capricciosa fa dispetti, come far cadere la tazza. Quando la vescica è piena il peluche va in bagno da solo, in un angolo con il tappetino, e torna libero.
+
+**Limiti noti.** Il toast della sorpresa di Legame compare solo quando il client vede uno sblocco durante un'azione propria, per esempio completando un round: lo sblocco lato server è verificato, ma il percorso visivo completo non è ancora coperto da un test end-to-end. Le palline e le tazze da cucina nelle sessioni usano ancora emoji al posto degli sprite.

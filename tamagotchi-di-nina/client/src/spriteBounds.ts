@@ -1,0 +1,714 @@
+// Geometrie pre-calcolate v21 dai WebP originali (misurate offline su alpha solido, zero lavoro a runtime).
+// Ogni box [bx, by, bw, bh] racchiude il corpo intero (orecchie, zampe, coda) con il bordo inferiore sui piedi
+// e ogni RAW_AX contiene la distanza in pixel sorgente dal bordo sinistro del ritaglio (bx) fino all'asse
+// petto/muso della posa. Il canvas disegna con scala isotropa (drawW/drawH solo proporzionali al ritaglio)
+// appoggiando l'ancora su (s.x, s.y), cosi' corpo e testa non cambiano taglia ne' slittano fra una clip e l'altra.
+
+import affamata0 from "./assets/frames3/affamata-0.webp";
+import agguato0 from "./assets/frames2/agguato-0.webp";
+import agguato1 from "./assets/frames2/agguato-1.webp";
+import agguato2 from "./assets/frames2/agguato-2.webp";
+import agguato3 from "./assets/frames2/agguato-3.webp";
+import amore0 from "./assets/frames3/amore-0.webp";
+import arrabbiata0 from "./assets/frames3/arrabbiata-0.webp";
+import atterraPro from "./assets/frames-pro/atterra-0.webp";
+import bAmore0 from "./assets/buddy/amore-0.webp";
+import bArrabbiata0 from "./assets/buddy/arrabbiata-0.webp";
+import bBark0 from "./assets/buddy/bark-0.webp";
+import bBat0 from "./assets/buddy/bat-0.webp";
+import bBat1 from "./assets/buddy/bat-1.webp";
+import bBuddyFoto from "./assets/buddy/buddy-foto.webp";
+import bCoda0 from "./assets/buddy/coda-0.webp";
+import bDrowsy0 from "./assets/buddy/drowsy-0.webp";
+import bEat0 from "./assets/buddy/eat-0.webp";
+import bEat1 from "./assets/buddy/eat-1.webp";
+import bGroom0 from "./assets/buddy/groom-0.webp";
+import bGroom1 from "./assets/buddy/groom-1.webp";
+import bHappy0 from "./assets/buddy/happy-0.webp";
+import bIdle0 from "./assets/buddy/idle-0.webp";
+import bIdle1 from "./assets/buddy/idle-1.webp";
+import bIdle2 from "./assets/buddy/idle-2.webp";
+import bIdle3 from "./assets/buddy/idle-3.webp";
+import bImpasta0 from "./assets/buddy/impasta-0.webp";
+import bImpasta1 from "./assets/buddy/impasta-1.webp";
+import bLeap0 from "./assets/buddy/leap-0.webp";
+import bLookL from "./assets/buddy/look-l.webp";
+import bLookR from "./assets/buddy/look-r.webp";
+import bNanna0 from "./assets/buddy/nanna-0.webp";
+import bNanna1 from "./assets/buddy/nanna-1.webp";
+import bNanna10 from "./assets/buddy/nanna-10.webp";
+import bNanna11 from "./assets/buddy/nanna-11.webp";
+import bNanna2 from "./assets/buddy/nanna-2.webp";
+import bNanna3 from "./assets/buddy/nanna-3.webp";
+import bNanna4 from "./assets/buddy/nanna-4.webp";
+import bNanna5 from "./assets/buddy/nanna-5.webp";
+import bNanna6 from "./assets/buddy/nanna-6.webp";
+import bNanna7 from "./assets/buddy/nanna-7.webp";
+import bNanna8 from "./assets/buddy/nanna-8.webp";
+import bNanna9 from "./assets/buddy/nanna-9.webp";
+import bPenzola0 from "./assets/buddy/penzola-0.webp";
+import bPenzola1 from "./assets/buddy/penzola-1.webp";
+import bPenzola2 from "./assets/buddy/penzola-2.webp";
+import bPenzola3 from "./assets/buddy/penzola-3.webp";
+import bRest0 from "./assets/buddy/rest-0.webp";
+import bRoll0 from "./assets/buddy/roll-0.webp";
+import bRoll1 from "./assets/buddy/roll-1.webp";
+import bRun0 from "./assets/buddy/run-0.webp";
+import bRun1 from "./assets/buddy/run-1.webp";
+import bRun2 from "./assets/buddy/run-2.webp";
+import bRun3 from "./assets/buddy/run-3.webp";
+import bSalto0 from "./assets/buddy/salto-0.webp";
+import bSalto1 from "./assets/buddy/salto-1.webp";
+import bSalto2 from "./assets/buddy/salto-2.webp";
+import bSalto3 from "./assets/buddy/salto-3.webp";
+import bSalto4 from "./assets/buddy/salto-4.webp";
+import bSpaventata0 from "./assets/buddy/spaventata-0.webp";
+import bStalk0 from "./assets/buddy/stalk-0.webp";
+import bStalk1 from "./assets/buddy/stalk-1.webp";
+import bStalk2 from "./assets/buddy/stalk-2.webp";
+import bStretch0 from "./assets/buddy/stretch-0.webp";
+import bStretch1 from "./assets/buddy/stretch-1.webp";
+import bTriste0 from "./assets/buddy/triste-0.webp";
+import bWalk0 from "./assets/buddy/walk-0.webp";
+import bWalk1 from "./assets/buddy/walk-1.webp";
+import bWalk2 from "./assets/buddy/walk-2.webp";
+import bWalk3 from "./assets/buddy/walk-3.webp";
+import bWalk4 from "./assets/buddy/walk-4.webp";
+import bWalk5 from "./assets/buddy/walk-5.webp";
+import bWalk6 from "./assets/buddy/walk-6.webp";
+import bWalk7 from "./assets/buddy/walk-7.webp";
+import bYawn0 from "./assets/buddy/yawn-0.webp";
+import cAmore0 from "./assets/coniglio/amore-0.webp";
+import cArrabbiata0 from "./assets/coniglio/arrabbiata-0.webp";
+import cArrabbiata1 from "./assets/coniglio/arrabbiata-1.webp";
+import cBark0 from "./assets/coniglio/bark-0.webp";
+import cBat0 from "./assets/coniglio/bat-0.webp";
+import cBat1 from "./assets/coniglio/bat-1.webp";
+import cCoda0 from "./assets/coniglio/coda-0.webp";
+import cConiglioFoto from "./assets/coniglio/coniglio-foto.webp";
+import cEat0 from "./assets/coniglio/eat-0.webp";
+import cEat1 from "./assets/coniglio/eat-1.webp";
+import cGroom0 from "./assets/coniglio/groom-0.webp";
+import cGroom1 from "./assets/coniglio/groom-1.webp";
+import cHappy0 from "./assets/coniglio/happy-0.webp";
+import cIdle0 from "./assets/coniglio/idle-0.webp";
+import cIdle1 from "./assets/coniglio/idle-1.webp";
+import cIdle2 from "./assets/coniglio/idle-2.webp";
+import cIdle3 from "./assets/coniglio/idle-3.webp";
+import cImpasta0 from "./assets/coniglio/impasta-0.webp";
+import cImpasta1 from "./assets/coniglio/impasta-1.webp";
+import cLeap0 from "./assets/coniglio/leap-0.webp";
+import cLookL from "./assets/coniglio/look-l.webp";
+import cLookR from "./assets/coniglio/look-r.webp";
+import cNanna0 from "./assets/coniglio/nanna-0.webp";
+import cNanna1 from "./assets/coniglio/nanna-1.webp";
+import cNanna10 from "./assets/coniglio/nanna-10.webp";
+import cNanna11 from "./assets/coniglio/nanna-11.webp";
+import cNanna2 from "./assets/coniglio/nanna-2.webp";
+import cNanna3 from "./assets/coniglio/nanna-3.webp";
+import cNanna4 from "./assets/coniglio/nanna-4.webp";
+import cNanna6 from "./assets/coniglio/nanna-6.webp";
+import cNanna7 from "./assets/coniglio/nanna-7.webp";
+import cNanna8 from "./assets/coniglio/nanna-8.webp";
+import cNanna9 from "./assets/coniglio/nanna-9.webp";
+import cPenzola0 from "./assets/coniglio/penzola-0.webp";
+import cPenzola1 from "./assets/coniglio/penzola-1.webp";
+import cPenzola2 from "./assets/coniglio/penzola-2.webp";
+import cPenzola3 from "./assets/coniglio/penzola-3.webp";
+import cRest0 from "./assets/coniglio/rest-0.webp";
+import cRoll0 from "./assets/coniglio/roll-0.webp";
+import cRoll1 from "./assets/coniglio/roll-1.webp";
+import cRun0 from "./assets/coniglio/run-0.webp";
+import cRun1 from "./assets/coniglio/run-1.webp";
+import cRun2 from "./assets/coniglio/run-2.webp";
+import cRun3 from "./assets/coniglio/run-3.webp";
+import cSalto0 from "./assets/coniglio/salto-0.webp";
+import cSalto1 from "./assets/coniglio/salto-1.webp";
+import cSalto2 from "./assets/coniglio/salto-2.webp";
+import cSalto3 from "./assets/coniglio/salto-3.webp";
+import cSalto4 from "./assets/coniglio/salto-4.webp";
+import cSpaventata0 from "./assets/coniglio/spaventata-0.webp";
+import cStalk0 from "./assets/coniglio/stalk-0.webp";
+import cStalk1 from "./assets/coniglio/stalk-1.webp";
+import cStalk2 from "./assets/coniglio/stalk-2.webp";
+import cStretch0 from "./assets/coniglio/stretch-0.webp";
+import cStretch1 from "./assets/coniglio/stretch-1.webp";
+import cWalk0 from "./assets/coniglio/walk-0.webp";
+import cWalk1 from "./assets/coniglio/walk-1.webp";
+import cWalk2 from "./assets/coniglio/walk-2.webp";
+import cWalk3 from "./assets/coniglio/walk-3.webp";
+import cWalk4 from "./assets/coniglio/walk-4.webp";
+import cWalk5 from "./assets/coniglio/walk-5.webp";
+import cWalk6 from "./assets/coniglio/walk-6.webp";
+import cWalk7 from "./assets/coniglio/walk-7.webp";
+import cYawn0 from "./assets/coniglio/yawn-0.webp";
+import cammina0 from "./assets/frames2/cammina-0.webp";
+import cammina1 from "./assets/frames2/cammina-1.webp";
+import cammina2 from "./assets/frames2/cammina-2.webp";
+import cammina3 from "./assets/frames2/cammina-3.webp";
+import cammina4 from "./assets/frames2/cammina-4.webp";
+import cammina5 from "./assets/frames2/cammina-5.webp";
+import cammina6 from "./assets/frames2/cammina-6.webp";
+import cammina7 from "./assets/frames2/cammina-7.webp";
+import corre0 from "./assets/frames2/corre-0.webp";
+import corre1 from "./assets/frames2/corre-1.webp";
+import corre2 from "./assets/frames2/corre-2.webp";
+import corre3 from "./assets/frames2/corre-3.webp";
+import cuddle0 from "./assets/frames/cuddle-0.webp";
+import eat0 from "./assets/frames/eat-0.webp";
+import eat1 from "./assets/frames/eat-1.webp";
+import giocoBowDx from "./assets/frames-pro/gioco-bow-dx.webp";
+import giocoBowPro from "./assets/frames-pro/gioco-bow.webp";
+import gwalk0 from "./assets/frames/walk-0.webp";
+import gwalk1 from "./assets/frames/walk-1.webp";
+import gwalk2 from "./assets/frames/walk-2.webp";
+import gwalk3 from "./assets/frames/walk-3.webp";
+import gwalk4 from "./assets/frames/walk-4.webp";
+import gwalk5 from "./assets/frames/walk-5.webp";
+import gwalk6 from "./assets/frames/walk-6.webp";
+import gwalk7 from "./assets/frames/walk-7.webp";
+import idle0 from "./assets/frames/idle-0.webp";
+import idle1 from "./assets/frames/idle-1.webp";
+import idle2 from "./assets/frames/idle-2.webp";
+import idle3 from "./assets/frames/idle-3.webp";
+import idle4 from "./assets/frames/idle-4.webp";
+import idle5 from "./assets/frames/idle-5.webp";
+import idle6 from "./assets/frames/idle-6.webp";
+import idle7 from "./assets/frames/idle-7.webp";
+import impasta0 from "./assets/frames2/impasta-0.webp";
+import impasta1 from "./assets/frames2/impasta-1.webp";
+import impasta2 from "./assets/frames2/impasta-2.webp";
+import jump0 from "./assets/frames/jump-0.webp";
+import jump1 from "./assets/frames/jump-1.webp";
+import jump2 from "./assets/frames/jump-2.webp";
+import jump4 from "./assets/frames/jump-4.webp";
+import jump5 from "./assets/frames/jump-5.webp";
+import jump6 from "./assets/frames/jump-6.webp";
+import jump7 from "./assets/frames/jump-7.webp";
+import nanna0 from "./assets/frames2/nanna-0.webp";
+import nanna1 from "./assets/frames2/nanna-1.webp";
+import nanna10 from "./assets/frames2/nanna-10.webp";
+import nanna11 from "./assets/frames2/nanna-11.webp";
+import nanna2 from "./assets/frames2/nanna-2.webp";
+import nanna3 from "./assets/frames2/nanna-3.webp";
+import nanna4 from "./assets/frames2/nanna-4.webp";
+import nanna5 from "./assets/frames2/nanna-5.webp";
+import nanna6 from "./assets/frames2/nanna-6.webp";
+import nanna7 from "./assets/frames2/nanna-7.webp";
+import nanna8 from "./assets/frames2/nanna-8.webp";
+import nanna9 from "./assets/frames2/nanna-9.webp";
+import pappa1 from "./assets/frames2/pappa-1.webp";
+import penzola0 from "./assets/frames2/penzola-0.webp";
+import penzola1 from "./assets/frames2/penzola-1.webp";
+import penzola2 from "./assets/frames2/penzola-2.webp";
+import penzola3 from "./assets/frames2/penzola-3.webp";
+import pulizia0 from "./assets/frames2/pulizia-0.webp";
+import pulizia1 from "./assets/frames2/pulizia-1.webp";
+import purr0 from "./assets/frames/purr-0.webp";
+import purr1 from "./assets/frames/purr-1.webp";
+import rollB0 from "./assets/frames/roll2-0.webp";
+import rollB1 from "./assets/frames/roll2-1.webp";
+import rotola0 from "./assets/frames2/rotola-0.webp";
+import rotola1 from "./assets/frames2/rotola-1.webp";
+import salto3 from "./assets/frames2/salto-3.webp";
+import sbadiglio0 from "./assets/frames2/sbadiglio-0.webp";
+import sbadiglio1 from "./assets/frames2/sbadiglio-1.webp";
+import spaventata0 from "./assets/frames3/spaventata-0.webp";
+import stanza from "./assets/stanza-nina.webp";
+import stira0 from "./assets/frames2/stira-0.webp";
+import stretchB1 from "./assets/frames/stretch2-1.webp";
+import triste0 from "./assets/frames3/triste-0.webp";
+import voloPro from "./assets/frames-pro/volo-0.webp";
+import zampata0 from "./assets/frames2/zampata-0.webp";
+import zampata1 from "./assets/frames2/zampata-1.webp";
+
+type Box = readonly [number, number, number, number];
+const RAW_BOXES: Array<[string, Box]> = [
+  [affamata0, [0, 0, 373, 460]],
+  [agguato0, [5, 62, 450, 230]],
+  [agguato1, [13, 5, 434, 286]],
+  [agguato2, [16, 8, 427, 284]],
+  [agguato3, [19, 54, 421, 238]],
+  [amore0, [0, 0, 379, 460]],
+  [arrabbiata0, [0, 0, 507, 460]],
+  [atterraPro, [0, 0, 589, 460]],
+  [bAmore0, [4, 92, 391, 363]],
+  [bArrabbiata0, [5, 98, 390, 357]],
+  [bBark0, [5, 38, 390, 417]],
+  [bBat0, [12, 4, 376, 446]],
+  [bBat1, [5, 24, 390, 426]],
+  [bBuddyFoto, [17, 4, 366, 445]],
+  [bCoda0, [6, 48, 410, 366]],
+  [bDrowsy0, [6, 6, 388, 447]],
+  [bEat0, [5, 85, 450, 330]],
+  [bEat1, [63, 4, 335, 407]],
+  [bGroom0, [5, 15, 389, 435]],
+  [bGroom1, [5, 70, 390, 381]],
+  [bHappy0, [5, 76, 387, 378]],
+  [bIdle0, [13, 3, 373, 453]],
+  [bIdle1, [13, 3, 373, 453]],
+  [bIdle2, [12, 6, 375, 450]],
+  [bIdle3, [5, 12, 390, 444]],
+  [bImpasta0, [6, 77, 388, 377]],
+  [bImpasta1, [5, 57, 390, 398]],
+  [bLeap0, [17, 4, 425, 310]],
+  [bLookL, [23, 3, 351, 451]],
+  [bLookR, [34, 4, 332, 451]],
+  [bNanna0, [64, 4, 332, 407]],
+  [bNanna1, [5, 4, 449, 411]],
+  [bNanna10, [4, 154, 451, 261]],
+  [bNanna11, [48, 3, 362, 408]],
+  [bNanna2, [54, 4, 352, 411]],
+  [bNanna3, [5, 14, 450, 400]],
+  [bNanna4, [5, 101, 449, 314]],
+  [bNanna5, [6, 158, 449, 256]],
+  [bNanna6, [6, 120, 449, 295]],
+  [bNanna7, [5, 128, 449, 286]],
+  [bNanna8, [5, 149, 450, 266]],
+  [bNanna9, [4, 123, 450, 291]],
+  [bPenzola0, [60, 11, 438, 545]],
+  [bPenzola1, [7, 11, 547, 545]],
+  [bPenzola2, [72, 10, 415, 546]],
+  [bPenzola3, [44, 10, 472, 546]],
+  [bRest0, [5, 120, 451, 215]],
+  [bRoll0, [5, 58, 446, 276]],
+  [bRoll1, [5, 74, 450, 259]],
+  [bRun0, [5, 50, 451, 264]],
+  [bRun1, [5, 20, 449, 295]],
+  [bRun2, [5, 41, 450, 273]],
+  [bRun3, [4, 44, 451, 269]],
+  [bSalto0, [33, 4, 392, 309]],
+  [bSalto1, [64, 3, 332, 312]],
+  [bSalto2, [5, 33, 449, 278]],
+  [bSalto3, [55, 3, 348, 311]],
+  [bSalto4, [11, 4, 437, 290]],
+  [bSpaventata0, [4, 11, 451, 342]],
+  [bStalk0, [34, 4, 392, 292]],
+  [bStalk1, [5, 49, 449, 246]],
+  [bStalk2, [8, 3, 442, 292]],
+  [bStretch0, [47, 3, 365, 292]],
+  [bStretch1, [16, 3, 427, 292]],
+  [bTriste0, [5, 40, 390, 413]],
+  [bWalk0, [5, 29, 449, 326]],
+  [bWalk1, [5, 39, 450, 316]],
+  [bWalk2, [5, 33, 449, 322]],
+  [bWalk3, [4, 26, 450, 329]],
+  [bWalk4, [6, 43, 449, 312]],
+  [bWalk5, [6, 39, 448, 316]],
+  [bWalk6, [5, 24, 449, 331]],
+  [bWalk7, [4, 16, 450, 339]],
+  [bYawn0, [5, 13, 389, 438]],
+  [cAmore0, [42, 4, 316, 472]],
+  [cArrabbiata0, [6, 169, 388, 306]],
+  [cArrabbiata1, [0, 0, 403, 460]],
+  [cBark0, [81, 4, 238, 470]],
+  [cBat0, [56, 3, 289, 471]],
+  [cBat1, [80, 3, 240, 472]],
+  [cCoda0, [6, 12, 410, 403]],
+  [cConiglioFoto, [83, 3, 234, 472]],
+  [cEat0, [37, 4, 366, 470]],
+  [cEat1, [100, 4, 237, 470]],
+  [cGroom0, [79, 3, 242, 471]],
+  [cGroom1, [40, 4, 321, 470]],
+  [cHappy0, [84, 4, 232, 470]],
+  [cIdle0, [83, 3, 233, 471]],
+  [cIdle1, [83, 5, 234, 469]],
+  [cIdle2, [42, 3, 316, 471]],
+  [cIdle3, [87, 4, 225, 470]],
+  [cImpasta0, [5, 25, 391, 449]],
+  [cImpasta1, [20, 3, 360, 473]],
+  [cLeap0, [101, 3, 258, 332]],
+  [cLookL, [66, 4, 269, 470]],
+  [cLookR, [62, 4, 278, 471]],
+  [cNanna0, [103, 3, 253, 413]],
+  [cNanna1, [28, 5, 404, 411]],
+  [cNanna10, [75, 4, 309, 411]],
+  [cNanna11, [42, 4, 376, 411]],
+  [cNanna2, [102, 4, 255, 412]],
+  [cNanna3, [5, 110, 449, 306]],
+  [cNanna4, [5, 110, 450, 305]],
+  [cNanna6, [5, 136, 449, 277]],
+  [cNanna7, [6, 145, 449, 269]],
+  [cNanna8, [6, 160, 448, 254]],
+  [cNanna9, [6, 134, 448, 280]],
+  [cPenzola0, [90, 10, 297, 586]],
+  [cPenzola1, [20, 10, 438, 586]],
+  [cPenzola2, [0, 11, 480, 585]],
+  [cPenzola3, [0, 9, 480, 587]],
+  [cRest0, [6, 66, 449, 268]],
+  [cRoll0, [6, 54, 449, 281]],
+  [cRoll1, [6, 103, 449, 232]],
+  [cRun0, [6, 117, 450, 217]],
+  [cRun1, [5, 68, 451, 267]],
+  [cRun2, [20, 4, 419, 330]],
+  [cRun3, [51, 4, 358, 330]],
+  [cSalto0, [39, 3, 381, 332]],
+  [cSalto1, [68, 3, 323, 333]],
+  [cSalto2, [59, 4, 341, 330]],
+  [cSalto3, [70, 4, 319, 331]],
+  [cSalto4, [29, 5, 402, 330]],
+  [cSpaventata0, [11, 3, 438, 371]],
+  [cStalk0, [6, 41, 449, 293]],
+  [cStalk1, [23, 4, 414, 330]],
+  [cStalk2, [7, 6, 447, 328]],
+  [cStretch0, [5, 55, 451, 279]],
+  [cStretch1, [5, 124, 451, 210]],
+  [cWalk0, [26, 3, 408, 371]],
+  [cWalk1, [8, 3, 443, 373]],
+  [cWalk2, [6, 78, 448, 297]],
+  [cWalk3, [28, 4, 404, 370]],
+  [cWalk4, [6, 4, 448, 370]],
+  [cWalk5, [6, 20, 448, 354]],
+  [cWalk6, [22, 4, 417, 371]],
+  [cWalk7, [26, 3, 410, 371]],
+  [cYawn0, [6, 50, 389, 425]],
+  [cammina0, [18, 6, 424, 351]],
+  [cammina1, [17, 10, 425, 348]],
+  [cammina2, [15, 9, 429, 349]],
+  [cammina3, [7, 8, 427, 351]],
+  [cammina4, [11, 12, 424, 346]],
+  [cammina5, [7, 12, 436, 345]],
+  [cammina6, [13, 14, 434, 344]],
+  [cammina7, [11, 13, 422, 345]],
+  [corre0, [11, 27, 437, 285]],
+  [corre1, [5, 13, 451, 299]],
+  [corre2, [15, 5, 429, 307]],
+  [corre3, [11, 16, 436, 295]],
+  [cuddle0, [19, 13, 361, 449]],
+  [eat0, [2, 27, 397, 435]],
+  [eat1, [1, 33, 397, 428]],
+  [giocoBowDx, [0, 0, 469, 419]],
+  [giocoBowPro, [0, 0, 469, 419]],
+  [gwalk0, [19, 2, 431, 419]],
+  [gwalk1, [10, 3, 398, 422]],
+  [gwalk2, [1, 39, 469, 381]],
+  [gwalk3, [19, 2, 433, 421]],
+  [gwalk4, [23, 4, 426, 421]],
+  [gwalk5, [2, 82, 429, 343]],
+  [gwalk6, [1, 47, 469, 377]],
+  [gwalk7, [3, 3, 467, 420]],
+  [idle0, [16, 13, 368, 455]],
+  [idle1, [15, 13, 370, 455]],
+  [idle2, [16, 13, 369, 455]],
+  [idle3, [7, 7, 385, 461]],
+  [idle4, [3, 11, 395, 457]],
+  [idle5, [15, 5, 369, 462]],
+  [idle6, [16, 24, 367, 442]],
+  [idle7, [14, 18, 371, 449]],
+  [impasta0, [29, 24, 374, 444]],
+  [impasta1, [6, 7, 419, 461]],
+  [impasta2, [31, 14, 370, 455]],
+  [jump0, [7, 115, 425, 291]],
+  [jump1, [5, 5, 472, 400]],
+  [jump2, [1, 115, 480, 290]],
+  [jump4, [29, 31, 424, 375]],
+  [jump5, [15, 59, 451, 347]],
+  [jump6, [31, 173, 420, 232]],
+  [jump7, [29, 33, 424, 373]],
+  [nanna0, [50, 7, 361, 437]],
+  [nanna1, [34, 19, 392, 426]],
+  [nanna10, [14, 119, 431, 324]],
+  [nanna11, [44, 10, 371, 434]],
+  [nanna2, [71, 15, 319, 429]],
+  [nanna3, [74, 5, 313, 440]],
+  [nanna4, [84, 58, 291, 386]],
+  [nanna5, [20, 152, 418, 291]],
+  [nanna6, [6, 134, 448, 310]],
+  [nanna7, [13, 136, 432, 307]],
+  [nanna8, [12, 147, 435, 296]],
+  [nanna9, [8, 154, 443, 289]],
+  [pappa1, [12, 7, 373, 469]],
+  [penzola0, [130, 24, 262, 586]],
+  [penzola1, [24, 8, 391, 601]],
+  [penzola2, [108, 9, 289, 599]],
+  [penzola3, [14, 8, 411, 599]],
+  [pulizia0, [7, 7, 368, 468]],
+  [pulizia1, [7, 62, 368, 414]],
+  [purr0, [25, 13, 350, 455]],
+  [purr1, [25, 12, 350, 455]],
+  [rollB0, [0, 69, 461, 286]],
+  [rollB1, [29, 84, 438, 271]],
+  [rotola0, [8, 4, 444, 233]],
+  [rotola1, [6, 19, 448, 217]],
+  [salto3, [25, 165, 410, 266]],
+  [sbadiglio0, [7, 11, 370, 460]],
+  [sbadiglio1, [8, 7, 369, 464]],
+  [spaventata0, [0, 0, 609, 460]],
+  [stira0, [6, 7, 444, 422]],
+  [stretchB1, [25, 88, 433, 307]],
+  [triste0, [0, 0, 561, 460]],
+  [voloPro, [0, 0, 651, 460]],
+  [zampata0, [8, 9, 382, 460]],
+  [zampata1, [5, 6, 389, 464]],
+];
+const BOX_MAP = new Map<string, Box>(RAW_BOXES);
+
+const RAW_AX: Array<[string, number]> = [
+  [affamata0, 220],
+  [agguato0, 254],
+  [agguato1, 242],
+  [agguato2, 238],
+  [agguato3, 238],
+  [amore0, 120],
+  [arrabbiata0, 254],
+  [atterraPro, 339],
+  [bAmore0, 193],
+  [bArrabbiata0, 191],
+  [bBark0, 190],
+  [bBat0, 174],
+  [bBat1, 204],
+  [bBuddyFoto, 155],
+  [bCoda0, 180],
+  [bDrowsy0, 152],
+  [bEat0, 240],
+  [bEat1, 142],
+  [bGroom0, 160],
+  [bGroom1, 214],
+  [bHappy0, 226],
+  [bIdle0, 158],
+  [bIdle1, 158],
+  [bIdle2, 144],
+  [bIdle3, 154],
+  [bImpasta0, 212],
+  [bImpasta1, 221],
+  [bLeap0, 216],
+  [bLookL, 180],
+  [bLookR, 156],
+  [bNanna0, 132],
+  [bNanna1, 202],
+  [bNanna10, 212],
+  [bNanna11, 166],
+  [bNanna2, 151],
+  [bNanna3, 214],
+  [bNanna4, 240],
+  [bNanna5, 226],
+  [bNanna6, 226],
+  [bNanna7, 215],
+  [bNanna8, 214],
+  [bNanna9, 218],
+  [bPenzola0, 180],
+  [bPenzola1, 288],
+  [bPenzola2, 208],
+  [bPenzola3, 212],
+  [bRest0, 218],
+  [bRoll0, 227],
+  [bRoll1, 218],
+  [bRun0, 254],
+  [bRun1, 234],
+  [bRun2, 248],
+  [bRun3, 240],
+  [bSalto0, 171],
+  [bSalto1, 156],
+  [bSalto2, 240],
+  [bSalto3, 166],
+  [bSalto4, 230],
+  [bSpaventata0, 213],
+  [bStalk0, 203],
+  [bStalk1, 259],
+  [bStalk2, 229],
+  [bStretch0, 174],
+  [bStretch1, 214],
+  [bTriste0, 156],
+  [bWalk0, 218],
+  [bWalk1, 224],
+  [bWalk2, 224],
+  [bWalk3, 219],
+  [bWalk4, 230],
+  [bWalk5, 229],
+  [bWalk6, 220],
+  [bWalk7, 218],
+  [bYawn0, 180],
+  [cAmore0, 179],
+  [cArrabbiata0, 214],
+  [cArrabbiata1, 188],
+  [cBark0, 100],
+  [cBat0, 144],
+  [cBat1, 114],
+  [cCoda0, 182],
+  [cConiglioFoto, 116],
+  [cEat0, 221],
+  [cEat1, 118],
+  [cGroom0, 117],
+  [cGroom1, 152],
+  [cHappy0, 114],
+  [cIdle0, 116],
+  [cIdle1, 117],
+  [cIdle2, 126],
+  [cIdle3, 104],
+  [cImpasta0, 195],
+  [cImpasta1, 176],
+  [cLeap0, 131],
+  [cLookL, 161],
+  [cLookR, 112],
+  [cNanna0, 126],
+  [cNanna1, 222],
+  [cNanna10, 164],
+  [cNanna11, 227],
+  [cNanna2, 134],
+  [cNanna3, 228],
+  [cNanna4, 232],
+  [cNanna6, 235],
+  [cNanna7, 233],
+  [cNanna8, 232],
+  [cNanna9, 232],
+  [cPenzola0, 141],
+  [cPenzola1, 166],
+  [cPenzola2, 271],
+  [cPenzola3, 250],
+  [cRest0, 218],
+  [cRoll0, 250],
+  [cRoll1, 204],
+  [cRun0, 258],
+  [cRun1, 228],
+  [cRun2, 246],
+  [cRun3, 197],
+  [cSalto0, 185],
+  [cSalto1, 168],
+  [cSalto2, 201],
+  [cSalto3, 158],
+  [cSalto4, 194],
+  [cSpaventata0, 218],
+  [cStalk0, 234],
+  [cStalk1, 208],
+  [cStalk2, 222],
+  [cStretch0, 214],
+  [cStretch1, 256],
+  [cWalk0, 218],
+  [cWalk1, 250],
+  [cWalk2, 264],
+  [cWalk3, 221],
+  [cWalk4, 236],
+  [cWalk5, 234],
+  [cWalk6, 224],
+  [cWalk7, 225],
+  [cYawn0, 235],
+  [cammina0, 216],
+  [cammina1, 220],
+  [cammina2, 220],
+  [cammina3, 220],
+  [cammina4, 222],
+  [cammina5, 220],
+  [cammina6, 224],
+  [cammina7, 218],
+  [corre0, 220],
+  [corre1, 222],
+  [corre2, 214],
+  [corre3, 211],
+  [cuddle0, 198],
+  [eat0, 227],
+  [eat1, 228],
+  [giocoBowDx, 194],
+  [giocoBowPro, 274],
+  [gwalk0, 214],
+  [gwalk1, 188],
+  [gwalk2, 236],
+  [gwalk3, 220],
+  [gwalk4, 207],
+  [gwalk5, 236],
+  [gwalk6, 244],
+  [gwalk7, 244],
+  [idle0, 220],
+  [idle1, 220],
+  [idle2, 220],
+  [idle3, 222],
+  [idle4, 229],
+  [idle5, 204],
+  [idle6, 220],
+  [idle7, 218],
+  [impasta0, 224],
+  [impasta1, 244],
+  [impasta2, 218],
+  [jump0, 260],
+  [jump1, 296],
+  [jump2, 266],
+  [jump4, 232],
+  [jump5, 272],
+  [jump6, 209],
+  [jump7, 232],
+  [nanna0, 214],
+  [nanna1, 193],
+  [nanna10, 222],
+  [nanna11, 222],
+  [nanna2, 188],
+  [nanna3, 159],
+  [nanna4, 142],
+  [nanna5, 214],
+  [nanna6, 226],
+  [nanna7, 225],
+  [nanna8, 226],
+  [nanna9, 241],
+  [pappa1, 214],
+  [penzola0, 140],
+  [penzola1, 200],
+  [penzola2, 117],
+  [penzola3, 204],
+  [pulizia0, 238],
+  [pulizia1, 234],
+  [purr0, 190],
+  [purr1, 194],
+  [rollB0, 256],
+  [rollB1, 245],
+  [rotola0, 228],
+  [rotola1, 214],
+  [salto3, 234],
+  [sbadiglio0, 218],
+  [sbadiglio1, 216],
+  [spaventata0, 310],
+  [stira0, 198],
+  [stretchB1, 225],
+  [triste0, 327],
+  [voloPro, 394],
+  [zampata0, 246],
+  [zampata1, 240],
+];
+const AX_MAP = new Map<string, number>(RAW_AX);
+
+const RAW_SCALE_K: Array<[string, number]> = [
+  [amore0, 0.95],
+  [arrabbiata0, 0.72],
+  [bAmore0, 1.24],
+  [bArrabbiata0, 1.05],
+  [bBark0, 1.08],
+  [bBat1, 1.05],
+  [bEat1, 1.11],
+  [bGroom0, 1.03],
+  [bHappy0, 1.2],
+  [bImpasta0, 1.18],
+  [bPenzola0, 0.83],
+  [bPenzola1, 0.83],
+  [bPenzola2, 0.83],
+  [bPenzola3, 0.83],
+  [bSpaventata0, 0.88],
+  [bTriste0, 1.03],
+  [bYawn0, 1.03],
+  [cNanna0, 1.06],
+  [cPenzola0, 0.8],
+  [cPenzola1, 0.8],
+  [cPenzola2, 0.8],
+  [cPenzola3, 0.8],
+  [eat0, 1.03],
+  [eat1, 1.03],
+  [penzola0, 0.77],
+  [penzola1, 0.77],
+  [penzola2, 0.77],
+  [penzola3, 0.77],
+  [spaventata0, 0.62],
+  [triste0, 0.72]
+];
+const SCALE_K_MAP = new Map<string, number>(RAW_SCALE_K);
+
+export function spriteBoxFor(src: string): Box | null {
+  return BOX_MAP.get(src) ?? null;
+}
+
+export function spriteScaleK(src: string): number {
+  return SCALE_K_MAP.get(src) ?? 1;
+}
+
+/** Distanza in pixel sorgente dal bordo sinistro del box all'ancora petto/muso (asse stabile della posa). */
+export function spriteAnchorOffsetFor(src: string): number {
+  const b = BOX_MAP.get(src);
+  if (!b) return Math.round(200);
+  const off = AX_MAP.get(src) ?? Math.round(b[2] / 2);
+  return Math.max(0, Math.min(b[2], off));
+}

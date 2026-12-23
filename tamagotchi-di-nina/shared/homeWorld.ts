@@ -1,0 +1,167 @@
+/* Mondo della casa (v23): oggetti lasciati in giro, sporco della toilette, rabbia da bisogni,
+ * crescita giorno per giorno. Modulo PURO e condiviso (client e server): nessun DOM, nessun React.
+ * Vive dentro la mente animale (campo opzionale `mondo`), quindi viene salvato con animalSync. */
+
+export type ObjState = "up" | "fallen" | "broken";
+export type ObjId = "tazza" | "vaso";
+export type MessKind = "pipi" | "pupu";
+
+export interface WorldObject { id: ObjId; state: ObjState; }
+export interface Mess { id: number; kind: MessKind; x: number; }
+
+export interface WorldState {
+  objects: WorldObject[];
+  messes: Mess[];
+  /** true = arrabbiato per i bisogni: sotto 20 finché non si recupera (esce sopra 25). */
+  arrabbiatoBisogni: boolean;
+  nextMessId: number;
+  /** epoch ms del primo giorno con il peluche (0 = non ancora). */
+  primoGiornoMs: number;
+  /** cure fatte nel giorno corrente (pappa, coccole, gioco). */
+  cureOggi: number;
+  /** giorno (1-based) a cui si riferiscono cureOggi. */
+  giornoCorrente: number;
+  /** giorni con almeno 3 cure: le «stelle» della crescita. */
+  stelle: number;
+  /** oggetti rotti dalla rabbia (per il diario). */
+  danniTotali: number;
+  /** secondi accumulati dalla rabbia dall'ultimo danno. */
+  dannoTimer: number;
+}
+
+/* v24: gli oggetti stanno ai bordi del pavimento, fuori dalla fascia dove il peluche cammina
+   (il motore lo tiene tra 58 px e W-58 px): non tolgono spazio e non lo nascondono. */
+export const WORLD_OBJECTS: { id: ObjId; label: string; lato: "sx" | "dx" }[] = [
+  { id: "tazza", label: "Tazza", lato: "dx" },
+  { id: "vaso", label: "Vaso", lato: "sx" },
+];
+export const ANGER_ENTER_AT = 20;
+export const ANGER_EXIT_AT = 25;
+export const CARE_GOAL = 3;
+const DAY_MS = 24 * 60 * 60 * 1000;
+const MAX_MESSES = 6;
+
+export function createWorld(nowMs: number): WorldState {
+  return {
+    objects: WORLD_OBJECTS.map((o) => ({ id: o.id, state: "up" as ObjState })),
+    messes: [],
+    arrabbiatoBisogni: false,
+    nextMessId: 1,
+    primoGiornoMs: nowMs,
+    cureOggi: 0,
+    giornoCorrente: 1,
+    stelle: 0,
+    danniTotali: 0,
+    dannoTimer: 0,
+  };
+}
+
+/** Lettura tollerante (JSON corrotto, campi mancanti, valori fuori scala): torna sempre un mondo valido. */
+export function parseWorld(raw: unknown, nowMs: number): WorldState {
+  const base = createWorld(nowMs);
+  let obj: Record<string, unknown> = {};
+  if (typeof raw === "string") {
+    try { const p = JSON.parse(raw); if (p && typeof p === "object") obj = p as Record<string, unknown>; } catch { obj = {}; }
+  } else if (raw && typeof raw === "object") obj = raw as Record<string, unknown>;
+  const num = (k: string, fb: number, min = 0, max = Number.MAX_SAFE_INTEGER) => {
+    const v = obj[k];
+    return typeof v === "number" && Number.isFinite(v) ? Math.min(max, Math.max(min, v)) : fb;
+  };
+  const objectsRaw = Array.isArray(obj.objects) ? obj.objects : [];
+  const objects = WORLD_OBJECTS.map((def) => {
+    const found = objectsRaw.find((o) => o && typeof o === "object" && (o as { id?: unknown }).id === def.id) as { state?: unknown } | undefined;
+    const st = found && (found.state === "fallen" || found.state === "broken" || found.state === "up") ? found.state : "up";
+    return { id: def.id, state: st as ObjState };
+  });
+  const messesRaw = Array.isArray(obj.messes) ? obj.messes : [];
+  const messes: Mess[] = messesRaw.flatMap((m) => {
+    if (!m || typeof m !== "object") return [];
+    const r = m as { id?: unknown; kind?: unknown; x?: unknown };
+    if (typeof r.id !== "number" || (r.kind !== "pipi" && r.kind !== "pupu") || typeof r.x !== "number" || !Number.isFinite(r.x)) return [];
+    const kind: MessKind = r.kind === "pupu" ? "pupu" : "pipi";
+    return [{ id: Math.max(1, Math.floor(r.id)), kind, x: Math.min(1, Math.max(0, r.x)) }];
+  }).slice(0, MAX_MESSES);
+  return {
+    objects,
+    messes,
+    arrabbiatoBisogni: obj.arrabbiatoBisogni === true,
+    nextMessId: Math.max(1, num("nextMessId", 1)),
+    primoGiornoMs: num("primoGiornoMs", base.primoGiornoMs, 0),
+    cureOggi: num("cureOggi", 0, 0, 999),
+    giornoCorrente: num("giornoCorrente", 1, 1, 100000),
+    stelle: num("stelle", 0, 0, 100000),
+    danniTotali: num("danniTotali", 0, 0, 100000),
+    dannoTimer: num("dannoTimer", 0, 0, 1e6),
+  };
+}
+
+/** Il peluche è arrabbiato per i bisogni? Entra sotto 20, esce solo quando recuperi (sopra 25). */
+export function bisogniArrabbiato(prevLatch: boolean, needs: { satiety: number; happiness: number; energy: number }): boolean {
+  const min = Math.min(needs.satiety, needs.happiness, needs.energy);
+  if (prevLatch) return min < ANGER_EXIT_AT;
+  return min < ANGER_ENTER_AT;
+}
+
+/** Oggetto lasciato cadere (dispetto o rabbia). Solo se è in piedi. */
+export function knockObject(w: WorldState, id: ObjId, how: "fallen" | "broken"): WorldState {
+  const cur = w.objects.find((o) => o.id === id);
+  if (!cur || cur.state !== "up") return w;
+  return {
+    ...w,
+    objects: w.objects.map((o) => (o.id === id ? { ...o, state: how } : o)),
+    danniTotali: how === "broken" ? w.danniTotali + 1 : w.danniTotali,
+  };
+}
+
+/** Rimette a posto un singolo oggetto (il giocatore lo tocca). */
+export function repairObject(w: WorldState, id: ObjId): WorldState {
+  return { ...w, objects: w.objects.map((o) => (o.id === id ? { ...o, state: "up" as ObjState } : o)) };
+}
+
+export function addMess(w: WorldState, kind: MessKind, x: number): WorldState {
+  const messes = [...w.messes, { id: w.nextMessId, kind, x: Math.min(1, Math.max(0, x)) }].slice(-MAX_MESSES);
+  return { ...w, messes, nextMessId: w.nextMessId + 1 };
+}
+
+export function cleanMesses(w: WorldState): WorldState {
+  return w.messes.length ? { ...w, messes: [] } : w;
+}
+
+/** Rabbia da bisogni: ogni ~20–30 s butta giù un oggetto ancora in piedi (oppure lo rompe). */
+export function tickAngerDamage(w: WorldState, dtSeconds: number, rnd: () => number): { world: WorldState; knocked: ObjId | null } {
+  if (!w.arrabbiatoBisogni) return { world: w.dannoTimer === 0 ? w : { ...w, dannoTimer: 0 }, knocked: null };
+  const timer = w.dannoTimer + dtSeconds;
+  const threshold = 20 + rnd() * 10;
+  if (timer < threshold) return { world: { ...w, dannoTimer: timer }, knocked: null };
+  const up = w.objects.filter((o) => o.state === "up");
+  if (up.length === 0) return { world: { ...w, dannoTimer: 0 }, knocked: null };
+  const pick = up[Math.min(up.length - 1, Math.floor(rnd() * up.length))]!;
+  return { world: { ...knockObject(w, pick.id, "broken"), dannoTimer: 0 }, knocked: pick.id };
+}
+
+export function dayNumber(nowMs: number, primoMs: number): number {
+  if (!primoMs || nowMs < primoMs) return 1;
+  return Math.floor((nowMs - primoMs) / DAY_MS) + 1;
+}
+
+/** Crescita: giorno per giorno, con le stelle per gli obiettivi raggiunti. */
+export function growthStage(day: number): "Cucciolo" | "Giovane" | "Adulto" {
+  if (day >= 10) return "Adulto";
+  if (day >= 3) return "Giovane";
+  return "Cucciolo";
+}
+
+/** Registra una cura (pappa, coccola, gioco). Cambiando giorno chiude il precedente e lo conta se ha raggiunto l'obiettivo. */
+export function registerCare(w: WorldState, nowMs: number): WorldState {
+  const day = dayNumber(nowMs, w.primoGiornoMs);
+  let next = w;
+  if (day !== w.giornoCorrente) {
+    const closedGoal = w.cureOggi >= CARE_GOAL;
+    next = { ...w, giornoCorrente: day, cureOggi: 0, stelle: w.stelle + (closedGoal ? 1 : 0) };
+  }
+  return { ...next, cureOggi: Math.min(999, next.cureOggi + 1) };
+}
+
+export function goalToday(w: WorldState): { done: number; goal: number } {
+  return { done: Math.min(w.cureOggi, CARE_GOAL), goal: CARE_GOAL };
+}

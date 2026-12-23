@@ -1,0 +1,4355 @@
+import { lazy, Suspense, useEffect, useRef, useState, type ReactNode } from "react";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { api, apiProfile, getTabProfileId, setTabProfileId, type ApiResponse, type ProfileSummaryItem } from "./api";
+
+import { COMPANION_PERSONAS, FIRST_MEET_SALUTI, arrivalGreetingLine } from "./companionText";
+import idle0 from "./assets/frames/idle-0.webp";
+import idle1 from "./assets/frames/idle-1.webp";
+import idle2 from "./assets/frames/idle-2.webp";
+import idle3 from "./assets/frames/idle-3.webp";
+import idle4 from "./assets/frames/idle-4.webp";
+import idle5 from "./assets/frames/idle-5.webp";
+import idle6 from "./assets/frames/idle-6.webp";
+import idle7 from "./assets/frames/idle-7.webp";
+import nanna0 from "./assets/frames2/nanna-0.webp";
+import nanna1 from "./assets/frames2/nanna-1.webp";
+import nanna2 from "./assets/frames2/nanna-2.webp";
+import nanna3 from "./assets/frames2/nanna-3.webp";
+import nanna4 from "./assets/frames2/nanna-4.webp";
+import nanna5 from "./assets/frames2/nanna-5.webp";
+import nanna6 from "./assets/frames2/nanna-6.webp";
+import nanna7 from "./assets/frames2/nanna-7.webp";
+import nanna8 from "./assets/frames2/nanna-8.webp";
+import nanna9 from "./assets/frames2/nanna-9.webp";
+import nanna10 from "./assets/frames2/nanna-10.webp";
+import nanna11 from "./assets/frames2/nanna-11.webp";
+import cammina0 from "./assets/frames2/cammina-0.webp";
+import cammina1 from "./assets/frames2/cammina-1.webp";
+import cammina2 from "./assets/frames2/cammina-2.webp";
+import cammina3 from "./assets/frames2/cammina-3.webp";
+import cammina4 from "./assets/frames2/cammina-4.webp";
+import cammina5 from "./assets/frames2/cammina-5.webp";
+import cammina6 from "./assets/frames2/cammina-6.webp";
+import cammina7 from "./assets/frames2/cammina-7.webp";
+
+
+
+
+
+
+
+
+
+import corre0 from "./assets/frames2/corre-0.webp";
+import corre1 from "./assets/frames2/corre-1.webp";
+import corre2 from "./assets/frames2/corre-2.webp";
+import corre3 from "./assets/frames2/corre-3.webp";
+import agguato1 from "./assets/frames2/agguato-1.webp";
+import agguato2 from "./assets/frames2/agguato-2.webp";
+import zampata0 from "./assets/frames2/zampata-0.webp";
+import zampata1 from "./assets/frames2/zampata-1.webp";
+import rotola0 from "./assets/frames2/rotola-0.webp";
+import rotola1 from "./assets/frames2/rotola-1.webp";
+import eat0 from "./assets/frames/eat-0.webp";
+import eat1 from "./assets/frames/eat-1.webp";
+import pappa1 from "./assets/frames2/pappa-1.webp";
+import pulizia0 from "./assets/frames2/pulizia-0.webp";
+
+import impasta0 from "./assets/frames2/impasta-0.webp";
+
+import impasta2 from "./assets/frames2/impasta-2.webp";
+import stira0 from "./assets/frames2/stira-0.webp";
+import sbadiglio0 from "./assets/frames2/sbadiglio-0.webp";
+import sbadiglio1 from "./assets/frames2/sbadiglio-1.webp";
+import penzola0 from "./assets/frames2/penzola-0.webp";
+import penzola1 from "./assets/frames2/penzola-1.webp";
+import penzola2 from "./assets/frames2/penzola-2.webp";
+import penzola3 from "./assets/frames2/penzola-3.webp";
+import jump0 from "./assets/frames/jump-0.webp";
+import jump1 from "./assets/frames/jump-1.webp";
+import jump2 from "./assets/frames/jump-2.webp";
+import jump4 from "./assets/frames/jump-4.webp";
+import jump5 from "./assets/frames/jump-5.webp";
+import jump6 from "./assets/frames/jump-6.webp";
+import jump7 from "./assets/frames/jump-7.webp";
+import rollB0 from "./assets/frames/roll2-0.webp";
+import rollB1 from "./assets/frames/roll2-1.webp";
+import purr0 from "./assets/frames/purr-0.webp";
+import purr1 from "./assets/frames/purr-1.webp";
+import cuddle0 from "./assets/frames/cuddle-0.webp";
+
+import stanza from "./assets/stanza-nina.webp";
+import stanzaWide from "./assets/stanza-nina-wide.webp";
+import arrabbiata0 from "./assets/frames3/arrabbiata-0.webp";
+import amore0 from "./assets/frames3/amore-0.webp";
+import spaventata0 from "./assets/frames3/spaventata-0.webp";
+import triste0 from "./assets/frames3/triste-0.webp";
+import bWalk0 from "./assets/buddy/walk-0.webp";
+import bWalk1 from "./assets/buddy/walk-1.webp";
+import bWalk2 from "./assets/buddy/walk-2.webp";
+import bWalk3 from "./assets/buddy/walk-3.webp";
+import bWalk4 from "./assets/buddy/walk-4.webp";
+import bWalk5 from "./assets/buddy/walk-5.webp";
+import bWalk6 from "./assets/buddy/walk-6.webp";
+import bWalk7 from "./assets/buddy/walk-7.webp";
+import bRun0 from "./assets/buddy/run-0.webp";
+import bRun1 from "./assets/buddy/run-1.webp";
+import bRun2 from "./assets/buddy/run-2.webp";
+import bRun3 from "./assets/buddy/run-3.webp";
+import bStalk0 from "./assets/buddy/stalk-0.webp";
+
+import bStalk2 from "./assets/buddy/stalk-2.webp";
+import bLeap0 from "./assets/buddy/leap-0.webp";
+
+
+
+
+
+import bNanna5 from "./assets/buddy/nanna-5.webp";
+import bNanna6 from "./assets/buddy/nanna-6.webp";
+import bNanna7 from "./assets/buddy/nanna-7.webp";
+import bNanna8 from "./assets/buddy/nanna-8.webp";
+import bNanna9 from "./assets/buddy/nanna-9.webp";
+import bNanna10 from "./assets/buddy/nanna-10.webp";
+
+import bStretch0 from "./assets/buddy/stretch-0.webp";
+import bStretch1 from "./assets/buddy/stretch-1.webp";
+
+import bYawn0 from "./assets/buddy/yawn-0.webp";
+import bIdle0 from "./assets/buddy/idle-0.webp";
+import bIdle1 from "./assets/buddy/idle-1.webp";
+import bIdle2 from "./assets/buddy/idle-2.webp";
+import bIdle3 from "./assets/buddy/idle-3.webp";
+import bLookL from "./assets/buddy/look-l.webp";
+import bLookR from "./assets/buddy/look-r.webp";
+import bHappy0 from "./assets/buddy/happy-0.webp";
+import bBark0 from "./assets/buddy/bark-0.webp";
+import bBat0 from "./assets/buddy/bat-0.webp";
+import bBat1 from "./assets/buddy/bat-1.webp";
+import bRoll0 from "./assets/buddy/roll-0.webp";
+import bRoll1 from "./assets/buddy/roll-1.webp";
+
+import bEat1 from "./assets/buddy/eat-1.webp";
+import bGroom0 from "./assets/buddy/groom-0.webp";
+
+import bPenzola0 from "./assets/buddy/penzola-0.webp";
+import bPenzola1 from "./assets/buddy/penzola-1.webp";
+import bPenzola2 from "./assets/buddy/penzola-2.webp";
+import bPenzola3 from "./assets/buddy/penzola-3.webp";
+import bArrabbiata0 from "./assets/buddy/arrabbiata-0.webp";
+import bAmore0 from "./assets/buddy/amore-0.webp";
+import bSpaventata0 from "./assets/buddy/spaventata-0.webp";
+import bTriste0 from "./assets/buddy/triste-0.webp";
+import bImpasta0 from "./assets/buddy/impasta-0.webp";
+
+import bSalto0 from "./assets/buddy/salto-0.webp";
+import bSalto1 from "./assets/buddy/salto-1.webp";
+import bSalto2 from "./assets/buddy/salto-2.webp";
+import bSalto3 from "./assets/buddy/salto-3.webp";
+import bSalto4 from "./assets/buddy/salto-4.webp";
+
+import bBuddyFoto from "./assets/buddy/buddy-foto.webp";
+import cWalk0 from "./assets/coniglio/walk-0.webp";
+import cWalk1 from "./assets/coniglio/walk-1.webp";
+import cWalk2 from "./assets/coniglio/walk-2.webp";
+import cWalk5 from "./assets/coniglio/walk-5.webp";
+import cRun0 from "./assets/coniglio/run-0.webp";
+import cRun1 from "./assets/coniglio/run-1.webp";
+
+import cWalk3 from "./assets/coniglio/walk-3.webp";
+import cWalk4 from "./assets/coniglio/walk-4.webp";
+
+import cWalk6 from "./assets/coniglio/walk-6.webp";
+import cWalk7 from "./assets/coniglio/walk-7.webp";
+
+
+import cRun2 from "./assets/coniglio/run-2.webp";
+import cRun3 from "./assets/coniglio/run-3.webp";
+
+import cStalk1 from "./assets/coniglio/stalk-1.webp";
+import cStalk2 from "./assets/coniglio/stalk-2.webp";
+import cLeap0 from "./assets/coniglio/leap-0.webp";
+import cNanna0 from "./assets/coniglio/nanna-0.webp";
+
+
+
+import cNanna4 from "./assets/coniglio/nanna-4.webp";
+import cNanna6 from "./assets/coniglio/nanna-6.webp";
+import cNanna7 from "./assets/coniglio/nanna-7.webp";
+import cNanna8 from "./assets/coniglio/nanna-8.webp";
+import cNanna9 from "./assets/coniglio/nanna-9.webp";
+import cNanna10 from "./assets/coniglio/nanna-10.webp";
+
+import cStretch0 from "./assets/coniglio/stretch-0.webp";
+import cStretch1 from "./assets/coniglio/stretch-1.webp";
+import cRest0 from "./assets/coniglio/rest-0.webp";
+
+import cIdle0 from "./assets/coniglio/idle-0.webp";
+import cIdle1 from "./assets/coniglio/idle-1.webp";
+
+import cIdle3 from "./assets/coniglio/idle-3.webp";
+
+
+import cHappy0 from "./assets/coniglio/happy-0.webp";
+import cBark0 from "./assets/coniglio/bark-0.webp";
+
+import cBat0 from "./assets/coniglio/bat-0.webp";
+import cBat1 from "./assets/coniglio/bat-1.webp";
+import cRoll0 from "./assets/coniglio/roll-0.webp";
+import cRoll1 from "./assets/coniglio/roll-1.webp";
+
+import cEat1 from "./assets/coniglio/eat-1.webp";
+import cGroom0 from "./assets/coniglio/groom-0.webp";
+
+import cPenzola0 from "./assets/coniglio/penzola-0.webp";
+import cPenzola1 from "./assets/coniglio/penzola-1.webp";
+import cPenzola2 from "./assets/coniglio/penzola-2.webp";
+import cPenzola3 from "./assets/coniglio/penzola-3.webp";
+
+import cArrabbiata1 from "./assets/coniglio/arrabbiata-1.webp";
+import affamata0 from "./assets/frames3/affamata-0.webp";
+import bDrowsy0 from "./assets/buddy/drowsy-0.webp";
+
+import cSpaventata0 from "./assets/coniglio/spaventata-0.webp";
+import cAmore0 from "./assets/coniglio/amore-0.webp";
+import cTriste0 from "./assets/coniglio/triste-0.webp";
+import cSonnolenta0 from "./assets/coniglio/sonnolenta-0.webp";
+import cInvito0 from "./assets/coniglio/invito-0.webp";
+import bInvito0 from "./assets/buddy/invito-0.webp";
+
+
+import cSalto0 from "./assets/coniglio/salto-0.webp";
+import cSalto1 from "./assets/coniglio/salto-1.webp";
+import cSalto2 from "./assets/coniglio/salto-2.webp";
+import cSalto3 from "./assets/coniglio/salto-3.webp";
+import cSalto4 from "./assets/coniglio/salto-4.webp";
+
+import cConiglioFoto from "./assets/coniglio/coniglio-foto.webp";
+
+
+
+import { FoodBowlIllustration, ToyPropIllustration, ParticleArt, SleepSkyArt } from "./Props";
+import { drawPetRings, isRingStyleId, type RingStyleId } from "./rings";
+import { petSounds } from "./sounds";
+import { spriteBoxFor, spriteScaleK, spriteAnchorOffsetFor } from "./spriteBounds";
+import { computePetWidth, bowlVisualScale, gameContactScale, isWideStage, WIDE_MEDIA_QUERY } from "./engine/scale";
+import { computeRoomHotspotRects, groundYFor, hitTestRoomHotspots, roomObjectPosition } from "./engine/roomLayout";
+import { moodFromStats } from "../../shared/mood";
+import { PLAY_SESSION_MODES, startSession, type SessionId } from "./features/play/playSession";
+import { applyMindEvent, applyVisit, parseMind, rifiutaPresa, GRUMPY_AT, type AnimalMind, type MindEvent } from "../../shared/animalMind";
+import { readMind, writeMind, initialMindMeta } from "./engine/mind";
+import { SAY, SAY_BUDDY, SAY_COOKIE } from "./engine/lines";
+import { useSceneLoop, sceneLoopRuntimeStats, type SceneLoopBridge } from "./features/scene/useSceneLoop";
+import { RoomDecor, RoomGiftPreview } from "./features/bond/RoomDecor";
+import { HomeObjects } from "./features/home/HomeObjects";
+import ninaPallaImg from "./assets/oggetti/nina-palla.webp";
+import buddyPallaImg from "./assets/oggetti/buddy-palla.webp";
+import cookiePallaImg from "./assets/oggetti/cookie-palla.webp";
+import ninaScatolaImg from "./assets/oggetti/nina-scatola.webp";
+import buddyScatolaImg from "./assets/oggetti/buddy-scatola.webp";
+import cookieScatolaImg from "./assets/oggetti/cookie-scatola.webp";
+import farfallaImg from "./assets/oggetti/farfalla.webp";
+import scatolaImg from "./assets/oggetti/scatola.webp";
+import cordaImg from "./assets/oggetti/corda.webp";
+import bagnoTappetinoImg from "./assets/oggetti/bagno-tappetino.webp";
+import palliniaImg from "./assets/oggetti/pallina.webp";
+import ciotolaAcquaImg from "./assets/oggetti/ciotola-acqua.webp";
+import { BALL_GAME_SESSION_IDS } from "../../shared/gameRewards";
+import { createWorld, knockObject, repairObject, addMess, cleanMesses, registerCare, dayNumber, type WorldState, type ObjId } from "../../shared/homeWorld";
+import { WishBubble } from "./features/wish/WishBubble";
+import {
+  createWishSlot, stepWishSlot, satisfyWishSlot, wishRewardPlan,
+  type WishKind, type WishSlotState,
+} from "./features/wish/wishLogic";
+import { GameGoalHud } from "./features/game/GameGoalHud";
+import {
+  createIdleRound, startRound, stopRound, tickRound, touchRoundActivity, registerRoundContact,
+  type RoundState, type RoundPhase,
+} from "./features/game/roundLogic";
+import {
+  canTriggerRoomHotspot, makeRoomIntent, decideRoomIntentProgress, WINDOW_MARE_LINES, ROOM_WATCH_MS,
+  type TappableRoomId, type RoomIntent,
+} from "./features/room/roomLogic";
+import { cleanChatText } from "./features/chat/cleanChatText";
+
+import { bondGiftName, type BondGiftId } from "../../server/src/domain/bond";
+
+// Lotto 4B: pannelli Impostazioni e Chat caricati on-demand come chunk separati.
+const LazySettingsPanel = lazy(() => import("./features/settings/SettingsPanel"));
+const LazyChatPanel = lazy(() => import("./features/chat/ChatPanel"));
+import { createSimRuntime, type SimState, type SimInput, type SimEvent } from "./engine/types";
+import { SPECIES_SIM_META } from "./engine/meta";
+import { createRng } from "./engine/random";
+import {
+  type ClipName, type Mode, type Sim, type FrameDef, type Emotion as EngineEmotion,
+} from "./engine/types";
+export type Emotion = EngineEmotion;
+
+import { NeedsBars } from "./components/NeedsBars";
+
+
+
+type PetState = ApiResponse<typeof api, "getState">["state"];
+type Reaction = ApiResponse<typeof api, "doAction">["reaction"];
+type ActionKind = "feed" | "cuddle" | "play" | "sleep" | "wake" | "tap";
+/* v23: aspetto degli oggetti delle sessioni di gioco (emoji: nessuno sprite nuovo da caricare) */
+/* v23: sprite veri per farfalla, scatola, corda, tappetino del bagno e Nina con la pallina in bocca */
+const SESSION_PROP_IMG: Record<string, string> = { ball: palliniaImg, butterfly: farfallaImg, box: scatolaImg, rope: cordaImg, cup: ciotolaAcquaImg };
+const BALL_CARRY_MODES = ["riporto", "pallina"];
+/* v24: ogni pet ha la sua pallina in bocca; ar = altezza/larghezza reali del file (il corpo sostituisce quello del pet) */
+/* Peluche dentro la scatola (sessione «Scatola»): immagine con scatola e animale, quadrata. */
+const BOX_IN_IMG: Record<CharacterId, string> = { nina: ninaScatolaImg, buddy: buddyScatolaImg, cookie: cookieScatolaImg };
+const BALL_MOUTH_IMG: Record<CharacterId, { src: string; ar: number }> = {
+  nina: { src: ninaPallaImg, ar: 373 / 300 },
+  buddy: { src: buddyPallaImg, ar: 366 / 300 },
+  cookie: { src: cookiePallaImg, ar: 480 / 400 },
+};
+const SESSION_PROP_GLYPH: Record<string, string> = { puddle: "💧" };
+/* Dimensione in px (larghezza, altezza) di ogni oggetto di sessione: scatola e corda
+   devono essere leggibili e non sparire dietro al peluche. */
+const prefersReducedMotion = (): boolean =>
+  typeof window !== "undefined" && !!window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+const SESSION_PROP_SIZE: Record<string, [number, number]> = {
+  ball: [44, 44], butterfly: [60, 44], box: [76, 67], rope: [84, 50], cup: [64, 44],
+};
+
+export function moodLabelFor(mood: PetState["mood"], masc: boolean): string {
+  const full: Record<PetState["mood"], string> = {
+    dorme: "Sta dormendo",
+    affamata: "Vorrebbe la pappa",
+    stanca: masc ? "È assonnato" : "È assonnata",
+    triste: "Vuole coccole",
+    felice: masc ? "Felicissimo" : "Felicissima",
+    serena: masc ? "Sereno" : "Serena",
+  };
+  return full[mood] ?? "Serena";
+}
+/* Lo zip dei sorgenti (23 MB) non viene nemmeno referenziato come URL nell'entry JS:
+   viene importato da Vite solo quando l'utente preme davvero il pulsante. */
+async function downloadSourcesZip(): Promise<void> {
+  try {
+    const mod = await import("./assets/nina-sorgenti.zip");
+    const href = (mod as { default: string }).default;
+    const a = document.createElement("a");
+    a.href = href;
+    a.download = "tamagotchi-di-nina-buddy-cookie-sorgenti.zip";
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+  } catch {
+    // Fallback silenzioso: nessun errore bloccante per bambini/genitori.
+  }
+}
+
+/* Concordanza al maschile per Buddy e Cookie (mai "coccolono" o "equilibrata"!). */
+export function carattereLabelFor(carattere: PetState["carattere"], masc: boolean): string {
+  if (!masc) return carattere;
+  switch (carattere) {
+    case "giocosa": return "giocoso";
+    case "coccolona": return "coccolone";
+    case "curiosa": return "curioso";
+    case "pigra": return "pigro";
+    case "dispettosa": return "dispettoso";
+    case "arrabbiata": return "arrabbiato";
+    case "equilibrata": return "equilibrato";
+  }
+}
+
+/* Preferenze del cerchio emozione salvate sul PC (localStorage, non contengono dati sensibili). */
+const RING_LS_KEY = "nina-ring-v16";
+function readRingPrefs(): { enabled: boolean | null; style: RingStyleId } {
+  try {
+    const raw = window.localStorage.getItem(RING_LS_KEY);
+    if (!raw) return { enabled: null, style: "emotion" };
+    const j = JSON.parse(raw) as { enabled?: unknown; style?: unknown };
+    return {
+      enabled: typeof j.enabled === "boolean" ? j.enabled : null,
+      style: isRingStyleId(j.style) ? j.style : "emotion",
+    };
+  } catch {
+    return { enabled: null, style: "emotion" };
+  }
+}
+function writeRingPrefs(enabled: boolean, style: RingStyleId): void {
+  try {
+    window.localStorage.setItem(RING_LS_KEY, JSON.stringify({ enabled, style }));
+  } catch { /* storage non disponibile */ }
+}
+
+/* ---------- icone ---------- */
+
+function Icon({ children, className = "h-6 w-6" }: { children: ReactNode; className?: string }) {
+  return (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" className={className} aria-hidden="true">
+      {children}
+    </svg>
+  );
+}
+const FishIcon = ({ className }: { className?: string }) => (
+  <Icon className={className}>
+    <path d="M14.5 12 21 6.5v11L14.5 12Z" />
+    <path d="M2.8 12c2-3.4 5-5.4 8.4-5.4 2.6 0 4.6 2 5.6 5.4-1 3.4-3 5.4-5.6 5.4-3.4 0-6.4-2-8.4-5.4Z" />
+    <circle cx="7" cy="10.6" r="0.5" fill="currentColor" />
+  </Icon>
+);
+const HeartIcon = ({ className }: { className?: string }) => (
+  <Icon className={className}>
+    <path d="M12 20.5C7 16.5 3.5 13.3 3.5 9.6 3.5 7 5.5 5 8 5c1.7 0 3.2.9 4 2.2C12.8 5.9 14.3 5 16 5c2.5 0 4.5 2 4.5 4.6 0 3.7-3.5 6.9-8.5 10.9Z" />
+  </Icon>
+);
+const YarnIcon = ({ className }: { className?: string }) => (
+  <Icon className={className}>
+    <circle cx="10.5" cy="10.5" r="7.5" />
+    <path d="M3.6 8.2c3.8 3 9.4 3.6 13.8 1.4" />
+    <path d="M5.2 15.8C7 10.6 11.8 6.8 17.4 6" />
+    <path d="M15.8 16.2c2.4.6 4 2.2 4.7 4.8" />
+  </Icon>
+);
+const MoonIcon = ({ className }: { className?: string }) => (
+  <Icon className={className}><path d="M20 14.5A8.5 8.5 0 1 1 9.5 4a7 7 0 0 0 10.5 10.5Z" /></Icon>
+);
+const SunIcon = ({ className }: { className?: string }) => (
+  <Icon className={className}>
+    <circle cx="12" cy="12" r="4" />
+    <path d="M12 2.5v2.5M12 19v2.5M2.5 12H5M19 12h2.5M5 5l1.8 1.8M17.2 17.2 19 19M19 5l-1.8 1.8M6.8 17.2 5 19" />
+  </Icon>
+);
+const SoundIcon = ({ on, className }: { on: boolean; className?: string }) => (
+  <Icon className={className}>
+    <path d="M4 10v4h3.5L12 18V6L7.5 10H4Z" />
+    {on ? <path d="M15.5 9.5a4 4 0 0 1 0 5M18 7a7.5 7.5 0 0 1 0 10" /> : <path d="m16 9.5 5 5m0-5-5 5" />}
+  </Icon>
+);
+const ChatIcon = ({ className }: { className?: string }) => (
+  <Icon className={className}>
+    <path d="M21 12a8 8 0 0 1-8 8H4l2.3-2.9A8 8 0 1 1 21 12Z" />
+    <path d="M8.5 11h.01M12.5 11h.01M16.5 11h.01" strokeWidth={2.6} />
+  </Icon>
+);
+const GearIcon = ({ className }: { className?: string }) => (
+  <svg viewBox="0 0 24 24" fill="currentColor" className={className} aria-hidden="true">
+    <path d="M10.3 2.6a1.7 1.7 0 0 1 3.4 0l.35 2.15a7.6 7.6 0 0 1 1.9.8l1.95-.95a1.7 1.7 0 0 1 2.4 2.4l-.95 1.95c.34.6.6 1.24.8 1.9l2.15.35a1.7 1.7 0 0 1 0 3.4l-2.15.35a7.6 7.6 0 0 1-.8 1.9l.95 1.95a1.7 1.7 0 0 1-2.4 2.4l-1.95-.95a7.6 7.6 0 0 1-1.9.8l-.35 2.15a1.7 1.7 0 0 1-3.4 0l-.35-2.15a7.6 7.6 0 0 1-1.9-.8l-1.95.95a1.7 1.7 0 0 1-2.4-2.4l.95-1.95a7.6 7.6 0 0 1-.8-1.9l-2.15-.35a1.7 1.7 0 0 1 0-3.4l2.15-.35c.2-.66.46-1.3.8-1.9L3.6 7.05a1.7 1.7 0 0 1 2.4-2.4l1.95.95c.6-.34 1.24-.6 1.9-.8l.35-2.15Z" />
+    <circle cx="12" cy="12" r="3.1" fill="#33202e" opacity="0.55" />
+  </svg>
+);
+const BallIcon = ({ className }: { className?: string }) => (
+  <Icon className={className}>
+    <circle cx="12" cy="12" r="9" />
+    <path d="M5.5 5.5c3 3.4 3 9.6 0 13M18.5 5.5c-3 3.4-3 9.6 0 13" />
+  </Icon>
+);
+const BoneIcon = ({ className }: { className?: string }) => (
+  <Icon className={className}>
+    <path d="M7.5 10.5a2.6 2.6 0 1 1 2.4-4.1 2.6 2.6 0 1 1 3.6 1.6l2 2a2.6 2.6 0 1 1 4.1 2.4 2.6 2.6 0 1 1-1.6 3.6l-2 2a2.6 2.6 0 1 1-3.6-1.6l-2-2a2.6 2.6 0 1 1-2.9-4Z" transform="rotate(8 12 12)" />
+  </Icon>
+);
+const CarrotIcon = ({ className }: { className?: string }) => (
+  <Icon className={className}>
+    <path d="M14.5 9.5c2.8-2.8 6-3.6 8-3.4-.2 2-1 5.2-3.4 7.4-2.6 2.4-6.4 4.6-11.6 6.4-1.2.4-2.3-.7-1.9-1.9 1.8-5.2 4-9 8.9-8.5Z" />
+    <path d="m9.5 13.5 2.5 2M12.5 10.5l2 2" />
+    <path d="M16 8c.4-2 1.8-3.8 3.8-4.6M17.5 9.5c1.8-.8 3.6-.8 5.2 0" />
+  </Icon>
+);
+const PawIcon = ({ className }: { className?: string }) => (
+  <Icon className={className}>
+    <ellipse cx="12" cy="16" rx="5" ry="4" />
+    <circle cx="4.8" cy="11.2" r="2" /><circle cx="8.8" cy="7.2" r="2.1" />
+    <circle cx="15" cy="7.2" r="2.1" /><circle cx="19.2" cy="11.2" r="2" />
+  </Icon>
+);
+
+/* ---------- suoni veri registrati (CC0 / CC BY, vedi assets/sounds/CREDITS.md) ----------
+   Nessun OscillatorNode sintetico: campioni reali per specie con pool di varianti. */
+function playSound(kind: string, character?: string) {
+  try {
+    const ch = character === "buddy" || character === "cookie" ? character : "nina";
+    petSounds.play(kind, ch);
+  } catch { /* silenzio */ }
+}
+
+/* ---------- sprite ----------
+   Ogni fotogramma e' precaricato e decodificato prima dell'avvio e viene
+   disegnato su canvas nel loop rAF: nessun re-render React per frame,
+   nessuna lettura di layout, un solo fotogramma opaco per frame. */
+export const BUILD_VERSION = "v22.0.0";
+
+const F = (src: string, w: number, ar: number): FrameDef => ({ src, w, ar, img: null, broken: false, retries: 0, nextRetry: 0 });
+
+const IDLE_F = [idle0, idle1, idle2, idle3, idle4, idle5, idle6, idle7].map((s) => F(s, 1, 400 / 472));
+const WALK_F = [cammina0, cammina1, cammina2, cammina3, cammina4, cammina5, cammina6, cammina7].map((s) => F(s, 1.2, 424 / 350));
+const RUN_F = [corre0, corre1, corre2, corre3].map((s) => F(s, 1.3, 440 / 300));
+const BAT_F = [zampata0, zampata1].map((s) => F(s, 1.02, 399 / 478));
+const ROLL_F = [rotola0, rotola1].map((s) => F(s, 1.48, 460 / 245));
+const EAT_F = [F(eat0, 1, 400 / 466), F(eat1, 1, 400 / 466), F(pappa1, 1, 398 / 486)]; /* pappa0 scartato v10: muso/bocca deformi */
+const GROOM_F = [pulizia0, pulizia0].map((s) => F(s, 1, 400 / 472));
+const KNEAD_F = [F(impasta0, 1, 400 / 472), F(impasta2, 1, 400 / 472), F(impasta0, 1, 400 / 472)];
+const STRETCH_F = F(stira0, 1.38, 455 / 439);
+const YAWN_F = F(sbadiglio0, 0.98, 384 / 481);
+const MEOW_F = F(sbadiglio1, 0.98, 384 / 481);
+/* appesa per la collottola: corpo allungato, zampe posteriori penzolanti che calciano alternate, coda che oscilla */
+const HELD_F = [penzola0, penzola1, penzola2, penzola3].map((s) => F(s, 0.92, 440 / 624));
+/* Sequenza nanna completa: 0 sbadiglio, 1 giro di lato, 2 giro di schiena,
+   3-4 impastamento alternato, 5 accucciata a pagnotta, 6 si raggomitola,
+   7-9 palla accucciata (respiro/orecchio), 10 risveglio testa su, 11 sbadiglio+stirata */
+const NANNA_F = [nanna0, nanna1, nanna2, nanna3, nanna4, nanna5, nanna6, nanna7, nanna8, nanna9, nanna10, nanna11].map((s) => F(s, 1.28, 460 / 452));
+/* clip arricchite v9: salto in 8 fotogrammi, rotolamento in 4, fusa/testate
+   e stiracchiamento con pose aggiuntive dai fogli gia' generati */
+const JUMP8_F = [jump0, jump1, jump2, jump4, jump5, jump6, jump7] /* jump3 scartato v10 */.map((s) => F(s, 1.34, 482 / 410));
+const ROLL4_F = [...ROLL_F, F(rollB0, 1.48, 482 / 360), F(rollB1, 1.48, 482 / 360)];
+const PURR_F = [F(purr0, 1, 400 / 472), F(purr1, 1, 400 / 472), F(cuddle0, 1, 400 / 466)];
+const STRETCH_SEQ_F = [STRETCH_F]; /* v17: solo stira0 profilo destro (stretchB1 era rivolta a sinistra) */
+/* v12 emozioni: pose dedicate generate dalla foto di Nina e pulite
+   (arrabbiata con orecchie indietro/coda gonfia/zampa alzata, amore a occhi
+   chiusi, spaventata accucciata occhi enormi, triste con testa bassa) */
+const ANGRY_F = F(arrabbiata0, 1.24, 507 / 460);
+const LOVE_F = F(amore0, 0.94, 379 / 460);
+const SCARED_F = F(spaventata0, 1.34, 609 / 460);
+const SAD_F = F(triste0, 1.22, 561 / 460);
+/* Stesso set completo di clip per ogni personaggio: il motore usa solo
+   il set del personaggio attivo. Un terzo personaggio = un nuovo set. */
+export interface FrameSet {
+  idle: FrameDef[]; walk: FrameDef[]; run: FrameDef[]; stalk: FrameDef[];
+  jump: FrameDef[]; bat: FrameDef[]; roll: FrameDef[]; eat: FrameDef[];
+  groom: FrameDef[]; knead: FrameDef[]; stretch: FrameDef; yawn: FrameDef;
+  voice: FrameDef; held: FrameDef[]; nanna: FrameDef[]; jump8: FrameDef[];
+  roll4: FrameDef[]; purr: FrameDef[]; stretchSeq: FrameDef[];
+  angry: FrameDef; angry2: FrameDef; love: FrameDef; scared: FrameDef; sad: FrameDef;
+  happy: FrameDef; drowsy: FrameDef; hungry: FrameDef;
+  tail: FrameDef[]; rest: FrameDef;
+  /* v16 pose rifinite per specie: invito al gioco, atterraggio basso, balzo pro,
+     palla unica che dorme, risveglio e rituale nanna pulito senza frame vietati. */
+  playBow: FrameDef; landPose: FrameDef; flightPro: FrameDef;
+  sleepPose: FrameDef; wakePose: FrameDef; nannaRitual: FrameDef[];
+}
+const N_SIT = 400 / 472;
+const NINA_SET: FrameSet = {
+  idle: IDLE_F, walk: WALK_F, run: RUN_F,
+  stalk: [agguato1, agguato2, agguato1, agguato2].map((x) => F(x, 1, 440 / 280)),
+  jump: [F(jump0, 1, N_SIT), F(jump1, 1, N_SIT), F(jump4, 1, N_SIT), F(jump5, 1, N_SIT)],
+  bat: BAT_F,
+  roll: ROLL_F,
+  eat: EAT_F,
+  groom: GROOM_F,
+  knead: KNEAD_F,
+  stretch: STRETCH_F,
+  yawn: YAWN_F,
+  voice: MEOW_F,
+  held: HELD_F,
+  nanna: NANNA_F, jump8: JUMP8_F, roll4: ROLL4_F, purr: PURR_F,
+  stretchSeq: STRETCH_SEQ_F,
+  angry: ANGRY_F, angry2: ANGRY_F,
+  happy: IDLE_F[7] as FrameDef,
+  love: LOVE_F,
+  scared: SCARED_F,
+  sad: SAD_F,
+  drowsy: F(purr0, 1, N_SIT),
+  hungry: F(affamata0, 1, N_SIT),
+  tail: [F(zampata0, 1, N_SIT), F(zampata1, 1, N_SIT)],
+  rest: IDLE_F[1] as FrameDef,
+  playBow: F(zampata0, 1, N_SIT),
+  landPose: IDLE_F[0] as FrameDef,
+  flightPro: F(jump1, 1, N_SIT),
+  sleepPose: F(nanna6, 1, N_SIT),
+  wakePose: F(nanna6, 1, N_SIT),
+  nannaRitual: [F(sbadiglio0, 1, N_SIT), F(purr0, 1, N_SIT), F(nanna5, 1, N_SIT)],
+};
+/* Buddy: 66 fotogrammi dai 4 fogli sprite generati dalle foto di Alexander
+   (sprite-src-buddy/, chroma-key + normalizzazione, QA fotogramma per
+   fotogramma come Nina v10/v12). Stesse clip, adattate da cagnolino:
+   trotto con coda che scodinzola, play-bow, abbaiata, leccatine,
+   penzolamento con calcetti, nanna accucciata con rituale completo. */
+const B_SIT = 400 / 460;
+const BUDDY_SET: FrameSet = {
+  idle: [F(bIdle0, 1, B_SIT), F(bIdle1, 1, B_SIT), F(bIdle2, 1, B_SIT), F(bIdle3, 1, B_SIT),
+         F(bLookR, 1, B_SIT), F(bLookL, 1, B_SIT), F(bIdle0, 1, B_SIT), F(bIdle2, 1, B_SIT)],
+  walk: [bWalk0, bWalk1, bWalk2, bWalk3, bWalk4, bWalk5, bWalk6, bWalk7].map((x) => F(x, 1, 460 / 330)),
+  run: [bRun0, bRun1, bRun2, bRun3].map((x) => F(x, 1, 460 / 280)),
+  stalk: [bStalk0, bStalk2, bStalk0, bStalk2].map((x) => F(x, 1, 460 / 290)),
+  jump: [F(bSalto1, 1, B_SIT), F(bLeap0, 1, B_SIT), F(bSalto3, 1, B_SIT), F(bSalto0, 1, B_SIT)],
+  bat: [bBat0, bBat1].map((x) => F(x, 1, B_SIT)),
+  roll: [bRoll0, bRoll1].map((x) => F(x, 1, 460 / 340)),
+  eat: [F(bEat1, 1, B_SIT), F(bEat1, 1, B_SIT), F(bEat1, 1, B_SIT)],
+  groom: [bGroom0, bGroom0].map((x) => F(x, 1, B_SIT)),
+  knead: [bImpasta0, bImpasta0, bImpasta0].map((x) => F(x, 1, B_SIT)),
+  stretch: F(bStretch0, 1, 460 / 300),
+  yawn: F(bYawn0, 1, B_SIT),
+  voice: F(bBark0, 1, B_SIT),
+  held: [bPenzola0, bPenzola1, bPenzola2, bPenzola3].map((x) => F(x, 1.42, 560 / 560)),
+  nanna: [bNanna5, bNanna6, bNanna7, bNanna8, bNanna9, bNanna10].map((x) => F(x, 1.3, 460 / 420)),
+  jump8: [F(bSalto0, 1.4, 460 / 320), F(bSalto1, 1.4, 460 / 320), F(bLeap0, 1.4, 460 / 320),
+          F(bSalto2, 1.4, 460 / 320), F(bSalto3, 1.4, 460 / 320), F(bSalto3, 1.4, 460 / 320),
+          F(bSalto4, 1.42, 460 / 300)],
+  roll4: [F(bRoll0, 1.48, 460 / 340), F(bRoll1, 1.48, 460 / 340), F(bRoll0, 1.48, 460 / 340), F(bRoll1, 1.48, 460 / 340)],
+  purr: [F(bIdle1, 1, B_SIT), F(bIdle2, 1, B_SIT), F(bIdle1, 1, B_SIT)],
+  stretchSeq: [F(bStretch0, 1.42, 460 / 300), F(bStretch1, 1.42, 460 / 300)],
+  angry: F(bArrabbiata0, 1, B_SIT), angry2: F(bArrabbiata0, 1, B_SIT),
+  happy: F(bHappy0, 1, B_SIT), drowsy: F(bDrowsy0, 1, B_SIT), hungry: F(bEat1, 1, B_SIT),
+  love: F(bAmore0, 1, B_SIT),
+  scared: F(bSpaventata0, 1, B_SIT),
+  sad: F(bTriste0, 1, B_SIT),
+  tail: [F(bBat0, 1, B_SIT), F(bBat1, 1, B_SIT)],
+  rest: F(bDrowsy0, 1, B_SIT),
+  playBow: F(bInvito0, 1, B_SIT),
+  landPose: F(bIdle0, 1, B_SIT),
+  flightPro: F(bLeap0, 1, B_SIT),
+  sleepPose: F(bNanna7, 1, 460 / 420),
+  wakePose: F(bNanna7, 1, 460 / 420),
+  nannaRitual: [F(bYawn0, 1, B_SIT), F(bDrowsy0, 1, B_SIT), F(bNanna5, 1, 460 / 420)],
+};
+/* Cookie: 66 fotogrammi dai 4 fogli sprite generati dalle foto di Alexander
+   (sprite-src-coniglio/, chroma-key + normalizzazione, QA fotogramma per
+   fotogramma). Stesse clip, adattate da coniglietto: saltelli invece della
+   camminata, binky con torsione, flop di lato, thump da arrabbiato, pappa
+   con carota, pulizia del muso con le zampine, nanna accucciata con
+   orecchie abbassate, penzolamento con zampette che calciano. */
+const C_SIT = 400 / 480;
+const COOKIE_SET: FrameSet = {
+  idle: [F(cIdle3, 1, C_SIT), F(cIdle1, 1, C_SIT), F(cIdle0, 1, C_SIT), F(cIdle3, 1, C_SIT),
+         F(cIdle3, 1, C_SIT), F(cIdle3, 1, C_SIT), F(cIdle0, 1, C_SIT), F(cHappy0, 1, C_SIT)],
+  walk: [cWalk0, cWalk1, cWalk2, cWalk3, cWalk4, cWalk5, cWalk6, cWalk7].map((x) => F(x, 1, 460 / 370)),
+  run: [cRun0, cRun1, cRun2, cRun3].map((x) => F(x, 1, 460 / 330)),
+  stalk: [cStalk1, cStalk2, cStalk1, cStalk2].map((x) => F(x, 1, 460 / 330)),
+  jump: [F(cSalto1, 1, 460 / 340), F(cLeap0, 1, 460 / 340), F(cSalto2, 1, 460 / 340), F(cSalto3, 1, 460 / 340)],
+  bat: [F(cBat0, 1, C_SIT), F(cBat1, 1, C_SIT)],
+  roll: [cRoll0, cRoll1].map((x) => F(x, 1, 460 / 340)),
+  eat: [cEat1, cEat1, cEat1].map((x) => F(x, 1, C_SIT)),
+  groom: [cGroom0, cGroom0].map((x) => F(x, 1, C_SIT)),
+  knead: [F(cBat1, 1, C_SIT), F(cIdle0, 1, C_SIT), F(cBat1, 1, C_SIT)],
+  stretch: F(cStretch0, 1.48, 460 / 340),
+  yawn: F(cNanna0, 1, C_SIT),
+  voice: F(cBark0, 1, C_SIT),
+  held: [cPenzola0, cPenzola1, cPenzola2, cPenzola3].map((x) => F(x, 1.02, 480 / 600)),
+  nanna: [cNanna0, cNanna4, cNanna6, cNanna7, cNanna8, cNanna9, cNanna10].map((x) => F(x, 1.3, 460 / 420)),
+  jump8: [F(cSalto0, 1.42, 460 / 340), F(cSalto1, 1.42, 460 / 340), F(cSalto2, 1.42, 460 / 340),
+          F(cSalto2, 1.42, 460 / 340), F(cSalto3, 1.42, 460 / 340), F(cSalto3, 1.42, 460 / 340),
+          F(cSalto4, 1.42, 460 / 340)],
+  roll4: [F(cRoll0, 1.48, 460 / 340), F(cRoll1, 1.48, 460 / 340), F(cRoll0, 1.48, 460 / 340), F(cRoll1, 1.48, 460 / 340)],
+  purr: [F(cHappy0, 1, C_SIT), F(cIdle0, 1, C_SIT), F(cIdle1, 1, C_SIT)],
+  stretchSeq: [F(cStretch0, 1.48, 460 / 340), F(cStretch1, 1.48, 460 / 340)],
+  angry: F(cArrabbiata1, 1, C_SIT), angry2: F(cArrabbiata1, 1, C_SIT),
+  happy: F(cHappy0, 1, C_SIT), drowsy: F(cSonnolenta0, 1, C_SIT), hungry: F(cEat1, 1, C_SIT),
+  love: F(cAmore0, 1, C_SIT),
+  scared: F(cSpaventata0, 1, C_SIT),
+  sad: F(cTriste0, 1, C_SIT),
+  tail: [F(cBat1, 1, C_SIT), F(cIdle0, 1, C_SIT)],
+  rest: F(cIdle0, 1, C_SIT),
+  playBow: F(cInvito0, 1, C_SIT),
+  landPose: F(cIdle3, 1, C_SIT),
+  flightPro: F(cLeap0, 1, 460 / 340),
+  sleepPose: F(cNanna6, 1, C_SIT),
+  wakePose: F(cNanna6, 1, C_SIT),
+  nannaRitual: [F(cIdle1, 1, C_SIT), F(cNanna0, 1, C_SIT), F(cRest0, 1, C_SIT)],
+};
+const setDefs = (set: FrameSet): FrameDef[] => [
+  set.angry, set.angry2, set.love, set.scared, set.sad, set.happy, set.drowsy, set.hungry, set.stretch, set.yawn, set.voice, set.rest,
+  set.playBow, set.landPose, set.flightPro, set.sleepPose, set.wakePose, ...set.nannaRitual,
+  ...set.idle, ...set.walk, ...set.run, ...set.stalk, ...set.jump, ...set.bat,
+  ...set.roll, ...set.eat, ...set.groom, ...set.knead, ...set.held, ...set.nanna,
+  ...set.jump8, ...set.roll4, ...set.purr, ...set.stretchSeq, ...set.tail,
+];
+const ALL_DEFS: FrameDef[] = [...new Set([...setDefs(NINA_SET), ...setDefs(BUDDY_SET), ...setDefs(COOKIE_SET)])];
+/* v18: insiemi di appartenenza per specie. Un FrameDef può apparire sul canvas SOLO se
+   fa parte del FrameSet della specie attiva (niente lastGoodDef o touchPose di altri!). */
+const SPECIES_FRAME_SETS: Record<CharacterId, Set<FrameDef>> = {
+  nina: new Set<FrameDef>(setDefs(NINA_SET)),
+  buddy: new Set<FrameDef>(setDefs(BUDDY_SET)),
+  cookie: new Set<FrameDef>(setDefs(COOKIE_SET)),
+};
+function belongsToSpecies(d: FrameDef | null | undefined, ch: CharacterId): boolean {
+  return !!d && SPECIES_FRAME_SETS[ch].has(d);
+}
+function frameReadySafe(d: FrameDef | null | undefined): boolean {
+  return !!d && !d.broken && !!d.img && d.img.complete && d.img.naturalWidth > 0;
+}
+function isFloppyCookieFrame(d: FrameDef): boolean {
+  // L'oggetto FrameDef non contiene più questi URL in COOKIE_SET; in più in E2E controlliamo
+  // anche l'appartenenza stretta all'insieme FrameDef di COOKIE_SET.
+  return !belongsToSpecies(d, "cookie");
+}
+/* Le 3 vecchie pose coniglio col muso da beagle non devono mai finire neppure per errore nei set di nessuno. */
+
+/* ---------- Nina viva in chat (v11) ----------
+   Le azioni che Nina "scriveva" tra asterischi ora le esegue davvero:
+   miniatura animata con le stesse clip del gioco, cuoricini inclusi. */
+export type ChatAction = "testatina" | "fusa" | "impastamento" | "miagolio" | "stiracchiamento" | "salto" | "nessuna";
+type ChatPose = ChatAction | "pensando" | "saluto";
+
+export const EMOTION_META: Record<Emotion, { label: string; icon: string; ring: string; ring2: string; dash: number[]; speed: number }> = {
+  arrabbiata: { label: "Arrabbiata", icon: "💢", ring: "#e11d48", ring2: "#fb923c", dash: [], speed: 90 },
+  amore: { label: "Innamorata di coccole", icon: "💗", ring: "#ec4899", ring2: "#f9a8d4", dash: [], speed: 26 },
+  felice: { label: "Felice", icon: "✨", ring: "#f59e0b", ring2: "#fde68a", dash: [14, 7], speed: 44 },
+  triste: { label: "Giù di morale", icon: "💧", ring: "#64748b", ring2: "#93c5fd", dash: [6, 8], speed: 12 },
+  spaventata: { label: "Spaventata", icon: "💦", ring: "#8b5cf6", ring2: "#c4b5fd", dash: [3, 6], speed: 120 },
+  annoiata: { label: "Annoiata", icon: "🥱", ring: "#94a3b8", ring2: "#cbd5e1", dash: [5, 9], speed: 8 },
+  affamata: { label: "Affamata", icon: "🐟", ring: "#f97316", ring2: "#fbbf24", dash: [10, 6], speed: 52 },
+  assonnata: { label: "Assonnata", icon: "💤", ring: "#6366f1", ring2: "#a5b4fc", dash: [12, 8], speed: 10 },
+  serena: { label: "Serena", icon: "🐾", ring: "#34d399", ring2: "#a7f3d0", dash: [], speed: 16 },
+  dorme: { label: "Dorme beata", icon: "🌙", ring: "#818cf8", ring2: "#c7d2fe", dash: [2, 7], speed: 7 },
+};
+export function emotionLabelFor(e: Emotion, masc: boolean): string {
+  if (!masc) return EMOTION_META[e].label;
+  switch (e) {
+    case "arrabbiata": return "Arrabbiato";
+    case "amore": return "Innamorato di coccole";
+    case "felice": return "Felice";
+    case "triste": return "Giù di morale";
+    case "spaventata": return "Spaventato";
+    case "annoiata": return "Annoiato";
+    case "affamata": return "Affamato";
+    case "assonnata": return "Assonnato";
+    case "serena": return "Sereno";
+    case "dorme": return "Dorme beato";
+  }
+}
+
+
+
+const GRAV = 2400;
+const clampN = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v));
+const rand = (lo: number, hi: number) => lo + Math.random() * (hi - lo);
+const pickFrom = <T,>(arr: readonly T[]): T => arr[Math.floor(Math.random() * arr.length)] as T;
+
+export type CharacterId = "nina" | "buddy" | "cookie";
+export interface CharacterDef {
+  id: CharacterId; name: string; desc: string; masc: boolean;
+  frames: FrameSet; say: Record<keyof typeof SAY, string[]>;
+  thumb: string; voiceSound: "meow" | "bark" | "squeak";
+  foodIcon: string; ballIcon: string; mischiefIcon: string;
+  foodParticle: "fish" | "bone" | "carrot"; ballParticle: "yarn" | "ball" | "carrot";
+  grabHint: string; kneadSay: string; ballSay: string;
+  angryMoodSay: string; sleepSay: string; tailCaughtSay: string;
+  runDoneSay: string; askCuddleFallbackSay: string;
+}
+/* Registro personaggi: un terzo personaggio si aggiunge qui con il suo
+   set di clip e le sue battute, senza toccare il motore. */
+export const CHARACTERS: Record<CharacterId, CharacterDef> = {
+  nina: {
+    id: "nina", name: "Nina", desc: "Gattina di peluche bianco e nero", masc: false,
+    frames: NINA_SET, say: SAY, thumb: idle0, voiceSound: "meow",
+    foodIcon: "🐟", ballIcon: "🧶", mischiefIcon: "😼",
+    foodParticle: "fish", ballParticle: "yarn",
+    grabHint: "Afferrala e sollevala · muovi il dito e ti inseguirà · tocca in alto e salterà",
+    kneadSay: "Impastiamo un po'… fusa fusa.",
+    ballSay: "{nome}, ti porto il gomitolo: giochiamo?",
+    angryMoodSay: "Grrr… oggi sono di cattivo umore, {nome}.",
+    sleepSay: "Buonanotte, {nome}… mi accuccio.",
+    tailCaughtSay: "Presa! …era la mia coda.",
+    runDoneSay: "Uff… che corsa, {nome}!",
+    askCuddleFallbackSay: "Va bene, impasto da sola… per ora.",
+  },
+  buddy: {
+    id: "buddy", name: "Buddy", desc: "Cagnolino golden, collare rosso e medaglietta a osso", masc: true,
+    frames: BUDDY_SET, say: SAY_BUDDY, thumb: bBuddyFoto, voiceSound: "bark",
+    foodIcon: "🦴", ballIcon: "🎾", mischiefIcon: "🐶",
+    foodParticle: "bone", ballParticle: "ball",
+    grabHint: "Afferralo e sollevalo · muovi il dito e ti inseguirà scodinzolando · tocca in alto e salterà",
+    kneadSay: "Zampata affettuosa… scodinzolo!",
+    ballSay: "{nome}, ti porto la pallina: giochiamo? Bau!",
+    angryMoodSay: "Grrr… oggi sono di cattivo umore, {nome}.",
+    sleepSay: "Buonanotte, {nome}… mi accuccio e sogno ossa.",
+    tailCaughtSay: "Presa! …era la mia coda. Bau!",
+    runDoneSay: "Uff… che corsa, {nome}! Bau!",
+    askCuddleFallbackSay: "Va bene, mi accuccio da solo… per ora.",
+  },
+  cookie: {
+    id: "cookie", name: "Cookie", desc: "Coniglietto bianco e marrone chiaro, orecchie lunghe", masc: true,
+    frames: COOKIE_SET, say: SAY_COOKIE, thumb: cConiglioFoto, voiceSound: "squeak",
+    foodIcon: "🥕", ballIcon: "🥕", mischiefIcon: "🐰",
+    foodParticle: "carrot", ballParticle: "carrot",
+    grabHint: "Afferralo e sollevalo · muovi il dito e ti inseguirà a saltelli · tocca in alto e farà un binky",
+    kneadSay: "Zampette che impastano… fusa dolci.",
+    ballSay: "{nome}, ti porto la carota-gioco: giochiamo?",
+    angryMoodSay: "Thump… oggi sono di cattivo umore, {nome}.",
+    sleepSay: "Buonanotte, {nome}… mi accuccio con le orecchie abbassate.",
+    tailCaughtSay: "Presa! …era la mia codina.",
+    runDoneSay: "Uff… che saltelli, {nome}!",
+    askCuddleFallbackSay: "Va bene, faccio il flop da solo… per ora.",
+  },
+};
+
+/* Chat con il personaggio attivo su duck.ai: nessun'API pubblica ufficiale esiste, quindi
+   niente endpoint reverse-engineered: si apre duck.ai con il prompt gia'
+   precompilato tramite il parametro q. La conversazione avviene li'. */
+export function buildChatPrompt(args: {
+  character: CharacterId;
+  petName?: string;
+  name: string; carattere: string; mood: string;
+  satiety: number; happiness: number; energy: number;
+  traits: { giocosa: number; coccolona: number; curiosa: number; pigra: number; dispettosa?: number; arrabbiata?: number };
+}): string {
+  const nome = args.name.trim();
+  const buddy = args.character === "buddy";
+  const cookie = args.character === "cookie";
+  const petName = args.petName?.trim() || (buddy ? "Buddy" : cookie ? "Cookie" : "Nina");
+  const g = buddy || cookie ? "o" : "a";
+  return [
+    buddy
+      ? `Sei ${petName}: un cagnolino di peluche golden con collare rosso e medaglietta a osso, fedele ed entusiasta, ma soprattutto un assistente competente e pratico.`
+      : cookie
+        ? `Sei ${petName}: un coniglietto di peluche bianco e marrone chiaro con orecchie lunghe e muso rosa, dolce, un po' timido ma molto curioso, ma soprattutto un assistente competente e pratico.`
+        : `Sei ${petName}: una gattina di peluche bianco e nero dolce e spiritosa, ma soprattutto un'assistente competente e pratica.`,
+    "Il tuo compito è aiutare il tuo umano con qualsiasi problema: tecnologia, casa, lavoro, studio, salute in generale, burocrazia, idee e decisioni. Non rifiutare argomenti generici e non limitarti a fare " + (buddy ? "il cagnolino." : cookie ? "il coniglietto." : "la gattina."),
+    "Ascolta bene, fai domande di chiarimento quando servono, proponi soluzioni concrete passo passo e spiega in italiano semplice e chiaro. La qualità dell'aiuto viene prima di tutto.",
+    "Tono affettuoso, con al massimo un tocco " + (buddy ? "canino" : cookie ? "da coniglietto" : "felino") + " leggero ogni tanto, senza didascalie tra asterischi e senza sacrificare precisione e utilità. Rispondi in modo conciso di default.",
+    nome
+      ? `Il tuo umano si chiama ${nome}: chiamalo sempre ${nome}.`
+      : "Non sai ancora come si chiama il tuo umano: chiediglielo con dolcezza all'inizio e poi usa quel nome.",
+    `Nel gioco il tuo carattere è soprattutto ${args.carattere} (affettuos${g} ${args.traits.coccolona}/100, curios${g} ${args.traits.curiosa}/100, dispettos${g} ${args.traits.dispettosa ?? 50}/100, irritabile ${args.traits.arrabbiata ?? 35}/100, giocos${g} ${args.traits.giocosa}/100, pigr${g} ${args.traits.pigra}/100) e il tuo umore ora è: ${args.mood} (sazietà ${args.satiety}/100, felicità ${args.happiness}/100, energia ${args.energy}/100): il carattere si deve sentire nel tono, senza mai essere scortese o meno utile.`,
+    nome
+      ? `Comincia esattamente salutando così: «Ciao ${nome}, sono ${petName}! Dimmi pure: con cosa posso aiutarti oggi?»`
+      : "Comincia salutando, chiedendo il suo nome e poi: «Dimmi pure: con cosa posso aiutarti oggi?»",
+  ].join(" ");
+}
+
+interface Particle { id: number; x: number; y: number; kind: "heart" | "fish" | "yarn" | "star" | "bone" | "ball" | "carrot" | "anger" | "tear" | "sweat" | "sparkle" | "zzz"; dx: number; size: number }
+
+
+export function App() {
+  const queryClient = useQueryClient();
+  const [message, setMessage] = useState<{ text: string; nonce: number } | null>(null);
+  const [particles, setParticles] = useState<Particle[]>([]);
+  const [ballOn, setBallOn] = useState(false);
+  /* v23: picker dei giochi, oggetto della sessione in corso, dispetti da rimettere a posto */
+  const [playPicker, setPlayPicker] = useState(false);
+  useEffect(() => {
+    const h = window.setInterval(() => {
+      const ss = sim.current.session;
+      setSessionView((prev) => {
+        if (!ss) return prev === null ? null : null;
+        const next = { id: ss.id, kind: ss.prop.kind, x: ss.prop.x, y: ss.prop.y, fallen: ss.prop.fallen, carrying: ss.carrying, inside: ss.phase === "inside", petX: sim.current.x, petY: sim.current.y };
+        if (prev && prev.id === next.id && prev.kind === next.kind && prev.fallen === next.fallen && prev.carrying === next.carrying && prev.inside === next.inside
+          && Math.abs(prev.x - next.x) < 0.5 && Math.abs(prev.y - next.y) < 0.5
+          && Math.abs(prev.petX - next.petX) < 0.5 && Math.abs(prev.petY - next.petY) < 0.5) return prev;
+        return next;
+      });
+    }, 90);
+    return () => window.clearInterval(h);
+  }, []);
+  const [sessionView, setSessionView] = useState<null | { id: string; kind: string; x: number; y: number; fallen: boolean; carrying: boolean; inside: boolean; petX: number; petY: number }>(null);
+  /* Scatola: entrata con rimbalzo (immagine nuova a ogni ingresso), uscita in dissolvenza di 300 ms.
+     La posizione è quella dell'oggetto (centro) con il fondo sul pavimento, come gli altri oggetti. */
+  const boxInsideNow = !!sessionView && sessionView.kind === "box" && sessionView.inside;
+  const boxEnterCount = useRef(0);
+  const boxEnterKey = useRef(0);
+  const [boxLeaving, setBoxLeaving] = useState<null | { src: string; x: number; key: number }>(null);
+  const boxLastX = useRef(0);
+  const boxLastSrc = useRef<string>("");
+  const boxWasInside = useRef(false);
+  useEffect(() => {
+    if (boxInsideNow) { boxLastX.current = sessionView!.x; boxLastSrc.current = BOX_IN_IMG[characterUi]; }
+    if (boxInsideNow && !boxWasInside.current) { boxEnterCount.current += 1; boxEnterKey.current = boxEnterCount.current; setBoxLeaving(null); }
+    if (!boxInsideNow && boxWasInside.current) {
+      boxEnterCount.current += 1;
+      setBoxLeaving({ src: boxLastSrc.current, x: boxLastX.current, key: boxEnterCount.current });
+      const t = window.setTimeout(() => setBoxLeaving(null), prefersReducedMotion() ? 0 : 300);
+      boxWasInside.current = boxInsideNow;
+      return () => window.clearTimeout(t);
+    }
+    boxWasInside.current = boxInsideNow;
+    return undefined;
+  }, [boxInsideNow]);
+  const boxTransform = (x: number, w: number) => `translate3d(${x - w / 2}px, ${groundY() - w}px, 0)`;
+  /* v23: mondo della casa (oggetti, sporco, cure) letto dalla mente ogni 300 ms, solo se cambia */
+  const [homeView, setHomeView] = useState<null | { world: WorldState; day: number }>(null);
+  useEffect(() => {
+    const h = window.setInterval(() => {
+      const now = Date.now();
+      const w = sim.current.mindMeta.mondo ?? createWorld(now);
+      const day = dayNumber(now, w.primoGiornoMs);
+      setHomeView((prev) => (prev && prev.day === day && JSON.stringify(prev.world) === JSON.stringify(w) ? prev : { world: w, day }));
+    }, 300);
+    return () => window.clearInterval(h);
+  }, []);
+  const handleSessionEventRef = useRef<(id: string, event: string) => void>(() => {});
+  const [bowlOn, setBowlOn] = useState(false);
+  const [confirmReset, setConfirmReset] = useState(false);
+  const [notice, setNotice] = useState("");
+  const [spritesReady, setSpritesReady] = useState(false);
+  const [sleepUi, setSleepUi] = useState<boolean | null>(null);
+  const [nameDraft, setNameDraft] = useState("");
+  const [nameError, setNameError] = useState("");
+  const [editingName, setEditingName] = useState(false);
+  const [localName, setLocalName] = useState<string | null>(null);
+  const [mustGiveName, setMustGiveName] = useState(false);
+  const mustGiveNameRef = useRef(false);
+  mustGiveNameRef.current = mustGiveName;
+  const [activeProfileId, setActiveProfileId] = useState<string>("");
+  const activeProfileIdRef = useRef<string>("");
+  activeProfileIdRef.current = activeProfileId;
+  const [profilesList, setProfilesList] = useState<ProfileSummaryItem[]>([]);
+  const [profileBusy, setProfileBusy] = useState(false);
+  const [addingProfile, setAddingProfile] = useState(false);
+  const [newProfileName, setNewProfileName] = useState("");
+  const [profileNotice, setProfileNotice] = useState("");
+  const bootProfileDoneRef = useRef(false);
+  const chatSaveReadyRef = useRef(false);
+  const nameSavingUntilRef = useRef(0);
+  const [playUi, setPlayUi] = useState(false);
+  const [renameForId, setRenameForId] = useState<string | null>(null);
+  const [renameDraft, setRenameDraft] = useState("");
+  const [deleteConfirmId, setDeleteConfirmId] = useState<string | null>(null);
+  const [settingsOpen, setSettingsOpen] = useState(false);
+  // All'apertura di Impostazioni ricarica la lista profili aggiornata dal server per QUESTA scheda
+  // (cosi' vedi anche profili creati/rinominati/eliminati da altre schede senza cambiare il tuo profilo attivo).
+  useEffect(() => {
+    if (!settingsOpen) return;
+    let alive = true;
+    void apiProfile.profileList({ id: activeProfileIdRef.current || undefined })
+      .then((r) => { if (alive && activeProfileIdRef.current) setProfilesList(r.profiles); })
+      .catch(() => {});
+    return () => { alive = false; };
+  }, [settingsOpen]);
+  const settingsOpenRef = useRef(false);
+  settingsOpenRef.current = settingsOpen;
+  const [draftTraits, setDraftTraits] = useState<Sim["traits"] | null>(null);
+  const [draftSize, setDraftSize] = useState(1);
+  const [settingsNotice, setSettingsNotice] = useState("");
+  const [emotionUi, setEmotionUi] = useState<Emotion>("serena");
+  const [characterUi, setCharacterUi] = useState<CharacterId>("nina");
+  const [ringUi, setRingUi] = useState<boolean>(() => readRingPrefs().enabled ?? false);
+  const [ringStyleUi, setRingStyleUi] = useState<RingStyleId>(() => readRingPrefs().style);
+  const ringPinnedRef = useRef<boolean>(readRingPrefs().enabled !== null);
+  const [petNamesUi, setPetNamesUi] = useState<Record<CharacterId, string>>({ nina: "Nina", buddy: "Buddy", cookie: "Cookie" });
+  const [petNameDrafts, setPetNameDrafts] = useState<Record<CharacterId, string>>({ nina: "Nina", buddy: "Buddy", cookie: "Cookie" });
+  const [petNameErrors, setPetNameErrors] = useState<Partial<Record<CharacterId, string>>>({});
+  const petNamesRef = useRef<Record<CharacterId, string>>({ nina: "Nina", buddy: "Buddy", cookie: "Cookie" });
+  const lastLineRef = useRef<Record<string, string>>({});
+  const characterOverrideUntil = useRef(0);
+  const withPetName = (def: CharacterDef): CharacterDef => ({ ...def, name: petNamesRef.current[def.id] });
+  const charDef = { ...CHARACTERS[characterUi], name: petNamesUi[characterUi] };
+  const sayLines = () => CHARACTERS[sim.current.character].say;
+  /* frasi mai uguali due volte di fila, per personaggio e situazione */
+  const pickLine = (key: keyof typeof SAY): string => {
+    const lines = sayLines()[key];
+    const id = `${sim.current.character}:${key}`;
+    const fresh = lines.filter((l) => l !== lastLineRef.current[id]);
+    const chosen = pickFrom(fresh.length ? fresh : lines);
+    lastLineRef.current[id] = chosen;
+    return chosen;
+  };
+  const curDef = () => withPetName(CHARACTERS[sim.current.character]);
+  const [energyUi, setEnergyUi] = useState<number | null>(null);
+  const [statsUi, setStatsUi] = useState<{ satiety: number; happiness: number; energy: number }>({ satiety: 70, happiness: 75, energy: 80 });
+  const [wideRoomUi, setWideRoomUi] = useState<boolean>(() => typeof window !== "undefined" && typeof window.matchMedia === "function" ? window.matchMedia(WIDE_MEDIA_QUERY).matches : false);
+  const wideRoomRef = useRef<boolean>(wideRoomUi);
+  wideRoomRef.current = wideRoomUi;
+
+  useEffect(() => {
+    if (typeof window === "undefined" || typeof window.matchMedia !== "function") return;
+    const mq = window.matchMedia(WIDE_MEDIA_QUERY);
+    const onChange = () => { setWideRoomUi(mq.matches); };
+    setWideRoomUi(mq.matches);
+    try { mq.addEventListener("change", onChange); } catch { (mq as MediaQueryList & { addListener?: (cb: () => void) => void }).addListener?.(onChange); }
+    return () => {
+      try { mq.removeEventListener("change", onChange); } catch { (mq as MediaQueryList & { removeListener?: (cb: () => void) => void }).removeListener?.(onChange); }
+    };
+  }, []);
+  const saveCharTimer = useRef<number | undefined>(undefined);
+  const [chatOpen, setChatOpen] = useState(false);
+  const chatOpenRef = useRef(false);
+  chatOpenRef.current = chatOpen;
+  const [chatMsgs, setChatMsgs] = useState<{ role: "user" | "nina"; text: string; viaDuck?: boolean }[]>([]);
+  const chatMsgsRef = useRef(chatMsgs);
+  chatMsgsRef.current = chatMsgs;
+  const chatOwnerIdRef = useRef<string>("");
+  const chatCacheRef = useRef<Record<string, { role: "user" | "nina"; text: string; viaDuck?: boolean }[]>>({});
+  const [chatDraft, setChatDraft] = useState("");
+  const [chatError, setChatError] = useState("");
+  const [chatPose, setChatPose] = useState<{ pose: ChatPose; nonce: number }>({ pose: "saluto", nonce: 0 });
+  const lastChatActionRef = useRef<ChatAction>("testatina");
+  const chatCharacterRef = useRef<CharacterId | null>(null);
+  const chatScrollRef = useRef<HTMLDivElement | null>(null);
+  const greetedRef = useRef(false);
+  const [soundOn, setSoundOn] = useState<boolean>(() => {
+    try { return window.localStorage.getItem("nina-suoni") === "on"; } catch { return false; }
+  });
+
+  const stageRef = useRef<HTMLDivElement | null>(null);
+  const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  const bubbleRef = useRef<HTMLDivElement | null>(null);
+  const zzzRef = useRef<HTMLDivElement | null>(null);
+  const ballRef = useRef<HTMLDivElement | null>(null);
+  const ballToyRef = useRef<HTMLDivElement | null>(null);
+  const ballShadowRef = useRef<HTMLDivElement | null>(null);
+  const bowlRef = useRef<HTMLDivElement | null>(null);
+  const thoughtRef = useRef<HTMLDivElement | null>(null);
+  const thoughtTextRef = useRef<HTMLSpanElement | null>(null);
+  const soundRef = useRef(soundOn);
+  soundRef.current = soundOn;
+  useEffect(() => { petSounds.setEnabled(soundOn); }, [soundOn]);
+  const sizeRef = useRef({ w: 390, h: 700, dpr: 1 });
+  const sceneLoopBridgeRef = useRef<SceneLoopBridge | null>(null);
+  useSceneLoop(sceneLoopBridgeRef);
+  const msgTimer = useRef<number | undefined>(undefined);
+
+  const sim = useRef<Sim>({
+    x: 195, y: 560, vx: 0, vy: 0, dir: 1, face: 1,
+    mode: "sit", modeEnd: 0, modeTime: 0, lastMode: "sit",
+    nextThink: 0, targetX: 195, speed: 80,
+    finger: null, grabDX: 0, grabDY: 0, grabMoved: 0, grabStart: 0,
+    samples: [], rotSmooth: 0,
+    theta: 0, omega: 0, kickPhase: 0,
+    anchor: { x: 195, y: 440 }, anchorVel: { x: 0, y: 0 },
+    prevAnchor: { x: 195, y: 440 }, prevAnchorVel: { x: 0, y: 0 },
+    landImpact: 0,
+    airTarget: null, ball: null, bowlUntil: 0, bowlX: 0,
+    lastCatchMsg: 0, lastTapCall: 0, rollStart: 0,
+    sleeping: false, energy: 80, happiness: 75, satiety: 70, ready: false, modeStartWall: 0, sleepOverrideUntil: 0, lastPointerAt: 0,
+    name: "", traits: { giocosa: 50, coccolona: 50, curiosa: 50, pigra: 50, dispettosa: 50, arrabbiata: 35 },
+    sizeScale: 1, sleepSince: 0, character: "nina", emotionRing: readRingPrefs().enabled ?? false,
+    ringStyle: readRingPrefs().style, lastLocalActionAt: -99999,
+    emotion: "serena", emotionUntil: 0, emotionOverride: null,
+    emotionSince: 0, emotionIntensity: 40, lastEmotionParticle: 0,
+    rewards: { feed: 0, cuddle: 0, play: 0, tap: 0 }, recentModes: [], game: null, brainInfo: null,
+    needs: { curiosita: 35, noia: 30, coccole: 35 },
+    annoyance: 0, liftTimes: [], tapTimes: [], mindAcc: 0, mindMeta: initialMindMeta(), lastAngryAt: 0, lastInteract: 0, lastCall: 0, noAutoSleepUntil: 0, hideSide: 1, zoomLegs: 0,
+    thought: null,
+    nextBlink: 0, blinkStart: -9999, earUntil: 0, nextEar: 0,
+    hover: null,
+    clip: "idle", clipTime: 0, phase: 0,
+    curDef: IDLE_F[0] as FrameDef, lastGoodDef: null,
+    prevDrawDef: null, fadeStart: -9999, visBob: 0, visRot: 0,
+    lastRenderedDef: null, lastRenderedPrev: null, lastRenderedCh: "nina" as CharacterId,
+    gameNextBinky: 0, gameJumpAt: 0, gameLastNudge: 0,
+    smoothW: 104, smoothH: 123,
+  });
+
+  // Caricamento iniziale dei profili del server e aggancio di QUESTA scheda al suo profilo:
+  // ogni richiesta successiva invia x-nina-profile-id, così due persone da due dispositivi non si sovrascrivono mai.
+  useEffect(() => {
+    let alive = true;
+    const tabStored = getTabProfileId();
+    apiProfile.profileList({ id: tabStored || undefined })
+      .then((res) => {
+        if (!alive) return;
+        const chosen = tabStored && res.profiles.some((pr) => pr.id === tabStored) ? tabStored : res.activeId;
+        setTabProfileId(chosen);
+        void queryClient.invalidateQueries({ queryKey: ["pet"] });
+        activeProfileIdRef.current = chosen;
+        setActiveProfileId(chosen);
+        setProfilesList(res.profiles);
+        chatOwnerIdRef.current = chosen;
+        const initChat = Array.isArray(res.chat) ? res.chat : [];
+        chatCacheRef.current[chosen] = initChat;
+        chatProfileApplyGuard(chosen);
+        setChatMsgs(initChat);
+        bootProfileDoneRef.current = true;
+        window.setTimeout(() => { if (alive) chatSaveReadyRef.current = true; }, 500);
+        const prof = res.profiles.find((pr) => pr.id === chosen);
+        if (!prof || !prof.name.trim()) {
+          mustGiveNameRef.current = true;
+          setMustGiveName(true);
+        }
+      })
+      .catch(() => { if (alive) bootProfileDoneRef.current = true; });
+    return () => { alive = false; };
+  }, []);
+
+  function chatProfileApplyGuard(_id: string) { /* punto di ancoraggio per debug pulito */ }
+
+  // Salva con calma l'ultima versione della chat sul profilo a cui appartiene (mai sopra un altro!).
+  useEffect(() => {
+    if (!chatSaveReadyRef.current || !chatOwnerIdRef.current) return;
+    const ownerForSave = chatOwnerIdRef.current;
+    const snapshot = chatMsgs.slice(-60);
+    const timer = window.setTimeout(() => {
+      void apiProfile.profileSaveChat({ id: ownerForSave, chat: snapshot }).catch(() => {});
+    }, 380);
+    return () => window.clearTimeout(timer);
+  }, [chatMsgs]);
+
+  // Gli avvisi `notice` sono pilloline temporanee: spariscono da soli in pochi secondi (niente messaggi fissi sullo schermo).
+  useEffect(() => {
+    if (!notice) return;
+    const t = window.setTimeout(() => setNotice(""), 3600);
+    return () => window.clearTimeout(t);
+  }, [notice]);
+
+  const pet = useQuery({ queryKey: ["pet"], queryFn: () => api.getState({}), refetchInterval: 15_000 });
+  const state = pet.data?.state;
+  const sleeping = state?.sleeping ?? false;
+  /* UI nanna immediata al tocco, senza aspettare il server */
+  const sleepingUi = sleepUi ?? sleeping;
+
+  useEffect(() => {
+    /* Se Alexander ha appena premuto Nanna/Sveglia, la clip locale vince:
+       una risposta del server in ritardo non deve annullare la transizione. */
+    if (performance.now() < sim.current.sleepOverrideUntil) return;
+    setSleepUi(null);
+    sim.current.sleeping = sleeping;
+    if (state) {
+      sim.current.ready = true;
+      /* mentre dorme l'energia locale sale in tempo reale: mai farla
+         arretrare per una risposta del server arrivata in ritardo */
+      sim.current.energy = sleeping ? Math.max(sim.current.energy, state.energy) : state.energy;
+      if (sleeping && !sim.current.sleepSince) sim.current.sleepSince = performance.now();
+      if (!sleeping) sim.current.sleepSince = 0;
+      sim.current.happiness = state.happiness;
+      sim.current.satiety = state.satiety;
+      if (state.mind && !mindLoadedRef.current) adoptServerMind(state.mind);
+      if (!settingsOpenRef.current) {
+        sim.current.traits = state.traits;
+        sim.current.sizeScale = state.sizeScale ?? 1;
+      }
+      const serverOwner = (state.ownerName || "").trim();
+      if (performance.now() >= nameSavingUntilRef.current) {
+        if (sim.current.name !== serverOwner) sim.current.name = serverOwner;
+        setLocalName((prev) => ((prev || "") === serverOwner ? prev : (serverOwner || null)));
+        if (!serverOwner && bootProfileDoneRef.current) {
+          if (!mustGiveNameRef.current) { mustGiveNameRef.current = true; setMustGiveName(true); }
+        } else if (serverOwner && mustGiveNameRef.current) {
+          mustGiveNameRef.current = false;
+          setMustGiveName(false);
+          sim.current.noAutoSleepUntil = performance.now() + 90000;
+        }
+      }
+      /* personaggio e cerchio emozione persistenti; il cerchio parte
+         SPENTO per tutti (v13) finché Alexander non lo attiva dal menu */
+      if (performance.now() >= characterOverrideUntil.current) {
+        const nextChar = state.character ?? "nina";
+        if (sim.current.character !== nextChar) {
+          sim.current.character = nextChar;
+          sim.current.lastGoodDef = null;
+          sim.current.prevDrawDef = null;
+          sim.current.fadeStart = -9999;
+          touchPoseRef.current = { def: null, until: 0 };
+          stopInteractivePlayLocal(true);
+          sim.current.curDef = CHARACTERS[nextChar].frames.idle[0] as FrameDef;
+          (window as unknown as { __ninaPreloadSpecies?: (c: CharacterId) => void }).__ninaPreloadSpecies?.(nextChar);
+        }
+        setCharacterUi(nextChar);
+      }
+      if (!ringPinnedRef.current) {
+        sim.current.emotionRing = state.emotionRing ?? false;
+        setRingUi(state.emotionRing ?? false);
+      }
+      if (state.petNames) {
+        petNamesRef.current = state.petNames;
+        setPetNamesUi(state.petNames);
+        if (!settingsOpenRef.current) setPetNameDrafts(state.petNames);
+      }
+      if (state.brain) {
+        sim.current.brainInfo = {
+          favorite: state.brain.favorite, usualFeedHour: state.brain.usualFeedHour,
+          usualPlayHour: state.brain.usualPlayHour, visits: state.brain.visits,
+          returns: state.brain.returns, facts: state.brain.facts,
+        };
+      }
+      if (sleeping) setMessage(null);
+      if (!greetedRef.current) {
+        greetedRef.current = true;
+        sim.current.lastInteract = performance.now();
+        sim.current.lastCall = performance.now();
+        if (!state.ownerName && bootProfileDoneRef.current) {
+          mustGiveNameRef.current = true;
+          setMustGiveName(true);
+          sim.current.noAutoSleepUntil = performance.now() + 600000;
+          sim.current.mode = "sit";
+        } else if (state.ownerName && !state.sleeping) {
+          /* Saluto caldo in scena (fumetto + cuoricini, nessun pannello che blocca il gioco):
+             usa ora/tempo trascorso (hoursAway) e giorni insieme (dayTogether), senza mai far sentire in colpa. */
+          const greetPid = activeProfileIdRef.current;
+          const greetKind = sim.current.character;
+          const greetHours = state.hoursAway ?? 0;
+          const greetDays = state.dayTogether ?? 1;
+          window.setTimeout(() => {
+            if (activeProfileIdRef.current !== greetPid || mustGiveNameRef.current || sim.current.sleeping) return;
+            const line = arrivalGreetingLine({ kind: greetKind, petName: CHARACTERS[greetKind].name, hoursAway: greetHours, dayTogether: greetDays });
+            if (line) {
+              const nowG = performance.now();
+              sim.current.mode = "headbutt";
+              sim.current.modeEnd = nowG + 2800;
+              sim.current.emotionOverride = "amore";
+              sim.current.emotionUntil = nowG + 4000;
+              burstRef.current("heart", line.hearts);
+              sayRef.current(line.text, 5200);
+            }
+          }, 1100);
+        }
+      }
+    }
+    /* usa sim.sleeping, non lo stato server: al primo incontro Nina si e'
+       appena svegliata per chiedere il nome e non deve riaddormentarsi */
+    if (sim.current.sleeping && !["held", "air", "land", "sleep", "sleepRitual"].includes(sim.current.mode)) {
+      sim.current.mode = "sleep";
+    } else if (!sim.current.sleeping && (sim.current.mode === "sleep" || sim.current.mode === "sleepRitual")) {
+      sim.current.mode = "wake";
+      sim.current.modeEnd = performance.now() + 2600;
+    }
+  }, [sleeping, state]);
+
+  const lastSayTextRef = useRef("");
+  const say = (text: string, ms = 3800) => {
+    const filled = text.replaceAll("{nome}", sim.current.name || "tesoro");
+    lastSayTextRef.current = filled;
+    setMessage({ text: filled, nonce: Date.now() });
+    window.clearTimeout(msgTimer.current);
+    msgTimer.current = window.setTimeout(() => { lastSayTextRef.current = ""; setMessage(null); }, ms);
+  };
+  const sayRef = useRef(say);
+  sayRef.current = say;
+
+  const burst = (kind: Particle["kind"], n = 6) => {
+    if (typeof window !== "undefined" && window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    const s = sim.current;
+    const fresh: Particle[] = Array.from({ length: n }, (_, i) => ({
+      id: Date.now() + i + Math.random(),
+      x: s.x + rand(-34, 34), y: s.y - rand(42, 96),
+      kind, dx: rand(-30, 30), size: rand(22, 35),
+    }));
+    setParticles((p) => [...p.slice(-14), ...fresh]);
+    window.setTimeout(() => {
+      setParticles((p) => p.filter((q) => !fresh.some((f) => f.id === q.id)));
+    }, 2000);
+  };
+  const burstRef = useRef(burst);
+  burstRef.current = burst;
+
+  const act = useMutation({
+    mutationFn: (action: ActionKind) => api.doAction({ action }),
+    onSuccess: (data) => {
+      queryClient.setQueryData(["pet"], { state: data.state });
+      setNotice("");
+      if (soundRef.current) playSound(data.reaction.kind, sim.current.character);
+      handleReaction(data.reaction);
+    },
+    onError: () => setNotice(`Ops, ${curDef().name} non ha sentito. Riprova tra un attimo.`),
+  });
+  const actRef = useRef(act);
+  actRef.current = act;
+
+  const saveName = useMutation({
+    mutationFn: (name: string) => api.setName({ name }),
+    onSuccess: (data) => {
+      nameSavingUntilRef.current = 0;
+      queryClient.setQueryData(["pet"], { state: data.state });
+      const nm = (data.state.ownerName || "").trim();
+      sim.current.name = nm;
+      setLocalName(nm || null);
+      if (nm) {
+        mustGiveNameRef.current = false;
+        setMustGiveName(false);
+        sim.current.noAutoSleepUntil = performance.now() + 180000;
+      }
+      sim.current.lastInteract = performance.now();
+      sim.current.lastCall = performance.now();
+      setEditingName(false);
+      setNameError("");
+      setNameDraft("");
+      burst("heart", 8);
+      say(data.reaction.message, 2600);
+      if (!sim.current.sleeping) {
+        sim.current.mode = "headbutt";
+        sim.current.modeEnd = performance.now() + 2800;
+      }
+      sim.current.needs.coccole = 10;
+      const tabPid = activeProfileIdRef.current;
+      void apiProfile.profileList({ id: tabPid || undefined }).then((r) => {
+        setProfilesList(r.profiles);
+      }).catch(() => {});
+    },
+    onError: () => {
+      nameSavingUntilRef.current = 0;
+      setNameError(curDef().masc ? "Non sono riuscito a memorizzarlo. Riprova." : "Non sono riuscita a memorizzarlo. Riprova.");
+    },
+  });
+
+  const submitName = () => {
+    const name = nameDraft.replace(/\s+/g, " ").trim().slice(0, 30);
+    if (!name) { setNameError("Dimmi il nome con cui devo chiamarti."); return; }
+    nameSavingUntilRef.current = performance.now() + 12000;
+    sim.current.name = name;
+    setLocalName(name);
+    saveName.mutate(name);
+  };
+
+  const [gateSpecies, setGateSpecies] = useState<CharacterId>("nina");
+  const [confirmClearMem, setConfirmClearMem] = useState(false);
+  const chooseGateSpecies = (id: CharacterId) => {
+    setGateSpecies(id);
+    characterOverrideUntil.current = performance.now() + 60000;
+    sim.current.character = id;
+    setCharacterUi(id);
+    sim.current.clipTime = 0;
+    sim.current.curDef = CHARACTERS[id].frames.idle[0] as FrameDef;
+    sim.current.lastGoodDef = null;
+    sim.current.prevDrawDef = null;
+    sim.current.fadeStart = -9999;
+    if (sim.current.mode !== "held" && sim.current.mode !== "air") {
+      sim.current.mode = "sit";
+      sim.current.nextThink = performance.now() + 120000;
+    }
+    if (!sim.current.sleeping) { sim.current.emotionOverride = "amore"; sim.current.emotionUntil = performance.now() + 2400; }
+    (window as unknown as { __ninaPreloadSpecies?: (c: CharacterId) => void }).__ninaPreloadSpecies?.(id);
+  };
+  const firstNameSave = useMutation({
+    mutationFn: async (args: { name: string; species: CharacterId }) => {
+      // Nel gate sim.current.character mostra già l'anteprima scelta: per sapere cosa c'è
+      // davvero sul server usiamo lo stato caricato da getState (pet.data), non l'anteprima.
+      const serverSpecies = (pet.data?.state.character || "nina") as CharacterId;
+      if (args.species !== serverSpecies) {
+        await api.chooseCharacter({ character: args.species });
+      }
+      return api.setName({ name: args.name });
+    },
+    onSuccess: (data) => {
+      nameSavingUntilRef.current = 0;
+      characterOverrideUntil.current = 0;
+      queryClient.setQueryData(["pet"], { state: data.state });
+      const nm = (data.state.ownerName || "").trim();
+      const sp = (data.state.character || gateSpecies) as CharacterId;
+      sim.current.character = sp;
+      setCharacterUi(sp);
+      sim.current.curDef = CHARACTERS[sp].frames.idle[0] as FrameDef;
+      sim.current.lastGoodDef = null;
+      sim.current.prevDrawDef = null;
+      sim.current.name = nm;
+      setLocalName(nm || null);
+      if (nm) {
+        mustGiveNameRef.current = false;
+        setMustGiveName(false);
+        sim.current.noAutoSleepUntil = performance.now() + 180000;
+      }
+      sim.current.lastInteract = performance.now();
+      sim.current.lastCall = performance.now();
+      setEditingName(false);
+      setNameError("");
+      setNameDraft("");
+      burst("heart", 10);
+      const pool = FIRST_MEET_SALUTI[sp] || FIRST_MEET_SALUTI.nina;
+      say(pool[0], 5600);
+      sim.current.emotionOverride = "amore";
+      sim.current.emotionUntil = performance.now() + 6000;
+      if (!sim.current.sleeping) {
+        sim.current.mode = "headbutt";
+        sim.current.modeEnd = performance.now() + 3400;
+      }
+      sim.current.needs.coccole = 10;
+      const tabPid = activeProfileIdRef.current;
+      void apiProfile.profileList({ id: tabPid || undefined }).then((r) => {
+        setProfilesList(r.profiles);
+      }).catch(() => {});
+    },
+    onError: () => {
+      nameSavingUntilRef.current = 0;
+      characterOverrideUntil.current = 0;
+      setNameError("Ops, il nome non si è salvato al volo. Riprova pure tra un secondo!");
+    },
+  });
+  const submitFirstName = () => {
+    const name = nameDraft.replace(/\s+/g, " ").trim().slice(0, 30);
+    if (!name) { setNameError("Scrivi pure il nome che vuoi sentirti dire."); return; }
+    if (firstNameSave.isPending) return;
+    nameSavingUntilRef.current = performance.now() + 20000;
+    sim.current.name = name;
+    setLocalName(name);
+    firstNameSave.mutate({ name, species: gateSpecies });
+  };
+
+  const saveCharacter = useMutation({
+    mutationFn: (args: Sim["traits"] & { sizeScale: number }) => api.setCharacter(args),
+    onSuccess: (data) => {
+      queryClient.setQueryData(["pet"], { state: data.state });
+      setSettingsNotice(`Carattere salvato: ${curDef().name} si comporta già così.`);
+    },
+    onError: () => setSettingsNotice("Non sono riuscita a salvare: riprova tra un attimo."),
+  });
+  const queueSaveCharacter = (traits: Sim["traits"], sizeScale: number) => {
+    sim.current.traits = { ...traits };
+    sim.current.sizeScale = sizeScale;
+    window.clearTimeout(saveCharTimer.current);
+    saveCharTimer.current = window.setTimeout(() => {
+      saveCharacter.mutate({ ...traits, sizeScale });
+    }, 550);
+  };
+  const openSettings = () => {
+    setDraftTraits({ ...sim.current.traits });
+    setDraftSize(sim.current.sizeScale);
+    setNameDraft(sim.current.name);
+    setPetNameDrafts({ ...petNamesRef.current });
+    setPetNameErrors({});
+      setSettingsNotice("");
+      setConfirmClearMem(false);
+      setConfirmReset(false);
+      setSettingsOpen(true);
+  };
+
+  const chooseCharacter = useMutation({
+    mutationFn: (character: CharacterId) => api.chooseCharacter({ character }),
+    onSuccess: (data) => {
+      queryClient.setQueryData(["pet"], { state: data.state });
+      say(data.reaction.message, 3400);
+    },
+    onError: () => setNotice("Non sono riuscito a cambiare personaggio. Riprova."),
+  });
+  const switchCharacter = (character: CharacterId) => {
+    if (character === sim.current.character) return;
+    characterOverrideUntil.current = performance.now() + 15000;
+    sim.current.character = character;
+    setCharacterUi(character);
+    const def = withPetName(CHARACTERS[character]);
+    /* clip del nuovo personaggio subito: posa neutra (o nanna se dormiva) */
+    sim.current.clipTime = 0;
+    sim.current.curDef = def.frames.idle[0] as FrameDef;
+    sim.current.lastGoodDef = null;
+    sim.current.prevDrawDef = null;
+    sim.current.fadeStart = -9999;
+    touchPoseRef.current = { def: null, until: 0 };
+    stopInteractivePlayLocal(true);
+    (window as unknown as { __ninaPreloadSpecies?: (c: CharacterId) => void }).__ninaPreloadSpecies?.(character);
+    if (!sim.current.sleeping && sim.current.mode !== "held" && sim.current.mode !== "air") {
+      sim.current.mode = "headbutt";
+      sim.current.modeEnd = performance.now() + 3400;
+      sim.current.emotionOverride = "amore";
+      sim.current.emotionUntil = performance.now() + 4200;
+    }
+    burst("heart", 8);
+    if (soundRef.current) playSound(def.voiceSound, sim.current.character);
+    say(sim.current.name
+      ? (character === "buddy" ? `Ciao {nome}, sono ${def.name}! Bau! Giochiamo?`
+        : character === "cookie" ? `Ciao {nome}, sono ${def.name}! Naso che freme… saltelliamo?`
+        : `Eccomi di nuovo, {nome}! Sono ${def.name}, miao!`)
+      : (character === "buddy" ? `Ciao, sono ${def.name}! Bau! Come posso chiamarti?`
+        : character === "cookie" ? `Ciao, sono ${def.name}! Come posso chiamarti?`
+        : `Eccomi, sono ${def.name}! Come posso chiamarti?`), 3400);
+    chooseCharacter.mutate(character);
+  };
+  const setRing = useMutation({
+    mutationFn: (enabled: boolean) => api.setEmotionRing({ enabled }),
+    onSuccess: (data) => queryClient.setQueryData(["pet"], { state: data.state }),
+    onError: () => setSettingsNotice("Non sono riuscito a salvare il cerchio emozione: riprova."),
+  });
+  const toggleRing = (enabled: boolean) => {
+    ringPinnedRef.current = true;
+    sim.current.emotionRing = enabled;
+    setRingUi(enabled);
+    writeRingPrefs(enabled, sim.current.ringStyle);
+    setRing.mutate(enabled);
+  };
+  const chooseRingStyle = (style: RingStyleId) => {
+    sim.current.ringStyle = style;
+    setRingStyleUi(style);
+    sim.current.emotionRing = true;
+    setRingUi(true);
+    ringPinnedRef.current = true;
+    writeRingPrefs(true, style);
+    setRing.mutate(true);
+  };
+
+  const savePetName = useMutation({
+    mutationFn: (args: { character: CharacterId; name: string }) => api.setPetName(args),
+    onSuccess: (data, args) => {
+      queryClient.setQueryData(["pet"], { state: data.state });
+      setPetNameErrors((e) => ({ ...e, [args.character]: "" }));
+      setSettingsNotice(`Nome salvato: ora si chiama ${args.name}.`);
+      if (sim.current.character === args.character) say(data.reaction.message, 3200);
+    },
+    onError: (_e, args) => setPetNameErrors((e) => ({ ...e, [args.character]: "Non sono riuscito a salvare il nome. Riprova." })),
+  });
+  const submitPetName = (character: CharacterId) => {
+    const name = petNameDrafts[character].trim();
+    if (!name) { setPetNameErrors((e) => ({ ...e, [character]: "Scrivi un nome (1-30 caratteri)." })); return; }
+    petNamesRef.current = { ...petNamesRef.current, [character]: name };
+    setPetNamesUi(petNamesRef.current);
+    savePetName.mutate({ character, name });
+  };
+  const resetNames = useMutation({
+    mutationFn: () => api.resetPetNames({}),
+    onSuccess: (data) => {
+      queryClient.setQueryData(["pet"], { state: data.state });
+      petNamesRef.current = data.state.petNames;
+      setPetNamesUi(data.state.petNames);
+      setPetNameDrafts(data.state.petNames);
+      setSettingsNotice("Nomi originali ripristinati: Nina, Buddy e Cookie.");
+    },
+    onError: () => setSettingsNotice("Non sono riuscito a ripristinare i nomi. Riprova."),
+  });
+  const clearMemory = useMutation({
+    mutationFn: () => api.clearMemory({}),
+    onSuccess: (data) => {
+      queryClient.setQueryData(["pet"], { state: data.state });
+      sim.current.brainInfo = null;
+      setChatMsgs([]);
+      if (activeProfileIdRef.current) chatCacheRef.current[activeProfileIdRef.current] = [];
+      chat.reset();
+      queryClient.invalidateQueries({ queryKey: ["ai-status"] });
+      setConfirmClearMem(false);
+      // Il nome resta: NON riattivare mai mustGiveName qui!
+      setSettingsNotice("Ricordi e vecchi messaggi della chat cancellati. Il tuo nome resta: non l'ho dimenticato!");
+    },
+    onError: () => setSettingsNotice("Non sono riuscito a cancellare la memoria. Riprova."),
+  });
+
+  const reset = useMutation({
+    mutationFn: () => apiProfile.profileResetAll({}),
+    onSuccess: (data) => {
+      type StT = ApiResponse<typeof api, "getState">["state"];
+      const st = (data.state || null) as StT | null;
+      const targetPid = (data.stateProfileId || activeProfileIdRef.current || data.activeId) as string;
+      setTabProfileId(targetPid);
+      activeProfileIdRef.current = targetPid;
+      setActiveProfileId(targetPid);
+      setProfilesList(data.profiles);
+      chatOwnerIdRef.current = targetPid;
+      chatCacheRef.current = {};
+      setChatMsgs([]);
+      chat.reset();
+      if (st) queryClient.setQueryData(["pet"], { state: st });
+      void queryClient.invalidateQueries({ queryKey: ["ai-status"] });
+      void queryClient.invalidateQueries({ queryKey: ["pet"] });
+      sim.current.name = "";
+      setLocalName(null);
+      sim.current.character = (st?.character as CharacterId | undefined) || "nina";
+      setCharacterUi(sim.current.character);
+      sim.current.sleeping = false;
+      setSleepUi(false);
+      sim.current.lastGoodDef = null;
+      sim.current.prevDrawDef = null;
+      sim.current.fadeStart = -9999;
+      sim.current.curDef = CHARACTERS[sim.current.character].frames.idle[0] as FrameDef;
+      if (st?.petNames) { petNamesRef.current = st.petNames; setPetNamesUi(st.petNames); }
+      touchPoseRef.current = { def: null, until: 0 };
+      sim.current.mode = "sit";
+      sim.current.vx = 0; sim.current.vy = 0;
+      sim.current.y = groundY();
+      sim.current.x = sizeRef.current.w / 2;
+      sim.current.sizeScale = 1;
+      sim.current.traits = { giocosa: 50, coccolona: 50, curiosa: 50, pigra: 50, dispettosa: 50, arrabbiata: 35 };
+      sim.current.brainInfo = null;
+      sim.current.needs = { curiosita: 35, noia: 20, coccole: 35 };
+      sim.current.emotion = "serena";
+      sim.current.emotionOverride = null;
+      sim.current.emotionUntil = 0;
+      sim.current.happiness = 75; sim.current.satiety = 70; sim.current.energy = 80;
+      stopInteractivePlayLocal(true);
+      setMessage(null);
+      setNotice("");
+      setConfirmReset(false);
+      setEditingName(false);
+      setNameDraft("");
+      setNameError("");
+      setSettingsOpen(false);
+      setChatOpen(false);
+      nameSavingUntilRef.current = 0;
+      greetedRef.current = true;
+      sim.current.noAutoSleepUntil = performance.now() + 600000;
+      sim.current.lastInteract = performance.now();
+      sim.current.lastCall = performance.now();
+      mustGiveNameRef.current = true;
+      setMustGiveName(true);
+    },
+    onError: () => setNotice("Non sono riuscito a ricominciare. Riprova."),
+  });
+
+  const chat = useMutation({
+    mutationFn: (args: { message: string; history: { role: "user" | "nina"; text: string }[]; localHour: number; weekday: string; profileAtSend: string }) =>
+      api.chatNina({ message: args.message, history: args.history, localHour: args.localHour, weekday: args.weekday }),
+    onSuccess: (data, variables) => {
+      // Se l'utente ha cambiato profilo mentre l'AI stava pensando, NON riversiamo la risposta dell'altra persona qui!
+      if (variables.profileAtSend !== activeProfileIdRef.current) return;
+      setChatError("");
+      const action = data.action as ChatAction;
+      if (action !== "nessuna") lastChatActionRef.current = action;
+      setChatPose((prev) => ({ pose: action, nonce: prev.nonce + 1 }));
+      setChatMsgs((prev) => [...prev, { role: "nina", text: cleanChatText(data.reply) }]);
+      // Caso in cui l'utente abbia scritto "mi chiamo ..." in chat: rileggi subito lo stato per mostrarne il nome.
+      void queryClient.invalidateQueries({ queryKey: ["pet"] });
+      void queryClient.invalidateQueries({ queryKey: ["ai-status"] });
+      if (soundRef.current) playSound(action === "miagolio" || action === "salto" ? curDef().voiceSound : "cuddle", sim.current.character);
+    },
+    onError: () => setChatError(sim.current.character === "buddy" ? "Bau… non sono riuscito a rispondere. Controlla la connessione e riprova."
+      : sim.current.character === "cookie" ? "Squittio… non sono riuscito a rispondere. Controlla la connessione e riprova."
+      : "Miao… non sono riuscita a rispondere. Controlla la connessione e riprova."),
+  });
+
+
+  function groundY() {
+    return groundYFor(sizeRef.current.w, sizeRef.current.h, wideRoomRef.current);
+  }
+  function ninaW() {
+    /* v22: telefono e tablet verticale identici a v21 (clamp 0.22*W a 68..102);
+       PC e tablet orizzontale protagonisti (~160 px di corpo seduto su 1440x900). */
+    return computePetWidth(sizeRef.current.w, sizeRef.current.h, sim.current.sizeScale);
+  }
+
+  const grabRef = useRef({ pending: false, downOnPet: false, startX: 0, startY: 0, pressStart: 0 });
+  const toyDragRef = useRef<{ active: boolean; pointerId: number; samples: { x: number; y: number; t: number }[] }>({ active: false, pointerId: -1, samples: [] });
+  const touchPoseRef = useRef<{ def: FrameDef | null; until: number }>({ def: null, until: 0 });
+  function jumpToward(tx: number, ty: number, power = 1) {
+    const s = sim.current;
+    const rise = Math.max(60, s.y - ty);
+    s.vy = -Math.sqrt(2 * GRAV * rise) * power;
+    const tAir = (2 * Math.abs(s.vy)) / GRAV;
+    s.vx = clampN((tx - s.x) / Math.max(0.35, tAir), -460, 460);
+    s.dir = s.vx >= 0 ? 1 : -1;
+    s.mode = "air"; s.modeTime = 0; s.modeStartWall = performance.now();
+    s.airTarget = { x: tx, y: ty };
+    if (soundRef.current) playSound("jump", sim.current.character);
+  }
+  const jumpRef = useRef(jumpToward);
+  jumpRef.current = jumpToward;
+
+  /* Rituale nanna deterministico: parte SUBITO al tocco del pulsante,
+     senza aspettare il server. Sbadiglio -> giro -> impasta -> pagnotta
+     -> palla accucciata entro ~4 secondi, da qualsiasi stato. */
+  function startSleepRitual() {
+    const s = sim.current;
+    const now = performance.now();
+    s.lastLocalActionAt = now;
+    s.sleeping = true;
+    s.sleepSince = now;
+    s.sleepOverrideUntil = now + 12000;
+    s.mode = "sleepRitual";
+    s.modeStartWall = now;
+    s.modeTime = 0;
+    s.modeEnd = now + 4200;
+    s.vx = 0; s.vy = 0;
+    s.y = groundY();
+    s.ball = null; setBallOn(false);
+    s.bowlUntil = 0; setBowlOn(false);
+    s.game = null;
+    s.emotionOverride = "assonnata"; s.emotionUntil = now + 8000;
+    setMessage(null);
+  }
+
+  /* Ogni pulsante cambia clip immediatamente in locale; il server conferma
+     statistiche e messaggio. Durate brevi e definite, mai catene all'infinito:
+     - Pappa: ~2,8 s (poi pausa seduta, non si concatena a pulizia)
+     - Coccole: ~3,4 s
+     - Gioca: ~3,6 s con UNA sola pallina e play-bow d'invito, ripremibile SUBITO. */
+  /* v20 Pappa: ciotola compatta poggiata a terra e messa di lato al pet (lato verso il centro
+     dello schermo), con distanza tale che occhi, muso e testa restino SEMPRE scoperti. */
+  function positionBowlForMeal() {
+    const s = sim.current;
+    const W = sizeRef.current.w;
+    const side = s.x < W * 0.5 ? 1 : -1;
+    const H = sizeRef.current.h;
+    const kBowl = isWideStage(W, H) ? bowlVisualScale(W, H, s.sizeScale) : s.sizeScale;
+    const dist = (s.character === "cookie" ? 74 : 68) * kBowl;
+    s.bowlX = clampN(s.x + side * dist, 50, W - 50);
+    s.dir = s.bowlX >= s.x ? 1 : -1;
+  }
+
+  function applyLocalAction(action: ActionKind) {
+    const s = sim.current;
+    const now = performance.now();
+    if (mustGiveNameRef.current) return;
+    if (action !== "play" && s.mode === "game") stopInteractivePlayLocal(true);
+    s.lastLocalActionAt = now;
+    s.modeStartWall = now;
+    s.modeTime = 0;
+    /* qualsiasi altra cura interrompe la sessione di gioco in corso */
+    if (s.session && action !== "play") { s.session = null; if (s.mode === "session") s.mode = "sit"; }
+    if (action === "sleep") {
+      if (s.sleeping) { act.mutate(action); return; }
+      setSleepUi(true);
+      startSleepRitual();
+      act.mutate(action);
+      return;
+    }
+    if (action === "wake") {
+      if (!s.sleeping) { act.mutate(action); return; }
+      setSleepUi(false);
+      s.sleeping = false;
+      s.sleepSince = 0;
+      s.sleepOverrideUntil = now + 12000;
+      s.noAutoSleepUntil = now + 180000;
+      s.mode = "wake"; s.modeEnd = now + 2400; s.nextThink = now + 4500;
+      s.emotionOverride = null;
+      if (s.energy < 60) applyMindLocal("wakeAbrupt");
+      burst("star", 5);
+      act.mutate(action);
+      return;
+    }
+    if (s.sleeping || s.mode === "held" || s.mode === "air") {
+      /* azione bloccata (es. sta dormendo): risponde solo il messaggio */
+      act.mutate(action);
+      return;
+    }
+    /* Oltre il massimo: il peluche non ha più posto. Il primo tentativo viene rifiutato,
+       insistere entro 20 s lo fa arrabbiare (evento mente «overfill»). */
+    if ((action === "feed" && s.satiety >= 99.5) || (action === "cuddle" && s.happiness >= 99.5)) {
+      refuseOverfill(action, now);
+      return;
+    }
+    if (action !== "feed" && action !== "cuddle") overfillRef.current = { kind: "", count: 0, at: 0 };
+    /* v23: conta come cura solo ciò che viene davvero accettato (un rifiuto per sazietà non conta) */
+    if (action === "feed" || action === "cuddle" || action === "play") homeMutate((w) => registerCare(w, Date.now()));
+    if (action === "feed") {
+      s.satiety = Math.min(100, s.satiety + 28);
+      s.energy = Math.min(100, s.energy + 14);
+      s.happiness = Math.min(100, s.happiness + 6);
+      s.emotionOverride = "felice"; s.emotionUntil = now + 4200;
+      applyMindLocal("feed");
+      positionBowlForMeal();
+      s.bowlUntil = now + 4650; setBowlOn(true);
+      s.vx = 0; s.y = groundY();
+      s.ball = null; setBallOn(false); s.game = null;
+      s.mode = "eat"; s.modeEnd = now + 4400; s.nextThink = now + 14000;
+      burst(curDef().foodParticle, 5);
+    } else if (action === "cuddle") {
+      applyMindLocal("gentle");
+      s.energy = Math.min(100, s.energy + 4);
+      s.happiness = Math.min(100, s.happiness + 20);
+      s.emotionOverride = "amore"; s.emotionUntil = now + 6000;
+      s.vx = 0;
+      s.bowlUntil = 0; setBowlOn(false);
+      s.mode = "purr"; s.modeEnd = now + 4600; s.nextThink = now + 12000;
+      burst("heart", 7);
+    } else if (action === "play") {
+      /* v23: «Gioca» apre la scelta del gioco; se un gioco è già in corso lo ferma come prima */
+      if (s.mode === "game" || playUi) { startOrStopInteractivePlay(); return; }
+      setPlayPicker(true);
+      return;
+    }
+    act.mutate(action);
+  }
+
+  /* v23: avvio/arresto delle sessioni di gioco a modalità */
+  function startSessionUi(id: SessionId) {
+    const s = sim.current;
+    const now = performance.now();
+    setPlayPicker(false);
+    if (mustGiveNameRef.current) return;
+    if (s.sleeping) applyLocalAction("wake");
+    if (s.mode === "game" || playUi) stopInteractivePlayLocal(false);
+    s.game = null; s.ball = null; setBallOn(false);
+    s.bowlUntil = 0; setBowlOn(false);
+    s.session = startSession(id, sizeRef.current.w, s.x);
+    s.mode = "session"; s.modeStartWall = now; s.modeTime = 0;
+    s.lastInteract = now; s.lastCall = now; s.lastLocalActionAt = now;
+    s.emotionOverride = "felice"; s.emotionUntil = now + 5000;
+    actRef.current.mutate("play");
+  }
+  function stopSessionUi() {
+    const s = sim.current;
+    s.session = null;
+    if (s.mode === "session") { s.mode = "sit"; s.modeTime = 0; }
+    setSessionView(null);
+  }
+  /* eventi della sessione: parole, dispetti (mente), bagno */
+  handleSessionEventRef.current = (id: string, event: string) => {
+    if (event === "grab") say(id === "riporto" || id === "pallina" ? "Ce l'ho in bocca!" : "Preso!", 1500);
+    else if (event === "drop") say(id === "riporto" ? "Ecco a te!" : "Ah, l'ho lasciata lì!", 1800);
+    else if (event === "knock") {
+      homeMutate((w) => { const id: ObjId | null = w.objects.some((o) => o.id === "tazza" && o.state === "up") ? "tazza" : w.objects.some((o) => o.id === "vaso" && o.state === "up") ? "vaso" : null; return id ? knockObject(w, id, "fallen") : w; });
+      applyMindLocal("mischief"); say("Ops! Giù la tazza…", 2600);
+    }
+    else if (event === "bathroom") { homeMutate((w) => addMess(w, Math.random() < 0.35 ? "pupu" : "pipi", sim.current.x / Math.max(1, sizeRef.current.w))); say("Un attimo, torno subito…", 2200); }
+    else if (event === "done" && id !== "bagno") {
+      setSessionView(null);
+      say("Gioco finito! Bravo.", 2200);
+      /* v24: premio di gioco (palla per ora; altri giochi si aggiungono in shared/gameRewards.ts) */
+      if ((BALL_GAME_SESSION_IDS as readonly string[]).includes(id)) {
+        api.gameReward({ game: "palla" }).then((res) => {
+          queryClient.setQueryData(["pet"], { state: res.state });
+          if (res.gained > 0) say(`Premio della pallina: +${res.gained} di Legame!`, 2600);
+        }).catch(() => { /* nessuna punizione: il premio si riprova al prossimo gioco */ });
+      }
+    }
+  };
+  const overfillRef = useRef({ kind: "" as string, count: 0, at: 0 });
+  function refuseOverfill(kind: "feed" | "cuddle", now: number) {
+    const s = sim.current;
+    const streak = overfillRef.current;
+    const continuing = streak.kind === kind && now - streak.at < 20000;
+    overfillRef.current = { kind, count: continuing ? streak.count + 1 : 1, at: now };
+    applyMindLocal("overfill");
+    s.lastInteract = now;
+    s.modeStartWall = now; s.modeTime = 0;
+    if (overfillRef.current.count >= 2) {
+      /* insiste: si arrabbia davvero e poi lo sfogo sarà gestito dal motore della mente */
+      s.mode = "angry"; s.modeEnd = now + 3000; s.lastAngryAt = now;
+      s.emotionOverride = "arrabbiata"; s.emotionUntil = now + 3000;
+      s.vx = 0;
+      say(pickLine("angry"), 3000);
+      overfillRef.current = { kind: "", count: 0, at: 0 };
+    } else {
+      s.mode = "sit"; s.modeEnd = now + 1800;
+      s.emotionOverride = "triste"; s.emotionUntil = now + 2200;
+      s.vx = 0;
+      say(kind === "feed" ? "Sono pienissimo! Basta, grazie." : "Ora basta coccole, ho già il cuore pieno!", 2400);
+    }
+  }
+
+  function startOrStopInteractivePlay() {
+    const s = sim.current;
+    const now = performance.now();
+    if (mustGiveNameRef.current) return;
+    if (s.mode === "game" || playUi) {
+      stopInteractivePlayLocal(false);
+      return;
+    }
+    touchPoseRef.current = { def: null, until: 0 };
+    grabRef.current.pending = false;
+    if (s.sleeping) {
+      s.sleeping = false;
+      s.sleepSince = 0;
+      setSleepUi(false);
+      s.sleepOverrideUntil = now + 12000;
+      s.noAutoSleepUntil = now + 180000;
+      actRef.current.mutate("wake");
+    }
+    s.lastLocalActionAt = now;
+    s.lastInteract = now;
+    s.lastCall = now;
+    /* La noia NON viene azzerata premendo il pulsante "Gioca": scende rapidamente solo giocando davvero (case "game"). */
+    s.needs.curiosita = Math.max(0, s.needs.curiosita - 35);
+    applyMindLocal("play");
+    s.happiness = Math.min(100, s.happiness + 6);
+    s.emotionOverride = "felice";
+    s.emotionUntil = now + 8000;
+    s.bowlUntil = 0; setBowlOn(false);
+    s.game = null;
+    const W = sizeRef.current.w;
+    const gs = gameContactScale(W, sizeRef.current.h, s.sizeScale);
+    const side = s.x > W * 0.62 ? -1 : s.x < W * 0.38 ? 1 : (s.dir || 1);
+    const bx = clampN(s.x + side * 115 * gs, Math.min(68 * gs, W * 0.3), W - Math.min(68 * gs, W * 0.3));
+    s.dir = bx >= s.x ? 1 : -1;
+    s.ball = { x: bx, y: groundY(), vx: 0, vy: -160, until: now + 3600000 };
+    toyDragRef.current = { active: false, pointerId: -1, samples: [] };
+    setBallOn(true);
+    setPlayUi(true);
+    s.mode = "game";
+    s.modeTime = 0;
+    s.modeStartWall = now;
+    s.modeEnd = now + 3600000;
+    s.vx = 0; s.vy = 0;
+    s.y = Math.max(s.y, groundY());
+    s.gameNextBinky = now + 1600;
+    s.gameJumpAt = now;
+    s.gameLastNudge = now;
+    roundRef.current = startRound(now, roundRef.current);
+    resetRoundUiIfNeeded(roundRef.current);
+    lastSeenNudgeRef.current = now;
+    roomIntentRef.current = null;
+    burst(curDef().ballParticle, 3);
+    if (soundRef.current) playSound(curDef().voiceSound, sim.current.character);
+    say(curDef().ballSay, 2200);
+    // Un'unica registrazione sul DB per la statistica giocate; non fa ripartire playtime perché handleReaction lo ignora in "game".
+    actRef.current.mutate("play");
+  }
+
+  function stopInteractivePlayLocal(silent = true) {
+    const s = sim.current;
+    const now = performance.now();
+    toyDragRef.current = { active: false, pointerId: -1, samples: [] };
+    s.ball = null;
+    setBallOn(false);
+    setPlayUi(false);
+    roomIntentRef.current = null;
+    if (s.mode === "game") {
+      s.mode = s.sleeping ? "sleep" : "sit";
+      s.modeTime = 0;
+      s.modeStartWall = now;
+      s.modeEnd = now + 2600;
+      s.nextThink = now + 2800;
+      s.vx = 0; s.vy = 0;
+      s.y = Math.max(s.y, groundY());
+    }
+    if (!silent) {
+      s.emotionOverride = "felice";
+      s.emotionUntil = now + 2400;
+      burst("heart", 3);
+    }
+  }
+
+  /* ================= FASE 2: desideri (2A), round dei 5 punti (2B), stanza toccabile (2C), Amicizia/regali (2D) ================= */
+  const roomIntentRef = useRef<RoomIntent | null>(null);
+  const wishSlotRef = useRef<WishSlotState>(createWishSlot());
+  const wishKindRef = useRef<WishKind | null>(null);
+  const [wishUi, setWishUi] = useState<WishKind | null>(null);
+  const wishPosRef = useRef<HTMLDivElement | null>(null);
+
+  const roundRef = useRef<RoundState>(createIdleRound());
+  const lastSeenNudgeRef = useRef<number>(0);
+  const [roundUi, setRoundUi] = useState<{ score: number; phase: RoundPhase; timedOut: boolean }>({ score: 0, phase: "idle", timedOut: false });
+  const completeGameSentRef = useRef<number>(0);
+
+  const [specialToyUi, setSpecialToyUi] = useState<boolean>(() => {
+    try { return window.localStorage.getItem("nina-special-toy") === "1"; } catch { return false; }
+  });
+  const [bondCelebration, setBondCelebration] = useState<BondGiftId | null>(null);
+  const seenUnlockedRef = useRef<Record<string, string[]> | null>(null);
+  const [confirmResetDay, setConfirmResetDay] = useState(false);
+
+  const bondUnlockedForActive: BondGiftId[] = (state?.bond?.[characterUi]?.unlockedIds ?? []) as BondGiftId[];
+
+  useEffect(() => {
+    const raw = state?.bond as Record<string, { unlockedIds?: string[] } | undefined> | undefined;
+    if (!raw) return;
+    const snapshot: Record<string, string[]> = {};
+    for (const ch of ["nina", "buddy", "cookie"] as const) {
+      snapshot[ch] = [...((raw[ch]?.unlockedIds) || [])];
+    }
+    if (seenUnlockedRef.current === null) {
+      seenUnlockedRef.current = snapshot;
+      return;
+    }
+    const prev = seenUnlockedRef.current;
+    const freshGifts: BondGiftId[] = [];
+    for (const ch of ["nina", "buddy", "cookie"] as const) {
+      if (ch !== characterUi) continue;
+      for (const g of snapshot[ch]) {
+        if (!prev[ch]?.includes(g)) freshGifts.push(g as BondGiftId);
+      }
+    }
+    seenUnlockedRef.current = snapshot;
+    if (freshGifts.length > 0) {
+      const first = freshGifts[0]!;
+      setBondCelebration(first);
+      burstRef.current("heart", 12);
+      burstRef.current("star", 10);
+      const t = window.setTimeout(() => setBondCelebration((cur) => (cur === first ? null : cur)), 7000);
+      return () => window.clearTimeout(t);
+    }
+  }, [state?.bond, characterUi]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const onChooseSpecialToy = (active: boolean) => {
+    if (active && !bondUnlockedForActive.includes("toy")) return;
+    setSpecialToyUi(active);
+    try { window.localStorage.setItem("nina-special-toy", active ? "1" : "0"); } catch { /* ignora */ }
+    if (active) say("Uso il giocattolo nuovo, che festa! Facciamo giocare insieme?", 3000);
+  };
+
+  const onShowBondGift = (gift: BondGiftId) => {
+    setSettingsOpen(false);
+    setConfirmReset(false);
+    setConfirmClearMem(false);
+    const text = gift === "cushion"
+      ? "Guarda che bel cuscino morbido che abbiamo conquistato insieme, {nome}!"
+      : gift === "rest"
+        ? "Questo è il nostro angolino del riposo! Che tenerezza, {nome}."
+        : "Prendi il giocattolo speciale sul tappeto e giochiamo, {nome}!";
+    window.setTimeout(() => say(text, 3800), 120);
+  };
+
+  /* Valutazione gentile dei desideri: timer controllato (mai un secondo loop rAF!). */
+  useEffect(() => {
+    const tickWish = () => {
+      const s = sim.current;
+      const now = performance.now();
+      const heldOrBusy = s.mode === "held" || s.mode === "air" || s.mode === "game" || grabRef.current.pending || roomIntentRef.current !== null || playUi;
+      const res = stepWishSlot(
+        wishSlotRef.current,
+        { satiety: s.satiety, happiness: s.happiness, energy: s.energy, sleeping: s.sleeping },
+        { coccole: s.needs.coccole, noia: s.needs.noia, curiosita: s.needs.curiosita },
+        {
+          now,
+          mode: s.mode,
+          mustGiveName: mustGiveNameRef.current,
+          chatOpen: chatOpenRef.current,
+          settingsOpen: settingsOpenRef.current || editingName || bondCelebration !== null,
+          heldOrBusy,
+        },
+      );
+      wishSlotRef.current = res.slot;
+      if (wishKindRef.current !== res.wish) {
+        wishKindRef.current = res.wish;
+        setWishUi(res.wish);
+      }
+    };
+    const id = window.setInterval(tickWish, 2500);
+    return () => window.clearInterval(id);
+  }, [editingName, playUi, bondCelebration]);
+
+  /* Esaudimento di un desiderio: prima azione/cura locale coerente, poi UNA sola chiamata api.fulfillWish. */
+  const wishBusyRef = useRef(false);
+  const satisfyWish = (kind: WishKind) => {
+    if (wishBusyRef.current) return;
+    const s = sim.current;
+    const now = performance.now();
+    if (s.sleeping && kind !== "rest") return;
+    wishBusyRef.current = true;
+    roomIntentRef.current = null;
+    const nextSlot = satisfyWishSlot(wishSlotRef.current, kind, now);
+    wishSlotRef.current = nextSlot;
+    wishKindRef.current = null;
+    setWishUi(null);
+
+    const ch: WishCharacterSafe = (s.character === "buddy" ? "buddy" : s.character === "cookie" ? "cookie" : "nina");
+    const plan = wishRewardPlan(kind, ch);
+    const finishApi = () => {
+      api.fulfillWish({ kind }).then((res) => {
+        queryClient.setQueryData(["pet"], { state: res.state });
+        void queryClient.invalidateQueries({ queryKey: ["pet"] });
+      }).catch(() => { /* il regalo/bisogno locale e' gia' stato applicato */ });
+      wishBusyRef.current = false;
+    };
+
+    if (kind === "food") {
+      applyLocalAction("feed");
+      window.setTimeout(() => {
+        const s2 = sim.current;
+        if (s2.mode === "sit" || s2.mode === "eat") {
+          s2.mode = plan.bonusMode === "knead" ? "knead" : "sit";
+          s2.modeStartWall = performance.now(); s2.modeTime = 0;
+          s2.modeEnd = performance.now() + plan.bonusMs;
+          s2.nextThink = performance.now() + plan.bonusMs + 3500;
+          if (plan.bonusClip) { s2.emotionOverride = "felice"; s2.emotionUntil = performance.now() + plan.bonusMs; }
+        }
+      }, 3300);
+      burstRef.current(plan.particle, 6);
+      say(plan.phrase, 3600);
+      finishApi();
+      return;
+    }
+    if (kind === "cuddle") {
+      applyLocalAction("cuddle");
+      burstRef.current(plan.particle, 8);
+      say(plan.phrase, 3600);
+      finishApi();
+      return;
+    }
+    if (kind === "rest") {
+      applyLocalAction("sleep");
+      burstRef.current("zzz", 4);
+      say(plan.phrase, 3400);
+      finishApi();
+      return;
+    }
+    // kind === "play": festa breve e naturale (playtime breve sul posto, NON il toggle lungo se non richiesto)
+    if (s.mode === "game") stopInteractivePlayLocal(true);
+    s.lastLocalActionAt = now; s.lastInteract = now; s.lastCall = now;
+    s.mode = "playtime"; s.modeStartWall = now; s.modeTime = 0; s.modeEnd = now + 3600;
+    s.nextThink = now + 6800; s.sleeping = false;
+    s.happiness = Math.min(100, s.happiness + 10);
+    s.needs.noia = Math.max(0, s.needs.noia - 28);
+    s.emotionOverride = "felice"; s.emotionUntil = now + 4200;
+    actRef.current.mutate("play");
+    burstRef.current(plan.particle, 7);
+    say(plan.phrase, 3600);
+    finishApi();
+  };
+  type WishCharacterSafe = "nina" | "buddy" | "cookie";
+
+  /* Avanza il giocattolo della modalità speciale per la reazione della festa 2C. */
+  function triggerCushionPlay() {
+    const s = sim.current;
+    const now = performance.now();
+    roomIntentRef.current = null;
+    s.lastInteract = now; s.lastCall = now; s.lastLocalActionAt = now;
+    s.needs.noia = Math.max(0, s.needs.noia - 20);
+    s.happiness = Math.min(100, s.happiness + 8);
+    s.emotionOverride = null; s.emotionUntil = 0;
+    s.mode = "playtime"; s.modeStartWall = now; s.modeTime = 0; s.modeEnd = now + 3600;
+    s.nextThink = now + 6800; s.vx = 0;
+    if (!s.ball) {
+      s.ball = { x: clampN(s.x + 46, 56, sizeRef.current.w - 56), y: groundY() - 26, vx: 140, vy: -170, until: now + 6000 };
+    }
+    setBallOn(true);
+    burst("star", 4);
+    const ch = s.character === "buddy" ? "buddy" : s.character === "cookie" ? "cookie" : "nina";
+    say(ch === "buddy" ? "Bau! Corriamo coi cuscini, {nome}!" : ch === "cookie" ? "Salto sul plaid! Che morbidezza, {nome}!" : "Troppo divertente sul tappeto, {nome}!", 2600);
+  }
+
+  function triggerRoomHotspot(id: TappableRoomId) {
+    const s = sim.current;
+    const now = performance.now();
+    const W = sizeRef.current.w;
+    const H = sizeRef.current.h;
+    const wide = wideRoomRef.current;
+    const allowed = canTriggerRoomHotspot({
+      sleeping: Boolean(s.sleeping || sleepingUi),
+      inGame: Boolean(s.mode === "game" || playUi),
+      mustGiveName: Boolean(mustGiveNameRef.current),
+      modalOpen: Boolean(settingsOpenRef.current || chatOpenRef.current || editingName || bondCelebration !== null),
+      mode: s.mode,
+      onPet: false,
+    });
+    if (!allowed) return;
+    const rects = computeRoomHotspotRects(W, H, wide);
+    const rect = rects.find((r) => r.id === id);
+    if (!rect) return;
+    grabRef.current = { pending: false, downOnPet: false, startX: rect.cx, startY: rect.cy, pressStart: now };
+    s.finger = null;
+    s.samples = [];
+    s.lastInteract = now; s.lastCall = now;
+    touchPoseRef.current = { def: null, until: 0 };
+    roomIntentRef.current = makeRoomIntent(id, rect.walkX, W, (s.simElapsed ?? 0) * 1000);
+    s.forceRunUntil = 0;
+    s.targetX = roomIntentRef.current.targetX;
+    s.speed = 128;
+    s.vx = (s.targetX >= s.x ? 1 : -1) * 48;
+    s.dir = s.targetX >= s.x ? 1 : -1;
+    s.mode = "walk"; s.modeStartWall = now; s.modeTime = 0; s.nextThink = now + 9500;
+    if (id === "window") {
+      say("Vado a guardare il mare da vicino, {nome}!", 2200);
+    } else if (id === "cushions") {
+      say("Che bei cuscini morbidi! Vengo lì, {nome}!", 2200);
+    }
+  }
+
+  /* Logica pura intent di stanza eseguita in makeInput PRIMA di updateScene (un solo loop rAF). */
+  const stepRoomIntentRef = useRef<(now: number, simNow: number) => void>(() => {});
+  /* now = tempo di parete (campi di scena); simNow = orologio di simulazione (scadenza e arrivo dell'intento). */
+  stepRoomIntentRef.current = (now: number, simNow: number) => {
+    const intent = roomIntentRef.current;
+    if (!intent) return;
+    const s = sim.current;
+    if (settingsOpenRef.current || chatOpenRef.current || mustGiveNameRef.current) {
+      roomIntentRef.current = null;
+      return;
+    }
+    const dec = decideRoomIntentProgress(intent, { x: s.x, mode: s.mode, sleeping: s.sleeping }, simNow);
+    if (dec.kind === "none") {
+      if (s.sleeping || s.mode === "game") roomIntentRef.current = null;
+      return;
+    }
+    const stillFar = Math.abs(s.x - intent.targetX) > 34 && simNow < intent.expiresAt;
+    if (dec.kind === "keep_walking" || (stillFar && (dec.kind === "start_watch" || dec.kind === "start_play"))) {
+      s.forceRunUntil = 0;
+      if (s.mode !== "walk") {
+        s.mode = "walk"; s.modeStartWall = now; s.modeTime = 0;
+      }
+      s.targetX = intent.targetX;
+      s.speed = 128;
+      s.nextThink = now + 9000;
+      s.lastInteract = now;
+      return;
+    }
+    roomIntentRef.current = null;
+    if (dec.kind === "start_sleep") {
+      applyLocalAction("sleep");
+      return;
+    }
+    if (dec.kind === "start_watch") {
+      s.mode = "watch";
+      s.modeStartWall = now; s.modeTime = 0;
+      s.modeEnd = now + ROOM_WATCH_MS;
+      s.nextThink = s.modeEnd + 4500;
+      s.vx = 0;
+      s.dir = dec.dir ?? intent.lookDir;
+      s.face = s.dir;
+      s.emotionOverride = null; s.emotionUntil = 0;
+      s.lastInteract = now; s.lastCall = now; s.lastLocalActionAt = now;
+      const lines = WINDOW_MARE_LINES[s.character === "buddy" ? "buddy" : s.character === "cookie" ? "cookie" : "nina"];
+      say(lines[Math.floor(Math.random() * lines.length)] ?? lines[0]!, 4200);
+      return;
+    }
+    if (dec.kind === "start_play") {
+      triggerCushionPlay();
+      return;
+    }
+  };
+
+  /* Round dei 5 punti collegato al gioco interattivo reale (contatti fra peluche e giocattolo). */
+  const roundUiRef = useRef({ score: 0, phase: "idle" as RoundPhase, timedOut: false });
+  const resetRoundUiIfNeeded = (next: RoundState) => {
+    const cur = roundUiRef.current;
+    if (cur.score !== next.score || cur.phase !== next.phase || cur.timedOut !== next.timedOut) {
+      roundUiRef.current = { score: next.score, phase: next.phase, timedOut: next.timedOut };
+      setRoundUi(roundUiRef.current);
+    }
+  };
+
+  const startFreshRound = () => {
+    const now = performance.now();
+    const next = startRound(now, roundRef.current);
+    roundRef.current = next;
+    completeGameSentRef.current = next.startedAt;
+    if (sim.current.mode !== "game" || !playUi) {
+      startOrStopInteractivePlay();
+    } else if (sim.current.ball) {
+      sim.current.ball.x = clampN(sim.current.x + 90, 48, sizeRef.current.w - 48);
+      sim.current.ball.y = groundY() - 30;
+    }
+    lastSeenNudgeRef.current = sim.current.gameLastNudge;
+    resetRoundUiIfNeeded(roundRef.current);
+  };
+
+  /* Avvia ogni round nuovo quando il giocatore entra nel gioco interattivo dal pulsante Gioca. */
+  const playUiRef = useRef(playUi);
+  playUiRef.current = playUi;
+  useEffect(() => {
+    if (!playUi) {
+      roomIntentRef.current = null;
+      if (roundRef.current.phase !== "idle") {
+        roundRef.current = stopRound(roundRef.current);
+        resetRoundUiIfNeeded(roundRef.current);
+      }
+    }
+  }, [playUi]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const stepRoundOnFrame = (s: SimState, now: number) => {
+    // Avvia il round la prima volta che l'utente entra in modalità gioco (anche se entrato dal codice/test).
+    if (s.mode === "game" && !s.sleeping) {
+      if (roundRef.current.phase === "idle") {
+        roundRef.current = startRound(now, roundRef.current);
+        lastSeenNudgeRef.current = s.gameLastNudge;
+      }
+      if (toyDragRef.current.active) {
+        roundRef.current = touchRoundActivity(roundRef.current, now);
+      }
+      if (s.ball && roundRef.current.phase === "playing" && s.gameLastNudge !== lastSeenNudgeRef.current) {
+        lastSeenNudgeRef.current = s.gameLastNudge;
+        const out = registerRoundContact(roundRef.current, now, { x: s.ball.x, y: s.ball.y });
+        roundRef.current = out.round;
+        if (out.scored) {
+          burstRef.current("star", 3);
+          if (!out.completed) {
+            const phrases = s.character === "buddy"
+              ? ["Bravo! Un punto per noi, {nome}!", "Bau! Ne abbiamo fatto un altro!"]
+              : s.character === "cookie"
+                ? ["Squittio! Ne ho preso una!", "Carotina acchiappata, {nome}!"]
+                : ["Miao! Preso, {nome}!", "Prendo, prendo!"];
+              say(phrases[Math.floor(Math.random() * phrases.length)]!, 1700);
+          }
+        }
+        if (out.completed) {
+          const roundKey = roundRef.current.startedAt;
+          if (completeGameSentRef.current !== roundKey) {
+            completeGameSentRef.current = roundKey;
+            burstRef.current("heart", 10);
+            burstRef.current("star", 8);
+            say("Cinque prese! Evviva, che bravi che siamo, {nome}!", 3800);
+            if (soundRef.current) playSound(curDef().voiceSound, s.character);
+            api.completeGame({}).then((res) => {
+              queryClient.setQueryData(["pet"], { state: res.state });
+            }).catch(() => { /* nessuna punizione */ });
+          }
+        }
+      }
+      resetRoundUiIfNeeded(roundRef.current);
+    } else {
+      const t = tickRound(roundRef.current, now);
+      if (t !== roundRef.current) roundRef.current = t;
+      if (roundRef.current.phase !== "idle" && !playUiRef.current) {
+        resetRoundUiIfNeeded(roundRef.current);
+      }
+    }
+  };
+
+  /* Reset giornata 3F: conserva Legame, nomi, personaggio, tratti e chi non deve ridare il nome. */
+  const dayReset = useMutation({
+    mutationFn: () => api.resetPet({}),
+    onSuccess: (res) => {
+      queryClient.setQueryData(["pet"], { state: res.state });
+      if (res.state.mind) writeMind(sim.current, parseMind(res.state.mind, Date.now()));
+      mindLoadedRef.current = true;
+      void queryClient.invalidateQueries({ queryKey: ["pet"] });
+      roomIntentRef.current = null;
+      setConfirmResetDay(false);
+      setConfirmReset(false);
+      setSettingsOpen(false);
+      if (!mustGiveNameRef.current) {
+        say("È un nuovo giorno insieme, {nome}! Cosa facciamo di bello?", 3600);
+      }
+    },
+    onError: () => setSettingsNotice("Non sono riuscito a ricominciare la giornata. Riprova."),
+  });
+
+  const closeSettings = () => {
+    setSettingsOpen(false);
+    setConfirmReset(false);
+    setConfirmResetDay(false);
+    setConfirmClearMem(false);
+  };
+
+  const characterCards = (["nina", "buddy", "cookie"] as CharacterId[]).map((id) => ({
+    id,
+    name: petNamesUi[id] || CHARACTERS[id].name,
+    desc: CHARACTERS[id].desc,
+    masc: CHARACTERS[id].masc,
+    thumb: CHARACTERS[id].thumb,
+  }));
+
+  /* Lotto 4B: prefetch intelligente dei due chunk modali DOPO che la scena e' pronta (niente risparmio dati). */
+  useEffect(() => {
+    if (!spritesReady || !pet.data) return;
+    const conn = (typeof navigator !== "undefined" ? (navigator as Navigator & { connection?: { saveData?: boolean } }).connection : undefined);
+    if (conn?.saveData) return;
+    let cancelled = false;
+    const runPrefetch = () => {
+      if (cancelled) return;
+      void import("./features/settings/SettingsPanel").catch(() => {});
+      void import("./features/chat/ChatPanel").catch(() => {});
+    };
+    let idleId: number | undefined;
+    const timerId = window.setTimeout(() => {
+      const w = window as unknown as { requestIdleCallback?: (cb: () => void, opts?: { timeout: number }) => number };
+      if (w.requestIdleCallback) {
+        idleId = w.requestIdleCallback(runPrefetch, { timeout: 2500 });
+      } else {
+        runPrefetch();
+      }
+    }, 2800);
+    return () => {
+      cancelled = true;
+      window.clearTimeout(timerId);
+      const w = window as unknown as { cancelIdleCallback?: (id: number) => void };
+      if (idleId !== undefined && w.cancelIdleCallback) w.cancelIdleCallback(idleId);
+    };
+  }, [spritesReady, Boolean(pet.data)]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  function onToyPointerDown(e: React.PointerEvent<HTMLDivElement>) {
+    e.preventDefault();
+    e.stopPropagation();
+    sim.current.lastPointerAt = performance.now();
+    sim.current.lastInteract = performance.now();
+    sim.current.needs.noia = Math.max(0, sim.current.needs.noia - 12);
+    if (mustGiveNameRef.current || sim.current.sleeping || !playUi) return;
+    const s = sim.current;
+    const bToy = s.ball;
+    if (!bToy) return;
+    const p = pointerPos(e);
+    const now = performance.now();
+    toyDragRef.current = { active: true, pointerId: e.pointerId, samples: [{ x: p.x, y: p.y, t: now }] };
+    try { e.currentTarget.setPointerCapture(e.pointerId); } catch { /* ok */ }
+    bToy.x = clampN(p.x, 28, sizeRef.current.w - 28);
+    bToy.y = clampN(p.y + 21 * gameContactScale(sizeRef.current.w, sizeRef.current.h, s.sizeScale), 75, groundY());
+    bToy.vx = 0; bToy.vy = 0;
+    bToy.until = now + 3600000;
+  }
+
+  function onToyPointerMove(e: React.PointerEvent<HTMLDivElement>) {
+    const d = toyDragRef.current;
+    if (!d.active || d.pointerId !== e.pointerId) return;
+    e.preventDefault();
+    e.stopPropagation();
+    const s = sim.current;
+    if (!s.ball) return;
+    const p = pointerPos(e);
+    const now = performance.now();
+    s.ball.x = clampN(p.x, 28, sizeRef.current.w - 28);
+    s.ball.y = clampN(p.y + 21 * gameContactScale(sizeRef.current.w, sizeRef.current.h, s.sizeScale), 75, groundY());
+    s.ball.vx = 0;
+    s.ball.vy = 0;
+    d.samples.push({ x: p.x, y: p.y, t: now });
+    while (d.samples.length > 2 && now - (d.samples[0]?.t ?? now) > 120) d.samples.shift();
+  }
+
+  function onToyPointerUp(e: React.PointerEvent<HTMLDivElement>) {
+    const d = toyDragRef.current;
+    if (!d.active || d.pointerId !== e.pointerId) return;
+    e.preventDefault();
+    e.stopPropagation();
+    d.active = false;
+    try { e.currentTarget.releasePointerCapture(e.pointerId); } catch { /* ok */ }
+    const s = sim.current;
+    if (!s.ball) return;
+    const now = performance.now();
+    const first = d.samples[0];
+    const lastS = d.samples[d.samples.length - 1];
+    const span = first && lastS ? (lastS.t - first.t) / 1000 : 0;
+    const vx = span > 0.025 ? (lastS!.x - first!.x) / span : 0;
+    const vy = span > 0.025 ? (lastS!.y - first!.y) / span : 0;
+    s.ball.vx = clampN(Math.abs(vx) > 50 ? vx : 0, -560, 560);
+    s.ball.vy = span > 0.025 && vy < -30 ? clampN(vy, -700, 100) : (s.ball.y < groundY() - 12 ? -30 : -190);
+    s.ball.until = now + (s.mode === "game" ? 3600000 : 8000);
+    d.samples = [];
+  }
+
+  type ProfilePetStateT = ApiResponse<typeof api, "getState">["state"];
+
+  function applyProfileSwitchResult(res: { profiles: ProfileSummaryItem[]; activeId: string; chat?: { role: "user" | "nina"; text: string; viaDuck?: boolean }[]; state?: unknown }, targetId: string) {
+    const curPid = activeProfileIdRef.current;
+    if (curPid && curPid !== targetId) chatCacheRef.current[curPid] = chatMsgsRef.current;
+    mindLoadedRef.current = false; /* la mente del nuovo profilo si carica e conta come visita */
+    setTabProfileId(targetId);
+    activeProfileIdRef.current = targetId;
+    setActiveProfileId(targetId);
+    setProfilesList(res.profiles);
+    const st = (res.state || null) as ProfilePetStateT | null;
+    if (st) {
+      queryClient.setQueryData(["pet"], { state: st });
+      sim.current.character = st.character || "nina";
+      setCharacterUi(sim.current.character);
+      sim.current.sleeping = st.sleeping;
+      setSleepUi(null);
+      sim.current.happiness = st.happiness;
+      sim.current.satiety = st.satiety;
+      sim.current.energy = st.energy;
+      if (st.mind) adoptServerMind(st.mind);
+      sim.current.traits = st.traits;
+      sim.current.sizeScale = st.sizeScale ?? 1;
+      if (st.petNames) {
+        petNamesRef.current = st.petNames;
+        setPetNamesUi(st.petNames);
+      }
+      if (st.brain) {
+        sim.current.brainInfo = {
+          favorite: st.brain.favorite, usualFeedHour: st.brain.usualFeedHour,
+          usualPlayHour: st.brain.usualPlayHour, visits: st.brain.visits,
+          returns: st.brain.returns, facts: st.brain.facts,
+        };
+      } else {
+        sim.current.brainInfo = null;
+      }
+    }
+    const profMeta = res.profiles.find((pr) => pr.id === targetId);
+    const ownerNm = ((st?.ownerName || profMeta?.name || "") + "").trim();
+    sim.current.name = ownerNm;
+    setLocalName(ownerNm || null);
+    sim.current.lastGoodDef = null;
+    sim.current.prevDrawDef = null;
+    sim.current.fadeStart = -9999;
+    touchPoseRef.current = { def: null, until: 0 };
+    sim.current.curDef = CHARACTERS[sim.current.character].frames.idle[0] as FrameDef;
+    sim.current.x = clampN(sizeRef.current.w / 2, 80, sizeRef.current.w - 80);
+    sim.current.y = groundY();
+    sim.current.vx = 0; sim.current.vy = 0;
+    stopInteractivePlayLocal(true);
+    sim.current.mode = sim.current.sleeping ? "sleep" : "sit";
+    sim.current.modeTime = 0;
+    const now = performance.now();
+    sim.current.modeStartWall = now;
+    sim.current.modeEnd = now + 4000;
+    sim.current.nextThink = now + 4200;
+    sim.current.lastLocalActionAt = now;
+    sim.current.lastInteract = now;
+    sim.current.lastCall = now;
+    sim.current.needs.noia = 25;
+    sim.current.emotionOverride = null;
+    sim.current.emotionUntil = 0;
+    sim.current.game = null;
+    sim.current.bowlUntil = 0;
+    setBowlOn(false);
+    setMessage(null);
+    setParticles([]);
+    (window as unknown as { __ninaPreloadSpecies?: (c: CharacterId) => void }).__ninaPreloadSpecies?.(sim.current.character);
+
+    const nextChat = Array.isArray(res.chat) ? res.chat : (chatCacheRef.current[targetId] || []);
+    chatOwnerIdRef.current = targetId;
+    chatCacheRef.current[targetId] = nextChat;
+    setChatMsgs(nextChat);
+    chatCharacterRef.current = sim.current.character;
+    chat.reset();
+    setChatError("");
+    setChatDraft("");
+    setChatOpen(false);
+    greetedRef.current = !ownerNm;
+    setConfirmClearMem(false);
+    const need = !ownerNm;
+    mustGiveNameRef.current = need;
+    setMustGiveName(need);
+    setEditingName(false);
+    setNameDraft("");
+    setNameError("");
+  }
+
+  async function switchProfileById(targetId: string) {
+    if (profileBusy || targetId === activeProfileIdRef.current) return;
+    setProfileBusy(true);
+    setProfileNotice("");
+    try {
+      const prevPid = activeProfileIdRef.current || chatOwnerIdRef.current;
+      if (prevPid && prevPid !== targetId) {
+        await apiProfile.profileSaveChat({ id: prevPid, chat: chatMsgsRef.current }).catch(() => {});
+      }
+      chatOwnerIdRef.current = targetId;
+      const res = await apiProfile.profileSwitch({ id: targetId });
+      applyProfileSwitchResult(res, targetId);
+      const p = res.profiles.find((pr) => pr.id === targetId);
+      setProfileNotice(`Profilo attivo: ${p?.name || "tuo"} (ricordi, nome e chat separati).`);
+    } catch {
+      setProfileNotice("Non sono riuscito a cambiare profilo. Riprova.");
+    } finally {
+      setProfileBusy(false);
+    }
+  }
+
+  async function createProfileFromForm() {
+    const clean = newProfileName.replace(/\s+/g, " ").trim().slice(0, 30);
+    if (!clean) { setProfileNotice("Scrivi il nome della persona per il nuovo profilo."); return; }
+    setProfileBusy(true);
+    setProfileNotice("");
+    try {
+      const res = await apiProfile.profileCreate({ name: clean });
+      applyProfileSwitchResult(res, res.activeId);
+      setAddingProfile(false);
+      setNewProfileName("");
+      setProfileNotice(`Creato il profilo di ${clean}: nome, ricordi e chat sono solo suoi!`);
+    } catch (err) {
+      setProfileNotice((err as Error)?.message || "Non sono riuscito a creare il profilo.");
+    } finally {
+      setProfileBusy(false);
+    }
+  }
+
+  async function submitRenameProfile(id: string) {
+    const clean = renameDraft.replace(/\s+/g, " ").trim().slice(0, 30);
+    if (!clean) { setProfileNotice("Scrivi un nome valido per il profilo."); return; }
+    setProfileBusy(true);
+    try {
+      const res = await apiProfile.profileRename({ id, name: clean });
+      setProfilesList(res.profiles);
+      if (id === activeProfileIdRef.current) {
+        sim.current.name = clean;
+        setLocalName(clean);
+        nameSavingUntilRef.current = performance.now() + 4000;
+        const st = (res.state || null) as ProfilePetStateT | null;
+        if (st) queryClient.setQueryData(["pet"], { state: st });
+        mustGiveNameRef.current = false;
+        setMustGiveName(false);
+      }
+      setRenameForId(null);
+      setRenameDraft("");
+      setProfileNotice(`Profilo rinominato in ${clean}.`);
+    } catch (err) {
+      setProfileNotice((err as Error)?.message || "Non sono riuscito a rinominare il profilo.");
+    } finally {
+      setProfileBusy(false);
+    }
+  }
+
+  async function deleteProfileRow(id: string) {
+    if (profilesList.length <= 1) {
+      setProfileNotice("Deve restare almeno un profilo. Per azzerare quello che stai usando puoi scegliere «Ricomincia da capo» più sotto.");
+      setDeleteConfirmId(null);
+      return;
+    }
+    setProfileBusy(true);
+    try {
+      await apiProfile.profileSaveChat({ id: activeProfileIdRef.current || chatOwnerIdRef.current, chat: chatMsgsRef.current }).catch(() => {});
+      const res = await apiProfile.profileDelete({ id });
+      setDeleteConfirmId(null);
+      if (id === activeProfileIdRef.current) {
+        const newPid = res.stateProfileId || res.activeId;
+        applyProfileSwitchResult({ ...res, activeId: newPid }, newPid);
+        setSettingsOpen(true);
+      } else {
+        setProfilesList(res.profiles);
+      }
+      setProfileNotice("Profilo eliminato. Gli altri profili non sono stati toccati.");
+    } catch (err) {
+      setProfileNotice((err as Error)?.message || "Non sono riuscito a eliminare il profilo.");
+      setDeleteConfirmId(null);
+    } finally {
+      setProfileBusy(false);
+    }
+  }
+
+  function handleReaction(r: Reaction) {
+    const s = sim.current;
+    const now = performance.now();
+    /* Mentre giochiamo davvero in modalità interattiva la risposta server di play non riavvia il filmato! */
+    if (s.mode === "game" && (r.kind === "play" || r.kind === "blocked")) return;
+    /* Quando l'azione è bloccata mostriamo SOLO il messaggio: niente cambio pose, palle o nanna! */
+    if (r.kind === "blocked") {
+      say(r.message, 3400);
+      return;
+    }
+    /* durante la prima presentazione (nome non ancora scelto) non dire frasi di risveglio contraddittorie */
+    if (!s.name && r.kind === "wake") return;
+    say(r.message, 3200);
+
+    const justStartedLocally = now - s.lastLocalActionAt < 6000;
+    if (r.kind === "feed") {
+      if (s.sleeping || justStartedLocally || s.mode === "eat") return;
+      positionBowlForMeal();
+      s.bowlUntil = now + 4650;
+      setBowlOn(true);
+      s.vx = 0;
+      s.mode = "eat"; s.modeStartWall = now; s.modeEnd = now + 4400; s.nextThink = now + 14000;
+    } else if (r.kind === "cuddle") {
+      if (!s.sleeping && !justStartedLocally && !s.finger?.down) {
+        s.mode = "purr"; s.modeStartWall = now; s.modeEnd = now + 3400; s.nextThink = now + 5600;
+      }
+      burst("heart", 5);
+    } else if (r.kind === "play") {
+      /* Se playtime è già partito da applyLocalAction NON lo riavviamo e non aggiungiamo palline */
+      if (!s.sleeping && !justStartedLocally && s.mode !== "playtime" && s.mode !== "game" && now >= s.modeEnd) {
+        const W = sizeRef.current.w;
+        const fromLeft = s.x > W * 0.6;
+        s.dir = fromLeft ? -1 : 1;
+        s.ball = { x: fromLeft ? 56 : W - 56, y: groundY() - 30, vx: fromLeft ? 180 : -180, vy: -250, until: now + 3600 };
+        setBallOn(true);
+        s.game = null;
+        s.mode = "playtime"; s.modeStartWall = now; s.modeTime = 0; s.modeEnd = now + 3600; s.nextThink = now + 6200;
+      }
+    } else if (r.kind === "sleep") {
+      if (s.mode !== "sleepRitual" && s.mode !== "sleep") startSleepRitual();
+    } else if (r.kind === "wake") {
+      if (s.mode === "sleep" || s.mode === "sleepRitual") {
+        s.mode = "wake"; s.modeStartWall = now; s.modeEnd = now + 2400; s.nextThink = now + 4500;
+      }
+    }
+  }
+
+  /* ---------- precaricamento sprite ----------
+     Priorita' alle clip critiche (penzola, nanna): se il webview serve
+     asset vecchi o un 404 da cache, il fotogramma viene RICARICATO con
+     cache-busting invece di restare rotto per sempre (fallback silenzioso
+     alla posa idle = "non cambia clip" sul telefono). */
+  useEffect(() => {
+    let cancelled = false;
+    const loadDef = (def: FrameDef) => new Promise<void>((resolve) => {
+      const img = new Image();
+      img.decoding = "async";
+      img.src = def.retries > 0 ? `${def.src}${def.src.includes("?") ? "&" : "?"}v=${BUILD_VERSION}-${def.retries}` : def.src;
+      def.img = img;
+      const ok = () => { def.broken = false; resolve(); };
+      const fail = () => {
+        def.broken = true;
+        if (def.retries < 3) {
+          def.retries += 1;
+          def.nextRetry = performance.now() + 700 * def.retries;
+          window.setTimeout(() => { if (!cancelled) void loadDef(def); }, 700 * def.retries);
+        }
+        resolve();
+      };
+      img.onerror = fail;
+      if (typeof img.decode === "function") {
+        img.decode().then(ok, () => { if (img.complete && img.naturalWidth > 0) ok(); else fail(); });
+      } else {
+        img.onload = ok;
+      }
+    });
+    (window as unknown as { __ninaReloadFrame?: (d: FrameDef) => void }).__ninaReloadFrame = (d) => { void loadDef(d); };
+    // Ordine di caricamento: prima TUTTE le pose di TUTTE le specie (pochi MB locali, veloce),
+    // con in cima la specie attiva così ogni transizione ha subito i suoi sprite pronti.
+    const initialCh = (sim.current.character || "nina") as CharacterId;
+    const initialSet = [...SPECIES_FRAME_SETS[initialCh]];
+    const rest = ALL_DEFS.filter((d) => !initialSet.includes(d));
+    let preloadDoneCurrent = false;
+    const markReady = () => {
+      if (!preloadDoneCurrent) {
+        preloadDoneCurrent = true;
+        if (!cancelled) setSpritesReady(true);
+      }
+    };
+    // Concorrenza morbida a blocchi da 14 per non intasare decode() su cellulari modesti
+    const loadBatch = async (list: FrameDef[]) => {
+      for (let i = 0; i < list.length; i += 14) {
+        if (cancelled) return;
+        await Promise.all(list.slice(i, i + 14).map(loadDef));
+      }
+    };
+    void Promise.race([loadBatch(initialSet), new Promise<void>((r) => window.setTimeout(r, 1400))]).then(() => {
+      markReady();
+      void loadBatch(rest).then(markReady);
+    });
+    // Hook interno chiamato quando si cambia personaggio: precarica subito tutte le pose di quella specie.
+    (window as unknown as { __ninaPreloadSpecies?: (ch: CharacterId) => void }).__ninaPreloadSpecies = (ch: CharacterId) => {
+      if (!SPECIES_FRAME_SETS[ch]) return;
+      void loadBatch([...SPECIES_FRAME_SETS[ch]]);
+    };
+    return () => { cancelled = true; };
+  }, []);
+
+  /* ---------- motore: un solo loop rAF, delta-time, canvas ---------- */
+  useEffect(() => {
+    const stage = stageRef.current;
+    const canvas = canvasRef.current;
+    if (!stage || !canvas) return;
+    const ctx = canvas.getContext("2d", { alpha: true });
+    if (!ctx) return;
+    ctx.imageSmoothingEnabled = true;
+    ctx.imageSmoothingQuality = "high";
+
+    /* ombra morbida pre-renderizzata: niente blur/filtri nel loop */
+    const shadowSprite = document.createElement("canvas");
+    shadowSprite.width = 256; shadowSprite.height = 64;
+    const sctx = shadowSprite.getContext("2d");
+    if (sctx) {
+      const grad = sctx.createRadialGradient(128, 32, 4, 128, 32, 126);
+      grad.addColorStop(0, "rgba(30,10,25,0.55)");
+      grad.addColorStop(0.6, "rgba(30,10,25,0.28)");
+      grad.addColorStop(1, "rgba(30,10,25,0)");
+      sctx.fillStyle = grad;
+      sctx.save();
+      sctx.translate(128, 32); sctx.scale(1, 0.25); sctx.translate(-128, -32);
+      sctx.beginPath(); sctx.arc(128, 32, 126, 0, Math.PI * 2); sctx.fill();
+      sctx.restore();
+    }
+
+    const applySize = () => {
+      const r = stage.getBoundingClientRect();
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      sizeRef.current = { w: r.width, h: r.height, dpr };
+      /* Assegnare canvas.width/height cancella il canvas anche a parita' di
+         valore: su telefono il ResizeObserver puo' scattare spesso (barre del
+         browser) e Nina lampeggiava/spariva. Ridimensiona solo se cambia. */
+      const cw = Math.round(r.width * dpr);
+      const ch = Math.round(r.height * dpr);
+      if (canvas.width !== cw) canvas.width = cw;
+      if (canvas.height !== ch) canvas.height = ch;
+    };
+    applySize();
+    const ro = new ResizeObserver(applySize);
+    ro.observe(stage);
+    const s0 = sim.current;
+    if (!s0.ready) s0.x = sizeRef.current.w / 2;
+    if (s0.y > groundY()) s0.y = groundY();
+    s0.x = clampN(s0.x, 60, Math.max(120, sizeRef.current.w - 60));
+    s0.nextBlink = performance.now() + 1800;
+    s0.nextEar = performance.now() + 5200;
+
+    const reducedMq = window.matchMedia("(prefers-reduced-motion: reduce)");
+    let reduced = reducedMq.matches;
+    const onReducedMotionChange = () => { reduced = reducedMq.matches; };
+    try { reducedMq.addEventListener("change", onReducedMotionChange); } catch { /* browser datato */ }
+    if (!s0.lastInteract) s0.lastInteract = performance.now();
+    let debugClipOverride: ClipName | null = null;
+    
+    
+    
+    
+    let lastSpeciesForPreload: CharacterId = sim.current.character;
+    const loopRt = createSimRuntime();
+    petSounds.init(soundRef.current, sim.current.character);
+    
+    
+    
+    
+    const ownerOfDef = (d: FrameDef | null | undefined): CharacterId | "none" => {
+      if (!d) return "none";
+      if (SPECIES_FRAME_SETS.nina.has(d)) return "nina";
+      if (SPECIES_FRAME_SETS.buddy.has(d)) return "buddy";
+      if (SPECIES_FRAME_SETS.cookie.has(d)) return "cookie";
+      return "none";
+    };
+
+    /* misura fps (per verifica): window.__ninaPerf() */
+    const frameTimes: number[] = [];
+    (window as unknown as { __ninaPerf?: () => unknown }).__ninaPerf = () => {
+      const arr = frameTimes.slice(-240);
+      if (!arr.length) return { frames: 0 };
+      const sorted = [...arr].sort((a, b) => a - b);
+      const avg = arr.reduce((a, b) => a + b, 0) / arr.length;
+      return {
+        frames: arr.length,
+        fps: Math.round(1000 / avg),
+        avgMs: Math.round(avg * 100) / 100,
+        p95Ms: Math.round((sorted[Math.floor(sorted.length * 0.95)] ?? 0) * 100) / 100,
+        worstMs: Math.round((sorted[sorted.length - 1] ?? 0) * 100) / 100,
+        mode: sim.current.mode,
+        clip: sim.current.clip,
+        x: Math.round(sim.current.x),
+        y: Math.round(sim.current.y),
+      };
+    };
+
+    /* gancio di verifica dal vivo: stato, opacita' reale del canvas e
+       forzatura dei comportamenti autonomi (pulizia, rotolamento, ecc.) */
+    (window as unknown as { __nina?: unknown }).__nina = {
+      state: (opts?: { alpha?: boolean }) => {
+        const s = sim.current;
+        let alpha = -1;
+        /* readback del canvas (getImageData) solo su richiesta esplicita: costoso a ogni frame */
+        if (opts && opts.alpha) {
+          try {
+            const cx = Math.round((s.mode === "held" ? s.anchor.x + Math.sin(s.theta) * 60 : s.x) * sizeRef.current.dpr);
+            const cy = Math.round((s.mode === "held" ? s.anchor.y + Math.cos(s.theta) * 60 : s.y - 42) * sizeRef.current.dpr);
+            alpha = ctx.getImageData(clampN(cx, 0, canvas.width - 1), clampN(cy, 0, canvas.height - 1), 1, 1).data[3] ?? -1;
+          } catch { alpha = -1; }
+        }
+        return {
+          mode: s.mode, clip: s.clip,
+          session: s.session ? { id: s.session.id, phase: s.session.phase, timer: Math.round(s.session.timer * 100) / 100, t: Math.round(s.session.t * 10) / 10, propX: Math.round(s.session.prop.x), x: Math.round(s.x), targetX: Math.round(s.targetX ?? -1), carrying: s.session.carrying } : null,
+          bladder: Math.round(s.bladder ?? -1),
+          frame: ((s.lastRenderedDef || s.curDef).img?.currentSrc || (s.lastRenderedDef || s.curDef).src).split("/").pop(),
+          src: (s.lastRenderedDef || s.curDef).src,
+          drawnSrc: (s.lastRenderedDef || s.curDef).src,
+          drawnUrl: (s.lastRenderedDef?.img?.currentSrc || s.lastRenderedDef?.img?.src || s.curDef.src),
+          drawnOwner: ownerOfDef(s.lastRenderedDef || s.curDef),
+          drawnSet: ownerOfDef(s.lastRenderedDef || s.curDef),
+          renderedCharacter: s.lastRenderedCh,
+          drawnDefs: [
+            ...((s.lastRenderedDef) ? [{ src: s.lastRenderedDef.src, url: s.lastRenderedDef.img?.currentSrc || s.lastRenderedDef.src, owner: ownerOfDef(s.lastRenderedDef), isDefOfSpecies: belongsToSpecies(s.lastRenderedDef, s.character) }] : []),
+            ...((s.lastRenderedPrev) ? [{ src: s.lastRenderedPrev.src, url: s.lastRenderedPrev.img?.currentSrc || s.lastRenderedPrev.src, owner: ownerOfDef(s.lastRenderedPrev), isDefOfSpecies: belongsToSpecies(s.lastRenderedPrev, s.character), isPrev: true }] : []),
+          ],
+          ball: s.ball ? { x: Math.round(s.ball.x * 10) / 10, y: Math.round(s.ball.y * 10) / 10, vx: Math.round(s.ball.vx), vy: Math.round(s.ball.vy) } : null,
+          playInteractive: s.mode === "game",
+          needsNameGate: mustGiveNameRef.current,
+          activeProfileId: activeProfileIdRef.current,
+          recallCount: loopRt.recallCount,
+          lastRecallText: loopRt.lastRecallText,
+          pendingRafCount: sceneLoopRuntimeStats.pendingRafCount,
+          lastSayText: lastSayTextRef.current,
+          drawW: Math.round((s.drawW ?? 0) * 100) / 100, drawH: Math.round((s.drawH ?? 0) * 100) / 100,
+          imgNW: ((s.lastRenderedDef || s.curDef).img && (s.lastRenderedDef || s.curDef).img!.naturalWidth) || 0, imgNH: ((s.lastRenderedDef || s.curDef).img && (s.lastRenderedDef || s.curDef).img!.naturalHeight) || 0,
+          frameSrc: ((s.lastRenderedDef || s.curDef).img && (s.lastRenderedDef || s.curDef).img!.src) || "",
+          vx: Math.round(s.vx), modeTime: Math.round(s.modeTime * 1000) / 1000,
+          x: Math.round(s.x), y: Math.round(s.y),
+          anchor: { x: Math.round(s.anchor.x), y: Math.round(s.anchor.y) },
+          theta: Math.round(s.theta * 1000) / 1000,
+          omega: Math.round(s.omega * 1000) / 1000,
+          alphaAtBody: alpha,
+          sleeping: s.sleeping,
+          name: s.name, needs: { ...s.needs }, traits: { ...s.traits },
+          satiety: Math.round(s.satiety), energy: Math.round(s.energy), happiness: Math.round(s.happiness),
+          annoyance: Math.round(s.annoyance),
+          emotion: s.emotion, emotionIntensity: Math.round(s.emotionIntensity),
+          game: s.game ? { ...s.game } : null,
+          rewards: { ...s.rewards }, recentModes: [...s.recentModes],
+          brainInfo: s.brainInfo, sizeScale: s.sizeScale,
+          character: s.character, emotionRing: s.emotionRing, ringStyle: s.ringStyle,
+          thought: s.thought && performance.now() < s.thought.until ? s.thought.text : null,
+          w: Math.round(sizeRef.current.w), h: Math.round(sizeRef.current.h),
+          groundY: Math.round(groundY()),
+          wideRoom: wideRoomRef.current,
+          ninaNominalW: Math.round(ninaW() * 100) / 100,
+          roomHotspots: computeRoomHotspotRects(sizeRef.current.w, sizeRef.current.h, wideRoomRef.current),
+        };
+      },
+      bladder: (v: number) => { sim.current.bladder = v; },
+      /* v23 (debug E2E): mondo della casa — dispetto, macchia, rabbia, stato corrente */
+      home: {
+        knock: (id: ObjId) => { const s = sim.current; s.mindMeta.mondo = knockObject(s.mindMeta.mondo ?? createWorld(Date.now()), id, "fallen"); scheduleMindSync(); },
+        mess: (kind: "pipi" | "pupu", x: number) => { const s = sim.current; s.mindMeta.mondo = addMess(s.mindMeta.mondo ?? createWorld(Date.now()), kind, x); scheduleMindSync(); },
+        anger: (on: boolean) => { const s = sim.current; s.mindMeta.mondo = { ...(s.mindMeta.mondo ?? createWorld(Date.now())), arrabbiatoBisogni: on }; scheduleMindSync(); },
+        state: () => sim.current.mindMeta.mondo ?? null,
+      },
+      brain: (patch: { satiety?: number; energy?: number; happiness?: number; annoyance?: number; noia?: number; curiosita?: number; coccole?: number }) => {
+        const s = sim.current;
+        if (patch.satiety !== undefined) s.satiety = patch.satiety;
+        if (patch.energy !== undefined) s.energy = patch.energy;
+        if (patch.noia !== undefined) s.needs.noia = patch.noia;
+        if (patch.curiosita !== undefined) s.needs.curiosita = patch.curiosita;
+        if (patch.coccole !== undefined) s.needs.coccole = patch.coccole;
+        if (patch.happiness !== undefined) s.happiness = patch.happiness;
+        if (patch.annoyance !== undefined) s.annoyance = patch.annoyance;
+        if (s.mode !== "game") { s.mode = "sit"; s.nextThink = performance.now(); }
+        return s.mode;
+      },
+      simulateInactivity: (seconds: number) => {
+        const s = sim.current;
+        const now = performance.now();
+        s.lastInteract = now - Math.max(0, seconds) * 1000;
+        s.lastCall = 0;
+        if (!s.sleeping) {
+          s.needs.noia = clampN(Math.max(s.needs.noia, seconds * 1.4), 0, 100);
+          s.mode = "sit"; s.modeTime = 0; s.vx = 0;
+          s.nextThink = now + 120;
+        }
+        return s.needs.noia;
+      },
+      forceAttentionNow: () => {
+        const s = sim.current;
+        const now = performance.now();
+        s.sleeping = false;
+        s.energy = Math.max(s.energy, 72);
+        s.happiness = Math.max(s.happiness, 50);
+        s.needs.noia = Math.max(s.needs.noia, 82);
+        s.lastInteract = now - 60000;
+        s.lastCall = 0;
+        s.mode = "sit"; s.modeTime = 0; s.vx = 0;
+        s.nextThink = now + 30000;
+        loopRt.nextCallGapMs = 0;
+        return s.mode;
+      },
+      forceClip: (clip: string) => {
+        if (!clip || clip === "off" || clip === "none") {
+          debugClipOverride = null;
+        } else {
+          debugClipOverride = clip as ClipName;
+        }
+        sim.current.clipTime = 0;
+        return debugClipOverride;
+      },
+      allClips: () => [
+        "idle", "walk", "run", "stalk", "leap", "fall", "held", "land", "roll",
+        "eat", "groom", "purr", "knead", "stretch", "sleep", "sleepRitual", "bat", "meow",
+        "yawn", "wake", "crouch", "zoomies", "tail", "hide", "headbutt", "watch",
+        "angry", "love", "scared", "sad", "happy", "bored", "hungry", "sleepy", "calm", "playbow",
+      ],
+      force: (what: string) => {
+        const s = sim.current;
+        const now = performance.now();
+        const W = sizeRef.current.w;
+        if (what === "walk") { s.forceRunUntil = 0; s.targetX = s.x < W / 2 ? W - 60 : 60; s.speed = 88; s.mode = "walk"; }
+        else if (what === "run") { s.forceRunUntil = now + 6500; s.targetX = s.x < W / 2 ? W - 68 : 68; s.speed = 280; s.vx = (s.targetX >= s.x ? 1 : -1) * 235; s.dir = s.vx >= 0 ? 1 : -1; s.mode = "walk"; s.nextThink = now + 9000; }
+        else if (what === "groom") { s.mode = "groom"; s.modeEnd = now + 4200; }
+        else if (what === "roll") { s.mode = "roll"; s.rollStart = now; s.modeEnd = now + 1900; }
+        else if (what === "meow") { s.mode = "meow"; s.modeEnd = now + 2200; sayRef.current(s.character === "buddy" ? "Bau bau!" : s.character === "cookie" ? "Squittio!" : "Miao!", 2000); }
+        else if (what === "crouch") { s.mode = "crouch"; s.modeEnd = now + 3600; }
+        else if (what === "knead") { s.mode = "knead"; s.modeEnd = now + 3600; }
+        else if (what === "stretch") { s.mode = "stretch"; s.modeEnd = now + 1900; }
+        else if (what === "jump") {
+          s.mode = "stalk"; s.modeEnd = now + 780;
+          s.airTarget = { x: clampN(s.x + (s.x < W / 2 ? 130 : -130), 52, W - 52), y: groundY() - 190 };
+          s.dir = s.airTarget.x >= s.x ? 1 : -1;
+        }
+        else if (what === "sit") { s.mode = "sit"; s.nextThink = now + 60000; }
+        else if (what === "zoomies") { s.mode = "zoomies"; s.zoomLegs = 4; s.targetX = s.x < W / 2 ? W - 54 : 54; }
+        else if (what === "tail") { s.mode = "tail"; s.modeEnd = now + 3400; }
+        else if (what === "hide") { s.hideSide = s.x < W / 2 ? -1 : 1; s.targetX = s.hideSide < 0 ? 58 : W - 58; s.mode = "hide"; s.modeEnd = now + 4500; }
+        else if (what === "headbutt") { s.mode = "headbutt"; s.modeEnd = now + 3400; }
+        else if (what === "think") { s.mode = "sit"; s.nextThink = now; }
+        else if (what === "angry") { s.annoyance = 90; s.mode = "angry"; s.modeEnd = now + 3400; s.emotionOverride = "arrabbiata"; s.emotionUntil = now + 3400; sayRef.current(pickLine("angry"), 2600); }
+        else if (what === "love") { s.mode = "headbutt"; s.modeEnd = now + 3600; s.emotionOverride = "amore"; s.emotionUntil = now + 4200; burstRef.current("heart", 8); sayRef.current(pickLine("love"), 2600); }
+        else if (what === "scared") { s.mode = "scared"; s.modeEnd = now + 3000; s.emotionOverride = "spaventata"; s.emotionUntil = now + 3200; sayRef.current(pickLine("scared"), 2600); }
+        else if (what === "sad") { s.mode = "sad"; s.modeEnd = now + 4200; s.emotionOverride = "triste"; s.emotionUntil = now + 4600; sayRef.current(pickLine("sad"), 2800); }
+        else if (what === "mischief") { s.mode = "mischief"; s.modeEnd = now + 3800; sayRef.current(pickLine("mischief"), 2400); }
+        else if (what === "proposal") { s.game = null; const fl = s.x > W / 2; s.ball = { x: fl ? 56 : W - 56, y: groundY(), vx: fl ? 180 : -180, vy: -240, until: now + 3600 }; setBallOn(true); s.mode = "playtime"; s.modeStartWall = now; s.modeTime = 0; s.modeEnd = now + 3600; s.nextThink = now + 6200; }
+        else if (what === "memory") { s.mode = "watch"; s.modeEnd = now + 4200; s.thought = { icon: "🧠", text: "mi ricordo…", until: now + 4200 }; sayRef.current(s.brainInfo?.facts.length ? `{nome}, mi ricordo: ${s.brainInfo.facts[0]}` : pickLine("memory"), 3600); }
+        else if (what === "return") { s.targetX = W / 2; s.speed = 330; s.mode = "walk"; s.emotionOverride = "amore"; s.emotionUntil = now + 6000; sayRef.current(`Ero qui ad aspettarti, {nome}! Mi sei mancato.`, 3800); burstRef.current("heart", 10); }
+        else if (what.startsWith("emotion:")) { const e = what.slice(8) as Emotion; s.mode = "sit"; s.nextThink = now + 30000; s.emotionOverride = e; s.emotionUntil = now + 30000; if (e === "affamata") s.satiety = 18; if (e === "assonnata") s.energy = 20; if (e === "triste") s.happiness = 18; if (e === "annoiata") s.needs.noia = 90; if (e === "arrabbiata") s.annoyance = 90; }
+        return s.mode;
+      },
+    };
+
+    /* CERVELLO v9: Nina decide in base a bisogni (fame/energia/felicita' +
+       curiosita'/noia/voglia di coccole), carattere evoluto e ora del giorno.
+       Niente scelte puramente casuali: ogni azione ha un perche'. */
+    
+
+    /* fotogramma della clip a questo istante: fasi accumulate con dt,
+       mai orologio globale (niente salti di fase cambiando clip) */
+    const pickFrame = (c: ClipName, now: number): FrameDef => {
+      const s = sim.current;
+      const set = CHARACTERS[s.character].frames;
+      /* Tocco col dito/mouse: tiene esattamente lo stesso fotogramma, quindi nessuna variazione
+         di posa, larghezza o altezza ("corpo che pompa"), e mai penzolamento. */
+      if (!["held", "air", "sleep", "sleepRitual", "playtime", "game", "eat"].includes(s.mode)) {
+        if (!grabRef.current.pending && touchPoseRef.current.def && now >= touchPoseRef.current.until) {
+          touchPoseRef.current = { def: null, until: 0 };
+        }
+        const lk = touchPoseRef.current.def;
+        if (lk && belongsToSpecies(lk, s.character) && !(s.character === "cookie" && isFloppyCookieFrame(lk))) {
+          if ((grabRef.current.pending || now < touchPoseRef.current.until) && frameReadySafe(lk)) return lk;
+        } else if (lk && !belongsToSpecies(lk, s.character)) {
+          touchPoseRef.current = { def: null, until: 0 };
+        }
+      } else if (touchPoseRef.current.def) {
+        touchPoseRef.current = { def: null, until: 0 };
+      }
+      const alt = (frames: FrameDef[], dur: number) =>
+        frames[Math.floor(s.clipTime / dur) % frames.length] as FrameDef;
+      switch (c) {
+        case "walk": {
+          const nw = Math.max(1, set.walk.length);
+          return set.walk[Math.floor(s.phase * nw) % nw] as FrameDef;
+        }
+        case "run": {
+          const nr = Math.max(1, set.run.length);
+          return set.run[Math.floor(s.phase * nr) % nr] as FrameDef;
+        }
+        case "stalk":
+          /* agguato basso coerente: pose della stessa taglia */
+          return alt(set.stalk, 0.28);
+        case "eat": {
+          /* v20: stessa postura per tutta la pappa — mai quadrupede vs seduto o lato vs fronte.
+             Nina ha due pose sedute identiche di taglia (h diff < 2%); Buddy lecca la carne ai baffi
+             seduto (bEat1); Cookie sgranocchia la carotina in profilo (cEat0) rivolto verso la ciotola. */
+          if (s.character === "nina") return alt([set.eat[1], set.eat[0]] as FrameDef[], 1.2);
+          return s.character === "buddy" ? (set.eat[1] as FrameDef) : (set.eat[0] as FrameDef);
+        }
+        case "groom":
+          /* lecca la zampina e si lava il muso con calma */
+          return alt([set.groom[0], set.groom[1]] as FrameDef[], 1.0);
+        case "held":
+          /* calcetti delle zampe penzolanti: piu' si dondola, piu' si agita */
+          return set.held[Math.floor(s.kickPhase) % 4] as FrameDef;
+        case "bat":
+          return alt(set.bat, 0.42);
+        case "meow":
+          return alt([set.voice, set.voice, set.idle[0]] as FrameDef[], 0.85);
+        case "knead":
+          return alt(set.knead, 0.85);
+        case "purr":
+          /* fusa dolci e tranquille: posa affettuosa della stessa taglia, senza impastamento ravvicinato */
+          return alt(set.purr, 1.4);
+        case "headbutt":
+          return alt(set.purr, 1.2);
+        case "angry":
+          /* una sola posa seria e composta, niente alternanza fulminea con zampate diverse */
+          return set.angry as FrameDef;
+        case "happy":
+          return set.happy as FrameDef;
+        case "bored":
+          return set.rest as FrameDef;
+        case "hungry":
+          /* posa di richiesta ferma e leggibile (taglia identica) */
+          return set.hungry as FrameDef;
+        case "sleepy":
+          /* sempre seduto assonnato (mai palla a terra alternata a seduta) */
+          return alt([set.drowsy, set.drowsy, set.yawn] as FrameDef[], 2.4);
+        case "calm":
+          return alt([set.idle[0], set.idle[0], set.idle[3], set.idle[0]] as FrameDef[], 1.8);
+        case "love":
+          return set.love as FrameDef;
+        case "scared":
+          return set.scared as FrameDef;
+        case "sad":
+          return set.sad as FrameDef;
+        case "zoomies":
+          return set.run[Math.floor(s.phase * Math.max(1, set.run.length)) % Math.max(1, set.run.length)] as FrameDef;
+        case "tail":
+          return alt(set.tail, 0.45);
+        case "hide":
+          return s.modeTime % 2.6 < 1.7 ? set.rest : (set.idle[4] as FrameDef);
+        case "watch":
+          return alt([set.idle[0], set.idle[4], set.idle[0], set.idle[5], set.idle[6]] as FrameDef[], 1.8);
+        case "playbow":
+          return set.playBow;
+        case "sleepRitual": {
+          const t = Math.max(s.modeTime, (now - s.modeStartWall) / 1000);
+          const R = set.nannaRitual;
+          if (t < 1.1) return R[0] as FrameDef;
+          if (t < 2.5) return R[1] as FrameDef;
+          if (t < 3.4) return R[2] as FrameDef;
+          return set.sleepPose;
+        }
+        case "sleep":
+          return set.sleepPose;
+        case "yawn":
+          return s.modeTime < 1.05 ? set.yawn : (set.idle[2] as FrameDef);
+        case "wake": {
+          /* risveglio morbido: si tuffa ancora un istante nella palla di sonno,
+             poi si siede sbadigliando e resta seduto assonnato (taglia da seduto). */
+          const t = s.modeTime;
+          if (t < 0.7) return set.sleepPose;
+          if (t < 1.75) return set.yawn;
+          return set.drowsy;
+        }
+        case "leap": {
+          const arr = set.jump.length ? set.jump : [set.flightPro];
+          if (s.mode === "playtime" || s.mode === "game") {
+            const idx = (s as unknown as { playLeapIdx?: number }).playLeapIdx ?? 1;
+            return arr[Math.max(0, Math.min(arr.length - 1, idx))] as FrameDef;
+          }
+          /* in sessione (farfalla, agguato, ciotola) il salto si ripete: il tempo è quello della clip */
+          if (s.mode === "session") return arr[Math.floor((s.clipTime / 0.80) % Math.max(1, arr.length))] as FrameDef;
+          const nJ = Math.max(1, arr.length);
+          const u = clampN(s.modeTime / 0.80, 0, 0.999);
+          return arr[Math.min(nJ - 1, Math.floor(u * nJ))] as FrameDef;
+        }
+        case "fall": {
+          const arr = set.jump.length ? set.jump : [set.flightPro];
+          return arr[arr.length - 1] as FrameDef;
+        }
+        case "land":
+          return s.modeTime < 0.48 ? set.landPose : (set.idle[0] as FrameDef);
+        case "crouch":
+          return set.rest as FrameDef;
+        case "roll":
+          return alt(set.roll4, 0.27);
+        case "stretch":
+          return set.stretch;
+        default: {
+          if (now >= s.nextBlink) { s.blinkStart = now; s.nextBlink = now + rand(3400, 6400); }
+          if (now >= s.nextEar) { s.earUntil = now + 240; s.nextEar = now + rand(6800, 13500); }
+          const blinkT = now - s.blinkStart;
+          if (blinkT < 85) return set.idle[1] as FrameDef;
+          if (blinkT < 200) return set.idle[2] as FrameDef;
+          if (blinkT < 285) return set.idle[1] as FrameDef;
+          if (now < s.earUntil) return set.idle[3] as FrameDef;
+          const look = s.finger?.down ? s.finger : s.hover && now - s.hover.t < 4200 ? s.hover : null;
+          if (look && Math.abs(look.x - s.x) > 60) {
+            return (look.x > s.x ? set.idle[4] : set.idle[5]) as FrameDef;
+          }
+          /* micro-movimenti: testa inclinata, sorriso, sbadiglio leggero:
+             tutti gli 8 fotogrammi idle entrano in scena a rotazione */
+          const cyc = (now / 14000) % 1;
+          const variant = Math.floor(now / 14000) % 4;
+          if (cyc > 0.9) return set.idle[6] as FrameDef;
+          if (cyc > 0.8) return set.idle[variant === 0 ? 4 : variant === 1 ? 5 : variant === 2 ? 7 : 3] as FrameDef;
+          return set.idle[0] as FrameDef;
+        }
+      }
+    };
+
+    
+
+    
+    const sceneRng = createRng(20261221);
+    const renderScene = (s: SimState, now: number, dt: number) => {
+      petSounds.syncLoop(s.character, s.mode, s.sleeping, soundRef.current);
+      const { w: W, h: H, dpr } = sizeRef.current;
+      const gY = groundY();
+          const face = Math.abs(s.face) < 0.8 ? 0.8 * s.dir : s.face;
+      const clip: ClipName = (debugClipOverride || s.simClip || s.clip) as ClipName;
+      if (clip !== s.clip) { s.clip = clip; s.clipTime = 0; }
+      s.clipTime += dt;
+
+const pickedRaw = pickFrame(clip, now);
+const ownSet = SPECIES_FRAME_SETS[s.character];
+const picked: FrameDef = belongsToSpecies(pickedRaw, s.character)
+        ? pickedRaw
+        : (CHARACTERS[s.character].frames.idle[0] as FrameDef);
+const frameReady = (d: FrameDef | null | undefined): boolean => frameReadySafe(d) && belongsToSpecies(d, s.character);
+if (!frameReadySafe(picked) && picked.retries < 3 && now >= picked.nextRetry) {
+        picked.nextRetry = now + 1200;
+        (window as unknown as { __ninaReloadFrame?: (d: FrameDef) => void }).__ninaReloadFrame?.(picked);
+      }
+if (s.character !== lastSpeciesForPreload) {
+        lastSpeciesForPreload = s.character;
+        (window as unknown as { __ninaPreloadSpecies?: (c: CharacterId) => void }).__ninaPreloadSpecies?.(s.character);
+      }
+const idleOfSpecies = CHARACTERS[s.character].frames.idle[0] as FrameDef;
+let def: FrameDef = picked;
+if (!frameReady(picked)) {
+        if (frameReady(s.lastGoodDef)) def = s.lastGoodDef as FrameDef;
+        else if (frameReady(idleOfSpecies)) def = idleOfSpecies;
+        else {
+          const anyReady = [...ownSet].find((d) => belongsToSpecies(d, s.character) && frameReadySafe(d));
+          def = anyReady || idleOfSpecies;
+        }
+      }
+if (!belongsToSpecies(def, s.character)) def = idleOfSpecies;
+if (frameReadySafe(def) && belongsToSpecies(def, s.character)) s.lastGoodDef = def;
+const isGaitClip = clip === "walk" || clip === "run" || clip === "zoomies";
+if (def !== s.curDef) {
+        const prevCandidate = belongsToSpecies(s.curDef, s.character) && frameReadySafe(s.curDef) ? s.curDef : null;
+        if (!isGaitClip && prevCandidate && now - s.fadeStart >= 135) {
+          s.prevDrawDef = prevCandidate;
+          s.fadeStart = now;
+        } else if (isGaitClip) {
+          s.prevDrawDef = null;
+        }
+        s.curDef = def;
+      }
+const breathBob = reduced || s.sleeping || s.mode === "held" || s.mode === "game" ? 0 : Math.sin(now / 1250) * 0.85;
+const drawBob = s.visBob + breathBob;
+const idleRefDef = CHARACTERS[s.character].frames.idle[0];
+const refWsrc = idleRefDef && idleRefDef.img && idleRefDef.img.naturalWidth > 0 ? idleRefDef.img.naturalWidth : 400;
+const basePxScale = ninaW() / refWsrc;
+const scaleFor = (d: FrameDef) => basePxScale * spriteScaleK(d.src);
+const dimsFor = (d: FrameDef) => {
+        const imgW = d.img && d.img.naturalWidth > 0 ? d.img.naturalWidth : Math.round(400 * (d.ar || 0.85));
+        const imgH = d.img && d.img.naturalHeight > 0 ? d.img.naturalHeight : Math.round(460);
+        const box = spriteBoxFor(d.src) ?? ([0, 0, imgW, imgH] as const);
+        const sc = scaleFor(d);
+        return { img: d.img, bx: box[0], by: box[1], bw: box[2], bh: box[3], axOff: spriteAnchorOffsetFor(d.src), sc, dw: box[2] * sc, dh: box[3] * sc };
+      };
+const mainDims = dimsFor(def);
+const w = mainDims.dw;
+const dhMain = mainDims.dh;
+ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+ctx.globalAlpha = 1;
+ctx.clearRect(0, 0, W, H);
+/* dentro la scatola il peluche è disegnato dall'immagine della scatola: il corpo del canvas
+   (con ombra e anelli) va nascosto, altrimenti compare un secondo pet dietro la scatola. */
+const hiddenInBox = !!s.session && s.session.id === "scatola" && s.session.phase === "inside";
+const heightAbove = clampN((gY - s.y) / 320, 0, 1);
+const shadowW = Math.max(34, (s.mode === "held" ? w * 0.8 : w) * 0.86 * (1 - heightAbove * 0.42));
+ctx.globalAlpha = clampN(0.8 - heightAbove * 0.45, 0, 1);
+if (!hiddenInBox) ctx.drawImage(shadowSprite, s.x - shadowW / 2, gY - shadowW * 0.125 + 2, shadowW, shadowW * 0.25);
+ctx.globalAlpha = 1;
+const drawPose = (d: FrameDef, alphaVal: number) => {
+        if (hiddenInBox) return;
+        const dm = dimsFor(d);
+        if (!dm.img || dm.img.naturalWidth <= 0) return;
+        ctx.globalAlpha = alphaVal;
+        ctx.save();
+        if (s.mode === "held") {
+          ctx.translate(s.anchor.x, s.anchor.y);
+          ctx.rotate(-s.theta);
+          ctx.drawImage(dm.img, dm.bx, dm.by, dm.bw, dm.bh, -dm.dw / 2, -dm.dh * 0.12, dm.dw, dm.dh);
+        } else {
+          ctx.translate(s.x, s.y - drawBob);
+          ctx.rotate((s.visRot * Math.PI) / 180);
+          ctx.scale(face, 1);
+          ctx.drawImage(dm.img, dm.bx, dm.by, dm.bw, dm.bh, -dm.axOff * dm.sc, -dm.dh, dm.dw, dm.dh);
+        }
+        ctx.restore();
+      };
+let prevDrawnThisFrame: FrameDef | null = null;
+const h = dhMain;
+s.drawW = mainDims.dw;
+s.drawH = mainDims.dh;
+if (!hiddenInBox) drawPetRings({
+        ctx,
+        cx: s.mode === "held" ? s.anchor.x + Math.sin(s.theta) * h * 0.42 : s.x,
+        cy: s.mode === "held" ? s.anchor.y + Math.cos(s.theta) * h * 0.42 : s.y - drawBob - dhMain / 2,
+        w, h: dhMain, now, emotion: s.emotion, emotionSince: s.emotionSince,
+        intensity: clampN(s.emotionIntensity / 100, 0, 1),
+        satiety: s.satiety, happiness: s.happiness, energy: s.energy,
+        style: s.ringStyle, glow: 1.05, particles: !reduced, badge: false,
+        showRing: s.emotionRing, foodIcon: CHARACTERS[s.character].foodIcon, reducedMotion: reduced,
+      });
+if (def.img && def.img.complete && def.img.naturalWidth > 0) {
+        drawPose(def, 1);
+        const prevD = s.prevDrawDef;
+        const fadeMs = 240;
+        const u = (now - s.fadeStart) / fadeMs;
+        if (prevD && prevD !== def && u >= 0 && u < 1 && belongsToSpecies(prevD, s.character) && frameReadySafe(prevD)) {
+          // curva ease-out morbida: la posa precedente sfuma via in modo naturale
+          const eased = 1 - Math.pow(1 - u, 2);
+          drawPose(prevD, Math.max(0, 1 - eased));
+          prevDrawnThisFrame = prevD;
+        } else if (s.prevDrawDef && u >= 1) {
+          s.prevDrawDef = null;
+        }
+      }
+ctx.globalAlpha = 1;
+if (!hiddenInBox) drawPetRings({
+        ctx,
+        cx: s.mode === "held" ? s.anchor.x + Math.sin(s.theta) * h * 0.42 : s.x,
+        cy: s.mode === "held" ? s.anchor.y + Math.cos(s.theta) * h * 0.42 : s.y - drawBob - dhMain / 2,
+        w, h: dhMain, now, emotion: s.emotion, emotionSince: s.emotionSince,
+        intensity: clampN(s.emotionIntensity / 100, 0, 1),
+        satiety: s.satiety, happiness: s.happiness, energy: s.energy,
+        style: s.ringStyle, glow: 1, particles: false, badge: s.emotionRing,
+        showRing: false, foodIcon: CHARACTERS[s.character].foodIcon, reducedMotion: reduced,
+      });
+ctx.globalAlpha = 1;
+s.lastRenderedDef = def;
+s.lastRenderedPrev = prevDrawnThisFrame;
+s.lastRenderedCh = s.character;
+if (bubbleRef.current) {
+        const bw = Math.min(272, Math.max(180, W * 0.84));
+        const bx = clampN(s.x - bw / 2, 8, Math.max(8, W - bw - 8));
+        const by = Math.max(152, s.y - h - 20);
+        bubbleRef.current.style.transform = `translate3d(${bx}px, ${by}px, 0) translateY(-100%)`;
+      }
+if (thoughtRef.current) { thoughtRef.current.style.opacity = "0"; }
+      if (wishPosRef.current) {
+        const ww = Math.min(204, W - 16);
+        const wx = clampN(s.x - ww / 2, 8, Math.max(8, W - ww - 8));
+        const wy = Math.max(256, s.y - h - 92);
+        wishPosRef.current.style.transform = `translate3d(${wx.toFixed(1)}px, ${wy.toFixed(1)}px, 0) translateY(-100%)`;
+      }
+if (zzzRef.current) {
+        zzzRef.current.style.transform = `translate3d(${s.x + w * 0.3}px, ${s.y - h * 0.62}px, 0)`;
+        zzzRef.current.style.opacity = s.mode === "sleep" || (s.mode === "sleepRitual" && s.modeTime > 3.4) ? "1" : "0";
+      }
+      if (s.ball) {
+        const b = s.ball;
+        const gsBall = gameContactScale(W, H, s.sizeScale);
+        if (ballRef.current) {
+          ballRef.current.style.transform = `translate3d(${b.x - 48}px, ${b.y - 82}px, 0) scale(${gsBall.toFixed(4)})`;
+          const bs = ballShadowRef.current;
+          if (bs) {
+            const hAbove = Math.max(0, gY - b.y);
+            const sc = Math.max(0.4, 1 - hAbove / 260) * gsBall;
+            const op = Math.max(0.25, 0.95 - hAbove / 230);
+            bs.style.transform = `translate3d(${b.x - 30}px, ${gY - 7}px, 0) scale(${sc.toFixed(3)})`;
+            bs.style.opacity = op.toFixed(2);
+          }
+          const bt = ballToyRef.current;
+          if (bt) bt.style.transform = `rotate(${(s.ballAngle ?? 0).toFixed(1)}deg)`;
+        }
+      }
+      if (bowlRef.current && s.bowlUntil) {
+        bowlRef.current.style.transform = `translate3d(${s.bowlX - 38}px, ${gY - 49}px, 0) scale(${bowlVisualScale(W, H, s.sizeScale).toFixed(4)})`;
+      }
+
+    };
+
+
+    sceneLoopBridgeRef.current = {
+      getSim: () => sim.current,
+      recordFrame: (frameMs: number) => {
+        if (frameMs > 0 && frameMs < 250) {
+          frameTimes.push(frameMs);
+          if (frameTimes.length > 480) frameTimes.splice(0, 240);
+        }
+      },
+      makeInput: (now: number): SimInput => {
+        stepRoomIntentRef.current(now, (sim.current.simElapsed ?? 0) * 1000);
+        const s = sim.current;
+        const W = sizeRef.current.w;
+        const H = sizeRef.current.h;
+        const heldDef = CHARACTERS[s.character].frames.held[0];
+        const hEst = (ninaW() * (heldDef ? heldDef.w : 1)) / (heldDef && heldDef.ar ? heldDef.ar : 1);
+        return {
+          w: W, h: H,
+          groundY: groundY(),
+          ninaW: ninaW(),
+          hEst,
+          jumpFrameCount: CHARACTERS[s.character].frames.jump.length,
+          /* Oggetti di casa in piedi ai bordi: il peluche non entra nella loro area (tazza dx, vaso sx). */
+          blockLeftPx: s.mindMeta.mondo?.objects.some((o) => o.id === "vaso" && o.state === "up") ? 48 : 0,
+          blockRightPx: s.mindMeta.mondo?.objects.some((o) => o.id === "tazza" && o.state === "up") ? 60 : 0,
+          localHour: new Date(now).getHours(),
+          weekday: new Date(now).getDay(),
+          reduced,
+          soundEnabled: soundRef.current,
+          mustGiveName: mustGiveNameRef.current,
+          chatOpen: chatOpenRef.current,
+          settingsOpen: settingsOpenRef.current,
+          grab: grabRef.current,
+          toyDrag: { active: toyDragRef.current.active },
+          meta: SPECIES_SIM_META[s.character],
+          rt: loopRt,
+          rng: sceneRng,
+          pick: <T,>(arr: readonly T[]): T => sceneRng.pickFrom(arr),
+          events: [] as SimEvent[],
+        };
+      },
+      applyEvents: (events: SimEvent[]) => {
+        for (const ev of events) {
+          if (ev.type === "say") sayRef.current(ev.text, ev.ms);
+          else if (ev.type === "burst") burstRef.current(ev.kind as Particle["kind"], ev.count);
+          else if (ev.type === "sound") { if (soundRef.current) playSound(ev.name, ev.character); }
+          else if (ev.type === "care") actRef.current.mutate(ev.action);
+          else if (ev.type === "mind") applyMindLocalRef.current(ev.kind);
+          else if (ev.type === "session") handleSessionEventRef.current(ev.id, ev.event);
+          else if (ev.type === "ui") {
+            if (ev.key === "ballOn" && ev.value !== null) setBallOn(ev.value);
+            else if (ev.key === "bowlOn" && ev.value !== null) setBowlOn(ev.value);
+            else if (ev.key === "sleeping") setSleepUi(ev.value);
+          }
+        }
+      },
+      render: (s: SimState, now: number, dt: number) => { stepRoundOnFrame(s, now); renderScene(s, now, dt); },
+    };
+
+    
+    return () => {
+      sceneLoopBridgeRef.current = null;
+      ro.disconnect();
+      try { reducedMq.removeEventListener("change", onReducedMotionChange); } catch { /* ok */ }
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  /* ---------- tocco ---------- */
+  /* ---------- mente animale v22: trattamento, memoria e sincronizzazione col server ---------- */
+  const mindLoadedRef = useRef(false);
+  const mindDirtyRef = useRef(false);
+  const mindTimerRef = useRef<number | null>(null);
+  const applyMindLocalRef = useRef<(kind: MindEvent) => void>(() => {});
+  /* v23: modifica del mondo della casa: passa dalla mente, quindi viene salvata con lo stesso sync */
+  const homeMutate = (fn: (w: WorldState) => WorldState) => {
+    if (!mindLoadedRef.current) return;
+    const s = sim.current;
+    const cur = s.mindMeta.mondo ?? createWorld(Date.now());
+    writeMind(s, { ...readMind(s), mondo: fn(cur) });
+    scheduleMindSync();
+  };
+  const homeRepair = (id: ObjId) => { homeMutate((w) => repairObject(w, id)); say("Ecco, rimesso a posto!", 1800); };
+  const homeClean = () => { homeMutate(cleanMesses); say("Pulito!", 1600); };
+  const flushMindRef = useRef<() => void>(() => {});
+
+  const flushMind = () => {
+    if (!mindLoadedRef.current || !mindDirtyRef.current) return;
+    mindDirtyRef.current = false;
+    api.animalSync({ mind: readMind(sim.current) }).catch(() => { mindDirtyRef.current = true; });
+  };
+  const scheduleMindSync = () => {
+    mindDirtyRef.current = true;
+    if (mindTimerRef.current !== null) return;
+    mindTimerRef.current = window.setTimeout(() => { mindTimerRef.current = null; flushMindRef.current(); }, 1500);
+  };
+  const applyMindLocal = (kind: MindEvent) => {
+    if (!mindLoadedRef.current) return;
+    writeMind(sim.current, applyMindEvent(readMind(sim.current), kind, Date.now()));
+    scheduleMindSync();
+  };
+  /* Prima lettura della mente di questo profilo: è una visita (abitudini e «ti aspettavo»). */
+  const adoptServerMind = (raw: AnimalMind) => {
+    const now = Date.now();
+    writeMind(sim.current, applyVisit(parseMind(raw, now), now, new Date(now).getHours()));
+    mindLoadedRef.current = true;
+    scheduleMindSync();
+  };
+  applyMindLocalRef.current = applyMindLocal;
+  flushMindRef.current = flushMind;
+
+  useEffect(() => {
+    /* La mente cambia anche senza eventi (evolve nel tempo): sincronizzazione periodica e alla chiusura. */
+    const periodic = window.setInterval(() => { mindDirtyRef.current = true; flushMindRef.current(); }, 30000);
+    const onHide = () => {
+      if (document.visibilityState !== "hidden") return;
+      mindDirtyRef.current = true;
+      flushMindRef.current();
+    };
+    document.addEventListener("visibilitychange", onHide);
+    window.addEventListener("pagehide", onHide);
+    return () => {
+      window.clearInterval(periodic);
+      document.removeEventListener("visibilitychange", onHide);
+      window.removeEventListener("pagehide", onHide);
+    };
+  }, []);
+
+  const pointerPos = (e: React.PointerEvent) => {
+    const r = stageRef.current?.getBoundingClientRect();
+    return { x: e.clientX - (r?.left ?? 0), y: e.clientY - (r?.top ?? 0) };
+  };
+
+  const onPointerDown = (e: React.PointerEvent) => {
+    sim.current.lastPointerAt = performance.now();
+    sim.current.lastInteract = performance.now();
+    sim.current.needs.noia = Math.max(0, sim.current.needs.noia - 18);
+    if ((e.target as HTMLElement).closest("[data-ui]")) return;
+    if (mustGiveNameRef.current) return;
+    const p = pointerPos(e);
+    const s = sim.current;
+    const w = ninaW() * s.curDef.w;
+    const hgt = w / s.curDef.ar;
+    const onNina = Math.abs(p.x - s.x) < Math.max(w / 2 + 58, 92) && p.y > s.y - hgt - 64 && p.y < s.y + 34; /* presa generosa invariata in assoluto nonostante la taglia ridotta */
+    s.finger = { x: p.x, y: p.y, down: true, id: e.pointerId };
+    s.samples = [{ x: p.x, y: p.y, t: performance.now() }];
+    if (onNina && s.mode === "hide" && !s.sleeping) {
+      /* nascondino: trovato! */
+      s.game = null;
+      s.mode = "headbutt"; s.modeEnd = performance.now() + 3600;
+      s.emotionOverride = "felice"; s.emotionUntil = performance.now() + 5000;
+      s.rewards.play += 1;
+      say(pickLine("found"), 3200);
+      burst("heart", 9);
+      if (soundRef.current) playSound(curDef().voiceSound, sim.current.character);
+      s.finger = null;
+      return;
+    }
+    if (onNina) {
+      /* v17: il tocco/click non appende il peluche e non cambia posa ne' proporzioni.
+         Si entra in "held" SOLO quando il puntatore si sposta davvero (> 15px in onPointerMove). */
+      const nowMs = performance.now();
+      grabRef.current = { pending: true, downOnPet: true, startX: p.x, startY: p.y, pressStart: nowMs };
+      touchPoseRef.current = { def: s.curDef || null, until: nowMs + 1200 };
+      if (s.mode === "stalk" || s.mode === "chase") { s.mode = "sit"; s.nextThink = nowMs + 2200; }
+      s.grabDX = p.x - s.x;
+      s.grabDY = p.y - s.y;
+      s.grabMoved = 0;
+      s.grabStart = nowMs;
+      s.anchor = { x: p.x, y: p.y };
+      s.prevAnchor = { x: p.x, y: p.y };
+      s.anchorVel = { x: 0, y: 0 };
+      s.prevAnchorVel = { x: 0, y: 0 };
+      s.theta = 0;
+      s.omega = 0;
+    } else {
+      /* In modalità Gioca interattivo un tocco sull'area libera sposta/lancia il giocattolo lì
+         e lui parte a inseguirlo: non diventa una passeggiata generica. */
+      if (s.mode === "game" && !s.sleeping) {
+        const nowG = performance.now();
+        if (!s.ball) {
+          s.ball = { x: clampN(p.x, 32, sizeRef.current.w - 32), y: groundY(), vx: 0, vy: -100, until: nowG + 3600000 };
+          setBallOn(true);
+        }
+        s.ball.x = clampN(p.x, 34, sizeRef.current.w - 34);
+        s.ball.y = clampN(p.y + 18, 90, groundY());
+        s.ball.vx = 0;
+        s.ball.vy = s.ball.y < groundY() - 30 ? -80 : -170;
+        s.ball.until = nowG + 3600000;
+        grabRef.current = { pending: false, downOnPet: false, startX: p.x, startY: p.y, pressStart: nowG };
+        touchPoseRef.current = { def: null, until: 0 };
+        s.finger = null;
+        s.lastInteract = nowG;
+        /* noia non azzerata col semplice tocco sul pavimento: cala giocando davvero */
+        try { (e.currentTarget as HTMLElement).setPointerCapture?.(e.pointerId); } catch { /* ok */ }
+        return;
+      }
+      /* Lotto 2C: stanza toccabile — se il tocco cade sul cestino, sulla finestra o sui cuscini,
+         avvia l'intento dedicato invece della camminata generica sul pavimento. */
+      if (!s.sleeping) {
+        const hsRect = computeRoomHotspotRects(sizeRef.current.w, sizeRef.current.h, wideRoomRef.current);
+        const hitHs = hitTestRoomHotspots(p.x, p.y, hsRect);
+        if (hitHs) {
+          s.finger = null;
+          s.samples = [];
+          triggerRoomHotspot(hitHs);
+          try { (e.currentTarget as HTMLElement).releasePointerCapture?.(e.pointerId); } catch { /* ok */ }
+          return;
+        }
+      }
+      /* Click sul pavimento/area libera: corre davvero fino al punto (e onPointerUp non lo annulla). */
+      grabRef.current = { pending: false, downOnPet: false, startX: p.x, startY: p.y, pressStart: performance.now() };
+      touchPoseRef.current = { def: null, until: 0 };
+      s.finger = null;
+      if (!s.sleeping && !["air", "eat", "held", "playtime"].includes(s.mode)) {
+        const nowG = performance.now();
+        const tx = clampN(p.x, 56, sizeRef.current.w - 56);
+        s.targetX = tx;
+        const distTap = Math.abs(tx - s.x);
+        s.speed = distTap > 40 ? 62 : 48;
+        s.forceRunUntil = 0;
+        s.vx = (tx >= s.x ? 1 : -1) * (distTap > 40 ? 45 : 30);
+        s.dir = tx >= s.x ? 1 : -1;
+        s.mode = "walk"; s.modeStartWall = nowG; s.modeTime = 0; s.nextThink = nowG + 8500;
+        s.lastLocalActionAt = nowG; s.lastInteract = nowG; s.needs.noia = Math.max(0, s.needs.noia - 6);
+        if (Math.random() < 0.4) say(pickLine("chase"), 1500);
+      }
+    }
+    try { (e.currentTarget as HTMLElement).setPointerCapture?.(e.pointerId); } catch { /* webview vecchi */ }
+  };
+
+  const onPointerMove = (e: React.PointerEvent) => {
+    const s = sim.current;
+    const p = pointerPos(e);
+    if (!s.finger || s.finger.id !== e.pointerId) {
+      s.hover = { x: p.x, y: p.y, t: performance.now() };
+      return;
+    }
+    const now = performance.now();
+    const prev = s.samples[s.samples.length - 1];
+    if (grabRef.current.pending && s.mode !== "held") {
+      const movedDist = Math.hypot(p.x - grabRef.current.startX, p.y - grabRef.current.startY);
+      s.grabMoved = Math.max(s.grabMoved, movedDist);
+      if (movedDist > 15) {
+        if (rifiutaPresa(readMind(s), s.sleeping)) {
+          /* Arrabbiato: non si lascia prendere. Si scansa e prende le distanze (mai punitivo: passa da solo). */
+          grabRef.current.pending = false;
+          touchPoseRef.current = { def: null, until: 0 };
+          s.finger = null;
+          s.mode = "angry"; s.modeEnd = now + 2600; s.lastAngryAt = now;
+          s.emotionOverride = "arrabbiata"; s.emotionUntil = now + 2600;
+          say(pickLine("angry"), 2600);
+          applyMindLocal("liftWhileAngry");
+          return;
+        }
+        grabRef.current.pending = false;
+        touchPoseRef.current = { def: null, until: 0 };
+        s.mode = "held"; s.modeTime = 0;
+        s.grabStart = now; s.grabMoved = movedDist;
+        s.anchor = { x: p.x, y: p.y };
+        s.prevAnchor = { x: p.x, y: p.y };
+        s.anchorVel = { x: 0, y: 0 }; s.prevAnchorVel = { x: 0, y: 0 };
+        s.theta = 0; s.omega = 0;
+        s.vx = 0;
+        s.liftTimes = [...s.liftTimes.filter((t) => now - t < 25000), now];
+        if (s.liftTimes.length >= 5 && !s.sleeping) {
+          /* Tante volte di fila: si irrita davvero (la fiducia appresa decide quanto). */
+          applyMindLocal("liftRepeat");
+          s.emotionOverride = s.annoyance >= GRUMPY_AT ? "arrabbiata" : "amore"; s.emotionUntil = now + 2600;
+          say(pickLine("annoyed"), 3000);
+        } else {
+          if (!s.sleeping) { s.emotionOverride = "amore"; s.emotionUntil = now + 2200; }
+          say(s.sleeping ? "Mmm… che posticino comodo in alto…" : pickLine("held"), 1900);
+        }
+        if (soundRef.current && !s.sleeping) playSound(curDef().voiceSound, sim.current.character);
+      }
+    }
+    if (s.mode === "held" && prev) {
+      s.grabMoved += Math.abs(p.x - prev.x) + Math.abs(p.y - prev.y);
+      /* perno 1:1 immediato col dito, senza aspettare il prossimo frame:
+         il corpo appeso sotto dondola con la sua fisica */
+      s.anchor.x = p.x;
+      s.anchor.y = p.y;
+    }
+    s.samples.push({ x: p.x, y: p.y, t: now });
+    while (s.samples.length > 2 && now - (s.samples[0]?.t ?? now) > 120) s.samples.shift();
+    s.finger.x = p.x; s.finger.y = p.y;
+  };
+
+  const onPointerUp = (e: React.PointerEvent) => {
+    const s = sim.current;
+    const hadPending = grabRef.current.pending;
+    grabRef.current.pending = false;
+    if (hadPending) touchPoseRef.current.until = Math.max(touchPoseRef.current.until, performance.now() + 850);
+    if (!s.finger || s.finger.id !== e.pointerId) return;
+    const now = performance.now();
+    const wasHeld = s.mode === "held";
+    s.finger = null;
+    if (wasHeld) {
+      const quickTap = now - s.grabStart < 260 && s.grabMoved < 14;
+      if (quickTap) {
+        s.tapTimes = [...s.tapTimes.filter((t) => now - t < 6000), now];
+        s.needs.coccole = Math.max(0, s.needs.coccole - 6);
+        s.mode = "sit"; s.nextThink = now + rand(5000, 8000);
+        if (s.tapTimes.length >= 6 && !s.sleeping) {
+          s.tapTimes = [];
+          applyMindLocal("tapRepeat");
+          s.emotionOverride = s.annoyance >= GRUMPY_AT ? "arrabbiata" : "amore"; s.emotionUntil = now + 2400;
+          say(pickLine("annoyed"), 2600);
+          burst("heart", 3);
+        } else {
+          if (!s.sleeping) { s.emotionOverride = "amore"; s.emotionUntil = now + 3000; burst("heart", 5); applyMindLocal("gentle"); }
+          act.mutate(s.sleeping ? "tap" : "cuddle");
+        }
+      } else {
+        const first = s.samples[0];
+        const lastS = s.samples[s.samples.length - 1];
+        const span = first && lastS ? (lastS.t - first.t) / 1000 : 0;
+        const fingerVx = first && lastS && span > 0.03 ? (lastS.x - first.x) / span : 0;
+        const fingerVy = first && lastS && span > 0.03 ? (lastS.y - first.y) / span : 0;
+        /* velocita' del corpo appeso: dito + componente tangenziale del pendolo */
+        const heldDef = curDef().frames.held[0] as FrameDef;
+        const feetLen = ((ninaW() * heldDef.w) / heldDef.ar) * 0.94;
+        s.vx = clampN(fingerVx + s.omega * feetLen * Math.cos(s.theta), -680, 680);
+        s.vy = clampN(fingerVy - s.omega * feetLen * Math.sin(s.theta), -1000, 520);
+        s.dir = s.vx >= 0 ? 1 : -1;
+        s.mode = "air";
+        if (s.vy < -620) { s.emotionOverride = "felice"; s.emotionUntil = now + 3000; say(pickLine("thrown"), 2000); }
+      }
+      return;
+    }
+    /* v17: rilascio SENZA drag (hadPending = dito premuto sul peluche che non ha mai superato 15px,
+       anche se tenuto fermo a lungo: non si appende MAI dopo tempo fermo!).
+       Risponde con una coccola affettuosa (fusa, cuoricini, emozione amore).
+       Il click sul pavimento ha hadPending=false: la corsa a targetX continua senza fermarsi! */
+    if (hadPending) {
+      touchPoseRef.current = { def: null, until: 0 };
+      s.tapTimes = [...s.tapTimes.filter((t) => now - t < 6000), now];
+      s.needs.coccole = Math.max(0, (s.needs.coccole ?? 0) - 15);
+      if (!s.sleeping) {
+        s.mode = "purr"; s.modeTime = 0; s.modeStartWall = now; s.modeEnd = now + 2400;
+        s.nextThink = now + 5200; s.vx = 0;
+        s.emotionOverride = "amore"; s.emotionUntil = now + 3200;
+        burst("heart", 6);
+      } else {
+        burst("heart", 2);
+      }
+      act.mutate(s.sleeping ? "tap" : "cuddle");
+    }
+  };
+
+  /* Fallback touch: se i pointer event non arrivano (webview Android
+     datati), touchstart/move/end guidano la stessa logica. Se i pointer
+     funzionano, i touch duplicati vengono ignorati. */
+  const touchAsPointer = (t: React.Touch, currentTarget: EventTarget & HTMLDivElement) =>
+    ({ clientX: t.clientX, clientY: t.clientY, pointerId: t.identifier + 10000, target: currentTarget, currentTarget }) as unknown as React.PointerEvent;
+  const onTouchStart = (e: React.TouchEvent<HTMLDivElement>) => {
+    if (performance.now() - sim.current.lastPointerAt < 800) return;
+    if ((e.target as HTMLElement).closest("[data-ui]")) return;
+    const t = e.changedTouches[0];
+    if (t) onPointerDown(touchAsPointer(t, e.currentTarget));
+  };
+  const onTouchMove = (e: React.TouchEvent<HTMLDivElement>) => {
+    if ((e.target as HTMLElement).closest("[data-ui]")) return;
+    if (performance.now() - sim.current.lastPointerAt < 800) return;
+    const t = e.changedTouches[0];
+    if (t) onPointerMove(touchAsPointer(t, e.currentTarget));
+  };
+  const onTouchEnd = (e: React.TouchEvent<HTMLDivElement>) => {
+    if (performance.now() - sim.current.lastPointerAt < 800) return;
+    const t = e.changedTouches[0];
+    if (t) onPointerUp(touchAsPointer(t, e.currentTarget));
+  };
+
+  /* touchmove non-passivo: niente scroll/pull-to-refresh mentre la trascini */
+  useEffect(() => {
+    const stage = stageRef.current;
+    if (!stage) return;
+    const block = (ev: TouchEvent) => { if (sim.current.finger?.down) ev.preventDefault(); };
+    stage.addEventListener("touchmove", block, { passive: false });
+    return () => stage.removeEventListener("touchmove", block);
+  }, []);
+
+  const openChat = () => {
+    if (mustGiveNameRef.current) return;
+    const s = sim.current;
+    const ownerHere = s.name || state?.ownerName || "";
+    s.name = ownerHere;
+    /* il personaggio reagisce prima di aprire la chat: si avvicina e saluta */
+    s.lastInteract = performance.now();
+    if (!s.sleeping) {
+      s.targetX = sizeRef.current.w / 2;
+      s.speed = 220;
+      s.mode = "walk";
+      window.setTimeout(() => {
+        if (!sim.current.sleeping) { sim.current.mode = "meow"; sim.current.modeEnd = performance.now() + 1900; }
+      }, 650);
+    }
+    say(ownerHere ? `Ciao ${ownerHere}, sono ${curDef().name}! Dimmi: con cosa posso aiutarti oggi?` : "Parliamo? Prima dimmi come ti chiami!", 3200);
+    if (soundRef.current) playSound(curDef().voiceSound, sim.current.character);
+    const prompt = buildChatPrompt({
+      character: s.character,
+      petName: petNamesRef.current[s.character],
+      name: ownerHere,
+      carattere: carattereLabelFor(state?.carattere ?? "equilibrata", charDef.masc),
+      mood: state ? moodLabelFor(state.mood, charDef.masc) : (charDef.masc ? "Sereno" : "Serena"),
+      satiety: state?.satiety ?? Math.round(s.satiety),
+      happiness: state?.happiness ?? Math.round(s.happiness),
+      energy: state?.energy ?? Math.round(s.energy),
+      traits: state?.traits ?? s.traits,
+    });
+    void prompt;
+    /* duck.ai blocca l'incorporamento in iframe (X-Frame-Options: SAMEORIGIN,
+       verificato 2026-12-21): Nina risponde direttamente qui nell'app.
+       Il pannello offre anche il pulsante per aprire duck.ai con prompt pronto. */
+    setChatPose((prev) => ({ pose: "saluto", nonce: prev.nonce + 1 }));
+    lastChatActionRef.current = "testatina";
+    setChatOpen(true);
+    /* Quando non c'e' ancora una conversazione lasciamo chatMsgs vuoto: chi apre la chat vede il
+       benvenuto amichevole del proprio personaggio con i 4 suggerimenti pronti da toccare, invece di
+       un finto messaggio "con cosa posso aiutarti?" da helpdesk. Chi ha gia' messaggi conserva la sua conversazione. */
+    chatCharacterRef.current = s.character;
+  };
+
+  const closeChat = () => {
+    setChatOpen(false);
+    /* Uscendo dalla chat, il personaggio nel gioco esegue l'ultima azione affettuosa. */
+    const s = sim.current;
+    if (s.sleeping || s.mode === "held" || s.mode === "air") return;
+    const now = performance.now();
+    const a = lastChatActionRef.current;
+    if (a === "salto") { jumpRef.current(sizeRef.current.w / 2, groundY() - 170, 1); return; }
+    const mode: Mode = a === "testatina" ? "headbutt"
+      : a === "impastamento" ? "knead"
+      : a === "stiracchiamento" ? "stretch"
+      : a === "miagolio" ? "meow" : "purr";
+    s.mode = mode;
+    s.modeEnd = now + (mode === "stretch" || mode === "meow" ? 2200 : 3600);
+    s.vx = 0;
+    burstRef.current("heart", 5);
+    const buddy = curDef().id === "buddy";
+    const cookie = curDef().id === "cookie";
+    say(a === "testatina" ? (buddy ? "Testata e leccatina per te!" : cookie ? "Testatina dolce per te!" : "Testatina per te!")
+      : a === "fusa" ? (buddy ? "Scodinzolo scodinzolo…" : cookie ? "Fusa dolci, naso che freme…" : "Fusa fusa…")
+      : a === "impastamento" ? (buddy ? "Zampata affettuosa!" : cookie ? "Zampette che impastano…" : "Impasta impasta…")
+      : (buddy ? "Bau bau!" : cookie ? "Squittio!" : "Miao!"), 2200);
+    if (soundRef.current) playSound(a === "miagolio" ? curDef().voiceSound : "cuddle", sim.current.character);
+  };
+
+  /* Prompt per duck.ai generato con contesto vero (ricordi da DB + ultimi messaggi della chat). */
+
+  /* Prompt per duck.ai generato con contesto vero (ricordi da DB + ultimi messaggi della chat). */
+  const buildDuckHandoffPrompt = (draftOverride?: string): string => {
+    const petLabel = charDef.name;
+    const masc = charDef.masc;
+    const personaggio = characterUi === "buddy"
+      ? `Sei ${petLabel}, un cagnolino di peluche golden affettuoso e fedele: rispondi come lui, in italiano.`
+      : characterUi === "cookie"
+        ? `Sei ${petLabel}, un coniglietto di peluche bianco e marrone tenero e curioso: rispondi come lui, in italiano.`
+        : `Sei ${petLabel}, una gattina di peluche bianco e nero dolce e sveglia: rispondi come lei, in italiano.`;
+    const owner = (sim.current.name || state?.ownerName || "").slice(0, 32);
+    const ownerLine = owner ? `La persona con cui parli si chiama ${owner}.` : "Non conosci ancora il nome della persona.";
+    const carattere = carattereLabelFor(state?.carattere ?? "equilibrata", masc);
+    const mood = state ? moodLabelFor(state.mood, masc) : (masc ? "Sereno" : "Serena");
+    const askFull = (draftOverride !== undefined ? draftOverride : chatDraft).trim() || "(Nessuna domanda scritta ancora: saluta con calore e chiedi pure come posso aiutarti oggi.)";
+    const askLine = `Domanda: ${askFull.slice(0, 720)}${askFull.length > 720 ? "…" : ""}`;
+    const footer = "Rispondi direttamente in italiano naturale e concreto, senza asterischi e senza didascalie.";
+
+    // Budget massimo ~1600 caratteri: sfoltiamo prima ricordi e cronologia, MAI la domanda finale o chi sei.
+    const factsAll = (state?.brain?.facts ?? []).filter((f) => f && f.trim()).slice(-8).map((f) => f.trim().slice(0, 110));
+    const recentAll = chatMsgs.slice(-5).map((m) => `${m.role === "user" ? (owner || "Umano") : petLabel}: ${m.text.trim().slice(0, 220)}`);
+
+    let facts = factsAll.slice();
+    let recent = recentAll.slice();
+    const build = () => [
+      personaggio,
+      `${ownerLine} Carattere: ${carattere}; umore: ${mood}.`,
+      facts.length ? `Cose che ti ha raccontato (ricordale se utili): ${facts.join("; ")}.` : "",
+      recent.length ? `Ultimi messaggi:\n${recent.join("\n")}` : "",
+      askLine,
+      footer,
+    ].filter(Boolean).join("\n");
+
+    while ((facts.length || recent.length) && build().length > 1600) {
+      if (recent.length > 0) recent.shift();
+      else if (facts.length > 0) facts.shift();
+    }
+    let text = build();
+    while (text.length > 1600 && (facts.length || recent.length)) {
+      if (facts.length) facts.pop();
+      else recent.pop();
+      text = build();
+    }
+    return text.slice(0, 1650);
+  };
+
+  const goToAiSettingsFromChat = () => {
+    setChatOpen(false);
+    openSettings();
+    let tries = 0;
+    const tryScroll = () => {
+      tries += 1;
+      const el = document.getElementById("ai-online-panel");
+      if (el) {
+        el.scrollIntoView({ behavior: "smooth", block: "start" });
+        return;
+      }
+      // Il pannello SettingsPanel e' un chunk React.lazy: appare non appena il chunk e' caricato.
+      if (tries < 18) window.setTimeout(tryScroll, 100);
+    };
+    window.setTimeout(tryScroll, 60);
+  };
+
+  const sendChatText = (rawText: string) => {
+    const text = rawText.trim();
+    if (!text) { setChatError(`Scrivi prima un messaggio per ${charDef.name}.`); return; }
+    if (chat.isPending || mustGiveNameRef.current) return;
+    setChatError("");
+    setChatDraft("");
+    /* contesto leggero e pulito (solo role e text, senza viaDuck): ultimi 10 messaggi */
+    const history = chatMsgs.slice(-10).map((m) => ({ role: m.role, text: m.text.slice(0, 500) }));
+    setChatPose((prev) => ({ pose: "pensando", nonce: prev.nonce + 1 }));
+    setChatMsgs((prev) => [...prev, { role: "user", text }]);
+    const profileAtSend = activeProfileIdRef.current;
+    chat.mutate({
+      message: text, history, profileAtSend,
+      localHour: new Date().getHours(),
+      weekday: new Intl.DateTimeFormat("it-IT", { weekday: "long" }).format(new Date()),
+    });
+  };
+  const sendChat = () => sendChatText(chatDraft);
+
+  useEffect(() => {
+    const id = window.setInterval(() => {
+      setEmotionUi(sim.current.emotion);
+      setEnergyUi(Math.round(sim.current.energy));
+      setStatsUi({ satiety: Math.round(sim.current.satiety), happiness: Math.round(sim.current.happiness), energy: Math.round(sim.current.energy) });
+    }, 400);
+    return () => window.clearInterval(id);
+  }, []);
+
+  useEffect(() => {
+    const el = chatScrollRef.current;
+    if (el) el.scrollTop = el.scrollHeight;
+  }, [chatMsgs, chat.isPending, chatOpen]);
+
+  const toggleSound = () => {
+    setSoundOn((prev) => {
+      const next = !prev;
+      try { window.localStorage.setItem("nina-suoni", next ? "on" : "off"); } catch { /* sessione */ }
+      return next;
+    });
+  };
+
+  const buttons: { action: ActionKind; label: string; icon: ReactNode; bg: string; aria: string }[] = [
+    { action: "feed", label: "Pappa", icon: characterUi === "buddy" ? <BoneIcon className="h-6 w-6" /> : characterUi === "cookie" ? <CarrotIcon className="h-6 w-6" /> : <FishIcon className="h-6 w-6" />, bg: "#f59e0b", aria: `Dai la pappa a ${charDef.name}` },
+    { action: "cuddle", label: "Coccole", icon: <HeartIcon className="h-6 w-6" />, bg: "#ec4899", aria: `Coccola ${charDef.name}` },
+    { action: "play", label: playUi ? "Ferma gioco" : "Gioca", icon: characterUi === "buddy" ? <BallIcon className="h-6 w-6" /> : characterUi === "cookie" ? <CarrotIcon className="h-6 w-6" /> : <YarnIcon className="h-6 w-6" />, bg: playUi ? "#f97316" : "#10b981", aria: playUi ? "Ferma gioco" : `Gioca con ${charDef.name} in modo interattivo` },
+    sleepingUi
+      ? { action: "wake", label: "Sveglia", icon: <SunIcon className="h-6 w-6" />, bg: "#8b5cf6", aria: `Sveglia ${charDef.name}` }
+      : { action: "sleep", label: "Nanna", icon: <MoonIcon className="h-6 w-6" />, bg: "#6366f1", aria: `Metti ${charDef.name} a dormire` },
+  ];
+
+  const loading = pet.isPending || !spritesReady;
+
+  /* Stato del motore visibile SOLO in Impostazioni -> Motore AI (#ai-online-panel), mai in chat o sulla scena. */
+  return (
+    <div className="fixed inset-0 overflow-hidden bg-[var(--bg)]" style={{ height: "100dvh" }}>
+<div
+        ref={stageRef}
+        className={`absolute inset-0 select-none overflow-hidden ${settingsOpen || chatOpen || mustGiveName || editingName ? "touch-pan-y" : "touch-none"}`}
+        onPointerDown={onPointerDown}
+        onPointerMove={onPointerMove}
+        onPointerUp={onPointerUp}
+        onPointerCancel={onPointerUp}
+        onTouchStart={onTouchStart}
+        onTouchMove={onTouchMove}
+        onTouchEnd={onTouchEnd}
+        onTouchCancel={onTouchEnd}
+        role="application"
+        aria-label={`${charDef.name} libero sullo schermo: ${charDef.grabHint.toLowerCase()}`}
+      >
+<picture className="pointer-events-none absolute inset-0 block h-full w-full">
+          <source media={WIDE_MEDIA_QUERY} srcSet={stanzaWide} />
+          <img src={stanza} alt="" draggable={false} decoding="async" style={{ objectPosition: roomObjectPosition(wideRoomUi) }} className="pointer-events-none absolute inset-0 h-full w-full object-cover" />
+        </picture>
+
+        <RoomDecor character={characterUi} wide={wideRoomUi} unlockedIds={bondUnlockedForActive} />
+
+        {sleepingUi && <SleepSkyArt />}
+
+        <canvas
+          ref={canvasRef}
+          className="pointer-events-none absolute inset-0 h-full w-full z-[10]"
+          style={{ opacity: sessionView && sessionView.carrying && BALL_CARRY_MODES.includes(sessionView.id) ? 0 : 1 }}
+          role="img"
+          aria-label={`${charDef.name}, ${charDef.desc.toLowerCase()}`}
+        />
+
+        {bowlOn && (
+          <div ref={bowlRef} className="pointer-events-none absolute left-0 top-0 h-[53px] w-[76px] will-change-transform" style={{ transformOrigin: "38px 53px", transform: `translate3d(${(sim.current.bowlX || sizeRef.current.w / 2) - 38}px, ${groundY() - 49}px, 0)` }} aria-hidden="true">
+            <FoodBowlIllustration character={characterUi} />
+          </div>
+        )}
+
+        {sessionView && sessionView.id === "bagno" && (
+          <img
+            src={bagnoTappetinoImg}
+            alt=""
+            draggable={false}
+            data-testid="bathroom-mat"
+            className="pointer-events-none absolute z-[8] w-[96px]"
+            style={{ left: sessionView.x - 48, top: groundY() - 18 }}
+          />
+        )}
+        {sessionView && sessionView.carrying && BALL_CARRY_MODES.includes(sessionView.id) && (
+          <img
+            src={BALL_MOUTH_IMG[characterUi].src}
+            alt=""
+            draggable={false}
+            data-testid="pet-ball-mouth"
+            className="pointer-events-none absolute z-[12] will-change-transform"
+            style={{ width: ninaW(), height: ninaW() * BALL_MOUTH_IMG[characterUi].ar, transform: `translate3d(${sessionView.petX - ninaW() / 2}px, ${sessionView.petY - ninaW() * BALL_MOUTH_IMG[characterUi].ar}px, 0)` }}
+          />
+        )}
+        <style>{`
+          .box-anim-in { transform-origin: 50% 100%; animation: boxIn 420ms cubic-bezier(.22,1.45,.36,1) both; }
+          .box-anim-out { transform-origin: 50% 100%; animation: boxOut 300ms ease-in both; }
+          @keyframes boxIn { 0% { opacity: 0; scale: .55; } 60% { opacity: 1; scale: 1.05; } 100% { opacity: 1; scale: 1; } }
+          @keyframes boxOut { 0% { opacity: 1; scale: 1; } 100% { opacity: 0; scale: .85; } }
+          @media (prefers-reduced-motion: reduce) { .box-anim-in, .box-anim-out { animation: none !important; } }
+        `}</style>
+        {sessionView && sessionView.kind === "box" && sessionView.inside && (
+          /* contenitore fermo sulla posizione (fondo a terra); l'animazione di scala sta solo sull'immagine */
+          <div
+            key={`in-${boxEnterKey}`}
+            data-testid="pet-in-box"
+            data-box-state="inside"
+            role="button"
+            aria-label="Tocca la scatola per farlo uscire"
+            onPointerDown={(e) => { e.stopPropagation(); const ss = sim.current.session; if (ss && ss.id === "scatola") ss.popReq = true; }}
+            onTouchStart={(e) => e.stopPropagation()}
+            className="absolute left-0 top-0 z-[12] cursor-pointer touch-manipulation"
+            style={{ width: ninaW() * 1.3, height: ninaW() * 1.3, transform: boxTransform(sessionView.x, ninaW() * 1.3) }}
+          >
+            <img src={BOX_IN_IMG[characterUi]} alt="" draggable={false} className="box-anim-in block h-full w-full object-contain object-bottom" />
+          </div>
+        )}
+        {boxLeaving && !(sessionView && sessionView.kind === "box" && sessionView.inside) && (
+          <div
+            key={`out-${boxLeaving.key}`}
+            data-testid="pet-in-box"
+            data-box-state="leaving"
+            className="pointer-events-none absolute left-0 top-0 z-[12]"
+            style={{ width: ninaW() * 1.3, height: ninaW() * 1.3, transform: boxTransform(boxLeaving.x, ninaW() * 1.3) }}
+          >
+            <img src={boxLeaving.src} alt="" draggable={false} className="box-anim-out block h-full w-full object-contain object-bottom" />
+          </div>
+        )}
+        {sessionView && SESSION_PROP_IMG[sessionView.kind] && !(sessionView.kind === "box" && (sessionView.inside || boxLeaving)) && (
+          <img
+            src={SESSION_PROP_IMG[sessionView.kind]}
+            alt=""
+            draggable={false}
+            data-testid="session-prop"
+            className="pointer-events-none absolute left-0 top-0 z-[12]"
+            style={{
+              width: SESSION_PROP_SIZE[sessionView.kind]?.[0] ?? 44,
+              height: SESSION_PROP_SIZE[sessionView.kind]?.[1] ?? 44,
+              /* La vista di sessione arriva a scatti (~11 volte al secondo): una transizione breve
+                 tra un aggiornamento e il successivo rende il movimento fluido. */
+              transition: prefersReducedMotion() ? "none" : "transform 110ms linear",
+              transform: `translate3d(${sessionView.x - (SESSION_PROP_SIZE[sessionView.kind]?.[0] ?? 44) / 2}px, ${groundY() - (sessionView.kind === "rope" ? 0 : sessionView.y) - (SESSION_PROP_SIZE[sessionView.kind]?.[1] ?? 44)}px, 0) rotate(${sessionView.fallen ? 80 : sessionView.kind === "ball" ? (sessionView.x * 2.6) % 360 : 0}deg)`,
+            }}
+          />
+        )}
+        {sessionView && !SESSION_PROP_IMG[sessionView.kind] && SESSION_PROP_GLYPH[sessionView.kind] && (
+          <div
+            aria-hidden="true"
+            data-testid="session-prop"
+            className="pointer-events-none absolute left-0 top-0 z-[12] text-[24px] leading-none"
+            style={{ transform: `translate3d(${sessionView.x - 12}px, ${groundY() - sessionView.y - 26}px, 0) rotate(${sessionView.fallen ? 80 : 0}deg)` }}
+          >
+            {SESSION_PROP_GLYPH[sessionView.kind]}
+          </div>
+        )}
+        {sessionView && (
+          <button type="button" data-ui data-testid="session-stop" onClick={stopSessionUi} className="absolute right-2 top-2 z-[30] rounded-full bg-white/92 px-3 py-1 text-xs font-semibold text-[#5a2b47] shadow">
+            Ferma {PLAY_SESSION_MODES.find((m) => m.id === sessionView.id)?.label ?? "gioco"} ×
+          </button>
+        )}
+        {homeView && (
+          <HomeObjects
+            world={homeView.world}
+            stageW={sizeRef.current.w}
+            groundPx={groundY()}
+            day={homeView.day}
+            stars={homeView.world.stelle}
+            onClean={homeClean}
+            onRepair={homeRepair}
+          />
+        )}
+        {playPicker && (
+          <div data-ui data-testid="play-picker" role="dialog" aria-label="Scegli un gioco" className="absolute left-2 right-2 z-[30] rounded-2xl bg-white/95 p-2 shadow-lg ring-1 ring-pink-200" style={{ bottom: 104 }}>
+            <div className="mb-1 flex items-center justify-between px-1">
+              <span className="text-xs font-semibold text-[#5a2b47]">Che gioco facciamo?</span>
+              <button type="button" aria-label="Chiudi" onClick={() => setPlayPicker(false)} className="rounded-full px-2 text-sm text-[#5a2b47]">×</button>
+            </div>
+            <div className="grid grid-cols-3 gap-1.5">
+              <button type="button" data-testid="play-mode-toy" onClick={() => { setPlayPicker(false); startOrStopInteractivePlay(); }} className="rounded-xl bg-[#fff1f6] px-2 py-1.5 text-xs font-semibold text-[#5a2b47]">Pallina a mano</button>
+              {PLAY_SESSION_MODES.map((m) => (
+                <button key={m.id} type="button" data-testid={`play-mode-${m.id}`} title={m.hint} onClick={() => startSessionUi(m.id)} className="rounded-xl bg-[#fff1f6] px-2 py-1.5 text-xs font-semibold text-[#5a2b47]">{m.label}</button>
+              ))}
+            </div>
+          </div>
+        )}
+
+        {ballOn && (
+          <>
+            <div
+              ref={ballShadowRef}
+              aria-hidden="true"
+              className="pointer-events-none absolute left-0 top-0 z-[11] h-[18px] w-[60px] rounded-full bg-[radial-gradient(ellipse_at_center,rgba(74,38,28,0.34)_0%,rgba(74,38,28,0)_70%)] will-change-transform"
+              style={{ transformOrigin: "30px 9px", transform: `translate3d(${(sim.current.ball?.x ?? sizeRef.current.w / 2) - 30}px, ${groundY() - 7}px, 0)` }}
+            />
+            <div
+              ref={ballRef}
+              data-ui
+              data-testid="play-toy"
+              role={playUi ? "button" : undefined}
+              tabIndex={playUi ? 0 : -1}
+              aria-label={playUi ? (characterUi === "cookie" ? "Carota-gioco da trascinare" : characterUi === "buddy" ? "Pallina da trascinare" : "Gomitolo da trascinare") : undefined}
+              aria-hidden={playUi ? undefined : true}
+              onPointerDown={onToyPointerDown}
+              onPointerMove={onToyPointerMove}
+              onPointerUp={onToyPointerUp}
+              onPointerCancel={onToyPointerUp}
+              className={`${playUi ? "pointer-events-auto cursor-grab touch-none active:cursor-grabbing" : "pointer-events-none"} absolute left-0 top-0 z-[12] block h-[96px] w-[96px] will-change-transform`}
+              style={{ transformOrigin: "48px 82px", transform: `translate3d(${(sim.current.ball?.x ?? sizeRef.current.w / 2) - 48}px, ${(sim.current.ball?.y ?? groundY()) - 82}px, 0)` }}
+            >
+              {playUi && (
+                <div className="toy-halo pointer-events-none absolute left-[14px] top-[70px] h-[20px] w-[68px] rounded-full bg-[radial-gradient(ellipse_at_center,rgba(52,211,153,0.5)_0%,rgba(52,211,153,0)_72%)]" aria-hidden="true" />
+              )}
+              <div ref={ballToyRef} className="pointer-events-none h-full w-full" style={{ transformOrigin: "48px 59px" }}>
+                <ToyPropIllustration character={characterUi} variant={specialToyUi && bondUnlockedForActive.includes("toy") ? "special" : undefined} />
+              </div>
+            </div>
+          </>
+        )}
+
+        {sleepingUi && (
+          <div ref={zzzRef} className="pointer-events-none absolute left-0 top-0 will-change-transform" aria-hidden="true">
+            {["Z", "z", "z"].map((z, i) => (
+              <span key={i} className="zzz absolute font-display font-extrabold text-indigo-600" style={{ animationDelay: `${i * 0.9}s`, fontSize: 19 + i * 8, left: i * 14, WebkitTextStroke: "3px rgba(255,255,255,0.92)", textShadow: "0 3px 10px rgba(67,56,202,0.28)" }}>{z}</span>
+            ))}
+          </div>
+        )}
+
+        {loading && !pet.isError && (
+          <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 bg-[#f9d7e4]/60 text-[#8a6a7d]">
+            <PawIcon className="h-10 w-10 animate-pulse" />
+            <p className="font-display text-base font-bold">{charDef.name} sta arrivando…</p>
+          </div>
+        )}
+        {pet.isError && (
+          <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 bg-white/70 px-6 text-center" data-ui>
+            <p className="font-display text-base font-bold text-[#33202e]">Non riesco a chiamare {charDef.name} in questo momento.</p>
+            <button type="button" onClick={() => void pet.refetch()} className="rounded-full bg-[var(--shell)] px-5 py-2.5 font-display font-bold text-white shadow active:scale-95">
+              Riprova
+            </button>
+          </div>
+        )}
+
+        {message && (
+          <div ref={bubbleRef} className="pointer-events-none absolute left-0 top-0 z-[22] w-[min(272px,84vw)] will-change-transform" style={{ transform: "translate3d(-999px, -999px, 0)" }}>
+            <div key={message.nonce} className="bubble-pop mx-auto w-fit max-w-full rounded-2xl rounded-bl-md bg-white/96 px-3.5 py-2 shadow-lg ring-1 ring-pink-200/70" role="status" aria-live="polite">
+              <p className="text-center font-display text-[14.5px] font-bold leading-snug text-[#33202e]">{message.text}</p>
+            </div>
+          </div>
+        )}
+
+        <div ref={thoughtRef} className="pointer-events-none absolute left-0 top-0 z-10 opacity-0 transition-opacity duration-300 will-change-transform" aria-hidden="true">
+          <span ref={thoughtTextRef} className="block w-fit max-w-[min(220px,62vw)] whitespace-normal rounded-2xl bg-white/90 px-2.5 py-1 text-center font-display text-[12px] font-bold leading-tight text-[#7c4a63] shadow-sm" />
+        </div>
+
+        {particles.map((p) => (
+          <span
+            key={p.id}
+            className="particle pointer-events-none absolute z-20 block"
+            style={{ left: p.x - p.size / 2, top: p.y - p.size / 2, width: p.size, height: p.size, ["--dx" as string]: `${p.dx}px` }}
+            aria-hidden="true"
+          >
+            <ParticleArt kind={p.kind} />
+          </span>
+        ))}
+
+        {/* Lotto 2C: accessibilità senza cerchi visibili sulla scena — i tocchi reali sono sull'immagine (hitTestRoomHotspots). */}
+        {(["basket", "window", "cushions"] as const).map((hid) => {
+          const hr = computeRoomHotspotRects(sizeRef.current.w, sizeRef.current.h, wideRoomUi).find((r) => r.id === hid);
+          return (
+            <button
+              key={hid}
+              type="button"
+              data-ui
+              data-testid={`room-hotspot-${hid}`}
+              aria-label={hr ? hr.ariaLabel : hid}
+              className="sr-only min-h-0 focus:not-sr-only focus:absolute focus:z-[25] focus:rounded-full focus:bg-white/95 focus:px-3 focus:py-2 focus:text-xs focus:font-bold focus:text-pink-900 focus:shadow-lg"
+              style={hr ? { left: Math.max(4, hr.x + 2), top: Math.max(120, hr.y + 2) } : undefined}
+              onPointerDown={(e) => e.stopPropagation()}
+              onClick={(e) => { e.stopPropagation(); triggerRoomHotspot(hid); }}
+            >
+              {hr ? hr.ariaLabel : hid}
+            </button>
+          );
+        })}
+
+        {playUi && roundUi.phase !== "idle" && (
+          <GameGoalHud
+            character={characterUi}
+            petName={charDef.name}
+            score={roundUi.score}
+            target={5}
+            phase={roundUi.phase}
+            timedOut={roundUi.timedOut}
+            ownerName={localName || state?.ownerName || undefined}
+            style={{ left: "50%", top: wideRoomUi ? 92 : 142, transform: "translateX(-50%)" }}
+            onAgain={() => startFreshRound()}
+          />
+        )}
+
+        <WishBubble
+          kind={wishUi}
+          character={characterUi}
+          petName={charDef.name}
+          posRef={wishPosRef}
+          onSatisfy={(kind) => satisfyWish(kind)}
+        />
+
+        {bondCelebration && (
+          <div data-ui data-testid="bond-unlock-toast" role="status" className="bubble-pop absolute left-1/2 top-[24%] z-[35] flex w-[min(340px,90vw)] -translate-x-1/2 flex-col items-center rounded-[1.8rem] bg-white/96 px-5 py-4 text-center shadow-xl ring-2 ring-pink-200" onPointerDown={(e) => e.stopPropagation()}>
+            <div className="flex h-20 w-32 items-center justify-center" style={{ transform: "scale(0.82)" }} aria-hidden="true">
+              <RoomGiftPreview gift={bondCelebration} character={characterUi} />
+            </div>
+            <p className="mt-2 font-display text-[16px] font-extrabold leading-snug text-[#6b2f50]">
+              {`Una sorpresa per voi! Avete sbloccato: ${bondGiftName(bondCelebration)}!`}
+            </p>
+            <button type="button" onClick={() => setBondCelebration(null)} className="mt-2.5 rounded-full bg-pink-600 px-4 py-1.5 font-display text-xs font-extrabold text-white shadow active:scale-95">
+              Che bello!
+            </button>
+          </div>
+        )}
+
+        <header data-ui className="pointer-events-none absolute inset-x-0 top-0 flex flex-col gap-1.5 px-3 pt-[max(0.65rem,env(safe-area-inset-top))]">
+          <div className="flex w-full items-start justify-between gap-2">
+            <div className="min-w-0 max-w-[calc(100vw-8.5rem)] rounded-2xl bg-white/92 px-3 py-1.5 text-[#33202e] shadow-sm ring-1 ring-pink-200/60 backdrop-blur-sm">
+              <h1 className="font-display text-[19px] font-extrabold leading-none">{charDef.name}</h1>
+              <p className="mt-1 text-[11px] font-semibold leading-tight text-[#7c4a63]">
+                {state ? `${moodLabelFor(moodFromStats({ satiety: statsUi.satiety, happiness: statsUi.happiness, energy: statsUi.energy, sleeping: sleepingUi }), charDef.masc)} · giorno ${state.dayTogether}` : "Sta arrivando…"}
+              </p>
+            </div>
+            <div className="pointer-events-auto flex shrink-0 items-center gap-2">
+              <button type="button" onClick={openSettings} aria-label={`Apri le impostazioni di ${charDef.name}: personaggio, carattere e cerchio emozione`} className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-white/92 text-[#6b2f50] shadow-sm ring-1 ring-pink-200/70 transition active:scale-95">
+                <GearIcon className="h-5 w-5" />
+              </button>
+              <button type="button" onClick={toggleSound} aria-label={soundOn ? "Spegni i suoni" : "Accendi i suoni"} aria-pressed={soundOn} className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-white/92 text-[#6b2f50] shadow-sm ring-1 ring-pink-200/70 transition active:scale-95">
+                <SoundIcon on={soundOn} className="h-5 w-5" />
+              </button>
+            </div>
+          </div>
+          <NeedsBars
+            satiety={statsUi.satiety}
+            happiness={statsUi.happiness}
+            energy={statsUi.energy}
+            sleeping={sleepingUi}
+            moodLabel={state ? moodLabelFor(moodFromStats({ satiety: statsUi.satiety, happiness: statsUi.happiness, energy: statsUi.energy, sleeping: sleepingUi }), charDef.masc) : ""}
+            character={characterUi}
+          />
+          <div className="flex max-w-full flex-wrap items-center gap-1.5">
+            <span className="flex items-center gap-1.5 rounded-full bg-white/90 px-2.5 py-0.5 text-[11px] font-bold text-[#4b2a3d] shadow-sm ring-1 ring-pink-200/60" role="group" aria-label={`Emozione di ${charDef.name}: ${emotionLabelFor(emotionUi, charDef.masc)}`}>
+              <span className="h-2 w-2 rounded-full bg-pink-400" aria-hidden="true" />{emotionLabelFor(emotionUi, charDef.masc)}
+            </span>
+            {(localName ?? state?.ownerName) && (
+              <button type="button" onClick={() => { setNameDraft(localName ?? state?.ownerName ?? ""); setEditingName(true); }} aria-label={`${charDef.name} ti chiama ${localName ?? state?.ownerName}. Tocca per cambiare nome`} className="pointer-events-auto flex h-[26px] max-w-full shrink-0 items-center gap-1 rounded-full bg-[var(--shell)] px-2.5 font-display text-[11.5px] font-extrabold text-white shadow-sm transition active:scale-95">
+                <span aria-hidden="true">✎</span> <span className="truncate">{localName ?? state?.ownerName}</span>
+              </button>
+            )}
+            {sleepingUi && <span className="rounded-full bg-indigo-600/85 px-2.5 py-0.5 text-[11px] font-bold text-white shadow-sm">Energia che si ricarica…</span>}
+          </div>
+        </header>
+
+        {mustGiveName && (
+          <div data-ui data-testid="name-gate-modal" className="absolute inset-0 z-40 flex items-center justify-center overflow-y-auto bg-[#4c2340]/38 px-3 py-4 backdrop-blur-[2px] touch-pan-y" role="dialog" aria-modal="true" aria-label="Come posso chiamarti?" style={{ touchAction: "pan-y pinch-zoom" }}>
+            <form
+              className="bubble-pop my-auto w-full max-w-[356px] rounded-[1.8rem] bg-white p-4 text-center shadow-2xl ring-1 ring-pink-100"
+              onSubmit={(e) => { e.preventDefault(); submitFirstName(); }}
+            >
+              <h2 className="font-display text-[22px] font-extrabold leading-tight text-[#33202e]">Come posso chiamarti?</h2>
+              <p className="mt-1 text-[13px] font-semibold leading-snug text-[#7c4a63]">
+                Il tuo amico di peluche vuole conoscerti davvero e chiamarti col tuo nome.
+              </p>
+              <div className="mt-3 grid grid-cols-3 gap-2" role="group" aria-label="Scegli il tuo peluche per cominciare">
+                {(["nina", "buddy", "cookie"] as CharacterId[]).map((id) => {
+                  const bdef = CHARACTERS[id];
+                  const dname = petNamesUi[id] || bdef.name;
+                  const active = gateSpecies === id;
+                  return (
+                    <button
+                      key={id}
+                      type="button"
+                      data-testid={`gate-species-${id}`}
+                      aria-pressed={active}
+                      aria-label={`Scegli ${dname} come primo compagno`}
+                      onClick={() => chooseGateSpecies(id)}
+                      className={`flex min-w-0 flex-col items-center gap-0.5 rounded-2xl px-1.5 py-2.5 transition active:scale-95 ${active ? "bg-pink-50 ring-2 ring-[var(--shell)] shadow-sm" : "bg-[#faf6f8] ring-1 ring-pink-100 hover:bg-pink-50/50"}`}
+                    >
+                      <img src={bdef.thumb} alt="" draggable={false} className="h-14 w-auto object-contain min-[380px]:h-16" />
+                      <span className="mt-0.5 max-w-full truncate font-display text-[13.5px] font-extrabold text-[#33202e]">{dname}</span>
+                      <span className="text-center text-[10px] font-semibold leading-tight text-[#8a6a7d]">{COMPANION_PERSONAS[id].cardTag}</span>
+                    </button>
+                  );
+                })}
+              </div>
+              <p className="mt-2.5 text-[12px] font-medium leading-snug text-[#7c4a63]">
+                {COMPANION_PERSONAS[gateSpecies].welcomeBlurb}
+              </p>
+              <label className="mt-3 block text-left">
+                <span className="mb-1.5 block pl-3 text-[12px] font-extrabold text-[#5c3650]">Il tuo nome</span>
+                <input
+                  aria-label="Il tuo nome"
+                  data-testid="first-name-input"
+                  value={nameDraft}
+                  onChange={(e) => { setNameDraft(e.target.value); setNameError(""); }}
+                  placeholder="Scrivi qui il tuo nome…"
+                  autoComplete="given-name"
+                  autoFocus
+                  name="name"
+                  className="w-full rounded-full border-2 border-pink-200 bg-[#fff7fb] px-4 py-3 text-center font-display text-[18px] font-bold text-[#33202e] focus:border-[var(--shell)]"
+                />
+              </label>
+              {nameError && <p role="alert" className="mt-2 text-[12.5px] font-semibold text-rose-600">{nameError}</p>}
+              <button type="submit" disabled={firstNameSave.isPending || saveName.isPending || !nameDraft.trim()} className="mt-3 w-full rounded-full bg-[var(--shell)] py-3 font-display text-[16px] font-extrabold text-white shadow-md transition active:scale-95 disabled:opacity-50">
+                {firstNameSave.isPending ? "Un attimo…" : "Inizia a giocare!"}
+              </button>
+              {profilesList.filter((pr) => pr.name.trim() && pr.id !== activeProfileId).length > 0 && (
+                <div className="mt-3.5 border-t border-pink-100 pt-2.5">
+                  <p className="text-[11.5px] font-bold text-[#8a6a7d]">Hai già un profilo su questo dispositivo?</p>
+                  <div className="mt-2 flex flex-wrap justify-center gap-1.5">
+                    {profilesList.filter((pr) => pr.name.trim() && pr.id !== activeProfileId).slice(0, 4).map((pr) => (
+                      <button key={pr.id} type="button" disabled={profileBusy} aria-label={`Riprendi il profilo di ${pr.name}`} onClick={() => void switchProfileById(pr.id)} className="rounded-full bg-pink-50 px-3 py-1.5 font-display text-[12px] font-extrabold text-[#7c2d5c] ring-1 ring-pink-200 active:scale-95 disabled:opacity-50">
+                        {pr.name}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              )}
+            </form>
+          </div>
+        )}
+
+        {editingName && !mustGiveName && (
+          <div data-ui className="absolute inset-x-0 bottom-[206px] z-20 flex justify-center px-4">
+            <form
+              className="bubble-pop w-full max-w-[320px] rounded-[1.5rem] rounded-bl-md bg-white/95 p-4 shadow-xl"
+              onSubmit={(e) => { e.preventDefault(); submitName(); }}
+            >
+              <p className="font-display text-[15px] font-extrabold leading-snug text-[#33202e]">Come vuoi che ti chiami, ora?</p>
+              <label className="mt-2.5 block">
+                <span className="sr-only">Nuovo nome con cui ti chiama {charDef.name}</span>
+                <input
+                  value={nameDraft}
+                  onChange={(e) => { setNameDraft(e.target.value); setNameError(""); }}
+                  placeholder="Il tuo nome…"
+                  aria-label="Nuovo nome con cui ti chiama il personaggio"
+                  name="name"
+                  autoComplete="given-name"
+                  className="w-full rounded-full border-2 border-[var(--border)] bg-white px-4 py-2.5 font-display text-[16px] font-bold text-[#33202e] outline-none focus:border-[var(--shell)]"
+                />
+              </label>
+              {nameError && <p role="alert" className="mt-2 text-[13px] font-semibold text-rose-600">{nameError}</p>}
+              <div className="mt-3 flex gap-2">
+                <button type="submit" disabled={saveName.isPending} className="flex-1 rounded-full bg-[var(--shell)] py-2.5 font-display text-[14px] font-extrabold text-white shadow active:scale-95 disabled:opacity-60">
+                  Salva nome
+                </button>
+                <button type="button" onClick={() => setEditingName(false)} className="rounded-full bg-black/10 px-4 py-2.5 font-display text-[14px] font-bold text-[#33202e] active:scale-95">
+                  Annulla
+                </button>
+              </div>
+            </form>
+          </div>
+        )}
+
+        <div data-ui className="absolute inset-x-0 bottom-0 flex flex-col items-center gap-1.5 px-3 pb-[max(0.7rem,env(safe-area-inset-bottom))]">
+          {notice ? (
+            <p role="alert" className="rounded-full bg-black/55 px-4 py-1.5 text-xs font-semibold text-white">{notice}</p>
+          ) : null}
+          <nav aria-label={`Cosa vuoi fare con ${charDef.name}`} className="flex w-full max-w-[440px] items-stretch gap-1.5 rounded-[1.8rem] bg-black/40 p-1.5 backdrop-blur-sm min-[360px]:gap-2 min-[360px]:p-2">
+            {buttons.map((b) => (
+              <button
+                key={b.action}
+                type="button"
+                onClick={() => applyLocalAction(b.action)}
+                disabled={!state || mustGiveName}
+                aria-label={b.aria}
+                aria-pressed={b.action === "play" ? playUi : undefined}
+                className={`flex min-h-[58px] min-w-0 flex-1 flex-col items-center justify-center gap-0.5 rounded-[1.25rem] px-0.5 py-1.5 font-display text-[10.5px] min-[350px]:text-[12px] font-extrabold leading-tight text-white shadow-[0_3px_0_rgba(0,0,0,0.25)] transition active:translate-y-0.5 disabled:opacity-55 ${sleepingUi && b.action !== "wake" ? "opacity-55 saturate-50" : ""}`}
+                style={{ backgroundColor: b.bg }}
+              >
+                {b.icon}
+                {b.label}
+              </button>
+            ))}
+            <button
+              type="button"
+              onClick={openChat}
+              disabled={mustGiveName}
+              aria-label={`Chatta con ${charDef.name}`}
+              className="flex min-h-[58px] min-w-0 flex-1 flex-col items-center justify-center gap-0.5 rounded-[1.25rem] bg-[#0ea5e9] px-0.5 py-1.5 font-display text-[10.5px] min-[350px]:text-[12px] font-extrabold leading-tight text-white shadow-[0_3px_0_rgba(0,0,0,0.25)] transition active:translate-y-0.5 disabled:opacity-55"
+            >
+              <ChatIcon className="h-6 w-6" />
+              Chat
+            </button>
+          </nav>
+        </div>
+
+        <Suspense fallback={null}>
+          {settingsOpen && draftTraits && (
+            <LazySettingsPanel
+              charDef={charDef}
+              characterUi={characterUi}
+              characterCards={characterCards}
+              petNamesUi={petNamesUi}
+              switchCharacter={switchCharacter}
+              petNameDrafts={petNameDrafts}
+              setPetNameDrafts={setPetNameDrafts}
+              petNameErrors={petNameErrors}
+              setPetNameErrors={setPetNameErrors}
+              submitPetName={submitPetName}
+              savePetName={savePetName}
+              resetNames={resetNames}
+              state={state}
+              confirmClearMem={confirmClearMem}
+              setConfirmClearMem={setConfirmClearMem}
+              clearMemory={clearMemory}
+              ringUi={ringUi}
+              toggleRing={toggleRing}
+              ringStyleUi={ringStyleUi}
+              chooseRingStyle={chooseRingStyle}
+              emotionUi={emotionUi}
+              energyUi={energyUi}
+              petIdleImg={characterUi === "buddy" ? bIdle0 : characterUi === "cookie" ? cIdle0 : idle0}
+              onShowBondGift={onShowBondGift}
+              specialToyActive={specialToyUi}
+              onChooseSpecialToy={onChooseSpecialToy}
+              profiles={{
+                activeProfileId,
+                profilesList,
+                profileBusy,
+                renameForId,
+                renameDraft,
+                deleteConfirmId,
+                setRenameForId,
+                setRenameDraft,
+                setDeleteConfirmId,
+                switchProfileById,
+                deleteProfileRow,
+                submitRenameProfile,
+                addingProfile,
+                setAddingProfile,
+                newProfileName,
+                setNewProfileName,
+                createProfileFromForm,
+                profileNotice,
+                setProfileNotice,
+              }}
+              traits={{
+                charDef,
+                characterUi,
+                draftTraits,
+                setDraftTraits,
+                draftSize,
+                setDraftSize,
+                queueSaveCharacter,
+                say,
+                nameDraft,
+                setNameDraft,
+                setNameError,
+                nameError,
+                submitName,
+                saveName,
+              }}
+              onClose={closeSettings}
+              onResetDay={() => dayReset.mutateAsync().then(() => undefined)}
+              resetDayPending={dayReset.isPending}
+              confirmResetDay={confirmResetDay}
+              setConfirmResetDay={setConfirmResetDay}
+              confirmReset={confirmReset}
+              setConfirmReset={setConfirmReset}
+              reset={reset}
+              soundOn={soundOn}
+              toggleSound={toggleSound}
+              settingsNotice={settingsNotice}
+              version={BUILD_VERSION}
+              downloadSources={downloadSourcesZip}
+            />
+          )}
+          {chatOpen && (
+            <LazyChatPanel
+              petName={charDef.name}
+              petThumb={charDef.thumb}
+              character={characterUi}
+              frames={charDef.frames}
+              ownerName={localName || state?.ownerName || ""}
+              petNamesUi={petNamesUi}
+              messages={chatMsgs}
+              isPending={chat.isPending}
+              chatPose={chatPose}
+              chatDraft={chatDraft}
+              chatError={chatError}
+              chatScrollRef={chatScrollRef}
+              onChatDraftChange={(v) => { setChatDraft(v); setChatError(""); }}
+              onSend={sendChat}
+              onSendText={sendChatText}
+              onClose={closeChat}
+              onOpenAiSettings={goToAiSettingsFromChat}
+              buildDuckPrompt={(draftText: string) => buildDuckHandoffPrompt(draftText)}
+              onDuckPasted={(cleaned) => setChatMsgs((prev) => [...prev, { role: "nina", text: cleaned, viaDuck: true }])}
+            />
+          )}
+        </Suspense>
+      </div>
+    </div>
+  );
+}

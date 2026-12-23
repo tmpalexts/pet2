@@ -1,0 +1,1361 @@
+// Core di simulazione scena (`updateScene`) — Lotto 4C.
+// Aggiorna lo stato mutando l'unico oggetto `simState` passato (zero re-render React), SENZA:
+// React/hook, DOM (`window`/`document`/`style`), `performance.now` o `new Date()` (usa `now`, `dt`, `input.localHour`),
+// né import di immagini `.webp` (i metadati della specie arrivano da `input.meta`).
+// Tutti gli effetti esterni escono come eventi su `input.events` (applicati poi dal layer visivo).
+
+import type { SimState, SimInput, SimEvent, ClipName, Emotion, CharacterId } from "./types";
+import { clampN, moveToward, damp, GRAV, applyJump } from "./physics";
+import { decideNextBehavior, pickLineFor } from "./behavior";
+import { gameContactScale } from "./scale";
+import type { SayKey } from "./lines";
+import { advanceMind } from "../../../shared/animalMind";
+import { startSession, stepSession, tickBladder, BLADDER_TRIP_AT } from "../features/play/playSession";
+import { createWorld, bisogniArrabbiato, tickAngerDamage } from "../../../shared/homeWorld";
+import { readMind, writeMind } from "./mind";
+
+/** Durata del risveglio in secondi di simulazione (fasi: sleepPose <0.7, yawn 0.7-1.75, drowsy >=1.75). */
+const WAKE_SIM_S = 2.4;
+
+export function updateScene(simState: SimState, dt: number, now: number, input: SimInput): SimEvent[] {
+  const s = simState;
+  const events = input.events;
+  events.length = 0;
+  const rt = input.rt;
+  const { w: W, h: H } = input;
+  const gY = input.groundY;
+  const half = input.ninaW / 2;
+  let bob = 0;
+  let rot = 0;
+  let squashX = 1;
+  let scaleY = 1;
+  let clip: ClipName = "idle";
+  let steering = false;
+  const reduced = input.reduced;
+  const rand = input.rng;
+  const soundRef = { current: input.soundEnabled };
+  const grabRef = { current: input.grab };
+  const toyDragRef = { current: input.toyDrag };
+  const mustGiveNameRef = { current: input.mustGiveName };
+  const chatOpenRef = { current: input.chatOpen };
+  const settingsOpenRef = { current: input.settingsOpen };
+  const sayRef = { current: (text: string, ms = 3800) => events.push({ type: "say", text, ms }) };
+  const burstRef = { current: (kind: string, count: number) => events.push({ type: "burst", kind, count }) };
+  const actRef = { current: { mutate: (action: "feed" | "cuddle" | "play" | "sleep" | "wake" | "tap") => events.push({ type: "care", action }) } };
+  const playSound = (name: string, ch?: CharacterId) => { if (input.soundEnabled) events.push({ type: "sound", name, character: ch ?? s.character }); };
+  const curDef = () => input.meta;
+  const pickLine = (key: SayKey) => pickLineFor(s.character, key, rt.lastLineByKey, input.pick);
+  const setBallOn = (v: boolean) => events.push({ type: "ui", key: "ballOn", value: v });
+  const setBowlOn = (v: boolean) => events.push({ type: "ui", key: "bowlOn", value: v });
+  const setSleepUi = (v: boolean | null) => events.push({ type: "ui", key: "sleeping", value: v });
+  const jumpRef = { current: (tx: number, ty: number, power = 1) => {
+    applyJump(s, tx, ty, now, power);
+    if (input.soundEnabled) events.push({ type: "sound", name: "jump", character: s.character });
+  } };
+
+
+    /* PRIORITA' ESPLICITA, una sola regola: sollevata vince su tutto;
+       poi la nanna (rituale o palla) vince su azioni e autonomia.
+       Nessuna condizione nascosta puo' impedire il cambio clip. */
+    if (s.sleeping && !["held", "air", "land", "sleep", "sleepRitual"].includes(s.mode)) {
+        s.mode = "sleepRitual";
+        s.modeStartWall = now;
+        s.modeTime = 0;
+        s.modeEnd = now + 4200;
+    }
+
+
+    if (s.mode !== s.lastMode) {
+        s.lastMode = s.mode;
+        s.modeTime = 0;
+    }
+
+
+    s.modeTime += dt;
+    s.simElapsed = (s.simElapsed ?? 0) + dt;
+    /* v23: vescica: cresce da sveglio; quando è alta e non sta facendo altro, va in bagno (sessione «bagno») */
+    s.bladder = tickBladder(s.bladder ?? 0, dt, !s.sleeping);
+    if (!s.session && (s.bladder ?? 0) >= BLADDER_TRIP_AT && !s.sleeping
+        && (s.mode === "sit" || s.mode === "watch" || s.mode === "walk")) {
+        s.session = startSession("bagno", W, s.x);
+        s.mode = "session"; s.modeTime = 0; s.modeStartWall = now;
+    }
+
+
+    if (s.mode === "eat" && !s.sleeping && soundRef.current) {
+        if (now >= rt.nextEatChewAt) {
+            playSound("eat", s.character);
+            rt.nextEatChewAt = now + rand(1120, 1320);
+        }
+    }
+    else {
+        rt.nextEatChewAt = now + 100;
+    }
+
+
+    if (grabRef.current.pending && s.mode !== "held")
+        s.vx = 0;
+
+
+    /* guida morbida verso un obiettivo a terra: accelerazione e
+       decelerazione (arrive), niente partenze/fermate istantanee */
+    const steer = (targetX: number, maxSpeed: number, accel: number, arriveK: number) => {
+        steering = true;
+        const dx = targetX - s.x;
+        const desired = clampN(dx * arriveK, -maxSpeed, maxSpeed);
+        s.vx = moveToward(s.vx, desired, accel * dt);
+        if (Math.abs(s.vx) > 16)
+            s.dir = s.vx > 0 ? 1 : -1;
+        return dx;
+    };
+
+
+    const locomotionClip = (): ClipName => (Math.abs(s.vx) > 118 ? "run" : "walk");
+
+
+    const gaitPose = () => {
+        /* Passi legati alla distanza percorsa a ritmo umano/leggibile:
+           corsa ~6 pose/s (un cambio gamba ogni ~165ms, niente sfarfallio a 15/s),
+           camminata ~4 pose/s. s.phase 0..1 = un ciclo completo di tutte le pose del clip. */
+        const speed = Math.max(Math.abs(s.vx), 55);
+        const run = Math.abs(s.vx) > 118;
+        const cookie = s.character === "cookie";
+        const cyclePx = run ? (cookie ? 210 : (s.character === "buddy" ? 350 : 395)) : (cookie ? 165 : (s.character === "buddy" ? 230 : 210));
+        s.phase = (s.phase + (speed * dt) / cyclePx) % 1;
+        const cyc = s.phase * Math.PI * 2;
+        bob = reduced ? 0 : Math.abs(Math.sin(cyc)) * (cookie ? (run ? 6 : 3) : (run ? 3 : 1.3));
+        rot = reduced ? 0 : Math.sin(cyc) * (cookie ? 1.4 : 1.0);
+        scaleY = 1;
+        squashX = 1;
+    };
+
+
+    /* --- giocattolo / pallina (sotto-passaggi fisici a 240 Hz quando non è in mano all'umano) --- */
+    if (s.ball) {
+        const b = s.ball;
+        if (toyDragRef.current.active) {
+            b.vx = 0;
+            b.vy = 0;
+            b.x = clampN(b.x, 28, W - 28);
+            b.y = clampN(b.y, 75, gY);
+        }
+        else {
+            const steps = Math.max(1, Math.ceil(dt / (1 / 240)));
+            const h = dt / steps;
+            for (let i = 0; i < steps; i++) {
+                b.vy += GRAV * 0.85 * h;
+                b.x += b.vx * h;
+                b.y += b.vy * h;
+                if (b.y >= gY) {
+                    b.y = gY;
+                    b.vy = Math.abs(b.vy) > 180 ? -b.vy * 0.55 : 0;
+                    b.vx *= 0.995;
+                }
+                if (b.x < 28) {
+                    b.x = 28;
+                    b.vx = Math.abs(b.vx) * 0.8;
+                }
+                if (b.x > W - 28) {
+                    b.x = W - 28;
+                    b.vx = -Math.abs(b.vx) * 0.8;
+                }
+                b.vx *= Math.pow(0.45, h);
+            }
+        }
+        if (s.mode === "game")
+            b.until = now + 3600000;
+        if (now > b.until && s.mode !== "playtime" && s.mode !== "game") {
+            s.ball = null;
+            setBallOn(false);
+            if (s.mode === "ball") {
+                s.mode = "sit";
+                s.nextThink = now + 600;
+            }
+        }
+        const dxMove = s.prevBallX ? clampN(b.x - s.prevBallX, -40, 40) : 0;
+        s.prevBallX = b.x;
+        if (s.character === "cookie") {
+            const rock = toyDragRef.current.active
+                ? Math.sin(now / 150) * 14
+                : (s.mode === "game" ? Math.sin(now / 360) * 6 : 0) + clampN(b.vx * 0.045, -24, 24);
+            s.ballAngle = rock;
+        } else if (!reduced) {
+            s.ballAngle = (s.ballAngle ?? 0) + (toyDragRef.current.active ? Math.sin(now / 120) * 0.8 : dxMove * (180 / (Math.PI * 23)));
+        }
+    }
+
+
+    if (s.bowlUntil && now > s.bowlUntil) {
+        s.bowlUntil = 0;
+        setBowlOn(false);
+    }
+
+
+    /* Mente animale v22: bisogni e irritazione evolvono nel tempo (presenza, nanna), a passi di ~5 s di
+       simulazione con la stessa funzione pura usata dal server. Niente più salti per frame. */
+    if (s.ready) {
+        s.mindAcc += dt;
+        if (s.mindAcc >= 5) {
+            const present = !s.sleeping && s.mode !== "game" && !mustGiveNameRef.current
+                && !chatOpenRef.current && !settingsOpenRef.current;
+            writeMind(s, advanceMind(readMind(s), s.mindAcc / 60, { sleeping: s.sleeping, present, hour: input.localHour }));
+            s.mindAcc = 0;
+            /* v23: mondo della casa a passi di 5 s: rabbia da bisogni (sotto 20 fino a recupero) e danni agli oggetti */
+            {
+                const mm = readMind(s);
+                const base = mm.mondo ?? createWorld(now);
+                const latch = bisogniArrabbiato(base.arrabbiatoBisogni, { satiety: s.satiety, happiness: s.happiness, energy: s.energy });
+                const r = tickAngerDamage({ ...base, arrabbiatoBisogni: latch }, 5, () => rand(0, 1));
+                writeMind(s, { ...mm, mondo: r.world });
+                if (latch && !s.sleeping) { s.emotionOverride = "arrabbiata"; s.emotionUntil = now + 6000; }
+            }
+        }
+    }
+    if (!s.sleeping && s.ready) {
+        const inGame = s.mode === "game";
+        const nameGate = mustGiveNameRef.current;
+        /* Richiamo attivo dell'attenzione "quando ha voglia": ha energia (>36), non dorme,
+           non sta già giocando con te, è senza interazioni da un po' ed è annoiato o bisognoso.
+           Frasi brevi (pochi caratteri), comportamento leggibile (si volta verso di te e fa un verso),
+           e cooldown lungo variabile fra 56 e 92 secondi: MAI spam continuo! */
+        const calmIdleMode = ["sit", "loaf", "watch", "crouch"].includes(s.mode);
+        const sincePlay = now - s.lastInteract;
+        const wantPlayDrive = s.traits.giocosa * 0.6 + (100 - s.traits.pigra) * 0.3;
+        if (!inGame && !nameGate && calmIdleMode && !chatOpenRef.current && !settingsOpenRef.current
+            && s.energy > 36 && s.happiness > 18
+            && sincePlay > 32000 && now - s.lastCall > rt.nextCallGapMs
+            && (s.needs.noia > 50 || sincePlay > 46000)
+            && (s.energy > 50 || wantPlayDrive > 52)) {
+            s.lastCall = now;
+            rt.nextCallGapMs = rand(56000, 92000);
+            rt.recallCount += 1;
+            const wantCuddleScore = s.needs.coccole * (0.8 + s.traits.coccolona / 120);
+            const wantToyScore = s.needs.noia * (0.75 + s.traits.giocosa / 120);
+            const wantsCuddles = wantCuddleScore > wantToyScore + 10;
+            const sp = s.character === "cookie" ? "cookie" : s.character === "buddy" ? "buddy" : "nina";
+            const playLines: Record<string, string[]> = {
+                nina: ["{nome}, giochiamo?", "Miao… giochiamo?", "Gomitolo? Dai, giochiamo!"],
+                buddy: ["{nome}, giochiamo?", "Bau… lanciamo la pallina?", "Giochiamo dai!"],
+                cookie: ["{nome}, saltelliamo?", "Mi annoio… giochiamo?", "Carota-gioco? Dai!"],
+            };
+            const cuddleLines: Record<string, string[]> = {
+                nina: ["{nome}, una coccolina?", "Miao… coccoline?"],
+                buddy: ["{nome}, una carezzina?", "Coccole? Bau!"],
+                cookie: ["{nome}, una coccolina?", "Grattino sul muso?"],
+            };
+            const list = wantsCuddles ? cuddleLines[sp]! : playLines[sp]!;
+            const phrase = list[Math.floor(rand(0, 1) * list.length)]!;
+            rt.lastRecallText = phrase.replaceAll("{nome}", s.name || "ehi");
+            s.mode = "meow";
+            s.modeTime = 0;
+            s.modeStartWall = now;
+            s.modeEnd = now + 1700;
+            s.nextThink = now + 9000;
+            s.vx = 0;
+            s.emotionOverride = "annoiata";
+            s.emotionUntil = now + 3800;
+            sayRef.current(phrase, 2400);
+            s.thought = { icon: wantsCuddles ? "💗" : "🐾", text: wantsCuddles ? "coccole?" : "giochiamo?", until: now + 3400 };
+        }
+    }
+
+
+    /* --- energia v12: in nanna sale di 20 punti/minuto (piena in ~5
+       minuti), riposino/pagnotta +6/minuto, pappa e coccole ricaricano
+       subito. Quando e' piena dopo una vera nanna si sveglia da sola. --- */
+    if (s.ready) {
+        if (s.sleeping)
+            s.energy = clampN(s.energy + dt * (20 / 60), 0, 100);
+        else if (s.mode === "loaf" || s.mode === "crouch" || s.mode === "sad")
+            s.energy = clampN(s.energy + dt * (6 / 60), 0, 100);
+        else
+            s.energy = clampN(s.energy - dt * (3 / 3600), 0, 100);
+        if (s.sleeping && s.energy >= 100 && s.sleepSince && now - s.sleepSince > 90000 && s.mode === "sleep") {
+            s.sleeping = false;
+            s.sleepSince = 0;
+            s.sleepOverrideUntil = now + 12000;
+            s.noAutoSleepUntil = now + 240000;
+            setSleepUi(false);
+            s.mode = "wake";
+            s.modeStartWall = now;
+            s.modeTime = 0;
+            s.modeEnd = now + 2600;
+            s.emotionOverride = "felice";
+            s.emotionUntil = now + 4000;
+            sayRef.current(curDef().masc ? "Energia piena, {nome}! Sono ricaricato!" : "Energia piena, {nome}! Sono ricaricata!", 3000);
+            burstRef.current("star", 7);
+            actRef.current.mutate("wake");
+        }
+    }
+
+
+    /* --- emozione corrente v15: da bisogni combinati, carattere e
+       interazioni, con intensita' continua e transizioni morbide --- */
+    {
+        let emo: Emotion = "serena";
+        if (s.sleeping)
+            emo = "dorme";
+        else if (s.emotionOverride && now < s.emotionUntil)
+            emo = s.emotionOverride;
+        else if (s.mode === "angry" || s.annoyance > 58 - s.traits.arrabbiata * 0.25)
+            emo = "arrabbiata";
+        else if (s.mode === "scared")
+            emo = "spaventata";
+        else if (s.mode === "headbutt" || s.mode === "purr" || s.mode === "knead" || s.mode === "askCuddle")
+            emo = "amore";
+        else if (s.satiety < 32 || s.mode === "askFood" || s.mode === "eat")
+            emo = "affamata";
+        else if (s.energy < 32 || (s.energy < 55 && (s.mode === "loaf" || s.mode === "yawn" || s.mode === "crouch")))
+            emo = "assonnata";
+        else if (s.happiness < 32 || s.mode === "sad")
+            emo = "triste";
+        else if (s.needs.noia > 60)
+            emo = "annoiata";
+        else if (s.happiness > 68 && s.energy > 45)
+            emo = "felice";
+        const targetIntensity = emo === "arrabbiata" ? clampN(45 + s.annoyance * 0.55, 0, 100)
+            : emo === "amore" ? clampN(55 + s.happiness * 0.45, 0, 100)
+                : emo === "affamata" ? clampN(105 - s.satiety, 0, 100)
+                    : emo === "assonnata" ? clampN(100 - s.energy, 0, 100)
+                        : emo === "triste" ? clampN(100 - s.happiness, 0, 100)
+                            : emo === "annoiata" ? clampN(s.needs.noia, 0, 100)
+                                : emo === "felice" ? clampN(s.happiness, 0, 100)
+                                    : emo === "spaventata" ? 85
+                                        : emo === "dorme" ? 60 : 38;
+        s.emotionIntensity += (targetIntensity - s.emotionIntensity) * damp(3.2, dt);
+        if (emo !== s.emotion) {
+            s.emotion = emo;
+            s.emotionSince = now;
+            /* particelle coerenti al cambio di emozione */
+            if (!s.sleeping && s.ready && s.mode !== "held" && now - s.lastEmotionParticle > 1100) {
+                const kind = emo === "amore" ? "heart" : emo === "arrabbiata" ? "anger"
+                    : emo === "triste" ? "tear" : emo === "spaventata" ? "sweat"
+                        : emo === "felice" ? "sparkle" : emo === "assonnata" ? "zzz" : null;
+                if (kind) {
+                    s.lastEmotionParticle = now;
+                    burstRef.current(kind, emo === "amore" || emo === "felice" ? 3 : 2);
+                }
+            }
+        }
+        /* emissione continua discreta finche' l'emozione e' intensa */
+        if (s.ready && !s.sleeping && s.mode !== "held" && s.emotionIntensity > 78
+            && now - s.lastEmotionParticle > 1900) {
+            const kind = emo === "amore" ? "heart" : emo === "arrabbiata" ? "anger"
+                : emo === "triste" ? "tear" : emo === "spaventata" ? "sweat"
+                    : emo === "felice" ? "sparkle" : emo === "assonnata" ? "zzz" : null;
+            if (kind) {
+                s.lastEmotionParticle = now;
+                burstRef.current(kind, 1);
+            }
+        }
+    }
+
+
+    /* --- dito: inseguimento con smoothing ma reattivo --- */
+    const fingerActive = !!(s.finger?.down) && s.mode !== "held" && !s.sleeping && s.mode !== "sleepRitual" && s.mode !== "sleep";
+
+
+    if (fingerActive && s.finger && s.mode !== "air" && s.mode !== "eat" && s.mode !== "purr") {
+        const f = s.finger;
+        const dx = f.x - s.x;
+        const fingerHigh = f.y < gY - 118;
+        if (Math.abs(dx) > 74 || (s.mode === "chase" && Math.abs(dx) > 56 && !fingerHigh)) {
+            s.mode = "chase";
+            steer(f.x, 335, 1650, 3.2);
+            clip = locomotionClip();
+            gaitPose();
+        }
+        else if (fingerHigh) {
+            if (s.mode !== "stalk") {
+                s.mode = "stalk";
+                s.modeEnd = now + 700;
+                sayRef.current(pickLine("stalk"), 1600);
+            }
+            clip = "stalk";
+            rot = Math.sin(s.modeTime * 21) * 2.2;
+            scaleY = 0.95;
+            s.dir = dx >= 0 ? 1 : -1;
+            if (now >= s.modeEnd)
+                jumpRef.current(f.x, f.y + 30, 1.02);
+        }
+        else {
+            if (s.mode !== "bat") {
+                s.mode = "bat";
+                s.modeEnd = now + 650;
+                s.dir = dx >= 0 ? 1 : -1;
+                if (now - s.lastCatchMsg > 3500) {
+                    s.lastCatchMsg = now;
+                    if (s.game?.kind === "follow" && now < s.game.until) {
+                        s.game.score += 1;
+                        if (s.game.score >= 3) {
+                            s.game = null;
+                            s.emotionOverride = "felice";
+                            s.emotionUntil = now + 5000;
+                            burstRef.current("sparkle", 8);
+                            sayRef.current(`Tre prese, {nome}! Il tuo dito non mi sfugge!`, 3200);
+                        }
+                        else
+                            sayRef.current(pickLine("catch"), 2000);
+                    }
+                    else
+                        sayRef.current(pickLine("catch"), 2000);
+                    burstRef.current("heart", 6);
+                    if (soundRef.current)
+                        playSound("catch", s.character);
+                    if (now - s.lastTapCall > 6000) {
+                        s.lastTapCall = now;
+                        actRef.current.mutate("tap");
+                    }
+                }
+            }
+            clip = "bat";
+            bob = Math.abs(Math.sin(s.modeTime * 11)) * 11;
+            rot = Math.sin(s.modeTime * 11) * 3 * s.dir;
+        }
+    }
+    else {
+        switch (s.mode) {
+            case "held": {
+                /* carezza lenta o pressione lunga ferma: non e' un sollevamento,
+                   e' una coccola. Si lascia andare in fusa (memoria del piacere). */
+                const heldMs = now - s.grabStart;
+                const slowStroke = heldMs > 1400 && s.grabMoved > 30 && s.grabMoved < 190
+                    && s.anchor.y > gY - 190;
+                const longPress = heldMs > 1050 && s.grabMoved < 26;
+                if (!s.sleeping && (slowStroke || longPress)) {
+                    s.finger = null;
+                    events.push({ type: "mind", kind: "gentle" });
+                    s.rewards.cuddle += 1;
+                    s.emotionOverride = "amore";
+                    s.emotionUntil = now + 6000;
+                    s.mode = "purr";
+                    s.modeEnd = now + 4600;
+                    s.vx = 0;
+                    s.vy = 0;
+                    s.y = gY;
+                    sayRef.current(pickLine("stroke"), 3000);
+                    burstRef.current("heart", 8);
+                    actRef.current.mutate("cuddle");
+                    clip = "purr";
+                    break;
+                }
+                clip = "held";
+                const f = s.finger;
+                /* Il perno (la collottola, dove il dito la tiene) segue il dito
+                   1:1, senza ritardo. Il corpo invece PENZOLA sotto il perno:
+                   pendolo vero, guidato da gravita' e dall'accelerazione del dito,
+                   cosi' dondola, resta indietro quando la sposti e si assesta
+                   quando ti fermi. Le zampe calciano a ritmo del dondolio. */
+                if (f) {
+                    s.anchor.x = f.x;
+                    s.anchor.y = f.y;
+                }
+                const rawVx = (s.anchor.x - s.prevAnchor.x) / dt;
+                const rawVy = (s.anchor.y - s.prevAnchor.y) / dt;
+                const kv = damp(22, dt);
+                s.anchorVel.x += (clampN(rawVx, -2400, 2400) - s.anchorVel.x) * kv;
+                s.anchorVel.y += (clampN(rawVy, -2400, 2400) - s.anchorVel.y) * kv;
+                const accX = clampN((s.anchorVel.x - s.prevAnchorVel.x) / dt, -9000, 9000);
+                const accY = clampN((s.anchorVel.y - s.prevAnchorVel.y) / dt, -9000, 9000);
+                s.prevAnchor = { ...s.anchor };
+                s.prevAnchorVel = { ...s.anchorVel };
+                const hEst = input.hEst;
+                const L = Math.max(46, hEst * 0.55); /* perno -> centro di massa */
+                const steps = Math.max(1, Math.ceil(dt / (1 / 240)));
+                const hh = dt / steps;
+                for (let i = 0; i < steps; i++) {
+                    const struggle = Math.sin(s.modeTime * (8.6 + s.annoyance * 0.05)) * (0.85 + s.annoyance * 0.03); /* si dimena, di piu' se scocciata */
+                    const alpha = -(GRAV / L) * Math.sin(s.theta)
+                        - (accX / L) * Math.cos(s.theta)
+                        + (accY / L) * Math.sin(s.theta) * 0.55
+                        - 1.7 * s.omega
+                        + struggle;
+                    s.omega += alpha * hh;
+                    s.theta += s.omega * hh;
+                    s.theta = clampN(s.theta, -1.25, 1.25);
+                }
+                s.kickPhase += dt * (2.1 + Math.abs(s.omega) * 1.9 + Math.abs(s.anchorVel.y) / 420);
+                const feetLen = hEst * 0.94;
+                s.x = s.anchor.x + Math.sin(s.theta) * feetLen;
+                s.y = s.anchor.y + Math.cos(s.theta) * feetLen;
+                /* se il perno e' basso le zampette toccano terra e il corpo si
+                   schiaccia morbido invece di affondare nel pavimento */
+                if (s.y > gY) {
+                    scaleY = clampN((gY - s.anchor.y) / Math.max(40, feetLen), 0.52, 1);
+                    s.y = gY;
+                }
+                else {
+                    /* allungamento elastico: sollevandola e dondolando si stira */
+                    scaleY = 1 + clampN(Math.abs(s.omega) * 0.028, 0, 0.075)
+                        + clampN(-s.anchorVel.y / 6500, 0, 0.06)
+                        + Math.sin(now / 170) * 0.008;
+                }
+                squashX = 1 - (scaleY - 1) * 0.45;
+                break;
+            }
+            case "air": {
+                clip = s.vy > 300 || (s.vy > 120 && Math.abs(s.vx) < 130) ? "fall" : "leap";
+                const steps = Math.max(1, Math.ceil(dt / (1 / 240)));
+                const h = dt / steps;
+                for (let i = 0; i < steps; i++) {
+                    s.vy += GRAV * h;
+                    s.x += s.vx * h;
+                    s.y += s.vy * h;
+                    if (s.x < half * 0.7) {
+                        s.x = half * 0.7;
+                        s.vx = Math.abs(s.vx) * 0.65;
+                        s.dir = 1;
+                    }
+                    if (s.x > W - half * 0.7) {
+                        s.x = W - half * 0.7;
+                        s.vx = -Math.abs(s.vx) * 0.65;
+                        s.dir = -1;
+                    }
+                    if (s.y >= gY && s.vy > 0)
+                        break;
+                }
+                rot = clampN(s.vy * 0.006, -7, 8);
+                scaleY = 1;
+                if (s.finger?.down && Math.abs(s.finger.x - s.x) < 56 && Math.abs(s.finger.y - (s.y - 90)) < 70) {
+                    if (now - s.lastCatchMsg > 3000) {
+                        s.lastCatchMsg = now;
+                        sayRef.current(pickLine("catch"), 2100);
+                        burstRef.current("heart", 8);
+                        if (soundRef.current)
+                            playSound("catch", s.character);
+                        if (now - s.lastTapCall > 6000) {
+                            s.lastTapCall = now;
+                            actRef.current.mutate("tap");
+                        }
+                    }
+                }
+                if (s.y >= gY) {
+                    s.y = gY;
+                    const impact = s.vy;
+                    if (impact > 1580) {
+                        s.vy = -impact * 0.34;
+                        s.vx *= 0.6;
+                        if (soundRef.current)
+                            playSound("land", s.character);
+                    }
+                    else {
+                        s.vy = 0;
+                        s.landImpact = impact;
+                        s.mode = "land";
+                        s.modeEnd = now + 600;
+                        if (impact > 1250 && !s.sleeping) {
+                            s.emotionOverride = "felice";
+                            s.emotionUntil = now + 2600;
+                            burstRef.current("sparkle", 5);
+                            if (now - s.lastTapCall > 2200) {
+                                s.lastTapCall = now;
+                                sayRef.current(pickLine("thrown"), 2100);
+                            }
+                        }
+                        else if (impact > 620 && !s.sleeping)
+                            sayRef.current(pickLine("land"), 1900);
+                        if (soundRef.current)
+                            playSound("land", s.character);
+                    }
+                }
+                break;
+            }
+            case "land": {
+                clip = "land";
+                const t = clampN(s.modeTime / 0.5, 0, 1);
+                const k = Math.sin(t * Math.PI);
+                scaleY = 1 - k * 0.08;
+                squashX = 1 + k * 0.05;
+                s.landImpact = 0;
+                if (now >= s.modeEnd) {
+                    s.mode = "sit";
+                    s.modeEnd = now + 7000;
+                    s.nextThink = now + rand(9000, 14000);
+                }
+                break;
+            }
+            case "sleep": {
+                clip = "sleep";
+                const breath = Math.sin(now / 1450);
+                bob = breath * 1.6;
+                scaleY = 1 + breath * 0.03;
+                squashX = 1 + breath * 0.012;
+                break;
+            }
+            case "sleepRitual": {
+                clip = "sleepRitual";
+                s.vx = 0;
+                const t = Math.max(s.modeTime, (now - s.modeStartWall) / 1000);
+                if (t < 2.5) {
+                    const br = Math.sin(now / 1200);
+                    scaleY = 1 + br * 0.02;
+                    bob = br * 1.4;
+                }
+                else if (t < 3.4) {
+                    const k = clampN((t - 2.5) / 0.9, 0, 1);
+                    scaleY = 1 - Math.sin(k * Math.PI) * 0.03;
+                }
+                else {
+                    const breath = Math.sin(now / 1450);
+                    scaleY = 1 + breath * 0.028;
+                    squashX = 1 - breath * 0.01;
+                    bob = breath * 1.4;
+                }
+                if (now >= s.modeEnd) {
+                    s.mode = "sleep";
+                    s.modeStartWall = now;
+                    s.modeTime = 0;
+                }
+                break;
+            }
+            case "knead": {
+                clip = "knead";
+                bob = Math.sin(s.modeTime * 3.2) * 1.0;
+                rot = Math.sin(s.modeTime * 2.4) * 1.0;
+                if (now >= s.modeEnd) {
+                    s.mode = "sit";
+                    s.nextThink = now + rand(8000, 12000);
+                }
+                break;
+            }
+            case "eat": {
+                clip = "eat";
+                /* masticata realistica: piccoli morsi ritmati, testa che si abbassa a ogni boccone */
+                bob = Math.abs(Math.sin(s.modeTime * 7.2)) * 2.4;
+                rot = Math.sin(s.modeTime * 7.2) * 1.2 * s.dir;
+                if (Math.floor(s.modeTime * 3.6) !== Math.floor((s.modeTime - dt) * 3.6)) playSound("eat");
+                s.vx = moveToward(s.vx, 0, 900 * dt);
+                if (s.bowlX)
+                    s.dir = s.bowlX >= s.x ? 1 : -1;
+                if (now >= s.modeEnd) {
+                    s.mode = "sit";
+                    s.modeEnd = now + 6000;
+                    s.nextThink = now + rand(8000, 12000);
+                }
+                break;
+            }
+            case "game": {
+                // Modalita' gioco interattivo vera (non a tempo fisso!): resta attiva finche' l'umano non preme "Ferma gioco"
+                // o sceglie un'altra azione di cura. Il giocattolo si muove se l'utente lo trascina, altrimenti obbedisce alla fisica.
+                if (!s.ball) {
+                    s.ball = { x: clampN(s.x + (s.dir >= 0 ? 95 : -95), 64, W - 64), y: gY, vx: 0, vy: -120, until: now + 3600000 };
+                    setBallOn(true);
+                }
+                const b = s.ball!;
+                b.until = now + 3600000;
+                s.modeEnd = now + 60000;
+                s.sleeping = false;
+                s.emotionOverride = "felice";
+                s.emotionUntil = now + 3000;
+                // La noia scende RAPIDAMENTE solo giocando davvero col giocattolo (non col bottone e non da seduto fermo).
+                s.happiness = clampN(s.happiness + dt * 2.4, 0, 100);
+                s.lastInteract = now;
+                const gs = gameContactScale(W, H, s.sizeScale);
+                const dxToy = b.x - s.x;
+                const distToy = Math.abs(dxToy);
+                const liftToy = Math.max(0, gY - b.y); // >0 quando l'utente alza il giocattolo da terra!
+                const petRunningToToy = Math.abs(s.vx) > 35 * gs;
+                const petLeapingForToy = s.y < gY - 2.5 || Math.abs(s.vy) > 30;
+                const toyPlayedNear = distToy < 105 * gs && (toyDragRef.current.active || Math.hypot(b.vx, b.vy) > 25);
+                if (petRunningToToy || petLeapingForToy || toyPlayedNear) {
+                    s.needs.noia = clampN(s.needs.noia - dt * 34, 0, 100);
+                }
+                // 1) Decidiamo la velocita' orizzontale verso il giocattolo:
+                //    - lontano (> 62 px): CORSA della specie (run -> COOKIE_SET.run [cRun*] / BUDDY_SET.run [bRun*] / NINA_SET.run)!
+                //    - vicino: camminata corta / arresto attorno al giocattolo senza attraversarlo come un fantasma.
+                const wantSpeed = distToy > 62 * gs ? (s.character === "cookie" ? 380 : 345) * gs : distToy > 34 * gs ? 115 * gs : 0;
+                const targetXpet = distToy > 34 * gs ? (dxToy > 0 ? b.x - 26 * gs : b.x + 26 * gs) : s.x;
+                steer(targetXpet, wantSpeed > 0 ? wantSpeed : 60 * gs, distToy > 62 * gs ? 2100 * gs : 1300, distToy > 62 * gs ? 4.2 : 3.0);
+                if (distToy > 10)
+                    s.dir = dxToy > 0 ? 1 : -1;
+                // 2) SALTA DAVVERO quando il giocattolo viene sollevato in alto!
+                const airborneBefore = s.y < gY - 2.5 || Math.abs(s.vy) > 25;
+                if (!airborneBefore && liftToy > 64 * gs && now >= s.gameJumpAt) {
+                    // Altezza del salto proporzionale a quanto viene alzato il giocattolo e alla taglia del peluche.
+                    const jumpH = clampN(liftToy * 1.18 + 36 * gs, 108 * gs, 265 * gs);
+                    s.vy = -Math.sqrt(2 * GRAV * jumpH);
+                    rt.gameJumpT0 = now;
+                    (s as unknown as {
+                        playLeapIdx?: number;
+                    }).playLeapIdx = 0;
+                    s.gameJumpAt = now + 820; // intervallo naturale fra un salto e il successivo
+                    if (soundRef.current && rand(0, 1) < 0.35)
+                        playSound("catch", s.character);
+                }
+                // 3) Fisica verticale e orizzontale integrata qui (sotto-passaggi da 1/240s, niente trucchetti sul bob!).
+                const steps = Math.max(1, Math.ceil(dt / (1 / 240)));
+                const h = dt / steps;
+                for (let i = 0; i < steps; i++) {
+                    if (s.y < gY || s.vy !== 0) {
+                        s.vy += GRAV * h;
+                        s.y += s.vy * h;
+                        if (s.y >= gY) {
+                            s.y = gY;
+                            s.vy = 0;
+                        }
+                    }
+                }
+                const isJumpingNow = s.y < gY - 2.5 || s.vy < -40 || s.vy > 70;
+                if (isJumpingNow) {
+                    // In volo con il fotogramma di salto della specie giusta (pickFrame("leap") usa set.jump della specie)!
+                    clip = "leap";
+                    const jumpLen = input.jumpFrameCount;
+                    const uJ = clampN((now - rt.gameJumpT0) / 620, 0, 0.999);
+                    (s as unknown as {
+                        playLeapIdx?: number;
+                    }).playLeapIdx = Math.min(Math.max(0, jumpLen - 1), Math.floor(uJ * jumpLen));
+                    bob = 0; // l'altezza e' data davvero da s.y, nessun bob finto!
+                    rot = reduced ? 0 : clampN(-s.vy * 0.0022, -5, 5) * (s.dir >= 0 ? 1 : 1);
+                    // Se durante il salto arriva vicino al giocattolo sollevato lo tocca/raggiunge davvero!
+                    const headX = s.x + s.dir * 30 * gs;
+                    const headY = s.y - 78 * gs;
+                    const tCenterY = b.y - 21 * gs;
+                    const dHeadToy = Math.hypot(headX - b.x, headY - tCenterY);
+                    if (dHeadToy < 74 * gs && now - s.gameLastNudge > 850) {
+                        s.gameLastNudge = now;
+                        s.emotionOverride = "felice";
+                        s.emotionUntil = now + 2500;
+                        burstRef.current("heart", 3);
+                        if (!toyDragRef.current.active) {
+                            // Giocattolo libero: lo colpisce a mezz'aria e lo rilancia verso l'alto/di lato!
+                            b.vx = clampN(b.vx * 0.3 + (rand(0, 1) < 0.5 ? -1 : 1) * rand(170, 280), -360, 360);
+                            b.vy = -rand(190, 320);
+                            b.until = now + 3600000;
+                        }
+                    }
+                }
+                else {
+                    // A terra: corre col run della specie quando il giocattolo si sposta via; vicino gioca con la zampata!
+                    s.y = gY;
+                    if (Math.abs(s.vx) > 32 * gs && distToy > 34 * gs) {
+                        clip = locomotionClip(); // "run" se |vx| > 118 (e vengono usati i fotogrammi run della specie!)
+                        gaitPose();
+                    }
+                    else {
+                        s.vx = moveToward(s.vx, 0, 1500 * dt);
+                        const beat = Math.floor((now - s.modeStartWall) / 1500) % 3;
+                        if (beat === 0) {
+                            clip = "bat";
+                        }
+                        else if (beat === 1) {
+                            clip = "playbow";
+                            bob = reduced ? 0 : Math.abs(Math.sin(now / 160)) * 5;
+                        }
+                        else {
+                            clip = "watch";
+                        }
+                        // Colpisce giocosamente con la zampata il giocattolo che e' a terra vicino (lo fa schizzare via per rincorrerlo!)
+                        if (!toyDragRef.current.active && liftToy < 26 * gs && distToy < 95 * gs && now - s.gameLastNudge > 1250) {
+                            s.gameLastNudge = now;
+                            const kickDir = b.x >= s.x ? 1 : -1;
+                            b.vx = kickDir * rand(150, 260);
+                            b.vy = -rand(170, 260);
+                            s.dir = kickDir;
+                            if (now - s.lastTapCall > 12000) {
+                                s.lastTapCall = now;
+                                burstRef.current(curDef().ballParticle, 2);
+                            }
+                        }
+                        // Zampate saltellanti di gioia (binky da coniglio felice per Cookie, saltino allegro per Buddy/Nina)
+                        if (beat === 0 && reduced === false && now > s.gameNextBinky && gY - b.y < 95 * gs) {
+                            s.gameNextBinky = now + rand(4500, 7000);
+                            s.vy = -245 * Math.sqrt(gs);
+                        }
+                    }
+                }
+                break;
+            }
+            case "session": {
+                /* v23: sessione di gioco a modalità: la macchina a stati decide dove andare, che gesto fare ed eventi */
+                if (!s.session) { s.mode = "sit"; s.modeTime = 0; break; }
+                const edgeLo = Math.max(half * 0.55, 58) + (input.blockLeftPx ?? 0);
+                const edgeHi = W - Math.max(half * 0.55, 58) - (input.blockRightPx ?? 0);
+                const tick = stepSession(s.session, dt, W, s.x, s.dir, { min: edgeLo, max: edgeHi });
+                s.session = tick.sess;
+                clip = tick.clip;
+                s.targetX = tick.targetX;
+                const dd = tick.targetX - s.x;
+                const step = Math.sign(dd) * Math.min(Math.abs(dd), tick.speed * dt);
+                s.x = clampN(s.x + step, 14, W - 14);
+                if (Math.abs(step) > 1e-6) s.dir = step > 0 ? 1 : -1;
+                s.face = s.dir;
+                /* Passo reale anche in sessione: la fase del passo avanza solo mentre il peluche si
+                   sposta, così la corsa e la camminata scorrono di fotogramma in fotogramma. */
+                if (Math.abs(step) > 1e-6 && dt > 0) { s.vx = step / dt; gaitPose(); }
+                else s.vx = 0;
+                for (const e of tick.events) events.push({ type: "session", id: tick.sess.id, event: e });
+                if (tick.sess.phase === "done") {
+                    if (tick.sess.id === "bagno") s.bladder = 0;
+                    s.session = null; s.mode = "sit"; s.modeTime = 0;
+                    s.nextThink = now + rand(8000, 12000);
+                }
+                break;
+            }
+            case "playtime": {
+                const t = Math.max(s.modeTime, (now - s.modeStartWall) / 1000);
+                /* Se manca per qualsiasi motivo anomalo la mettiamo UNA sola volta (mai doppie!). */
+                if (!s.ball) {
+                    const startLeft = s.dir < 0;
+                    s.ball = { x: clampN(startLeft ? 58 : W - 58, 58, W - 58), y: gY - 40, vx: startLeft ? 120 : -120, vy: -160, until: s.modeEnd + 120 };
+                    setBallOn(true);
+                }
+                if (s.ball)
+                    s.ball.until = Math.max(s.ball.until, now + 1200);
+                if (t < 0.65) {
+                    /* 1) Play-bow d'invito verso la pallina (posa singola laterale coerente col verso) */
+                    clip = "playbow";
+                    s.vx = moveToward(s.vx, 0, 1500 * dt);
+                    if (s.ball)
+                        s.dir = s.ball.x >= s.x ? 1 : -1;
+                    bob = reduced ? 0 : Math.abs(Math.sin(t * 14)) * 4;
+                    rot = reduced ? 0 : Math.sin(t * 14) * 2.5;
+                }
+                else if (t < 2.55) {
+                    /* 2) Rincorsa vera dietro la pallina che scappa a rimbalzi controllati sul pavimento */
+                    clip = "run";
+                    if (s.ball) {
+                        const distBall = s.ball.x - s.x;
+                        /* Pallina viva: quando viene quasi raggiunta o rallenta troppo scappa nel verso opposto con spazio */
+                        const kickKey = Math.floor((t - 0.65) / 0.55);
+                        if (Math.abs(distBall) < 68 || (kickKey !== (s as unknown as {
+                            playKickKey?: number;
+                        }).playKickKey && t - 0.65 > 0.05)) {
+                            (s as unknown as {
+                                playKickKey?: number;
+                            }).playKickKey = kickKey;
+                            const away = s.ball.x >= s.x ? 1 : -1;
+                            const nearRight = s.ball.x > W - 150, nearLeft = s.ball.x < 150;
+                            const dirKick = nearRight ? -1 : nearLeft ? 1 : away;
+                            s.ball.vx = dirKick * (230 + (kickKey % 2) * 60);
+                            s.ball.vy = -250 - (kickKey % 2) * 70;
+                            s.ball.x = clampN(s.ball.x, 46, W - 46);
+                        }
+                        /* Punto di arrivo davanti alla pallina, senza inversioni frenetiche ogni frame */
+                        const chaseX = clampN(s.ball.x + (s.ball.x >= s.x ? -34 : 34), 50, W - 50);
+                        steer(chaseX, 295, 1750, 4.2);
+                        if (Math.abs(distBall) > 12)
+                            s.dir = distBall > 0 ? 1 : -1;
+                        gaitPose();
+                        clip = "run";
+                    }
+                }
+                else if (t < 3.15) {
+                    /* 3) Balzo giocoso finale in avanti sulla pallina: pose di volo dirette da set.jump (profilo destra) */
+                    const u = (t - 2.55) / 0.60;
+                    const jumpLen = input.jumpFrameCount;
+                    if (jumpLen >= 2) {
+                        clip = "leap";
+                    }
+                    (s as unknown as {
+                        playLeapIdx?: number;
+                    }).playLeapIdx = Math.min(jumpLen - 1, Math.floor(u * jumpLen));
+                    bob = reduced ? 0 : Math.sin(u * Math.PI) * 56;
+                    rot = 0;
+                    s.vx = moveToward(s.vx, 0, 900 * dt);
+                }
+                else {
+                    /* 4) Mezzo secondo di calma prima di sedersi pulito */
+                    s.vx = moveToward(s.vx, 0, 1500 * dt);
+                    bob = 0;
+                    if (s.ball)
+                        s.dir = s.ball.x >= s.x ? 1 : -1;
+                }
+                if (t >= 3.6 || now >= s.modeEnd) {
+                    s.mode = "sit";
+                    s.modeStartWall = now;
+                    s.modeTime = 0;
+                    s.modeEnd = now + 2400;
+                    s.nextThink = now + rand(2800, 4400);
+                    s.vx = 0;
+                    s.ball = null;
+                    setBallOn(false);
+                    s.game = null;
+                    (s as unknown as {
+                        playKickKey?: number;
+                    }).playKickKey = undefined;
+                }
+                break;
+            }
+            case "ball": {
+                if (!s.ball) {
+                    s.mode = "sit";
+                    s.nextThink = now + 500;
+                    break;
+                }
+                const dx = s.ball.x - s.x;
+                if (Math.abs(dx) > 52) {
+                    steer(s.ball.x, 355, 1700, 3.4);
+                    clip = locomotionClip();
+                    gaitPose();
+                }
+                else {
+                    clip = "bat";
+                    bob = Math.abs(Math.sin(s.modeTime * 10.5)) * 13;
+                    s.ball.vx = s.dir * rand(240, 380);
+                    s.ball.vy = -rand(220, 380);
+                    if (s.game?.kind === "fetch" && now < s.game.until) {
+                        s.game.score += 1;
+                        if (s.game.score >= 3) {
+                            s.game = null;
+                            s.emotionOverride = "felice";
+                            s.emotionUntil = now + 5000;
+                            burstRef.current("heart", 9);
+                            sayRef.current(`Tre riporti, {nome}! Ho vinto io… o hai vinto tu?`, 3200);
+                        }
+                        else {
+                            sayRef.current(pickLine("fetch"), 2000);
+                        }
+                    }
+                    else if (rand(0, 1) < 0.3)
+                        sayRef.current(pickLine("ball"), 1700);
+                    s.mode = "bat";
+                    s.modeEnd = now + 420;
+                }
+                break;
+            }
+            case "bat": {
+                clip = "bat";
+                bob = Math.abs(Math.sin(s.modeTime * 10.9)) * 11;
+                rot = Math.sin(s.modeTime * 10.9) * 3 * s.dir;
+                if (now >= s.modeEnd) {
+                    if (s.ball && now < s.ball.until)
+                        s.mode = "ball";
+                    else {
+                        s.mode = "sit";
+                        s.nextThink = now + rand(400, 1100);
+                    }
+                }
+                break;
+            }
+            case "walk": {
+                const forcedRun = now < (s.forceRunUntil ?? 0);
+                const running = forcedRun || s.speed > 130;
+                // Tap sul pavimento: si avvicina con una camminata allegra ma calma (niente corsa frenetica).
+                const walkMaxSpd = forcedRun ? Math.max(s.speed, 230) : (running ? 145 : Math.min(Math.max(s.speed, 48), 95));
+                const dx = steer(s.targetX, running ? walkMaxSpd : s.speed, running ? 2800 : 560, running ? (forcedRun ? 3.0 : 7.2) : 2.1);
+                clip = locomotionClip();
+                gaitPose();
+                if (forcedRun) {
+                    if (Math.abs(dx) < 26) {
+                        s.targetX = s.x > W / 2 ? 70 : W - 70;
+                        s.speed = 280;
+                        s.dir = s.targetX > s.x ? 1 : -1;
+                    }
+                }
+                else if (Math.abs(dx) < 14 && Math.abs(s.vx) < 55) {
+                    s.x = s.targetX;
+                    s.vx = 0;
+                    s.speed = 0;
+                    s.mode = "sit";
+                    s.modeStartWall = now;
+                    s.modeTime = 0;
+                    s.modeEnd = now + rand(8500, 11000);
+                    s.nextThink = now + rand(8500, 11000);
+                }
+                break;
+            }
+            case "chase": {
+                /* dito rilasciato mentre inseguiva: frenata morbida */
+                clip = Math.abs(s.vx) > 40 ? locomotionClip() : "idle";
+                if (Math.abs(s.vx) > 40)
+                    gaitPose();
+                if (Math.abs(s.vx) < 24) {
+                    s.mode = "sit";
+                    s.nextThink = now + rand(500, 1300);
+                }
+                break;
+            }
+            case "crouch": {
+                clip = "crouch";
+                bob = Math.sin(now / 1500) * 1.1;
+                if (now >= s.modeEnd) {
+                    s.mode = "sit";
+                    s.nextThink = now + rand(8000, 12000);
+                }
+                break;
+            }
+            case "groom": {
+                clip = "groom";
+                rot = Math.sin(s.modeTime * 2.4) * 1.2;
+                bob = Math.sin(s.modeTime * 2.4) * 0.9;
+                if (now >= s.modeEnd) {
+                    s.mode = "sit";
+                    s.nextThink = now + rand(8000, 12000);
+                }
+                break;
+            }
+            case "stretch": {
+                clip = "stretch";
+                const t = clampN(s.modeTime / 1.9, 0, 1);
+                const k = Math.sin(t * Math.PI);
+                squashX = 1 + k * 0.13;
+                scaleY = 1 - k * 0.1;
+                rot = -k * 3 * s.dir;
+                if (now >= s.modeEnd) {
+                    s.mode = "sit";
+                    s.nextThink = now + rand(7000, 12000);
+                }
+                break;
+            }
+            case "roll": {
+                clip = "roll";
+                const t = clampN(s.modeTime / 2.4, 0, 1);
+                rot = Math.sin(t * Math.PI * 1.6) * 6 * s.dir;
+                bob = Math.sin(t * Math.PI) * 2;
+                if (now >= s.modeEnd) {
+                    s.mode = "sit";
+                    s.nextThink = now + rand(8000, 12000);
+                }
+                break;
+            }
+            case "stalk": {
+                clip = "stalk";
+                rot = Math.sin(s.modeTime * 6) * 1.0;
+                scaleY = 0.94;
+                if (now >= s.modeEnd && s.airTarget) {
+                    jumpRef.current(s.airTarget.x, s.airTarget.y, 1);
+                    s.airTarget = null;
+                    clip = "leap"; /* salto volontario: parte subito con la posa di salto, mai flash di stalk! */
+                }
+                break;
+            }
+            case "meow": {
+                clip = "meow";
+                bob = Math.sin(s.modeTime * 2.4) * 1.2;
+                rot = Math.sin(s.modeTime * 2.2) * 1.0;
+                if (s.modeTime < 0.07 && soundRef.current)
+                    playSound(curDef().voiceSound, s.character);
+                if (now >= s.modeEnd) {
+                    s.mode = "sit";
+                    s.nextThink = now + rand(8000, 12000);
+                }
+                break;
+            }
+            case "yawn": {
+                clip = "yawn";
+                scaleY = 1 + Math.sin(clampN(s.modeTime / 1.25, 0, 1) * Math.PI) * 0.03;
+                if (now >= s.modeEnd) {
+                    s.mode = "sit";
+                    s.nextThink = now + rand(8000, 12000);
+                }
+                break;
+            }
+            case "wake": {
+                clip = "wake";
+                if (s.modeTime > 1.85) {
+                    const k = Math.sin(clampN((s.modeTime - 1.85) / 0.65, 0, 1) * Math.PI);
+                    squashX = 1 + k * 0.04;
+                    scaleY = 1 - k * 0.03;
+                }
+                /* Fine del risveglio sul tempo di simulazione (come le sue fasi visive): a basso fps
+                   il tempo di parete scorre più in fretta e tagliava la fase drowsy. */
+                if (s.modeTime >= WAKE_SIM_S || now >= s.modeEnd + 60000) {
+                    s.mode = "sit";
+                    s.nextThink = now + rand(8000, 12000);
+                }
+                break;
+            }
+            case "purr": {
+                clip = "purr";
+                rot = Math.sin(now / 1400) * 0.5;
+                bob = Math.sin(now / 1200) * 1.1;
+                if (now >= s.modeEnd) {
+                    s.mode = "sit";
+                    s.modeEnd = now + 8000;
+                    s.nextThink = now + rand(8000, 12000);
+                }
+                break;
+            }
+            case "zoomies": {
+                const dx = steer(s.targetX, 205, 1100, 3.6);
+                clip = "zoomies";
+                gaitPose();
+                bob += Math.abs(Math.sin(s.phase * Math.PI * 2)) * 5;
+                if (Math.abs(dx) < 26) {
+                    s.zoomLegs -= 1;
+                    if (s.zoomLegs <= 0) {
+                        s.mode = "sit";
+                        s.nextThink = now + rand(9000, 14000);
+                    }
+                    else
+                        s.targetX = s.targetX > W / 2 ? 54 : W - 54;
+                }
+                break;
+            }
+            case "tail": {
+                clip = "tail";
+                rot = Math.sin(s.modeTime * 4.2) * 7;
+                bob = Math.abs(Math.sin(s.modeTime * 4.2)) * 3;
+                s.dir = Math.sin(s.modeTime * 2.1) >= 0 ? 1 : -1;
+                if (now >= s.modeEnd) {
+                    s.mode = "sit";
+                    s.nextThink = now + rand(8000, 12000);
+                }
+                break;
+            }
+            case "hide": {
+                if (Math.abs(s.targetX - s.x) > 12 && now < s.modeEnd) {
+                    steer(s.targetX, 150, 900, 3);
+                    clip = locomotionClip();
+                    gaitPose();
+                }
+                else {
+                    s.vx = 0;
+                    clip = "hide";
+                    s.dir = s.hideSide < 0 ? 1 : -1;
+                    bob = Math.sin(now / 1500) * 1.0;
+                }
+                if (now >= s.modeEnd) {
+                    s.mode = "sit";
+                    s.nextThink = now + rand(8000, 12000);
+                }
+                break;
+            }
+            case "explore": {
+                const dx = steer(s.targetX, s.speed, 620, 2.2);
+                clip = locomotionClip();
+                gaitPose();
+                if ((Math.abs(dx) < 9 && Math.abs(s.vx) < 25) || now >= s.modeEnd) {
+                    s.mode = "watch";
+                    s.modeEnd = now + rand(7000, 11000);
+                    s.nextThink = now + rand(9000, 14000);
+                }
+                break;
+            }
+            case "watch": {
+                clip = "watch";
+                bob = Math.sin(now / 1300) * 1.0;
+                rot = Math.sin(now / 2400) * 0.8;
+                if (now >= s.modeEnd) {
+                    s.mode = "sit";
+                    s.nextThink = now + rand(8000, 13000);
+                }
+                break;
+            }
+            case "loaf": {
+                clip = "crouch";
+                bob = Math.sin(now / 1700) * 1.0;
+                if (now >= s.modeEnd) {
+                    s.mode = "sit";
+                    s.nextThink = now + rand(9000, 14000);
+                }
+                break;
+            }
+            case "headbutt": {
+                clip = "headbutt";
+                rot = Math.sin(s.modeTime * 1.8) * 3;
+                bob = Math.sin(s.modeTime * 1.8) * 1.8;
+                if (now >= s.modeEnd) {
+                    s.mode = "purr";
+                    s.modeEnd = now + 3600;
+                    s.nextThink = now + rand(9000, 14000);
+                }
+                break;
+            }
+            case "askFood": {
+                if (Math.abs(s.targetX - s.x) > 14 && now < s.modeEnd) {
+                    steer(s.targetX, 52, 320, 2.2);
+                    clip = "walk";
+                    gaitPose();
+                }
+                else {
+                    s.vx = moveToward(s.vx, 0, 700 * dt);
+                    s.dir = s.bowlX >= s.x ? 1 : -1;
+                    clip = s.character === "nina" ? "hungry" : "idle";
+                    bob = Math.sin(now / 1400) * 0.9;
+                    if (now >= rt.nextAskSoundAt) {
+                        playSound("hungry", s.character);
+                        rt.nextAskSoundAt = now + rand(4400, 6000);
+                    }
+                }
+                if (now >= s.modeEnd) {
+                    s.mode = "sit";
+                    s.modeEnd = now + 8000;
+                    s.nextThink = now + rand(9000, 14000);
+                }
+                break;
+            }
+            case "askCuddle": {
+                if (Math.abs(s.targetX - s.x) > 14 && now < s.modeEnd) {
+                    steer(s.targetX, 48, 320, 2.2);
+                    clip = "walk";
+                    gaitPose();
+                }
+                else {
+                    clip = "idle";
+                    bob = Math.sin(now / 1300) * 1.0;
+                }
+                if (now >= s.modeEnd) {
+                    s.needs.coccole = 45;
+                    s.mode = "sit";
+                    s.modeEnd = now + 8000;
+                    s.nextThink = now + rand(9000, 14000);
+                    sayRef.current(curDef().askCuddleFallbackSay, 2400);
+                }
+                break;
+            }
+            case "angry": {
+                clip = "angry";
+                rot = Math.sin(s.modeTime * 2.2) * 1.0;
+                bob = 0;
+                /* Si allontana dal centro: non attacca nessuno, prende le distanze. */
+                const awayDir = s.x > W / 2 ? 1 : -1;
+                s.x = clampN(s.x + awayDir * 34 * dt, 60, W - 60);
+                s.vx = 0;
+                s.dir = awayDir;
+                if (now >= s.modeEnd) {
+                    events.push({ type: "mind", kind: "angryEpisodeEnd" });
+                    s.mode = "sit";
+                    s.vx = 0;
+                    s.nextThink = now + rand(8000, 12000);
+                }
+                break;
+            }
+            case "scared": {
+                clip = "scared";
+                bob = 0;
+                rot = 0;
+                if (now >= s.modeEnd) {
+                    s.mode = "sit";
+                    s.nextThink = now + rand(8000, 12000);
+                }
+                break;
+            }
+            case "sad": {
+                clip = "sad";
+                bob = Math.sin(now / 1500) * 1.4;
+                rot = Math.sin(now / 2100) * 1.0;
+                if (now >= s.modeEnd) {
+                    s.mode = "sit";
+                    s.modeEnd = now + 8000;
+                    s.nextThink = now + rand(9000, 14000);
+                }
+                break;
+            }
+            case "mischief": {
+                /* dispetto breve (3,8s): agguato giocoso a scatti e zampate; non lascia palline nuove in scena */
+                const fromLeft = s.x > W / 2;
+                const targetX = clampN(fromLeft ? 72 : W - 72, 48, W - 48);
+                if (s.modeTime < 1.7 && Math.abs(targetX - s.x) > 24) {
+                    steer(targetX, 120, 650, 2.6);
+                    clip = locomotionClip();
+                    gaitPose();
+                }
+                else {
+                    s.vx = moveToward(s.vx, 0, 1200 * dt);
+                    clip = "bat";
+                    bob = Math.abs(Math.sin(s.modeTime * 11)) * 12;
+                    s.dir = s.x < W / 2 ? 1 : -1;
+                }
+                if (now >= s.modeEnd) {
+                    s.mode = "sit";
+                    s.modeEnd = now + 7000;
+                    s.nextThink = now + rand(8000, 12000);
+                }
+                break;
+            }
+            default: {
+                clip = "idle";
+                bob = reduced ? 0 : Math.sin(now / 1300) * 1.0;
+                rot = Math.sin(now / 2800) * 0.6;
+                if (s.ready && !s.sleeping && now >= s.nextThink) {
+                    decideNextBehavior(s, now, input);
+                    s.recentModes = [...s.recentModes.slice(-2), s.mode];
+                    if (now >= s.nextThink)
+                        s.nextThink = now + rand(8000, 13000);
+                }
+            }
+        }
+    }
+
+
+    /* integrazione a terra: attrito morbido quando non guida */
+    if (s.mode !== "held" && s.mode !== "air") {
+        if (!steering)
+            s.vx = moveToward(s.vx, 0, 1050 * dt);
+        s.x += s.vx * dt;
+        if (s.mode !== "game") {
+            s.y += (gY - s.y) * damp(11, dt);
+            if (Math.abs(gY - s.y) < 0.5)
+                s.y = gY;
+        }
+    }
+
+
+    if (s.mode !== "held" && s.mode !== "air")
+        s.x = clampN(s.x, Math.max(half * 0.55, 58) + (input.blockLeftPx ?? 0), W - Math.max(half * 0.55, 58) - (input.blockRightPx ?? 0));
+    else if (s.mode === "air")
+        s.x = clampN(s.x, half * 0.55, W - half * 0.55);
+
+
+    /* svolta: la faccia ruota passando di profilo, niente flip istantaneo.
+       Il minimo resta largo (0.38): mai assottigliarsi fino a sparire. */
+    s.face = moveToward(s.face, s.dir, dt * 24);
+
+
+
+
+    /* posa dell'emozione: da fermo/accucciato l'espressione si legge sul
+       corpo (supplica se affamata, orecchie basse se triste, ecc.) */
+    if (!s.sleeping && s.mode !== "held" && s.mode !== "air"
+        && (s.emotionOverride && now < s.emotionUntil)
+        && ["sit", "watch"].includes(s.mode)
+        && clip !== "walk" && clip !== "run") {
+        const emoClip: Partial<Record<Emotion, ClipName>> = {
+            arrabbiata: "angry", amore: "love", felice: "happy", triste: "sad",
+            spaventata: "scared", annoiata: "bored", affamata: "hungry",
+            assonnata: "sleepy", serena: s.mode === "sit" ? "calm" : undefined,
+        };
+        const mapped = emoClip[s.emotion];
+        if (mapped) {
+            clip = mapped;
+            const t = now / 1000;
+            if (mapped === "happy") {
+                bob = Math.abs(Math.sin(t * 1.8)) * 2.2;
+                rot = Math.sin(t * 1.2) * 1.2;
+            }
+            else if (mapped === "hungry") {
+                bob = Math.sin(t * 1.6) * 1.2;
+                rot = Math.sin(t * 0.9) * 0.9;
+            }
+            else if (mapped === "sleepy") {
+                bob = Math.sin(t * 1.2) * 1.4;
+                rot = Math.sin(t * 1.1) * 1.8;
+            }
+            else if (mapped === "bored") {
+                bob = Math.sin(t * 1.1) * 1.1;
+                rot = Math.sin(t * 0.8) * 0.8;
+            }
+            else if (mapped === "angry") {
+                rot = Math.sin(t * 2.2) * 1.2;
+                bob = 0;
+            }
+            else if (mapped === "scared") {
+                rot = Math.sin(t * 3.0) * 0.8;
+                bob = 0;
+            }
+            else if (mapped === "sad") {
+                bob = Math.sin(t * 1.1) * 1.1;
+            }
+            else if (mapped === "love") {
+                rot = Math.sin(t * 1.5) * 2.0;
+                bob = Math.abs(Math.sin(t * 1.5)) * 1.6;
+            }
+            /* transizione: piccolo rimbalzo morbido al cambio emozione */
+            const since = (now - s.emotionSince) / 1000;
+            if (since < 0.45) {
+                const k = Math.sin((since / 0.45) * Math.PI);
+                scaleY *= 1 + k * 0.045;
+                squashX *= 1 - k * 0.03;
+            }
+        }
+    }
+
+  /* Valori visivi accumulati (identici alla v21): il renderer li legge per disegnare. */
+  s.visBob += (bob - s.visBob) * damp(9, dt);
+  s.visRot += (rot - s.visRot) * damp(7, dt);
+  s.visScaleY = scaleY;
+  s.visSquashX = squashX;
+  s.simClip = clip;
+  return events;
+}

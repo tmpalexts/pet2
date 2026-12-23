@@ -1,0 +1,55 @@
+{
+  "version": "7",
+  "dialect": "sqlite",
+  "entries": [
+    {
+      "idx": 0,
+      "version": "6",
+      "when": 1797878436987,
+      "tag": "0001_initial",
+      "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "6",
+      "when": 1797878436987,
+      "tag": "0002_pet_state",
+      "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "6",
+      "when": 1797882485936,
+      "tag": "0003_nome_e_carattere_di_nina",
+      "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "6",
+      "when": 1797884070768,
+      "tag": "0004_carattere_v12_e_dimensione",
+      "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "6",
+      "when": 1797884973971,
+      "tag": "0005_personaggio_buddy_e_cerchio_emozione",
+      "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "6",
+      "when": 1797885355738,
+      "tag": "0006_personaggio_cookie_e_nome_modificabile",
+      "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "6",
+      "when": 1797885888686,
+      "tag": "0007_nomi_personaggi_e_memoria_v15",
+      "breakpoints": true
+    }
+  ]
+}

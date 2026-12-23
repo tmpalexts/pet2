@@ -1,0 +1,14 @@
+node_modules/
+dist/
+local-data/
+*.sqlite
+*.sqlite-shm
+*.sqlite-wal
+ai-settings.json
+.env
+.env.*
+*.log
+*.tsbuildinfo
+.DS_Store
+.cache/
+# client/src/assets/nina-sorgenti.zip NON va ignorato: viene importato da client/src/App.tsx

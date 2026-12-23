@@ -92,6 +92,10 @@ import bWalk4 from "./assets/buddy/walk-4.webp";
 import bWalk5 from "./assets/buddy/walk-5.webp";
 import bWalk6 from "./assets/buddy/walk-6.webp";
 import bWalk7 from "./assets/buddy/walk-7.webp";
+import bRosicchiaOsso0 from "./assets/buddy/rosicchia-osso-0.webp";
+import bRosicchiaOsso1 from "./assets/buddy/rosicchia-osso-1.webp";
+import bRosicchiaPantofola0 from "./assets/buddy/rosicchia-pantofola-0.webp";
+import bRosicchiaPantofola1 from "./assets/buddy/rosicchia-pantofola-1.webp";
 import bRun0 from "./assets/buddy/run-0.webp";
 import bRun1 from "./assets/buddy/run-1.webp";
 import bRun2 from "./assets/buddy/run-2.webp";
@@ -235,13 +239,13 @@ import { petSounds } from "./sounds";
 import { spriteBoxFor, spriteScaleK, spriteAnchorOffsetFor } from "./spriteBounds";
 import { computePetWidth, gameContactScale, isWideStage, WIDE_MEDIA_QUERY } from "./engine/scale";
 import { computeRoomHotspotRects, groundYFor, hitTestRoomHotspots, roomObjectPosition } from "./engine/roomLayout";
-import { PLAY_SESSION_MODES, isBallInMouth, isInsideBox, sessionStars, startSession, type SessionEvent, type SessionId, type SessionState } from "./features/play/playSession";
+import { isBallInMouth, isInsideBox, modesFor, sessionStars, startSession, type SessionEvent, type SessionId, type SessionState } from "./features/play/playSession";
 import { ContactShadow } from "./features/props/objectArt";
 import { SessionLayer, type SessionLayerHandle } from "./features/play/SessionLayer";
 import { SessionHud, SessionResult, StarIcon, type SessionResultView } from "./features/play/SessionHud";
 import { sessionEndLine, sessionLine } from "./features/play/sessionLines";
 import { applyResult, loadRecords, saveRecords, EMPTY_RECORDS, type GameRecords } from "./features/play/gameRecords";
-import { MOUTH_BALL, RUN_MOUTH } from "./features/play/propLayout";
+import { MOUTH_BALL, MOUTH_CHEW, RUN_MOUTH } from "./features/play/propLayout";
 import { applyMindEvent, applyVisit, parseMind, rifiutaPresa, GRUMPY_AT, type AnimalMind, type MindEvent } from "../../shared/animalMind";
 import { readMind, writeMind, initialMindMeta } from "./engine/mind";
 import { SAY, SAY_BUDDY, SAY_COOKIE } from "./engine/lines";
@@ -254,6 +258,8 @@ import ninaPallaImg from "./assets/oggetti/nina-palla.webp";
 import buddyPallaImg from "./assets/oggetti/buddy-palla.webp";
 import cookiePallaImg from "./assets/oggetti/cookie-palla.webp";
 import palliniaImg from "./assets/oggetti/pallina.webp";
+import ossoImg from "./assets/oggetti/osso.webp";
+import pantofolaImg from "./assets/oggetti/pantofola.webp";
 import nAnnusa from "./assets/pasto/nina-annusa.webp";
 import nMangia from "./assets/pasto/nina-mangia.webp";
 import nSazio from "./assets/pasto/nina-sazio.webp";
@@ -293,7 +299,7 @@ const LazySettingsPanel = lazy(() => import("./features/settings/SettingsPanel")
 const LazyChatPanel = lazy(() => import("./features/chat/ChatPanel"));
 import { createSimRuntime, type SimState, type SimInput, type SimEvent } from "./engine/types";
 import { SPECIES_SIM_META } from "./engine/meta";
-import { endSession } from "./engine/modes";
+import { endSession, startMischief } from "./engine/modes";
 import { acceptsPointerDown } from "./features/scene/pointerGuard";
 import { gazeIdleIndex } from "./features/scene/gaze";
 import { bubbleMs, placeBubble, topPanel, type Box, type BubbleSide } from "./features/scene/bubbles";
@@ -301,7 +307,7 @@ import { newRest, restPose, type RestPose, type RestStyle } from "./engine/restP
 import { MAX_BODY_STRETCH, posesClash } from "./engine/bodyMotion";
 import { createRng } from "./engine/random";
 import {
-  type ClipName, type Mode, type Sim, type FrameDef, type Emotion as EngineEmotion,
+  type ChewItem, type ClipName, type Mode, type Sim, type FrameDef, type Emotion as EngineEmotion,
 } from "./engine/types";
 export type Emotion = EngineEmotion;
 
@@ -351,7 +357,8 @@ async function downloadSourcesZip(): Promise<void> {
 }
 
 /* Concordanza al maschile per Buddy e Cookie (mai "coccolono" o "equilibrata"!). */
-export function carattereLabelFor(carattere: PetState["carattere"], masc: boolean): string {
+export function carattereLabelFor(carattere: PetState["carattere"], masc: boolean, character?: CharacterId): string {
+  if (character === "buddy" && carattere === "dispettosa") return "rosicchione";
   if (!masc) return carattere;
   switch (carattere) {
     case "giocosa": return "giocoso";
@@ -539,6 +546,8 @@ export interface FrameSet {
   /* pappa: annusa, mangia, soddisfatto, con la ciotola già nell'immagine (vedi engine/meal.ts) */
   meal: FrameDef[];
   sleepPose: FrameDef; wakePose: FrameDef; nannaRitual: FrameDef[];
+  /** sdraiato a rosicchiare: bocca aperta e bocca chiusa sull'oggetto (solo Buddy) */
+  chew?: Record<ChewItem, FrameDef[]>;
 }
 const N_SIT = 400 / 472;
 const NINA_SET: FrameSet = {
@@ -619,6 +628,10 @@ const BUDDY_SET: FrameSet = {
   sleepPose: F(bNanna7, 1, 460 / 420),
   wakePose: F(bNanna7, 1, 460 / 420),
   nannaRitual: [F(bYawn0, 1, B_SIT), F(bDrowsy0, 1, B_SIT), F(bNanna5, 1, 460 / 420)],
+  chew: {
+    bone: [bRosicchiaOsso0, bRosicchiaOsso1].map((x) => F(x, 1, 460 / 420)),
+    slipper: [bRosicchiaPantofola0, bRosicchiaPantofola1].map((x) => F(x, 1, 460 / 420)),
+  },
 };
 /* Cookie: 66 fotogrammi dai 4 fogli sprite generati dalle foto di Alexander
    (sprite-src-coniglio/, chroma-key + normalizzazione, QA fotogramma per
@@ -675,6 +688,7 @@ const setDefs = (set: FrameSet): FrameDef[] => [
   ...set.idle, ...set.walk, ...set.run, ...set.stalk, ...set.jump, ...set.bat,
   ...set.roll, ...set.eat, ...set.meal, ...set.groom, ...set.knead, ...set.held, ...set.nanna,
   ...set.jump8, ...set.roll4, ...set.purr, ...set.stretchSeq, ...set.tail,
+  ...(set.chew ? [...set.chew.bone, ...set.chew.slipper] : []),
 ];
 const REST_INDEX = { base: 0, half: 1, closed: 2, ear: 3, right: 4, left: 5 } as const;
 export function restFrameOf(set: FrameSet, pose: RestPose): FrameDef {
@@ -782,7 +796,7 @@ export const CHARACTERS: Record<CharacterId, CharacterDef> = {
   buddy: {
     id: "buddy", name: "Buddy", desc: "Cagnolino golden, collare rosso e medaglietta a osso", masc: true,
     frames: BUDDY_SET, say: SAY_BUDDY, thumb: bBuddyFoto, voiceSound: "bark",
-    foodIcon: "🦴", ballIcon: "🎾", mischiefIcon: "🐶",
+    foodIcon: "🦴", ballIcon: "🎾", mischiefIcon: "🥿",
     foodParticle: "bone", ballParticle: "ball",
     grabHint: "Accarezzalo · se lo tieni sollevato si arrabbia sempre di più · tocca le panche e ci salirà · muovi il dito e ti inseguirà scodinzolando · tocca in alto e salterà",
     kneadSay: "Zampata affettuosa… scodinzolo!",
@@ -836,7 +850,7 @@ export function buildChatPrompt(args: {
     nome
       ? `Il tuo umano si chiama ${nome}: chiamalo sempre ${nome}.`
       : "Non sai ancora come si chiama il tuo umano: chiediglielo con dolcezza all'inizio e poi usa quel nome.",
-    `Nel gioco il tuo carattere è soprattutto ${args.carattere} (affettuos${g} ${args.traits.coccolona}/100, curios${g} ${args.traits.curiosa}/100, dispettos${g} ${args.traits.dispettosa ?? 50}/100, irritabile ${args.traits.arrabbiata ?? 35}/100, giocos${g} ${args.traits.giocosa}/100, pigr${g} ${args.traits.pigra}/100) e il tuo umore ora è: ${args.mood} (sazietà ${args.satiety}/100, felicità ${args.happiness}/100, energia ${args.energy}/100): il carattere si deve sentire nel tono, senza mai essere scortese o meno utile.`,
+    `Nel gioco il tuo carattere è soprattutto ${args.carattere} (affettuos${g} ${args.traits.coccolona}/100, curios${g} ${args.traits.curiosa}/100, ${args.character === "buddy" ? "rosicchione" : `dispettos${g}`} ${args.traits.dispettosa ?? 50}/100, irritabile ${args.traits.arrabbiata ?? 35}/100, giocos${g} ${args.traits.giocosa}/100, pigr${g} ${args.traits.pigra}/100) e il tuo umore ora è: ${args.mood} (sazietà ${args.satiety}/100, felicità ${args.happiness}/100, energia ${args.energy}/100): il carattere si deve sentire nel tono, senza mai essere scortese o meno utile.`,
     nome
       ? `Comincia esattamente salutando così: «Ciao ${nome}, sono ${petName}! Dimmi pure: con cosa posso aiutarti oggi?»`
       : "Comincia salutando, chiedendo il suo nome e poi: «Dimmi pure: con cosa posso aiutarti oggi?»",
@@ -1777,7 +1791,9 @@ export function App() {
   }
 
   /* v23: avvio/arresto delle sessioni di gioco a modalità */
-  function startSessionUi(id: SessionId) {
+  function startSessionUi(wanted: SessionId) {
+    /* un personaggio cambiato nel frattempo: il gioco di Buddy e quello di Nina e Cookie si scambiano il posto */
+    const id = modesFor(sim.current.character).some((m) => m.id === wanted) ? wanted : wanted === "capricciosa" ? "rosicchia" : "capricciosa";
     const s = sim.current;
     const now = performance.now();
     setPlayPicker(false);
@@ -3171,7 +3187,7 @@ export function App() {
         "idle", "walk", "run", "stalk", "leap", "fall", "held", "land", "roll",
         "eat", "groom", "purr", "knead", "stretch", "sleep", "sleepRitual", "bat", "meow",
         "yawn", "wake", "crouch", "zoomies", "tail", "hide", "headbutt", "watch",
-        "angry", "love", "scared", "sad", "happy", "bored", "hungry", "sleepy", "calm", "playbow",
+        "angry", "love", "scared", "sad", "happy", "bored", "hungry", "sleepy", "calm", "playbow", "chew",
       ],
       force: (what: string) => {
         const s = sim.current;
@@ -3200,7 +3216,7 @@ export function App() {
         else if (what === "love") { s.mode = "headbutt"; s.modeEnd = now + 3600; s.emotionOverride = "amore"; s.emotionUntil = now + 4200; burstRef.current("heart", 8); sayRef.current(pickLine("love"), 2600); }
         else if (what === "scared") { s.mode = "scared"; s.modeEnd = now + 3000; s.emotionOverride = "spaventata"; s.emotionUntil = now + 3200; sayRef.current(pickLine("scared"), 2600); }
         else if (what === "sad") { s.mode = "sad"; s.modeEnd = now + 4200; s.emotionOverride = "triste"; s.emotionUntil = now + 4600; sayRef.current(pickLine("sad"), 2800); }
-        else if (what === "mischief") { s.mode = "mischief"; s.modeEnd = now + 3800; sayRef.current(pickLine("mischief"), 2400); }
+        else if (what === "mischief") { startMischief(s, now, 3800, W, ninaW()); sayRef.current(pickLine("mischief"), 2400); }
         else if (what === "proposal") { s.game = null; const fl = s.x > W / 2; s.ball = { x: fl ? 56 : W - 56, y: groundY(), vx: fl ? 180 : -180, vy: -240, until: now + 3600 }; setBallOn(true); s.mode = "playtime"; s.modeStartWall = now; s.modeTime = 0; s.modeEnd = now + 3600; s.nextThink = now + 6200; }
         else if (what === "memory") { s.mode = "watch"; s.modeEnd = now + 4200; s.thought = { icon: "🧠", text: "mi ricordo…", until: now + 4200 }; sayRef.current(s.brainInfo?.facts.length ? `{nome}, mi ricordo: ${s.brainInfo.facts[0]}` : pickLine("memory"), 3600); }
         else if (what === "return") { s.targetX = W / 2; s.speed = 330; s.mode = "walk"; s.emotionOverride = "amore"; s.emotionUntil = now + 6000; sayRef.current(`Ero qui ad aspettarti, {nome}! Che bello rivederti.`, 3800); burstRef.current("heart", 10); }
@@ -3310,6 +3326,14 @@ export function App() {
           return restFrame("watch");
         case "playbow":
           return set.playBow;
+        case "chew": {
+          if (!set.chew) return set.bat[0] as FrameDef;
+          const item: ChewItem = s.session ? (s.session.prop.kind === "slipper" ? "slipper" : "bone") : s.chewItem ?? "bone";
+          /* tre morsi svelti, poi stringe e se lo gusta; con «riduci movimento» un morso lento */
+          const t = s.clipTime % 2.2;
+          const shut = reduced ? s.clipTime % 2.4 > 1.2 : t > 1.5 || Math.floor(t / 0.25) % 2 === 1;
+          return set.chew[item][shut ? 1 : 0] as FrameDef;
+        }
         case "sleepRitual": {
           const t = Math.max(s.modeTime, (now - s.modeStartWall) / 1000);
           const R = set.nannaRitual;
@@ -3502,6 +3526,13 @@ const drawPose = (d: FrameDef, alphaVal: number) => {
               /* pallina al muso, passo per passo: corre davvero invece di scivolare da seduto */
               const r = (ninaW() * MOUTH_BALL) / 2;
               ctx.drawImage(ballImg, (mouth[0] - dm.bx - dm.axOff) * dm.sc - r, (mouth[1] - dm.by) * dm.sc - dm.dh - r, r * 2, r * 2);
+            }
+            /* Buddy porta in giro l'osso o la pantofola prima di sdraiarsi a rosicchiarli */
+            const bite = s.mode === "mischief" && s.character === "buddy" ? RUN_MOUTH.buddy[CHARACTERS.buddy.frames.run.indexOf(d)] : undefined;
+            const chewImg = bite ? canvasImg(s.chewItem === "slipper" ? pantofolaImg : ossoImg) : null;
+            if (bite && chewImg) {
+              const cw = ninaW() * MOUTH_CHEW, ch = (cw * chewImg.naturalHeight) / chewImg.naturalWidth;
+              ctx.drawImage(chewImg, (bite[0] - dm.bx - dm.axOff) * dm.sc - cw * 0.42, (bite[1] - dm.by) * dm.sc - dm.dh - ch * 0.4, cw, ch);
             }
             if (s.mode === "treat" && d === CHARACTERS[s.character].frames.idle[0]) {
               drawTreatInMouth(ctx, s.character, s.modeTime * 1000, (x, y) => [(x - dm.bx - dm.axOff) * dm.sc, (y - dm.by) * dm.sc - dm.dh], dm.sc, canvasImg, reduced);
@@ -4057,7 +4088,7 @@ if (zzzRef.current) {
       character: s.character,
       petName: petNamesRef.current[s.character],
       name: ownerHere,
-      carattere: carattereLabelFor(state?.carattere ?? "equilibrata", charDef.masc),
+      carattere: carattereLabelFor(state?.carattere ?? "equilibrata", charDef.masc, characterUi),
       mood: state ? moodLabelFor(state.mood, charDef.masc) : (charDef.masc ? "Sereno" : "Serena"),
       satiety: state?.satiety ?? Math.round(s.satiety),
       happiness: state?.happiness ?? Math.round(s.happiness),
@@ -4115,7 +4146,7 @@ if (zzzRef.current) {
         : `Sei ${petLabel}, una gattina di peluche bianco e nero dolce e sveglia: rispondi come lei, in italiano.`;
     const owner = (sim.current.name || state?.ownerName || "").slice(0, 32);
     const ownerLine = owner ? `La persona con cui parli si chiama ${owner}.` : "Non conosci ancora il nome della persona.";
-    const carattere = carattereLabelFor(state?.carattere ?? "equilibrata", masc);
+    const carattere = carattereLabelFor(state?.carattere ?? "equilibrata", masc, characterUi);
     const mood = state ? moodLabelFor(state.mood, masc) : (masc ? "Sereno" : "Serena");
     const askFull = (draftOverride !== undefined ? draftOverride : chatDraft).trim() || "(Nessuna domanda scritta ancora: saluta con calore e chiedi pure come posso aiutarti oggi.)";
     const askLine = `Domanda: ${askFull.slice(0, 720)}${askFull.length > 720 ? "…" : ""}`;
@@ -4337,7 +4368,7 @@ if (zzzRef.current) {
             </div>
             <div className="grid grid-cols-3 gap-1.5">
               <button type="button" data-testid="play-mode-toy" onClick={() => { setPlayPicker(false); startOrStopInteractivePlay(); }} className="rounded-xl bg-[#fff1f6] px-2 py-1.5 text-xs font-semibold text-[#5a2b47]">Pallina a mano</button>
-              {PLAY_SESSION_MODES.map((m) => (
+              {modesFor(characterUi).map((m) => (
                 <button key={m.id} type="button" data-testid={`play-mode-${m.id}`} title={m.hint} onClick={() => startSessionUi(m.id)} className="flex flex-col items-center gap-0.5 rounded-xl bg-[#fff1f6] px-1.5 py-1.5 text-xs font-semibold text-[#5a2b47]">
                   <span>{m.label}</span>
                   <span className="flex" role="img" aria-label={`Record: ${gameRecords.stelle[m.id] ?? 0} stelle su 3`}>{[0, 1, 2].map((i) => <StarIcon key={i} on={i < (gameRecords.stelle[m.id] ?? 0)} size={13} />)}</span>

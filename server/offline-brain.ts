@@ -895,7 +895,7 @@ function petSelfAnswer(norm: string, input: OfflineBrainInput, name: string): Of
     return { reply, action: "miagolio", topic: "pappa del peluche" };
   }
   if (ASKS_PLAY.test(norm) && !WORD_GAMES.test(norm) && norm.split(" ").length <= 9) {
-    const games = kind === "buddy" ? "il riporto e la corda" : kind === "cookie" ? "i percorsi e la scatola" : "l'agguato alla piuma e la farfalla";
+    const games = kind === "buddy" ? "il riporto e Rosicchia" : kind === "cookie" ? "i percorsi e la scatola" : "l'agguato alla piuma e la farfalla";
     const reply = input.energy !== undefined && input.energy < 32
       ? `Mi piacerebbe, ${name}, ma ho le zampe un po' stanche: prima una nanna, poi si gioca! Se vuoi restare in chat scrivi «indovinello».`
       : `Sì, ${name}, giochiamo! Chiudi la chat e tocca «Gioca»: i miei preferiti sono ${games}. Se invece vuoi restare qui, scrivi «indovinello».`;

@@ -6,6 +6,7 @@ import { recallBubbleLine } from "../companionText";
 import { linesForCharacter, type SayKey } from "./lines";
 import { clampN } from "./physics";
 import { askForMeal } from "./meal";
+import { startMischief } from "./modes";
 import { treatWait } from "./anger";
 import { objectPlaces, seaSeatX } from "./roomLevels";
 import type { SimState, SimInput, Mode } from "./types";
@@ -189,8 +190,7 @@ export function decideNextBehavior(s: SimState, now: number, input: SimInput): v
        agguato al dito immaginario, nascondino lampo) */
     if (tr.dispettosa > 70 && s.energy > 45 && now - rt.lastMischiefAt > 50000 && rand(0, 1) < (tr.dispettosa - 60) / 180) {
         rt.lastMischiefAt = now;
-        s.mode = "mischief";
-        s.modeEnd = now + 4200;
+        startMischief(s, now, 4200, input.w, input.frontPetW ?? input.ninaW);
         {
         }
         say(pickLine("mischief"), 2600);
@@ -347,7 +347,11 @@ export function decideNextBehavior(s: SimState, now: number, input: SimInput): v
         { w: 5, run: () => { s.mode = "meow"; s.modeEnd = now + 2300; if (rand(0, 1) < 0.4)
                 say(pickLine("meow"), 2400); } },
         { w: 8, run: () => { s.mode = "crouch"; s.modeEnd = now + rand(5000, 8000); } },
-        { w: Math.max(0, tr.dispettosa - 58) * 0.1, run: () => { s.mode = "mischief"; s.modeEnd = now + 3800; } },
+        /* per Buddy rosicchiare è un gioco di tutti i giorni, non un dispetto: lo fa anche con un carattere tranquillo */
+        { w: s.character === "buddy" ? 5 + tr.dispettosa * 0.07 : Math.max(0, tr.dispettosa - 58) * 0.1, run: () => {
+            startMischief(s, now, 3800, input.w, input.frontPetW ?? input.ninaW);
+            if (s.character === "buddy" && rand(0, 1) < 0.45) say(pickLine("mischief"), 2400);
+        } },
         { w: calm ? 0 : Math.max(0, tr.arrabbiata - 68) * 0.06, run: () => { s.mode = "angry"; s.modeEnd = now + 2800; s.emotionOverride = "arrabbiata"; s.emotionUntil = now + 2800; } },
         /* v22: rabbia e ritiro nascono dall'irritazione reale (non solo dal tratto). Dopo uno sfogo c'è una pausa. */
         { w: calm ? 0 : Math.max(0, s.annoyance - 45) * 0.6 * irrSens * (now - s.lastAngryAt > 60000 ? 1 : 0), run: () => {

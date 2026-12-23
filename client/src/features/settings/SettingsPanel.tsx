@@ -460,7 +460,7 @@ export function TraitsSection({
                       {([
                         ["Dolce", { coccolona: 92, curiosa: 45, dispettosa: 18, arrabbiata: 12, giocosa: 55, pigra: 60 }],
                         [charDef.masc ? "Esploratore" : "Esploratrice", { coccolona: 50, curiosa: 95, dispettosa: 45, arrabbiata: 25, giocosa: 78, pigra: 22 }],
-                        [charDef.masc ? "Monello" : "Monella", { coccolona: 55, curiosa: 72, dispettosa: 95, arrabbiata: 45, giocosa: 90, pigra: 25 }],
+                        [characterUi === "buddy" ? "Rosicchione" : charDef.masc ? "Monello" : "Monella", { coccolona: 55, curiosa: 72, dispettosa: 95, arrabbiata: 45, giocosa: 90, pigra: 25 }],
                         [charDef.masc ? "Principino" : "Principessa", { coccolona: 78, curiosa: 38, dispettosa: 55, arrabbiata: 82, giocosa: 42, pigra: 85 }],
                       ] as [string, Sim["traits"]][]).map(([label, preset]) => (
                         <button key={label} type="button" aria-label={`Preset carattere ${label}`}
@@ -479,7 +479,7 @@ export function TraitsSection({
                       {([
                         ["coccolona", `💗 Affettuos${charDef.masc ? "o" : "a"}`, characterUi === "cookie" ? "Testatine, fusa dolci e flop vicino a te" : charDef.masc ? "Testate, leccatine e richieste di coccole" : "Testate, fusa e richieste di coccole"],
                         ["curiosa", `🔎 Curios${charDef.masc ? "o" : "a"}`, "Esplorazioni e nascondino"],
-                        ["dispettosa", `${charDef.mischiefIcon} Dispettos${charDef.masc ? "o" : "a"}`, characterUi === "cookie" ? "Dispetti, carota-gioco rubata, agguati" : charDef.masc ? "Dispetti, pallina rubata, agguati" : "Dispetti, gomitolo rubato, agguati"],
+                        ["dispettosa", characterUi === "buddy" ? `${charDef.mischiefIcon} Rosicchione` : `${charDef.mischiefIcon} Dispettos${charDef.masc ? "o" : "a"}`, characterUi === "cookie" ? "Dispetti, carota-gioco rubata, agguati" : characterUi === "buddy" ? "Quanto spesso si mette a rosicchiare l'osso o la pantofola" : "Dispetti, gomitolo rubato, agguati"],
                         ["arrabbiata", `💢 Arrabbiat${charDef.masc ? "o" : "a"} / irritabile`, characterUi === "cookie" ? "Si scoccia prima e batte la zampa (thump)" : charDef.masc ? "Si scoccia prima e ringhia" : "Si scoccia prima e soffia"],
                         ["giocosa", `${charDef.ballIcon} Giocos${charDef.masc ? "o" : "a"}`, "Zoomies e voglia di giocare"],
                         ["pigra", `💤 Pigr${charDef.masc ? "o" : "a"}`, characterUi === "cookie" ? "Flop, riposini e nanna accucciata" : charDef.masc ? "Accucciate, riposini e nanna" : "Pagnotte, riposini e nanna"],

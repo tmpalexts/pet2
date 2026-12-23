@@ -8,10 +8,12 @@
 
 export type SessionId =
   | "pallina" | "riporto" | "agguato" | "scatola" | "corda"
-  | "farfalla" | "percorsi" | "acqua" | "capricciosa" | "bagno";
+  | "farfalla" | "percorsi" | "acqua" | "capricciosa" | "rosicchia" | "bagno";
 
 /** Modalità selezionabili dal giocatore (il bagno è automatico, non scelto). `rule` è la regola mostrata durante il gioco. */
-export const PLAY_SESSION_MODES: { id: SessionId; label: string; hint: string; rule: string }[] = [
+export type PlayPet = "nina" | "buddy" | "cookie";
+export interface PlayMode { id: SessionId; label: string; hint: string; rule: string; /** chi lo gioca; assente = tutti */ only?: readonly PlayPet[] }
+export const PLAY_SESSION_MODES: PlayMode[] = [
   { id: "agguato", label: "Agguato", hint: "Muovi la preda e schiva il balzo", rule: "Muovi la piuma vicino al pavimento: quando salta, scappa!" },
   { id: "pallina", label: "Pallina", hint: "Lanciala, poi riprendila", rule: "Trascina la palla e lasciala andare per lanciarla, poi tocca chi l'ha rubata!" },
   { id: "scatola", label: "Scatola", hint: "Passa davanti e scappa", rule: "Passa davanti alla scatola e non farti prendere!" },
@@ -20,13 +22,16 @@ export const PLAY_SESSION_MODES: { id: SessionId; label: string; hint: string; r
   { id: "percorsi", label: "Percorsi", hint: "Portalo sulle stelle", rule: "Guidalo sulla stella prima che si spenga!" },
   { id: "riporto", label: "Riporto", hint: "Lancia e riprendila", rule: "Trascina la palla e lanciala lontano. Quando te la riporta, prendigliela!" },
   { id: "acqua", label: "Acqua", hint: "Schiva gli schizzi", rule: "Avvicinati alla pozzanghera, poi via prima dello schizzo!" },
-  { id: "capricciosa", label: "Capricciosa", hint: "Ribalta tazza e vaso: fermala", rule: "Quando alza la zampa, passagli davanti per distrarre il dispetto!" },
+  { id: "capricciosa", label: "Capricciosa", hint: "Ribalta tazza e vaso: fermala", rule: "Quando alza la zampa, passagli davanti per distrarre il dispetto!", only: ["nina", "cookie"] },
+  { id: "rosicchia", label: "Rosicchia", hint: "Scambia la pantofola con il suo osso", rule: "Quando annusa la pantofola, toccala: la scambi con il suo osso. L'osso invece lascialo a lui!", only: ["buddy"] },
 ];
+/** I giochi di un personaggio: Buddy non ribalta le cose della stanza, rosicchia. */
+export const modesFor = (pet: PlayPet): PlayMode[] => PLAY_SESSION_MODES.filter((m) => !m.only || m.only.includes(pet));
 
-export type SessionClip = "walk" | "run" | "stalk" | "crouch" | "leap" | "bat" | "playbow" | "hide" | "idle";
+export type SessionClip = "walk" | "run" | "stalk" | "crouch" | "leap" | "bat" | "playbow" | "hide" | "idle" | "chew";
 
 export interface SessionProp {
-  kind: "ball" | "lure" | "box" | "rope" | "butterfly" | "puddle" | "marker" | "none";
+  kind: "ball" | "lure" | "box" | "rope" | "butterfly" | "puddle" | "marker" | "bone" | "slipper" | "none";
   /** posizione orizzontale in px dello stage */
   x: number;
   /** altezza sopra il suolo in px */
@@ -86,8 +91,12 @@ export interface SessionState {
   grip?: { from: "floor" | "mouth"; t0: number; moved: number } | null;
   /** oggetto della stanza preso di mira (capricciosa) */
   targetObj?: string;
+  /** com'è finito l'ultimo giro (rosicchia) */
+  giro?: "scambio" | "lasciato" | "preso" | "tirato";
+  /** istante (t) dell'ultimo tocco (rosicchia): i tocchi a raffica non valgono */
+  tapAt?: number;
   lastSaved?: string;
-  /** il giocatore era già lì all'inizio del momento buono (capricciosa) o ci è stato (acqua) */
+  /** il giocatore era già lì all'inizio del momento buono (capricciosa), ci è stato (acqua), o l'ultimo oggetto era l'osso (rosicchia) */
   flag?: boolean;
   pull?: number;
   flee?: number;
@@ -129,6 +138,11 @@ export type SessionEvent =
 const SESSION_MAX_S = 75;
 /** oltre questi secondi senza muovere il dito il giocatore sta guardando, non giocando */
 const ACTIVE_S = 4;
+const CHEW_ACTIVE_S = 13;
+/** Rosicchia: pausa minima prima di un tocco buono, quanto dura una rosicchiata e a che distanza ha l'oggetto fra le zampe */
+const CHEW_TAP_GAP_S = 0.45;
+const CHEW_S = 2.3;
+const CHEW_REACH = 0.36;
 /** se nessuno la lancia, dopo questi secondi la fa partire da solo: con il dito in scena aspetta sempre te */
 const THROW_WAIT_S = 5;
 const DEFAULT_PET_W = 86;
@@ -148,6 +162,11 @@ export function isInsideBox(s: SessionState | null | undefined): boolean {
 /** Pallina tenuta in bocca (Pallina e Riporto). */
 export function isBallInMouth(s: SessionState | null | undefined): boolean {
   return !!s && s.carrying && (s.id === "pallina" || s.id === "riporto");
+}
+
+/** Buddy ha l'osso o la pantofola fra le zampe: l'oggetto è già nel suo disegno. */
+export function isChewing(s: SessionState | null | undefined): boolean {
+  return !!s && s.id === "rosicchia" && s.phase === "chew";
 }
 
 /** Stelle del premio: una per ogni vita rimasta, solo se si vince. */
@@ -180,6 +199,8 @@ export function startSession(id: SessionId, W: number, petX: number, lucky = fal
       return { ...base, phase: "toPuddle", prop: { kind: "puddle", x: W * 0.72, y: 0 } };
     case "capricciosa":
       return { ...base, phase: "plan" };
+    case "rosicchia":
+      return { ...base, phase: "plan", prop: { kind: "none", x: left ? W * 0.72 : W * 0.28, y: 0 } };
     case "bagno":
       return { ...base, phase: "toCorner", prop: { kind: "none", x: left ? W * 0.06 : W * 0.94, y: 0 } };
   }
@@ -214,7 +235,8 @@ export function stepSession(
   const ptr = world.pointer && (world.pointer.down || world.pointer.age < ACTIVE_S) ? world.pointer : null;
   const moving = !!ptr && ptr.age < 0.18;
   if (moving || tap || ptr?.down) s.lastInput = s.t;
-  const active = s.t - (s.lastInput ?? -99) < ACTIVE_S;
+  /* in Rosicchia lasciare stare l'osso è una mossa: chi non tocca per un giro sta comunque giocando */
+  const active = s.t - (s.lastInput ?? -99) < (s.id === "rosicchia" ? CHEW_ACTIVE_S : ACTIVE_S);
   let travelled = 0;
   /* velocità un istante prima: chi lascia la palla spesso ha già fermato il dito in quel fotogramma */
   const lastV = { x: s.ptrV ?? 0, h: s.ptrVh ?? 0 };
@@ -638,6 +660,38 @@ export function stepSession(
         /* startled: colto sul fatto, ti guarda; gloat: contempla il danno */
         clip = s.phase === "startled" ? "playbow" : "idle";
         faceX = s.phase === "startled" ? ptr?.x : obj.x;
+        if (s.timer <= 0) enter("plan");
+      }
+      break;
+    }
+    case "rosicchia": {
+      const p = s.prop;
+      /* un tocco vale solo dopo una breve pausa: tamburellare a caso non fa punti */
+      const touched = inZone(tap, p.x, Math.max(26, petW * 0.55), petW * 1.1);
+      const clean = touched && s.t - (s.tapAt ?? -9) > CHEW_TAP_GAP_S;
+      if (tap) s.tapAt = s.t;
+      const chew = (giro: NonNullable<SessionState["giro"]>) => { s.giro = giro; s.cycle += 1; s.score += 1; enter("chew", CHEW_S); events.push("grab"); };
+      if (s.phase === "plan") {
+        /* il primo è sempre la pantofola, e mai due ossi di fila */
+        const bone = s.cycle > 0 && !s.flag && frac(s.cycle + 7) < 0.42;
+        s.flag = bone;
+        let nx = W * (0.24 + 0.52 * frac(s.cycle + 2));
+        if (Math.abs(nx - petX) < W * 0.24) nx = petX < W / 2 ? petX + W * 0.34 : petX - W * 0.34;
+        s.prop = { kind: bone ? "bone" : "slipper", x: clampN(clampX(nx), petW * 0.5, W - petW * 0.5), y: 0 };
+        enter("trot");
+      } else if (s.phase === "trot") {
+        targetX = clampX(p.x + (petX < p.x ? -1 : 1) * petW * CHEW_REACH); clip = "run"; speed = 190; faceX = p.x;
+        if (near(targetX, 8)) { s.life = Math.max(0.95, 1.5 - s.punti * 0.11); enter("sniff", s.life); events.push("alert"); }
+      } else if (s.phase === "sniff") {
+        clip = "playbow"; faceX = p.x;
+        s.gauge = clampN(s.timer / (s.life ?? 1.5), 0, 1);
+        if (clean && p.kind === "slipper") { p.kind = "bone"; chew("scambio"); win(); }
+        else if (touched && p.kind === "bone") { chew("tirato"); lose(); }
+        else if (s.timer <= 0) {
+          if (p.kind === "bone") { chew("lasciato"); win(); } else { chew("preso"); lose(); }
+        }
+      } else {
+        clip = "chew"; faceX = p.x;
         if (s.timer <= 0) enter("plan");
       }
       break;

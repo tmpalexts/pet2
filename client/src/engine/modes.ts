@@ -1,8 +1,8 @@
 // Regole pure di transizione e priorità delle modalità di scena (Lotto 4C).
 // Zero React, zero DOM, zero `window`, zero `performance.now` (usa sempre il parametro `now` iniettato!).
 
-import type { Sim } from "./types";
-import { moveToward } from "./physics";
+import type { ChewItem, Sim } from "./types";
+import { clampN, moveToward } from "./physics";
 
 /** Priorità esplicita della nanna: se dorme, la modalità deve essere sonno/rituale (salvo mani o caduta in corso). */
 export function enforceSleepPriority(s: Sim, now: number): void {
@@ -21,6 +21,19 @@ export function endSession(s: Sim): void {
   if (s.session.id === "bagno" && s.session.phase === "pose") s.bladder = 0;
   s.session = null;
   if (s.mode === "session") { s.mode = "sit"; s.modeTime = 0; }
+}
+
+/** Tempo massimo per portare l'oggetto nell'angolo scelto, e durata intera di una rosicchiata. */
+export const CHEW_CARRY_S = 1.7;
+const CHEW_MODE_MS = 9000;
+/** Dispetto di Nina e Cookie (dura `ms`). Buddy non fa dispetti: prende l'osso o la pantofola, a turno, e li rosicchia. */
+export function startMischief(s: Sim, now: number, ms: number, W: number, petW: number, item?: ChewItem): void {
+  s.mode = "mischief"; s.modeTime = 0;
+  s.modeEnd = now + (s.character === "buddy" ? CHEW_MODE_MS : ms);
+  if (s.character !== "buddy") return;
+  s.chewItem = item ?? (s.chewItem === "bone" ? "slipper" : "bone");
+  const step = Math.min(W * 0.36, petW * 2);
+  s.targetX = clampN(s.x > W / 2 ? s.x - step : s.x + step, W * 0.24, W * 0.76); /* lontano da tazza e vaso */
 }
 
 /** Una sessione vive solo in modalità «session»: se un tocco, una presa, la chat o un cambio profilo

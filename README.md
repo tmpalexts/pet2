@@ -31,7 +31,7 @@ Ognuno ha pose, voce e battute sue. Nome, carattere e dimensione si cambiano nel
 ## Cosa si può fare
 
 - **Vivere nella stanza.** Il peluche passeggia sul tappeto, salta sulle panche, guarda il mare e dorme. Si accarezza, si solleva e si lancia con il dito o con il mouse.
-- **Giocare.** Nove giochi guidati da te: agguato, pallina, scatola, corda, farfalla, percorsi, riporto, acqua e capricciosa. Si vince con 5 punti prima di perdere i 3 cuori.
+- **Giocare.** Nove giochi guidati da te: agguato, pallina, scatola, corda, farfalla, percorsi, riporto, acqua e capricciosa. Con Buddy, che non fa dispetti, al posto della capricciosa c'è *Rosicchia*: gli scambi la pantofola con il suo osso. Si vince con 5 punti prima di perdere i 3 cuori.
 - **Prendersene cura.** Quattro barre mostrano pappa, cuore, energia e rabbia. Tenerlo in aria lo fa arrabbiare, una carezza lo calma e un dolcetto gliela fa passare subito.
 - **Costruire il Legame.** Pappe, coccole e giochi vinti sbloccano tre regali da usare nella stanza: un cuscino, un giocattolo preferito e un angolo per riposare.
 - **Chiacchierare.** Il peluche ricorda ciò che gli racconti, inventa indovinelli e racconta storie ambientate nella stanza.

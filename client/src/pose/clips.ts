@@ -30,6 +30,7 @@ export function clipsOf(s: FrameSet): Clip[] {
     { id: "voce", label: "Ti chiama", steps: loop([s.voice, s.voice, base], 850) },
     { id: "pappa", label: "Pappa", steps: [[s.meal[0]!, 1100], [s.meal[1]!, 2800], [s.meal[2]!, 1500]] },
     { id: "emozioni", label: "Emozioni", steps: loop([s.happy, base, s.love, base, s.sad, base, s.scared, base, s.angry, base, s.hungry, base], 1100) },
+    ...(s.chew ? [{ id: "rosicchia", label: "Rosicchia", steps: [...loop(s.chew.bone, 280), ...loop(s.chew.bone, 280), ...loop(s.chew.slipper, 280), ...loop(s.chew.slipper, 280)] }] : []),
     { id: "in-mano", label: "In mano", steps: loop(s.held, 160) },
   ];
 }
@@ -39,14 +40,15 @@ const USED: Partial<Record<keyof FrameSet, string>> = {
   roll: "rotola", roll4: "rotola", eat: "leccarsi", groom: "pulizia", knead: "impasta", stretch: "stiracchiamento", yawn: "sbadiglio",
   voice: "richiamo", held: "in mano", purr: "fusa", angry: "arrabbiato", love: "amore", scared: "spaventato", sad: "triste", happy: "felice",
   drowsy: "assonnato", hungry: "affamato", tail: "coda", loaf: "accucciato", ready: "pronto a scattare", playBow: "invito al gioco",
-  landPose: "atterraggio", meal: "pappa", sleepPose: "dorme", nannaRitual: "va a nanna",
+  landPose: "atterraggio", meal: "pappa", sleepPose: "dorme", nannaRitual: "va a nanna", chew: "rosicchia",
 };
 
 /** Ogni immagine una volta sola, con le animazioni che la usano davvero. */
 export function posesOf(s: FrameSet): { def: FrameDef; uses: string[] }[] {
   const out = new Map<string, { def: FrameDef; uses: string[] }>();
   for (const [key, label] of Object.entries(USED) as [keyof FrameSet, string][]) {
-    for (const def of ([] as (FrameDef | undefined)[]).concat(s[key])) {
+    const frames = key === "chew" ? (s.chew ? [...s.chew.bone, ...s.chew.slipper] : []) : ([] as (FrameDef | undefined)[]).concat(s[key] as FrameDef | FrameDef[] | undefined ?? []);
+    for (const def of frames) {
       if (!def) continue;
       const seen = out.get(def.src) ?? { def, uses: [] };
       if (!seen.uses.includes(label)) seen.uses.push(label);

@@ -24,13 +24,21 @@ const MISS: Partial<Record<SessionId, string>> = {
   acqua: "Splash! Doccia gratis!",
 };
 
+/** Rosicchia: la frase dipende da com'è finito il giro. */
+const CHEW: Record<NonNullable<SessionState["giro"]>, string> = {
+  scambio: "Scambio! L'osso è più buono!",
+  lasciato: "Gnam gnam, il mio osso!",
+  preso: "Gnam gnam… che pantofola morbida!",
+  tirato: "Ehi, questo è il mio osso!",
+};
+
 const participated = (s: Pick<SessionState, "lastInput">) => s.lastInput !== undefined;
 
 /** Frase da dire per un evento, o null se basta l'animazione. `obj` è il nome dell'oggetto ribaltato, con l'articolo. */
 export function sessionLine(id: SessionId, event: SessionEvent, sess: SessionState, obj = "tutto"): string | null {
   switch (event) {
-    case "point": return POINT[id] ?? null;
-    case "miss": return MISS[id] ?? null;
+    case "point": return (id === "rosicchia" ? CHEW[sess.giro ?? "scambio"] : POINT[id]) ?? null;
+    case "miss": return (id === "rosicchia" ? CHEW[sess.giro ?? "preso"] : MISS[id]) ?? null;
     case "saved": return "Il portafortuna ti salva il cuore!";
     case "heart": return "Tre di fila: ti torna un cuore!";
     case "knock": return `Ops! Giù ${obj}…`;
@@ -38,6 +46,7 @@ export function sessionLine(id: SessionId, event: SessionEvent, sess: SessionSta
     case "bark": return "Grrr! Tira, tira!";
     case "bathroom": return "Un attimo, torno subito…";
     case "grab":
+      if (id === "rosicchia") return participated(sess) ? null : CHEW[sess.prop.kind === "bone" ? "lasciato" : "preso"];
       if (id === "pallina" || id === "riporto") return "Ce l'ho in bocca!";
       return participated(sess) ? null : "Zac!";
     case "drop":

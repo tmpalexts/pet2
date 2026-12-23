@@ -50,7 +50,7 @@ export function buildChatSystemPrompt(input: ChatPromptInput): string {
   const tratto = carattereOf(fields);
   const carattere = isBuddy && tratto === "dispettosa" ? "rosicchione" : tratto;
   const mascAdj = isBuddy || isCookie ? "o" : "a";
-  const favLabel = { feed: "darti la pappa", cuddle: "coccolarti", play: "giocare con te", tap: "toccarti e chiamarti" } as const;
+  const favLabel = { feed: "darti la pappa", cuddle: "coccolarti", play: "giocare con te", tap: "farti una carezza e chiamarti" } as const;
   const counts = brain.counts || {};
   const kinds = ["feed", "cuddle", "play", "tap"] as const;
   let fav: (typeof kinds)[number] | null = null;

@@ -301,7 +301,7 @@ export function wishRewardPlan(kind: WishKind, character: WishCharacter): WishRe
         ? "Bau… che carezze belle, {nome}! Scodinzolo per te!"
         : character === "cookie"
           ? "Ti voglio bene, {nome}! Flop dolce vicino a te…"
-          : "Miao… fusa per te, {nome}, come piacciono a me!",
+          : "Miao… che belle coccole, {nome}! Fusa per te.",
       particle: "heart",
     };
   }

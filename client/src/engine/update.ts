@@ -12,7 +12,8 @@ import { decideNextBehavior, pickLineFor } from "./behavior";
 import { gameContactScale } from "./scale";
 import type { SayKey } from "./lines";
 import { advanceMind } from "../../../shared/animalMind";
-import { startSession, stepSession, tickBladder, BLADDER_TRIP_AT } from "../features/play/playSession";
+import { startSession, stepSession } from "../features/play/playSession";
+import { bathroomSpot, tickBladder, BLADDER_TRIP_AT } from "../../../shared/bathroom";
 import { CHEW_CARRY_S, enforceSessionMode, startMischief } from "./modes";
 import { pointerTease } from "./tease";
 import { displayedBodyMotion } from "./bodyMotion";
@@ -109,12 +110,27 @@ export function updateScene(simState: SimState, dt: number, now: number, input: 
 
     s.modeTime += dt;
     s.simElapsed = (s.simElapsed ?? 0) + dt;
-    /* v23: vescica: cresce da sveglio; quando è alta e non sta facendo altro, va in bagno (sessione «bagno») */
+    /* Bagno: gli scappa da sveglio (shared/bathroom.ts). Ci va quando non sta facendo altro, nessuno gli ha appena chiesto
+       qualcosa e la stanza è in vista: è una cosa da vedere, non da trovare già fatta. */
     s.bladder = tickBladder(s.bladder ?? 0, dt, !s.sleeping);
-    if (!s.session && (s.bladder ?? 0) >= BLADDER_TRIP_AT && !s.sleeping
-        && (s.mode === "sit" || s.mode === "watch" || s.mode === "walk")) {
-        s.session = startSession("bagno", W, s.x);
-        s.mode = "session"; s.modeTime = 0; s.modeStartWall = now;
+    if (!s.session && !s.hop && s.bladder >= BLADDER_TRIP_AT && !s.sleeping
+        && (s.mode === "sit" || s.mode === "watch" || s.mode === "walk" || s.mode === "loaf") && !(s.route && s.route.level > 0)
+        && now - s.lastInteract > 6000 && !chatOpenRef.current && !settingsOpenRef.current && !mustGiveNameRef.current) {
+        const world = s.mindMeta.mondo, petW = input.ninaW;
+        const spot = bathroomSpot(world ? [
+            ...world.messes.map((m) => m.x * W),
+            ...objectPlaces(W, ground, petW0, levels, input.wide ?? false)
+                .filter((p) => world.objects.some((o) => o.id === p.id && o.state !== "up"))
+                .flatMap((p) => [p.pivot + p.dir * petW * 0.3, p.pivot + p.dir * petW]),
+        ] : [], s.x, W, Math.max(W * 0.06, petW * 0.78), petW * 0.95);
+        if (s.level) {
+            /* è su un mobile: prima scende */
+            if (!s.route) { s.mode = "walk"; s.modeTime = 0; s.speed = 100; s.targetX = s.x; s.route = { level: 0, x: clampN(spot, 60, W - 60) }; }
+        }
+        else {
+            s.session = { ...startSession("bagno", W, s.x), prop: { kind: "none", x: spot, y: 0 } };
+            s.mode = "session"; s.modeTime = 0; s.modeStartWall = now; s.route = null;
+        }
     }
 
 

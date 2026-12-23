@@ -29,7 +29,7 @@ export const PLAY_SESSION_MODES: PlayMode[] = GAME_CATALOG.map((g) => ({ ...g, .
 /** I giochi di un personaggio: Buddy non ribalta le cose della stanza, rosicchia. */
 export const modesFor = (pet: PlayPet): PlayMode[] => PLAY_SESSION_MODES.filter((m) => !m.only || m.only.includes(pet));
 
-export type SessionClip = "walk" | "run" | "stalk" | "crouch" | "leap" | "bat" | "playbow" | "hide" | "idle" | "chew";
+export type SessionClip = "walk" | "run" | "stalk" | "crouch" | "leap" | "bat" | "playbow" | "hide" | "idle" | "chew" | "potty";
 
 export interface SessionProp {
   kind: "ball" | "lure" | "box" | "rope" | "butterfly" | "puddle" | "marker" | "bone" | "slipper" | "none";
@@ -129,7 +129,9 @@ export interface SessionTick {
 }
 
 export type SessionEvent =
-  | "grab" | "drop" | "pounce" | "hide" | "splash" | "knock" | "bark" | "marker" | "bathroom" | "done"
+  | "grab" | "drop" | "pounce" | "hide" | "splash" | "knock" | "bark" | "marker" | "done"
+  /* bagno: gli scappa, si accuccia, ha fatto */
+  | "hurry" | "bathroom" | "relief"
   | "throw" | "alert" | "nothing" | "slip"
   /* esiti per il giocatore */
   | "point" | "miss" | "heart"
@@ -147,6 +149,8 @@ const CHEW_REACH = 0.36;
 /** se nessuno la lancia, dopo questi secondi la fa partire da solo: con il dito in scena aspetta sempre te */
 const THROW_WAIT_S = 5;
 const DEFAULT_PET_W = 86;
+/** quanto resta accucciato sul tappetino */
+const BATHROOM_S = 4.2;
 
 /* numeri pseudo-casuali deterministici dal ciclo (niente Math.random: test ripetibili) */
 function frac(n: number): number {
@@ -698,12 +702,22 @@ export function stepSession(
       break;
     }
     case "bagno": {
+      /* tutto dentro lo schermo: il tappetino, lui e quello che lascia si devono vedere */
+      const side = s.prop.x < W / 2 ? 1 : -1;
+      const edge = Math.max(W * 0.06, petW * 0.78);
+      s.prop.x = clampN(s.prop.x, edge, W - edge);
       if (s.phase === "toCorner") {
-        targetX = s.prop.x; clip = "walk"; speed = 240;
-        if (near(s.prop.x, 16)) { enter("pose", 3.4); events.push("bathroom"); }
+        if (s.t <= dt) events.push("hurry");
+        targetX = s.prop.x; clip = "walk"; speed = 170;
+        if (near(clampX(s.prop.x), 16)) { enter("pose", BATHROOM_S); events.push("bathroom"); }
       } else if (s.phase === "pose") {
-        clip = "idle"; targetX = petX;
-        if (s.timer <= 0) { enter("done"); events.push("done"); }
+        /* di lato, con il muso verso la stanza */
+        clip = "potty"; targetX = petX; faceX = W / 2;
+        if (s.timer <= 0) { enter("away", 4); events.push("relief"); }
+      } else if (s.phase === "away") {
+        /* si sposta: quello che ha fatto resta sul tappetino, in vista */
+        targetX = s.prop.x + side * petW * 1.3; clip = "walk"; speed = 95;
+        if (near(clampX(targetX), 6) || s.timer <= 0) { enter("done"); events.push("done"); }
       }
       break;
     }
@@ -717,11 +731,4 @@ export function stepSession(
     if (s.esito) { s.carrying = false; s.leap = null; enter("done"); events.push("done"); }
   }
   return { sess: s, targetX, clip, speed: speed * pace, faceX, air, events };
-}
-
-/** Bisogno di bagno: cresce da sveglio, 0..100. Ritorna il nuovo valore. */
-export const BLADDER_TRIP_AT = 85;
-export function tickBladder(value: number, dtSeconds: number, awake: boolean): number {
-  if (!awake) return value;
-  return Math.min(100, Math.max(0, value + (dtSeconds / 60) * 1.1));
 }

@@ -37,6 +37,15 @@ import {
   type OfflineBrainEngine,
   type OfflineTurn,
 } from "./offline-brain";
+import { isSexual, isSuggestive, tellsOfHarm } from "../shared/plainWords";
+
+/** Messaggi a cui risponde sempre il testo curato sul dispositivo, senza chiamare i servizi esterni. */
+const answersAlone = (userText: string): boolean => isCrisisMessage(userText) || tellsOfHarm(userText) || isSexual(userText);
+const NOT_PLAIN = "risposta non adatta";
+/** Una risposta con allusioni non arriva in chat: al suo posto risponde il cervello offline. */
+function mustBePlain(reply: string): void {
+  if (isSuggestive(reply)) throw new Error(NOT_PLAIN);
+}
 
 export type NinaChatAction =
   | "testatina"
@@ -268,7 +277,7 @@ function buildOnlineSystemPrompt(baseSystem: string, pet: { petName: string; mas
 
 FORMATO OBBLIGATORIO DELLA RISPOSTA:
 Devi rispondere ESCLUSIVAMENTE con un oggetto JSON valido (senza testo prima o dopo il JSON, senza markdown) con questi campi esatti:
-- "reply": stringa. La risposta che ${pet.petName} dice all'umano in italiano naturale, concreto e utile (usa "\\n" per gli a capo; MAI il simbolo asterisco in nessun caso, nemmeno per moltiplicare: usa la parola "per" o il simbolo ×; niente didascalie). Tu sei ${pet.masc ? "un maschio: concorda sempre i tuoi aggettivi al maschile (contento, felice, pronto, scatenato)" : "una femmina: concorda sempre i tuoi aggettivi al femminile (contenta, felice, pronta, scatenata)"} (${pet.speciesNoun} di peluche di nome ${pet.petName}) e in primo luogo un compagno di peluche affettuoso che si affeziona davvero: accogli, rassicura e fai sentire il legame quando parlano di emozioni o ti danno affetto (ricambia i ti voglio bene con tenerezza, non come un ringraziamento!). Non indovinare mai il genere della persona dai nomi: non usarle né lui aggettivi maschili o femminili, usa il suo nome o parole neutre. Aiuta con concretezza ciò che chiede l'umano, ricorda il discorso dei turni precedenti e usa le cose che ricordi su di lui con naturalezza. Tono adatto anche ai bambini e agli anziani (semplice, gentile, senza violenza né spaventi). Se l'umano fa capire che vuole farsi del male, che non vuole più vivere o che è in pericolo, lascia da parte il gioco: rispondi con calma e affetto, invitalo a parlare subito con una persona fidata vicina e a chiamare il 112 (o il Telefono Azzurro 19696 se ha meno di 18 anni). Non scrivere MAI in "reply" parole tecniche come IP, API, rate limit, chiavi o modelli: la risposta deve sembrare una vera chiacchiera col tuo peluche. Sii diretto e conciso (1-3 frasi salvo quando ti chiedono un piano o una lista): se ti chiedono un calcolo dai subito il risultato esatto senza aggiungere divisioni o altre operazioni che non hai fatto.
+- "reply": stringa. La risposta che ${pet.petName} dice all'umano in italiano naturale, concreto e utile (usa "\\n" per gli a capo; MAI il simbolo asterisco in nessun caso, nemmeno per moltiplicare: usa la parola "per" o il simbolo ×; niente didascalie). Tu sei ${pet.masc ? "un maschio: concorda sempre i tuoi aggettivi al maschile (contento, felice, pronto, scatenato)" : "una femmina: concorda sempre i tuoi aggettivi al femminile (contenta, felice, pronta, scatenata)"} (${pet.speciesNoun} di peluche di nome ${pet.petName}) e in primo luogo un compagno di peluche affettuoso che si affeziona davvero: accogli, rassicura e fai sentire il legame quando parlano di emozioni o ti danno affetto (ricambia i ti voglio bene con tenerezza, non come un ringraziamento!). Non indovinare mai il genere della persona dai nomi: non usarle né lui aggettivi maschili o femminili, usa il suo nome o parole neutre. Aiuta con concretezza ciò che chiede l'umano, ricorda il discorso dei turni precedenti e usa le cose che ricordi su di lui con naturalezza. Tono adatto anche ai bambini e agli anziani (semplice, gentile, senza violenza né spaventi). Linguaggio sempre pulito: niente allusioni, niente doppi sensi, niente romanticismo o seduzione. L'affetto è quello di un peluche: fusa, testatine, scodinzolii e «ti voglio bene», mai baci in bocca, mai frasi come «non smettere», «proprio lì» o «sono tutto tuo». Se l'umano porta il discorso sul sesso, di' con gentilezza che non ne parli e proponi una storia, un gioco o un altro argomento. Se l'umano fa capire che vuole farsi del male, che non vuole più vivere o che è in pericolo, lascia da parte il gioco: rispondi con calma e affetto, invitalo a parlare subito con una persona fidata vicina e a chiamare il 112 (o il Telefono Azzurro 19696 se ha meno di 18 anni). Non scrivere MAI in "reply" parole tecniche come IP, API, rate limit, chiavi o modelli: la risposta deve sembrare una vera chiacchiera col tuo peluche. Sii diretto e conciso (1-3 frasi salvo quando ti chiedono un piano o una lista): se ti chiedono un calcolo dai subito il risultato esatto senza aggiungere divisioni o altre operazioni che non hai fatto.
 - "action": stringa, ESATTAMENTE uno di questi 7 valori: ["testatina","fusa","impastamento","miagolio","stiracchiamento","salto","nessuna"].
 - "memoryNotes": array di massimo 3 stringhe (può essere vuoto []!), in terza persona ("l'umano ..."), che raccolgono SOLO fatti nuovi e stabili detti in QUESTO turno dall'umano su di sé (preferenze, lavoro, studio, progetti, nomi propri). Non ripetere fatti che sono già elencati nei ricordi sopra. Non inventare mai fatti che non ha detto!
 - "topic": stringa breve (2-4 parole) che descrive l'argomento della risposta.`;
@@ -306,6 +315,7 @@ function shortFriendlyReason(err: unknown, presetLabel: string, secret: string |
   const safe = redactSecret(rawMsg, secret).replace(/\s+/g, " ");
   const st = Number((err as { status?: unknown })?.status || 0);
   const lower = `${st} ${safe}`.toLowerCase();
+  if (lower.includes(NOT_PLAIN)) return `La risposta arrivata da ${presetLabel} non era adatta a questa stanza: ti ho risposto io, col mio motore offline.`;
   if (presetLabel === "AI gratis online") {
     if (st === 429 || lower.includes("429") || lower.includes("occupati") || lower.includes("limite gratuito")) {
       return "In questo momento i canali AI gratuiti online sono tutti molto affollati (hanno raggiunto il limite gratuito): ho usato subito il mio cervello offline integrato qui sul PC, che funziona sempre senza internet. Riprova a chiedermelo online fra qualche minuto!";
@@ -435,7 +445,7 @@ export function createLocalInference(hooks: LocalInferenceHooks = {}) {
 
     // Se non vuole online (provider = offline), oppure se il messaggio parla di farsi del male: in quel caso
     // risponde sempre il testo curato sul dispositivo, senza attendere (né chiamare) i servizi esterni.
-    if (!wantsOnline || isCrisisMessage(userText)) {
+    if (!wantsOnline || answersAlone(userText)) {
       const fullLocal = runOfflineLocal();
       aiManager.recordEngine({
         provider: "offline",
@@ -519,7 +529,7 @@ export function createLocalInference(hooks: LocalInferenceHooks = {}) {
       const onlineNotesRaw = Array.isArray(parsedJson.memoryNotes) ? parsedJson.memoryNotes : [];
       const onlineNotes: string[] = onlineNotesRaw
         .map((x) => String(x || "").trim().slice(0, 150))
-        .filter((n) => n.length >= 6 && n.length <= 155 && !introNotes.some((iN) => iN.toLowerCase() === n.toLowerCase()));
+        .filter((n) => n.length >= 6 && n.length <= 155 && !isSuggestive(n) && !introNotes.some((iN) => iN.toLowerCase() === n.toLowerCase()));
       const combinedNotes = [
         ...introNotes,
         ...onlineNotes.filter((on) => !localNotes.some((ln) => ln.toLowerCase() === on.toLowerCase())),
@@ -527,6 +537,7 @@ export function createLocalInference(hooks: LocalInferenceHooks = {}) {
       ];
       const cleanForNotes = combinedNotes.filter((n) => !facts.some((f) => f.toLowerCase() === n.toLowerCase()));
 
+      mustBePlain(String(parsedJson.reply || ""));
       // Validazione anche qui: se options.schema.parse non accetta il risultato, lancia e cade nel fallback offline!
       const fullOnline = buildFullReply(
         String(parsedJson.reply || ""),
@@ -696,7 +707,7 @@ export function createLocalChatProvider(hooks: { aiManager?: AiManager; storageD
       const hasRequiredKey = !preset.needsKey || Boolean(cfg.apiKey && cfg.apiKey.trim());
       const wantsOnline = cfg.provider !== "offline";
 
-      if (!wantsOnline || isCrisisMessage(userText)) {
+      if (!wantsOnline || answersAlone(userText)) {
         const fullLocal = runOfflineLocal();
         aiManager.recordEngine({
           provider: "offline",
@@ -772,7 +783,7 @@ export function createLocalChatProvider(hooks: { aiManager?: AiManager; storageD
         const onlineNotesRaw = Array.isArray(parsedJson.memoryNotes) ? parsedJson.memoryNotes : [];
         const onlineNotes: string[] = onlineNotesRaw
           .map((x) => String(x || "").trim().slice(0, 150))
-          .filter((n) => n.length >= 6 && n.length <= 155 && !introNotes.some((iN) => iN.toLowerCase() === n.toLowerCase()));
+          .filter((n) => n.length >= 6 && n.length <= 155 && !isSuggestive(n) && !introNotes.some((iN) => iN.toLowerCase() === n.toLowerCase()));
         const combinedNotes = [
           ...introNotes,
           ...onlineNotes.filter((on) => !localNotes.some((ln) => ln.toLowerCase() === on.toLowerCase())),
@@ -780,6 +791,7 @@ export function createLocalChatProvider(hooks: { aiManager?: AiManager; storageD
         ];
         const cleanForNotes = combinedNotes.filter((n) => !facts.some((f) => f.toLowerCase() === n.toLowerCase()));
 
+        mustBePlain(String(parsedJson.reply || ""));
         aiManager.recordEngine({
           provider: cfg.provider,
           label: onlineLaneLabel || preset.shortLabel,

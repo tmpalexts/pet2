@@ -53,6 +53,7 @@ import bPenzola1 from "./assets/buddy/penzola-1.webp";
 import bPenzola2 from "./assets/buddy/penzola-2.webp";
 import bPenzola3 from "./assets/buddy/penzola-3.webp";
 import bRest0 from "./assets/buddy/rest-0.webp";
+import bBagno0 from "./assets/buddy/bagno-0.webp";
 import bPancia0 from "./assets/buddy/pancia-0.webp";
 import bPancia1 from "./assets/buddy/pancia-1.webp";
 import bPancia2 from "./assets/buddy/pancia-2.webp";
@@ -126,6 +127,7 @@ import cPenzola1 from "./assets/coniglio/penzola-1.webp";
 import cPenzola2 from "./assets/coniglio/penzola-2.webp";
 import cPenzola3 from "./assets/coniglio/penzola-3.webp";
 import cRest0 from "./assets/coniglio/rest-0.webp";
+import cBagno0 from "./assets/coniglio/bagno-0.webp";
 import cPancia0 from "./assets/coniglio/pancia-0.webp";
 import cPancia1 from "./assets/coniglio/pancia-1.webp";
 import cPancia2 from "./assets/coniglio/pancia-2.webp";
@@ -223,6 +225,7 @@ import purr0 from "./assets/frames/purr-0.webp";
 import purr1 from "./assets/frames/purr-1.webp";
 import rollB0 from "./assets/frames/roll2-0.webp";
 import rollB1 from "./assets/frames/roll2-1.webp";
+import bagno0 from "./assets/frames2/bagno-0.webp";
 import pancia0 from "./assets/frames2/pancia-0.webp";
 import pancia1 from "./assets/frames2/pancia-1.webp";
 import pancia2 from "./assets/frames2/pancia-2.webp";
@@ -290,6 +293,7 @@ const RAW_BOXES: Array<[string, Box]> = [
   [bPenzola2, [70, 9, 419, 547]],
   [bPenzola3, [42, 9, 475, 547]],
   [bRest0, [3, 118, 453, 218]],
+  [bBagno0, [2, 3, 583, 443]],
   [bPancia0, [2, 2, 759, 295]],
   [bPancia1, [2, 2, 759, 295]],
   [bPancia2, [2, 2, 759, 295]],
@@ -363,6 +367,7 @@ const RAW_BOXES: Array<[string, Box]> = [
   [cPenzola2, [0, 11, 480, 585]],
   [cPenzola3, [0, 9, 480, 587]],
   [cRest0, [6, 66, 449, 268]],
+  [cBagno0, [3, 2, 508, 440]],
   [cPancia0, [2, 2, 684, 286]],
   [cPancia1, [2, 2, 684, 286]],
   [cPancia2, [2, 2, 684, 286]],
@@ -460,6 +465,7 @@ const RAW_BOXES: Array<[string, Box]> = [
   [purr1, [25, 12, 350, 455]],
   [rollB0, [0, 69, 461, 286]],
   [rollB1, [29, 84, 438, 271]],
+  [bagno0, [2, 3, 497, 436]],
   [pancia0, [2, 2, 685, 338]],
   [pancia1, [2, 2, 685, 338]],
   [pancia2, [2, 2, 685, 338]],
@@ -527,6 +533,7 @@ const RAW_AX: Array<[string, number]> = [
   [bPenzola2, 210],
   [bPenzola3, 214],
   [bRest0, 220],
+  [bBagno0, 310],
   [bPancia0, 380],
   [bPancia1, 380],
   [bPancia2, 380],
@@ -600,6 +607,7 @@ const RAW_AX: Array<[string, number]> = [
   [cPenzola2, 271],
   [cPenzola3, 250],
   [cRest0, 218],
+  [cBagno0, 262],
   [cPancia0, 342],
   [cPancia1, 342],
   [cPancia2, 342],
@@ -697,6 +705,7 @@ const RAW_AX: Array<[string, number]> = [
   [purr1, 194],
   [rollB0, 256],
   [rollB1, 245],
+  [bagno0, 285],
   [pancia0, 342],
   [pancia1, 342],
   [pancia2, 342],

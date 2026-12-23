@@ -15,10 +15,10 @@ export function enforceSleepPriority(s: Sim, now: number): void {
 }
 
 /** Chiude la sessione di gioco (o il bagno) in corso, da qualunque parte arrivi l'interruzione.
- *  Il bagno già avvenuto (fase «pose») conta come fatto: riaprirlo lascerebbe un secondo pasticcio. */
+ *  Il bagno già avvenuto (fase «away») conta come fatto; se lo si interrompe prima, gli scappa ancora e ci torna. */
 export function endSession(s: Sim): void {
   if (!s.session) return;
-  if (s.session.id === "bagno" && s.session.phase === "pose") s.bladder = 0;
+  if (s.session.id === "bagno" && s.session.phase === "away") s.bladder = 0;
   s.session = null;
   if (s.mode === "session") { s.mode = "sit"; s.modeTime = 0; }
 }

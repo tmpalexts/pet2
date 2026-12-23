@@ -34,8 +34,8 @@ const PORTRAIT: readonly [Shape, Shape] = [
   { nx0: 0.492, nx1: 0.85, ny0: 0.516, ny1: 0.536, base: 0.72, depth: 0.9 },
 ];
 
-/** Più in basso di così le panche sono coperte dal tappeto in primo piano (telefono girato): si resta su un piano solo. */
-const MIN_RISE = 60;
+/** Con meno dislivello di così salire non si vedrebbe (schermi minuscoli): si resta su un piano solo. */
+const MIN_RISE = 40;
 
 /** I due piani rialzati, o un elenco vuoto quando lo schermo è troppo basso per usarli. */
 export function roomLevels(W: number, H: number, wide: boolean, petW: number): readonly RoomLevel[] {
@@ -47,7 +47,9 @@ export function roomLevels(W: number, H: number, wide: boolean, petW: number): r
     const mid = (x0 + x1) / 2, side = Math.min((x1 - x0) / 2, petW * 0.46 * s.depth);
     return { id: (i + 1) as 1 | 2, x0, x1, min: Math.min(mid, x0 + side), max: Math.max(mid, x1 - side), y0: at(x0), y1: at(x1), base: projectRoomPoint(0, s.base, W, H, wide).y, depth: s.depth };
   });
-  const fits = out.every((l) => ground - Math.max(l.y0, l.y1) >= MIN_RISE && l.x1 - l.x0 >= petW * 1.2) && Math.min(out[1]!.y0, out[1]!.y1) > petW * 2.2;
+  /* sopra la panca alta il peluche deve starci tutto, sotto la testata */
+  const headroom = Math.min(petW * 2.2, 100 + petW * 1.2);
+  const fits = out.every((l) => ground - Math.max(l.y0, l.y1) >= MIN_RISE && l.x1 - l.x0 >= petW * 1.2) && Math.min(out[1]!.y0, out[1]!.y1) > headroom;
   return fits ? out : [];
 }
 

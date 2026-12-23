@@ -27,6 +27,7 @@ export function clipsOf(s: FrameSet): Clip[] {
     { id: "pulizia", label: "Pulizia", steps: loop(s.groom.slice(0, 2), 1000) },
     { id: "fusa", label: "Fusa", steps: loop(s.purr, 1400) },
     { id: "pancia", label: "Grattini sulla pancia", steps: [[s.belly[0]!, 1600], ...loop([s.belly[1]!, s.belly[2]!, s.belly[1]!, s.belly[2]!, s.belly[1]!, s.belly[2]!], 130), [s.belly[1]!, 1400]] },
+    { id: "bagno", label: "In bagno", steps: [[s.walk[0]!, 500], [s.potty, 4200]] },
     { id: "impasta", label: "Impasta", steps: loop(s.knead, 850) },
     { id: "voce", label: "Ti chiama", steps: loop([s.voice, s.voice, base], 850) },
     { id: "pappa", label: "Pappa", steps: [[s.meal[0]!, 1100], [s.meal[1]!, 2800], [s.meal[2]!, 1500]] },
@@ -41,7 +42,7 @@ const USED: Partial<Record<keyof FrameSet, string>> = {
   roll: "rotola", roll4: "rotola", eat: "leccarsi", groom: "pulizia", knead: "impasta", stretch: "stiracchiamento", yawn: "sbadiglio",
   voice: "richiamo", held: "in mano", purr: "fusa", angry: "arrabbiato", love: "amore", scared: "spaventato", sad: "triste", happy: "felice",
   drowsy: "assonnato", hungry: "affamato", tail: "coda", loaf: "accucciato", ready: "pronto a scattare", playBow: "invito al gioco",
-  landPose: "atterraggio", meal: "pappa", sleepPose: "dorme", nannaRitual: "va a nanna", chew: "rosicchia", belly: "grattini sulla pancia",
+  landPose: "atterraggio", meal: "pappa", sleepPose: "dorme", nannaRitual: "va a nanna", chew: "rosicchia", belly: "grattini sulla pancia", potty: "in bagno",
 };
 
 /** Ogni immagine una volta sola, con le animazioni che la usano davvero. */

@@ -6,7 +6,7 @@ import { useEffect, useState } from "react";
 import type { WorldState, ObjId, MessKind } from "../../../../shared/homeWorld";
 import { WORLD_OBJECTS, WORLD_OBJECT_SIZE } from "../../../../shared/homeWorld";
 import type { ObjectPlace } from "../../engine/roomLevels";
-import { ContactShadow, ShardsArt, SpillArt } from "../props/objectArt";
+import { BATH_MAT, BathMat, ContactShadow, ShardsArt, SpillArt } from "../props/objectArt";
 import tazzaImg from "../../assets/mondo/tazza.webp";
 import tazzaVuotaImg from "../../assets/mondo/tazza-vuota.webp";
 import tazzaRottaImg from "../../assets/mondo/tazza-rotta.webp";
@@ -27,16 +27,19 @@ const FALL_EASE = "cubic-bezier(.22,1.45,.36,1)";
 const reduceMotion = (): boolean =>
   typeof window !== "undefined" && !!window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
-/* Macchia (pipì/pupù) che compare con un piccolo scatto invece di spuntare dal nulla. */
+/* Pipì o cacca di peluche, sul suo tappetino: compare con un piccolo scatto invece di spuntare dal nulla. */
 function MessMark({ kind, x, groundPx, petW }: { kind: MessKind; x: number; groundPx: number; petW: number }) {
   const [shown, setShown] = useState(reduceMotion);
   useEffect(() => {
     const id = requestAnimationFrame(() => setShown(true));
     return () => cancelAnimationFrame(id);
   }, []);
-  /* la pozza è distesa sul tappeto, il mucchietto ci poggia sopra con la sua ombra */
-  const w = petW * (kind === "pupu" ? 0.42 : 0.62);
+  const w = petW * (kind === "pupu" ? 0.42 : 0.6);
   return (
+    <>
+    <div aria-hidden="true" className="pointer-events-none absolute z-[3]" style={{ left: x - (petW * BATH_MAT.w) / 2, top: groundPx - petW * BATH_MAT.at }}>
+      <BathMat petW={petW} />
+    </div>
     <div
       className="pointer-events-none absolute z-[4]"
       style={{
@@ -49,7 +52,7 @@ function MessMark({ kind, x, groundPx, petW }: { kind: MessKind; x: number; grou
         transition: reduceMotion() ? "none" : `transform 360ms ${FALL_EASE}, opacity 200ms ease-out`,
       }}
     >
-      {kind === "pupu" && <ContactShadow className="absolute -bottom-[8%] left-[-8%] h-[26%] w-[116%]" />}
+      <ContactShadow className={`absolute -bottom-[8%] left-[-8%] w-[116%] ${kind === "pupu" ? "h-[26%]" : "h-[40%]"}`} />
       <img
         src={kind === "pupu" ? pupuImg : pipiImg}
         alt=""
@@ -58,6 +61,7 @@ function MessMark({ kind, x, groundPx, petW }: { kind: MessKind; x: number; grou
         className="relative block w-full"
       />
     </div>
+    </>
   );
 }
 
@@ -76,6 +80,10 @@ interface HomeObjectsProps {
 }
 
 export function HomeObjects({ world, stageW, groundPx, petW, places, onClean, onRepair, hint = null }: HomeObjectsProps) {
+  /* «Pulisci» sta in mezzo; dove la stanza è larga scende sotto l'ultimo tappetino, lontano dalla barra dei pulsanti
+     (non se c'è un oggetto a terra: lì sotto c'è già «Rimetti») */
+  const last = world.messes[world.messes.length - 1];
+  const beside = last && stageW >= 760 && world.objects.every((o) => o.state === "up");
   return (
     <>
       {WORLD_OBJECTS.map((def) => {
@@ -177,8 +185,8 @@ export function HomeObjects({ world, stageW, groundPx, petW, places, onClean, on
           data-avoid
           data-testid="clean-btn"
           onClick={onClean}
-          className="absolute left-1/2 z-[24] min-h-11 -translate-x-1/2 rounded-full bg-white/95 px-4 text-xs font-semibold text-[#5a2b47] shadow"
-          style={{ top: groundPx + petW * 0.12 }}
+          className="absolute z-[24] min-h-11 -translate-x-1/2 rounded-full bg-white/95 px-4 text-xs font-semibold text-[#5a2b47] shadow"
+          style={beside ? { left: Math.min(stageW - 50, Math.max(50, last.x * stageW)), top: groundPx + petW * 0.24 } : { left: "50%", top: groundPx + petW * 0.12 }}
         >
           Pulisci
         </button>

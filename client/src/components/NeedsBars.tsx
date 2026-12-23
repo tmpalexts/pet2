@@ -110,7 +110,7 @@ export function NeedsBars({ satiety, happiness, energy, anger, sleeping, charact
           icon={<FoodIcon character={character} />}
         />
         <BarMeter
-          label="Felicità (amore e gioia)"
+          label="Felicità (affetto e gioia)"
           shortLabel="Cuore"
           value={happiness}
           color="#ec4899"

@@ -6,7 +6,9 @@ import { computePetWidth } from "../client/src/engine/scale";
 import { giftRects } from "../client/src/features/bond/decorSpots";
 import { WORLD_OBJECT_SIZE } from "../shared/homeWorld";
 
-const SCREENS = [[320, 568, false], [360, 740, false], [390, 844, false], [430, 932, false], [768, 1024, false], [1024, 768, true], [1366, 768, true], [1440, 900, true], [1920, 1080, true]] as const;
+const SCREENS = [[320, 568, false], [360, 740, false], [390, 844, false], [430, 932, false], [768, 1024, false], [1024, 768, true], [1366, 768, true], [1440, 900, true], [1920, 1080, true],
+  /* finestre basse e telefono girato: si taglia il soffitto del dipinto, non i mobili */
+  [844, 390, true], [932, 430, true], [1024, 560, true], [1280, 600, true], [1366, 650, true], [1440, 600, true], [1920, 700, true]] as const;
 
 for (const [W, H, wide] of SCREENS) {
   const at = `${W}x${H}`;
@@ -14,7 +16,7 @@ for (const [W, H, wide] of SCREENS) {
   const levels = roomLevels(W, H, wide, petW);
   assert.equal(levels.length, 2, `${at}: due panche`);
   const [low, high] = levels as [typeof levels[0], typeof levels[0]];
-  assert.ok(low.y0 < gY - 40 && high.y1 < Math.max(low.y0, low.y1) - 10, `${at}: tappeto, panca bassa, panca alta`);
+  assert.ok(low.y0 < gY - 39 && high.y1 < Math.max(low.y0, low.y1) - 10, `${at}: tappeto, panca bassa, panca alta`);
   assert.ok(high.y0 > petW * 1.5, `${at}: sulla panca alta il peluche ci sta tutto`);
   for (const l of levels) {
     assert.ok(l.x0 >= 0 && l.x1 <= W && l.min <= l.max && l.min >= l.x0 && l.max <= l.x1 && l.depth < 1, `${at}: panca ${l.id} dentro lo schermo`);
@@ -61,9 +63,9 @@ for (const [W, H, wide] of SCREENS) {
     }
 }
 
-/* telefono girato: non c'è spazio per le panche, tutto resta sul tappeto come prima */
+/* schermo minuscolo: non c'è spazio per le panche, tutto resta sul tappeto */
 {
-  const W = 844, H = 390, petW = computePetWidth(W, H), gY = groundYFor(W, H, true);
+  const W = 667, H = 340, petW = computePetWidth(W, H), gY = groundYFor(W, H, true);
   assert.deepEqual(roomLevels(W, H, true, petW), []);
   assert.ok(objectPlaces(W, gY, petW, [], true).every((p) => p.level === 0 && p.y === gY));
   assert.ok(giftRects(W, H, true, gY, petW).every((g) => g.level === 0));

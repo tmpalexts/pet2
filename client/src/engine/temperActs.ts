@@ -13,6 +13,7 @@ const PAUSE: Record<TemperId, readonly [number, number]> = {
   equilibrata: [4000, 8000],
   coccolona: [2600, 5000], curiosa: [1800, 3800], dispettosa: [1600, 3400], arrabbiata: [2600, 5200], giocosa: [1200, 2800], pigra: [3500, 7000],
 };
+/* Salire sui mobili è di tutti: cambia quanto spesso, dove e perché (tests/engine.test.ts lo controlla). */
 /** Passo: il dormiglione se la prende comoda, il giocherellone trotta. */
 const PACE: Record<TemperId, number> = { equilibrata: 1, coccolona: 0.95, curiosa: 1.2, dispettosa: 1.15, arrabbiata: 0.85, giocosa: 1.45, pigra: 0.62 };
 
@@ -63,7 +64,7 @@ export function actByTemper(s: SimState, now: number, input: SimInput, show = fa
     s.mode = "walk"; s.targetX = clampN(x, 60, W - 60); s.speed = speed * pace;
     s.route = { level: 0, x: s.targetX, then };
   };
-  const climb = (to: 1 | 2, then: "loaf" | "watch") => {
+  const climb = (to: 1 | 2, then?: "loaf" | "watch") => {
     const bench = levels[to - 1]!;
     const x = to === 2 ? seaSeatX(levels, input.wide ?? false)! : rand(bench.min + (bench.max - bench.min) * 0.4, bench.max);
     s.route = { level: to, x, then, ...(then === "watch" ? { dir: 1 as const } : {}) };
@@ -119,6 +120,8 @@ export function actByTemper(s: SimState, now: number, input: SimInput, show = fa
       { w: 18, mode: "headbutt", run: love("headbutt", 4200) },
       belly(18),
       { w: Math.abs(s.x - W / 2) > 70 || here ? 18 : 0, mode: "walk", run: () => goTo(W / 2 + rand(-34, 34), "loaf", 66) },
+      /* sale per guardarti da vicino, poi torna */
+      { w: bench && !here ? 16 : 0, mode: "walk", run: () => climb(1, "loaf") },
     ],
     curiosa: [
       { w: bench && here !== 2 ? 30 : 0, mode: "walk", run: () => climb(2, "watch") },
@@ -133,6 +136,8 @@ export function actByTemper(s: SimState, now: number, input: SimInput, show = fa
       { w: 18, mode: "hide", run: hide },
       { w: zoomReady ? 14 : 0, mode: "zoomies", run: zoom },
       { w: 12, mode: "tail", run: stay("tail", 3000) },
+      /* va a curiosare vicino alla tazza o al vaso */
+      { w: bench ? 18 : 0, mode: "walk", run: () => climb(here === 1 ? 2 : here === 2 ? 1 : input.pick([1, 2] as const)) },
     ],
     arrabbiata: [
       { w: bench && here !== 2 ? 40 : 0, mode: "walk", run: () => climb(2, "loaf") },
@@ -149,6 +154,8 @@ export function actByTemper(s: SimState, now: number, input: SimInput, show = fa
       { w: 14, mode: "tail", run: stay("tail", 3000) },
       { w: 14, mode: "stalk", run: pounce },
       { w: 10, mode: "explore", run: explore(84) },
+      /* su e giù dai mobili: per lui è un gioco */
+      { w: bench ? 20 : 0, mode: "walk", run: () => climb(here === 1 ? 2 : 1) },
       belly(8),
     ],
     pigra: [
@@ -158,7 +165,8 @@ export function actByTemper(s: SimState, now: number, input: SimInput, show = fa
       belly(10),
       { w: 10, mode: "crouch", run: stay("crouch", 7000, 11000) },
       { w: 8, mode: "stretch", run: stay("stretch", 2500) },
-      { w: bench && !here ? 8 : 0, mode: "walk", run: () => climb(1, "loaf") },
+      { w: bench && !here ? 10 : 0, mode: "walk", run: () => climb(1, "loaf") },
+      { w: here ? 8 : 0, mode: "walk", run: () => goTo(W / 2 + rand(-60, 60), "loaf", 60) },
     ],
   };
   /* solo quello che si può fare adesso; una cosa appena fatta capita di rado */
@@ -169,7 +177,7 @@ export function actByTemper(s: SimState, now: number, input: SimInput, show = fa
   chosen.run();
   rt.temperAct = true;
   if (show || (now >= (rt.nextTemperLineAt ?? 0) && rand(0, 1) < 0.4)) {
-    const line = pickTemperLine(s, id, "idle", input) ?? (show ? "Un po' di questo, un po' di quello: così mi piace, {nome}!" : null);
+    const line = pickTemperLine(s, id, "idle", input) ?? (show ? "Un po' di questo, un po' di quello: ecco la mia giornata, {nome}!" : null);
     if (line) input.events.push({ type: "say", text: line, ms: 3000 });
     rt.nextTemperLineAt = now + rand(24000, 40000);
   }

@@ -479,7 +479,7 @@ export function TraitsSection({
                     <p className="mt-5 text-[13px] font-medium leading-snug text-[#8a6a7d]">Oppure regola i singoli tratti: comanda quello che spicca di più sugli altri. Si salvano da soli.</p>
                     <div className="mt-4 space-y-4">
                       {([
-                        ["coccolona", `💗 Affettuos${charDef.masc ? "o" : "a"}`, characterUi === "cookie" ? "Testatine, fusa dolci e flop vicino a te" : charDef.masc ? "Testate, leccatine e richieste di coccole" : "Testate, fusa e richieste di coccole"],
+                        ["coccolona", `💗 Affettuos${charDef.masc ? "o" : "a"}`, characterUi === "cookie" ? "Testatine, fusa dolci e flop vicino a te" : charDef.masc ? "Testate, scodinzolii e richieste di coccole" : "Testate, fusa e richieste di coccole"],
                         ["curiosa", `🔎 Curios${charDef.masc ? "o" : "a"}`, "Esplorazioni e nascondino"],
                         ["dispettosa", characterUi === "buddy" ? `${charDef.mischiefIcon} Rosicchione` : `${charDef.mischiefIcon} Dispettos${charDef.masc ? "o" : "a"}`, characterUi === "cookie" ? "Dispetti, carota-gioco rubata, agguati" : characterUi === "buddy" ? "Quanto spesso si mette a rosicchiare l'osso o la pantofola" : "Dispetti, gomitolo rubato, agguati"],
                         ["arrabbiata", `💢 Arrabbiat${charDef.masc ? "o" : "a"} / irritabile`, characterUi === "cookie" ? "Si scoccia prima e batte la zampa (thump)" : charDef.masc ? "Si scoccia prima e ringhia" : "Si scoccia prima e soffia"],

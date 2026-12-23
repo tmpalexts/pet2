@@ -4,6 +4,8 @@
 // Buddy e Cookie maschi), MAI per nome con chi sta giocando (non conosciamo il genere
 // della persona e non dobbiamo indovinarlo).
 
+import { isSuggestive } from "../../shared/plainWords";
+
 export type CompanionKind = "nina" | "buddy" | "cookie";
 
 export interface CompanionPersonaInfo {
@@ -20,7 +22,7 @@ export const COMPANION_PERSONAS: Record<CompanionKind, CompanionPersonaInfo> = {
     cardTag: "Dolce e coccolona",
     welcomeBlurb:
       "Ama le fusa, le testatine lente e stare raggomitolata vicino a te. Ricorda le tue carezze e il tuo nome.",
-    wakeBubble: "{nome}, mi piace un sacco stare vicino a te! Sono felice che ci siamo incontrati.",
+    wakeBubble: "Ciao {nome}! Sono felice che ci siamo incontrati.",
     starterPrompts: (petName: string) => [
       "Come stai oggi?",
       `${petName}, raccontami una storia`,
@@ -96,7 +98,7 @@ export function prettyFactLabel(fact: string): string {
  */
 export function recallBubbleLine(fact: string): string | null {
   const f = cleanFact(fact);
-  if (!f || /^l['’]umano si chiama /i.test(f)) return null;
+  if (!f || /^l['’]umano si chiama /i.test(f) || isSuggestive(f)) return null;
   let m: RegExpMatchArray | null;
   if ((m = f.match(/^ha allergia (.+)$/i))) {
     return `Occhio agli alimenti che non ti fanno bene: hai allergia ${clipPhrase(m[1]!, 20)}, {nome}!`;
@@ -148,7 +150,7 @@ export function arrivalGreetingLine(args: {
       ? "Che gioia rivederti, {nome}! Le mie fusa ti stavano proprio aspettando."
       : kind === "buddy"
         ? "Bau! {nome}, che felicità vederti! Scodinzolo di gioia!"
-        : "Squittio! {nome}, che bello rivederti! Vieni qui, ti faccio una testatina.";
+        : "Squittio! {nome}, che bello rivederti! Testatina di benvenuto!";
     return { text: reunion, hearts: 10 };
   }
   if (hoursAway >= 0.5) {

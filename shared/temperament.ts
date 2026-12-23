@@ -75,25 +75,25 @@ type Lines = Record<TemperLine, readonly string[]>;
 /* {o} segue il genere del peluche, {nome} è il nome di chi gioca */
 const LINES: Record<TraitKey, Lines> = {
   coccolona: {
-    idle: ["Mi metto vicino a te, {nome}.", "Resti qui ancora un po'?", "Con te sto proprio bene, {nome}."],
+    idle: ["Mi metto vicino a te, {nome}.", "Mi fai compagnia, {nome}?", "Con te sto proprio bene, {nome}."],
     feed: ["Che buona! E dopo, una coccola?", "Me l'hai preparata tu? Ti voglio bene, {nome}!"],
-    cuddle: ["Ancora, ancora! Non smettere, {nome}.", "Qui è il mio posto preferito.", "Ti voglio bene, {nome}. Tanto."],
+    cuddle: ["Che belle coccole, {nome}!", "Il tappeto è più bello quando ci sei tu.", "Ti voglio bene, {nome}. Tanto."],
     play: ["Con te gioco sempre volentieri, {nome}!"],
-    enough: ["Che bello… adesso ho il cuore pieno pieno, {nome}.", "Restiamo vicini così, {nome}, senza fare niente?"],
-    chat: ["Mi vieni un po' più vicino?", "Sai che ti voglio bene?"],
+    enough: ["Che bello… adesso ho il cuore pieno pieno, {nome}.", "Adesso guardiamo il mare insieme, {nome}?"],
+    chat: ["Mi racconti una cosa bella di oggi?", "Sai che ti voglio bene?"],
   },
   curiosa: {
     idle: ["Che cosa c'è laggiù?", "Ho sentito un rumorino…", "Vado a vedere che succede fuori!"],
     feed: ["Che sapore nuovo! Che cosa c'è dentro?", "Annuso, assaggio… approvato!"],
-    cuddle: ["Carezza ricevuta! Ora torno a esplorare.", "Hai un odore interessante oggi, {nome}: da dove arrivi?"],
+    cuddle: ["Carezza ricevuta! Ora torno a esplorare.", "Il mio naso è curioso, {nome}: da dove arrivi?"],
     play: ["Un gioco? Fammi vedere come funziona!"],
     enough: ["Basta coccole, {nome}: ho una stanza intera da esplorare!", "Un attimo, {nome}: laggiù si è mosso qualcosa!"],
     chat: ["E tu, che cosa hai scoperto oggi?", "Mi racconti qualcosa che non so?"],
   },
   dispettosa: {
-    idle: ["Chissà che succede se tocco questo…", "Non sono stat{o} io!", "He he… non guardare, {nome}!"],
+    idle: ["Chissà che succede se sposto questo…", "Non sono stat{o} io!", "He he… non guardare, {nome}!"],
     feed: ["Gnam! E adesso ne combino una.", "Il sacchetto di riserva l'ho già trovato, he he."],
-    cuddle: ["Una sola, che ho da fare!", "Mentre mi coccoli ti rubo una stringa, he he."],
+    cuddle: ["Una sola, che ho da fare!", "Mentre mi coccoli ti rubo una stringa delle scarpe, he he."],
     play: ["Si gioca! Però stavolta vinco io."],
     enough: ["Basta, basta! Così mi spettini.", "Prova a prendermi, {nome}!"],
     chat: ["Io intanto ne ho combinata una, ma non ti dico quale.", "He he, non guardare sotto il tappeto."],
@@ -101,7 +101,7 @@ const LINES: Record<TraitKey, Lines> = {
   arrabbiata: {
     idle: ["Hmpf. Il posto migliore è il mio.", "Chiamami quando è pronto in tavola.", "Oggi non ricevo visite."],
     feed: ["Finalmente! Ti aspettavo.", "Accettabile. Anzi, buonissima. Ma non dirlo in giro."],
-    cuddle: ["E va bene. Una.", "Piano con il pelo, {nome}."],
+    cuddle: ["E va bene. Una coccola sola.", "Attenzione: mi sono appena pettinat{o}."],
     play: ["Gioco, ma le regole le faccio io."],
     enough: ["Ho detto basta, {nome}. Ora voglio stare per conto mio.", "Le visite sono finite. Torna più tardi, {nome}."],
     chat: ["Hmpf. Però mi fa piacere che me lo chiedi.", "Non farci l'abitudine, eh."],
@@ -109,18 +109,18 @@ const LINES: Record<TraitKey, Lines> = {
   giocosa: {
     idle: ["Ferm{o} non ci so stare!", "Guarda come corro, {nome}!", "Giochiamo, giochiamo, giochiamo?"],
     feed: ["Pieno fatto! Si gioca?", "Gnam gnam, veloce che poi si corre!"],
-    cuddle: ["Coccola veloce e poi si gioca!", "Mi fai il solletico, {nome}!"],
-    play: ["Sììì! Non vedevo l'ora!"],
+    cuddle: ["Coccola veloce e poi si gioca!", "Che ridere, {nome}!"],
+    play: ["Evviva, si gioca!"],
     enough: ["Basta coccole, {nome}: adesso si corre!", "Ferm{o} mi stanco! Guarda qui, {nome}!"],
     chat: ["Facciamo una corsa?", "Chi arriva ultimo porta la palla!"],
   },
   pigra: {
     idle: ["Cinque minuti, {nome}…", "Qui sto comod{o}. Non mi muovo.", "Uaaah… che sonno."],
     feed: ["Buona… e adesso un pisolino.", "Me la porti qui? Così non mi alzo."],
-    cuddle: ["Mmm… così mi addormento.", "Continua piano piano, {nome}…"],
+    cuddle: ["Uaaah… così mi addormento.", "Una coccola e un pisolino, {nome}…"],
     play: ["Giochiamo, ma piano piano…"],
     enough: ["Basta così, {nome}: ho gli occhi che si chiudono.", "Adesso cinque minuti di silenzio, {nome}…"],
-    chat: ["Uaaah… scusa, mi è scappato uno sbadiglio.", "Te lo dico da sdraiat{o}, che si pensa meglio."],
+    chat: ["Uaaah… scusa, mi è scappato uno sbadiglio.", "Te lo dico dal cuscino, che si pensa meglio."],
   },
 };
 /* Buddy non fa dispetti: le stesse situazioni, con la voglia di rosicchiare */
@@ -130,7 +130,7 @@ const CHEWER: Lines = {
   cuddle: ["Una sola, {nome}, che ho l'osso che mi aspetta!", "Mentre mi coccoli posso rosicchiare?"],
   play: ["Si gioca! Porto io la pantofola."],
   enough: ["Basta coccole, {nome}: torno al mio osso!", "Un momento, {nome}: devo controllare la pantofola!"],
-  chat: ["Te lo dico con l'osso in bocca: gnam.", "Hai mica una pantofola che non usi più?"],
+  chat: ["Te lo dico mentre rosicchio: gnam.", "Hai mica una pantofola che non usi più?"],
 };
 
 export function temperLines(id: TemperId, pet: PetId, key: TemperLine): readonly string[] {
@@ -142,7 +142,7 @@ export function temperLines(id: TemperId, pet: PetId, key: TemperLine): readonly
 /** Come parla in chat: indicazioni per i motori AI. */
 export function temperVoice(id: TemperId, pet: PetId): string {
   switch (id) {
-    case "coccolona": return "Parla con tenerezza, cerca vicinanza e di' che ti piace stare insieme.";
+    case "coccolona": return "Parla con tenerezza e di' che ti piace stare insieme.";
     case "curiosa": return "Nota i dettagli, meravigliati e fai una domanda curiosa.";
     case "dispettosa": return pet === "buddy" ? "Sii allegro e distratto: pensi sempre al tuo osso di gomma e alle pantofole da rosicchiare." : "Usa battute furbe e vantati di piccole monellerie innocue.";
     case "arrabbiata": return "Fai la parte di chi è permaloso e un po' altezzoso: sbuffa, fatti pregare, poi lascia capire che vuoi bene. Mai offese.";

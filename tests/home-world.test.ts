@@ -35,7 +35,7 @@ const DAY = 24 * 3600 * 1000;
   w = addMess(w, "pupu", 0.6);
   assert(w.messes.length === 2 && w.messes[0]!.kind === "pipi", "sporco: pipì e pupù registrati");
   for (let i = 0; i < 20; i++) w = addMess(w, "pipi", 0.5);
-  assert(w.messes.length <= 6, "sporco: mai più di 6 macchie");
+  assert(w.messes.length <= 3, "sporco: mai più di 3, anche se nessuno pulisce");
   assert(cleanMesses(w).messes.length === 0, "pulisci: via tutto lo sporco");
 }
 

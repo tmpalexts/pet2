@@ -841,6 +841,10 @@ const ASKS_ANGRY = asks("(?:perche )?(?:sei|ti senti|non sei) (?:un po |ancora |
 const ASKS_HUNGRY = asks("hai (?:un po di |ancora )?fame|sei (?:un po )?affamat[oa]|vuoi (?:mangiare|la pappa)");
 const ASKS_HAPPY = asks("(?:sei|ti senti|non sei) (?:un po )?(?:felice|content[oa]|triste|giu(?: di morale)?)");
 
+/** «Giochiamo?», «ti va di giocare a palla?»: i giochi stanno nella stanza, quelli a parole (indovinelli) in chat. */
+const ASKS_PLAY = new RegExp(`${ASK_LEAD}(?:giochiamo|gioca con me|giochi con me|(?:ti va|hai voglia|vuoi|ho voglia|mi va|voglio|andiamo)(?: di| a)? giocare|(?:a )?(?:che )?cosa giochiamo|a che gioco giochiamo|che giochi (?:ci sono|facciamo|conosci))(?: .*)?[ ?.]*$`);
+const WORD_GAMES = /indovin|parole|quiz|in chat|storia/;
+
 /**
  * Domande rivolte al peluche. Risponde con i suoi valori veri, senza mai dare la colpa a chi scrive.
  * Torna null se la domanda non riguarda lui.
@@ -889,6 +893,13 @@ function petSelfAnswer(norm: string, input: OfflineBrainInput, name: string): Of
           ? `No, grazie ${name}: ho la pancia bella piena!`
           : `Un pochino di appetito ce l'ho, ${name}, ma posso aspettare. Più tardi ${food}?`;
     return { reply, action: "miagolio", topic: "pappa del peluche" };
+  }
+  if (ASKS_PLAY.test(norm) && !WORD_GAMES.test(norm) && norm.split(" ").length <= 9) {
+    const games = kind === "buddy" ? "il riporto e la corda" : kind === "cookie" ? "i percorsi e la scatola" : "l'agguato alla piuma e la farfalla";
+    const reply = input.energy !== undefined && input.energy < 32
+      ? `Mi piacerebbe, ${name}, ma ho le zampe un po' stanche: prima una nanna, poi si gioca! Se vuoi restare in chat scrivi «indovinello».`
+      : `Sì, ${name}, giochiamo! Chiudi la chat e tocca «Gioca»: i miei preferiti sono ${games}. Se invece vuoi restare qui, scrivi «indovinello».`;
+    return { reply, action: "salto", topic: "voglia di giocare" };
   }
   if (ASKS_HAPPY.test(norm)) {
     const h = input.happiness;
@@ -1718,7 +1729,8 @@ ${bridge}`;
 
     // Se la domanda non era diretta ma è una risposta breve di contesto già vista senza domanda del pet con "?", prova a riallacciare il tema al contesto utente precedente
     if (isShortMsg && lastPetText && prevUserTexts.length) {
-      const contextText = `${prevUserTexts.slice(-2).join(" ")} ${lastPetText}`;
+      /* solo parole sue: cercando anche nelle nostre risposte (una storia, per esempio) uscivano argomenti a caso */
+      const contextText = prevUserTexts.slice(-2).join(" ");
       const kbCtx = findKnowledgeAnswer(contextText, userText, persona);
       if (kbCtx && kbCtx.reply.length < 1300) {
         lastKnowledgeId = kbCtx.id;

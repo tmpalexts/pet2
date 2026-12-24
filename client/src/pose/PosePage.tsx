@@ -95,7 +95,7 @@ function Facts({ pet, def, uses }: { pet: CharacterDef; def: FrameDef; uses: str
   const facts = useMemo(() => {
     if (!img || !base) return null;
     const b = poseBox(pet, def, img, base.naturalWidth, 100), n = poseBox(pet, pet.frames.idle[0]!, base, base.naturalWidth, 100);
-    return { size: `${img.naturalWidth} × ${img.naturalHeight}`, tall: Math.round((((b.foot - b.sy) * b.scale) / ((n.foot - n.sy) * n.scale)) * 100), gap: pet.frames.meal.includes(def) ? 0 : gapUnderFeet(img, b) };
+    return { size: `${img.naturalWidth} × ${img.naturalHeight}`, tall: Math.round((((b.foot - b.sy) * b.scale) / ((n.foot - n.sy) * n.scale)) * 100), gap: pet.frames.meal.includes(def) || def === pet.frames.drink ? 0 : gapUnderFeet(img, b) };
   }, [pet, def, img, base]);
   return (
     <p className="min-h-12 text-sm" data-testid="pose-facts">

@@ -12,6 +12,7 @@ import carotaImg from "./assets/giochi/carota.webp";
 import carotaRegaloImg from "./assets/giochi/carota-regalo.webp";
 import cuoreImg from "./assets/effetti/cuore.webp";
 import scintillaImg from "./assets/effetti/scintilla.webp";
+import ciotolaAcqua from "./assets/oggetti/ciotola-acqua.webp";
 import pesciolinoImg from "./assets/effetti/pesciolino.webp";
 import ossettoImg from "./assets/effetti/ossetto.webp";
 import zetaImg from "./assets/effetti/zeta.webp";
@@ -42,6 +43,11 @@ const BOWL_IMG: Record<PetKind, { full: string; empty: string }> = {
 
 export function FoodBowlIllustration({ character, full }: { character: PetKind; full: boolean }) {
   return <img src={BOWL_IMG[character][full ? "full" : "empty"]} alt="" draggable={false} aria-hidden="true" data-full={full} className="relative block w-full" />;
+}
+
+/** La ciotola dell'acqua, schiacciata quanto quella nella posa «beve» (WATER_ONLY in engine/meal.ts). */
+export function WaterBowlIllustration({ ratio }: { ratio: number }) {
+  return <img src={ciotolaAcqua} alt="" draggable={false} aria-hidden="true" className="relative block w-full" style={{ aspectRatio: String(ratio) }} />;
 }
 
 /* ------------------------------------------------------------------ */

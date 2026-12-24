@@ -691,6 +691,8 @@ export function createLocalChatProvider(hooks: { aiManager?: AiManager; storageD
           happiness: stats.happiness,
           energy: stats.energy,
           openGames: dto.openGames,
+          health: dto.health,
+          bored: dto.bored,
         });
         const notesForNow = mergedLocalNotes.filter((n) => !facts.some((f) => f.toLowerCase() === n.toLowerCase()));
         return assembleChatReply(result.reply, result.action, notesForNow, result.topic || localTopic, learnedOwnerName);

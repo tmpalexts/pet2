@@ -10,13 +10,15 @@ import { parseBrain } from "./domain/brain";
 import { createPetRepository } from "../pet-repository";
 import { stateSchema, animalMindSchema, type PetState } from "./domain/stateSchema";
 import { advanceMind, parseMind, resetDayMind, serializeMind } from "../../shared/animalMind";
+import { BORED_AT } from "../../shared/animalMind";
 import { advanceNeedsPure, decayModeForRead } from "./domain/needs";
-import { REWARD_BOND_POINTS, REWARD_COOLDOWN_MS, applyBondGainPure, parseStoredBond, serializeStoredBond, toggleAllPrizes, unlockedGifts, type BondRewardReason } from "./domain/bond";
+import { REWARD_BOND_POINTS, REWARD_COOLDOWN_MS, applyBondGainPure, missDeadline, owedOf, parseStoredBond, prizeScore, serializeStoredBond, spendForPill, toggleAllPrizes, unlockedGifts, type BondRewardReason } from "./domain/bond";
 import { GAME_HEART, GAME_REWARDS, sfidaBond } from "../../shared/gameRewards";
 import { applyGiftUse } from "../../shared/roomGifts";
 import { applyRoomObject, ROOM_OBJECT_IDS } from "../../shared/roomObjects";
 import { changeText, raiseHeart } from "../../shared/petStats";
 import { openGames } from "../../shared/gameUnlocks";
+import { healthOf } from "../../shared/homeWorld";
 import { isTestCode } from "../../shared/testCode";
 
 import { toStatePure } from "./domain/petStateView";
@@ -63,13 +65,14 @@ async function loadPet(ctx: Ctx): Promise<{ row: PetRow; now: Date; hoursAway: n
 
   const activeNow = (ctx as unknown as { userActiveNow?: boolean }).userActiveNow !== false;
   const mode = decayModeForRead(elapsedMin, activeNow);
+  const mindNow = parseMind(existing.mindJson, now.getTime());
   const nextStats = advanceNeedsPure(
     { satiety: existing.satiety, happiness: existing.happiness, energy: existing.energy },
     elapsedMin,
-    { sleeping: existing.sleeping, mode, profile: careProfileOf(existing) },
+    { sleeping: existing.sleeping, mode, bored: mindNow.noia >= BORED_AT, profile: careProfileOf(existing) },
   );
   // v22: la mente animale evolve anche a pagina chiusa, con le stesse regole di presenza/assenza dei bisogni.
-  const mindNext = advanceMind(parseMind(existing.mindJson, now.getTime()), elapsedMin, {
+  const mindNext = advanceMind(mindNow, elapsedMin, {
     sleeping: existing.sleeping,
     present: mode === "together",
     hour: now.getHours(),
@@ -222,15 +225,21 @@ export const Actions = {
       const petName = petNameOf(row, row.character);
       const character = row.character;
       const persona = PET_PERSONA_BIOS[character];
-      const open = openGames(character, parseStoredBond(row.bondJson).points[character], args.wonGames);
+      const bond = parseStoredBond(row.bondJson);
+      const mind = parseMind(row.mindJson, now.getTime()), bored = mind.noia >= BORED_AT;
+      const ill = Boolean(healthOf(mind.mondo, character).malato);
+      const health = ill ? "ill" as const : owedOf(bond, character)?.late ? "punished" as const : undefined;
+      const open = health ? [] : openGames(character, prizeScore(bond, character), args.wonGames);
       const offers = chatOffers(args.message, character, { energy: state.energy, sleeping: state.sleeping, open });
-      const locked = lockedGameAsked(args.message, character, open);
+      const locked = health ? null : lockedGameAsked(args.message, character, open);
       const system = buildChatSystemPrompt({
         character,
         fields: row,
         brain,
         localHour: args.localHour,
         weekday: args.weekday,
+        health,
+        bored,
       }) + offersHint(offers, locked);
       const prevTurns = args.history.slice(-12).map((m) => ({
         role: (m.role === "user" ? "user" : "assistant") as "user" | "assistant",
@@ -246,6 +255,8 @@ export const Actions = {
         speciesNoun: persona.speciesNoun,
         carattere: state.carattere,
         openGames: open,
+        health,
+        bored,
         ownerName: row.ownerName?.trim() || null,
         facts: brain.facts,
         topics: brain.topics,
@@ -611,7 +622,7 @@ export const Actions = {
     async handler(ctx, args) {
       const { row, now } = await loadPet(ctx);
       const bond = parseStoredBond(row.bondJson);
-      if (row.sleeping || !unlockedGifts(bond.points[row.character]).includes(args.gift)) {
+      if (row.sleeping || !unlockedGifts(prizeScore(bond, row.character)).includes(args.gift)) {
         return { state: toState(row, now), applied: false, waitMs: 0, change: "" };
       }
       const key = `use:${args.gift}`;
@@ -639,6 +650,21 @@ export const Actions = {
       const next: PetRow = { ...res.stats, bondJson: serializeStoredBond(bond), updatedAt: now };
       await savePet(ctx, next);
       return { state: toState(next, now), applied: true, waitMs: 0, change: changeText(row, next) };
+    },
+  }),
+
+  health: defineAction({
+    description:
+      "Salute del peluche attivo (`shared/illness.ts`). «pill» dà la pastiglia: costa 1 punto di Legame, da recuperare in fretta. «late» registra il tempo scaduto: un altro punto in meno, fino al limite; senza punti da recuperare non cambia niente. I premi aperti non si perdono.",
+    request: z.object({ event: z.enum(["pill", "late"]) }),
+    response: z.object({ state: stateSchema }),
+    async handler(ctx, args) {
+      const { row, now } = await loadPet(ctx);
+      const prev = parseStoredBond(row.bondJson);
+      const bond = args.event === "pill" ? spendForPill(prev, row.character) : missDeadline(prev, row.character);
+      const next: PetRow = { ...row, bondJson: serializeStoredBond(bond), updatedAt: now };
+      await savePet(ctx, next);
+      return { state: toState(next, now) };
     },
   }),
 

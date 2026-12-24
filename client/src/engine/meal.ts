@@ -44,6 +44,15 @@ export const BOWL_ONLY: Record<MealCharacter, { w: number; h: number; bowlX: num
   cookie: { w: 130, h: 69, bowlX: 87, k: 1.55, drop: 20 },
 };
 
+/** Bere: la posa «mangia» con la ciotola dell'acqua (`scripts/prepara-beve.py`), stesse misure e stesso punto fermo. */
+export const DRINK_POSE: Record<MealCharacter, MealPose> = { nina: MEAL_POSES.nina[1], buddy: MEAL_POSES.buddy[1], cookie: MEAL_POSES.cookie[1] };
+/** La ciotola dell'acqua da sola: stessa misura e stesso posto di quella nella posa. */
+export const WATER_ONLY: Record<MealCharacter, { w: number; h: number; bowlX: number; k: number; drop: number }> = {
+  nina: { w: 134, h: 75, bowlX: 66, k: 1.5, drop: 12 },
+  buddy: { w: 151, h: 81, bowlX: 74, k: 1.5, drop: 9 },
+  cookie: { w: 107, h: 75, bowlX: 50, k: 1.55, drop: 19 },
+};
+
 /** Durata della pappa e fine di «annusa» e «mangia», in millisecondi. */
 export const MEAL_MS = 5400;
 const SNIFF_MS = 1100;

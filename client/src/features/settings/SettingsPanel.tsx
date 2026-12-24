@@ -290,7 +290,7 @@ export function CharacterSection({
                       )}
       <div data-testid="bond-card" className="mt-4 rounded-2xl bg-gradient-to-b from-[#fff5fa] to-[#fffaf5] p-3.5 ring-1 ring-pink-200/90">
       {(() => {
-      const bEntry = state?.bond?.[characterUi] ?? { points: 0, dayFull: false, unlockedIds: [] as BondGiftId[] };
+      const bEntry = state?.bond?.[characterUi] ?? { points: 0, best: 0, owed: null, dayFull: false, unlockedIds: [] as BondGiftId[] };
       const pts = Math.max(0, Math.round(bEntry.points || 0));
       const unlocked = (bEntry.unlockedIds || []) as BondGiftId[];
       const lvl = bondLevel(pts);
@@ -308,11 +308,11 @@ export function CharacterSection({
       ))}
       <span className="ml-2 text-[12.5px] font-bold text-[#7c4a63]">{pts} punti di Legame</span>
       </div>
-      <div className="mt-2"><NextPrize pet={characterUi} points={bEntry.points || 0} won={keptGames} full={bEntry.dayFull} /></div>
-      <p className="mt-1.5 text-[12px] font-medium leading-snug text-[#8a6a7d]">I punti arrivano giocando, con la pappa, le coccole e i desideri. Non si perdono mai, neanche se cancelli la memoria. Ogni giorno se ne possono fare fino a {DAILY_BOND_MAX}.</p>
+      <div className="mt-2"><NextPrize pet={characterUi} points={bEntry.points || 0} best={bEntry.best} won={keptGames} full={bEntry.dayFull} /></div>
+      <p className="mt-1.5 text-[12px] font-medium leading-snug text-[#8a6a7d]">I punti arrivano giocando, con la pappa, le coccole e i desideri. Restano anche se cancelli la memoria. Se {petLabel} si ammala, la pastiglia costa 1 punto: va recuperato in 3 minuti, se no se ne perde un altro e i giochi si chiudono. I premi già aperti restano tuoi. Ogni giorno se ne possono fare fino a {DAILY_BOND_MAX}.</p>
       <h5 className="mt-3 font-display text-[13px] font-extrabold text-[#5c3650]">Giochi</h5>
       <p className="mt-0.5 text-[12px] font-medium leading-snug text-[#8a6a7d]">Si parte con la pallina. Ogni giorno puoi provare un gioco chiuso, a scelta: tocca «Gioca» e poi il suo lucchetto.</p>
-      <GamePrizes pet={characterUi} points={bEntry.points || 0} won={keptGames} loan={loanGame} />
+      <GamePrizes pet={characterUi} points={bEntry.best} won={keptGames} loan={loanGame} />
       <h5 className="mt-3 font-display text-[13px] font-extrabold text-[#5c3650]">Regali per la stanza</h5>
       <ul className="mt-2.5 space-y-2" aria-label="Regali dell'Amicizia">
       {GIFT_IDS.map((gift) => {
@@ -371,7 +371,7 @@ export function CharacterSection({
       })}
       </ul>
       <h5 className="mt-3 font-display text-[13px] font-extrabold text-[#5c3650]">Coccole speciali</h5>
-      <BellyPrize pet={characterUi} petName={petLabel} points={bEntry.points || 0} onTry={onTryBelly} />
+      <BellyPrize pet={characterUi} petName={petLabel} points={bEntry.best} onTry={onTryBelly} />
       <h5 className="mt-3 font-display text-[13px] font-extrabold text-[#5c3650]">Oggetti da toccare</h5>
       <ObjectPrizes cushions={cushions} />
       </>

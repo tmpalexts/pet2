@@ -11,11 +11,14 @@ import type { RestState } from "./restPose";
 export type CharacterId = "nina" | "buddy" | "cookie";
 
 export type ChewItem = "bone" | "slipper";
+/** attrezzi della cura: cerotto dopo uno spavento, visita con lo stetoscopio */
+export type CareTool = "cerotto" | "visita";
 export type ClipName =
   | "idle" | "walk" | "run" | "stalk" | "leap" | "fall" | "held" | "land" | "roll"
   | "eat" | "groom" | "purr" | "knead" | "stretch" | "sleep" | "sleepRitual" | "bat" | "meow" | "yawn" | "wake" | "crouch"
   | "zoomies" | "tail" | "hide" | "headbutt" | "watch"
-  | "angry" | "love" | "scared" | "sad" | "happy" | "bored" | "hungry" | "sleepy" | "calm" | "playbow" | "treat" | "chew" | "belly" | "potty" | "tug";
+  | "angry" | "love" | "scared" | "sad" | "happy" | "bored" | "hungry" | "sleepy" | "calm" | "playbow" | "treat" | "chew" | "belly" | "potty" | "tug" | "sick"
+  | "dizzy" | "gulp" | "drink" | "care";
 
 export type Mode =
   | "sit" | "walk" | "crouch" | "groom" | "stretch" | "roll" | "meow"
@@ -27,13 +30,19 @@ export type Mode =
   | "nap"
   /** mangia il dolcetto che calma (engine/treat.ts) */
   | "treat"
+  /** malato: sta sdraiato finché non prende la pastiglia (sick.ts) */
+  | "sick"
+  /** stordito dopo un volo, smorfia della pastiglia, beve dalla sua ciotola (drink.ts), cerotto o visita (sick.ts) */
+  | "dizzy" | "gulp" | "drink" | "care"
+  /** annoiato: spalmato a terra finché qualcuno non gioca (boredom.ts) */
+  | "bored"
   /** a pancia in su per i grattini (engine/belly.ts) */
   | "belly";
 
 /** Meta su un piano della stanza; `then` = cosa fa appena arrivato. */
 export interface Route { level: LevelId; x: number; then?: "watch" | "loaf"; dir?: 1 | -1; /** ci va di corsa */ hurry?: boolean }
 
-export type Emotion = "arrabbiata" | "amore" | "felice" | "triste" | "spaventata" | "annoiata" | "affamata" | "assonnata" | "serena" | "dorme";
+export type Emotion = "arrabbiata" | "amore" | "felice" | "triste" | "spaventata" | "annoiata" | "affamata" | "assonnata" | "serena" | "dorme" | "malata";
 
 export interface FrameDef { src: string; w: number; ar: number; img: HTMLImageElement | null; broken: boolean; retries: number; nextRetry: number }
 
@@ -42,6 +51,8 @@ export interface Sim {
   drawW?: number; drawH?: number; forceRunUntil?: number;
   mode: Mode; modeEnd: number; modeTime: number; lastMode: Mode;
   nextThink: number; targetX: number; speed: number;
+  /** ci va di corsa (boredom.ts): vale finché la meta è ancora quella */
+  dash?: { x: number; v: number } | null;
   finger: { x: number; y: number; down: boolean; id: number } | null;
   grabDX: number; grabDY: number; grabMoved: number; grabStart: number;
   samples: { x: number; y: number; t: number }[];
@@ -59,6 +70,14 @@ export interface Sim {
   brim?: { over: number; held: number; warned: boolean };
   /** gli scappa: appena ha le zampe a terra corre sul tappetino */
   leak?: boolean;
+  /** lanciato: lo si scopre quando tocca terra. `hurtAt`: ultimo torto; `boiled`: in questa arrabbiatura è già arrivato al pieno */
+  flung?: boolean; hurtAt?: number; boiled?: boolean;
+  /** ha preso una botta: appena è sulle zampe gli gira la testa */
+  dizzy?: boolean;
+  /** attrezzo della cura in corso (mode «care») */
+  careTool?: CareTool;
+  /** ha sete (dopo la pappa, un gioco o la pastiglia) e quando ha bevuto l'ultima volta */
+  thirsty?: boolean; drankAt?: number;
   bowlUntil: number; bowlX: number;
   lastCatchMsg: number; lastTapCall: number; rollStart: number;
   sleeping: boolean; energy: number; happiness: number; satiety: number; ready: boolean;
@@ -157,6 +176,11 @@ export interface SimRuntime {
   /** Carattere: l'ultima azione l'ha scelta lui, e quando può dire la prossima frase. */
   temperAct?: boolean;
   nextTemperLineAt?: number;
+  /** quando può di nuovo dire «ti rincorro», e raccontare quello che sta facendo */
+  nextChaseLineAt?: number;
+  nextNarrationAt?: number;
+  /** chi si stava annoiando: quando gli passa lo dice */
+  boredPet?: CharacterId | null;
 }
 
 export function createSimRuntime(): SimRuntime {
@@ -200,6 +224,8 @@ export interface SimInput {
   reduced: boolean;
   /** oggi la pipì può ancora scappargli (una al giorno, shared/bathroom.ts) */
   leakAllowed?: boolean;
+  /** c'è un punteggio da recuperare e il castigo può ancora crescere (shared/illness.ts) */
+  owed?: boolean;
   soundEnabled: boolean;
   mustGiveName: boolean;
   chatOpen: boolean;
@@ -224,10 +250,16 @@ export type SimEvent =
   | { type: "say"; text: string; ms: number }
   | { type: "care"; action: "feed" | "cuddle" | "play" | "sleep" | "wake" | "tap" }
   | { type: "jump"; tx: number; ty: number; power?: number }
-  | { type: "ui"; key: "ballOn" | "bowlOn" | "sleeping"; value: boolean | null }
+  | { type: "ui"; key: "ballOn" | "sleeping"; value: boolean | null }
+  /** la ciotola da sola sul tappeto: quella della pappa, vuota, oppure quella dell'acqua */
+  | { type: "ui"; key: "bowlOn"; value: boolean | "acqua" }
+  /** visita finita: l'interfaccia dice come sta */
+  | { type: "checkup" }
   | { type: "mind"; kind: MindEvent }
   /** regalo usato fino in fondo: il server applica l'effetto */
   | { type: "gift"; id: UsableGift }
+  /** torto, fame, malattia o tempo scaduto (shared/illness.ts) */
+  | { type: "health"; news: "hurt" | "hungry" | "ill" | "late" | "soon" }
   | { type: "session"; id: SessionState["id"]; event: SessionEvent; sess: SessionState };
 
 export type SimState = Sim;

@@ -72,6 +72,8 @@ interface HomeObjectsProps {
   petW: number;
   /** dove stanno tazza e vaso (panche o bordi del tappeto) e dove finiscono se cadono */
   places: readonly ObjectPlace[];
+  /** bordo di sopra della barra dei pulsanti: «Rimetti» e «Pulisci» si fermano prima */
+  dockTop?: number;
   onClean: () => void;
   onRepair: (id: ObjId) => void;
   /** l'oggetto che servirebbe adesso: luccica */
@@ -80,11 +82,12 @@ interface HomeObjectsProps {
   busy?: boolean;
 }
 
-export function HomeObjects({ world, stageW, groundPx, petW, places, onClean, onRepair, hint = null, busy = false }: HomeObjectsProps) {
+export function HomeObjects({ world, stageW, groundPx, petW, places, dockTop = Infinity, onClean, onRepair, hint = null, busy = false }: HomeObjectsProps) {
   /* «Pulisci» sta in mezzo; dove la stanza è larga scende sotto l'ultimo tappetino, lontano dalla barra dei pulsanti
      (non se c'è un oggetto a terra: lì sotto c'è già «Rimetti») */
   const last = world.messes[world.messes.length - 1];
   const beside = last && stageW >= 760 && world.objects.every((o) => o.state === "up");
+  const above = (top: number) => Math.min(top, dockTop - 46);
   return (
     <>
       {WORLD_OBJECTS.map((def) => {
@@ -166,7 +169,7 @@ export function HomeObjects({ world, stageW, groundPx, petW, places, onClean, on
                 data-testid={`repair-obj-${def.id}`}
                 onClick={() => onRepair(def.id)}
                 className="absolute z-[24] min-h-11 rounded-full bg-white/95 px-3 text-xs font-semibold text-[#5a2b47] shadow"
-                style={{ ...(left < stageW * 0.3 ? { left: left + 2 } : left > stageW * 0.7 ? { right: stageW - left - w + 2 } : { left: lyingMid, transform: "translateX(-50%)" }), /* sotto la linea del pavimento: non copre mai il muso del peluche */ top: groundPx + petW * 0.12 }}
+                style={{ ...(left < stageW * 0.3 ? { left: left + 2 } : left > stageW * 0.7 ? { right: stageW - left - w + 2 } : { left: lyingMid, transform: "translateX(-50%)" }), /* sotto la linea del pavimento: non copre mai il muso del peluche */ top: above(groundPx + petW * 0.12) }}
               >
                 Rimetti {def.label.toLowerCase()}
               </button>
@@ -187,7 +190,7 @@ export function HomeObjects({ world, stageW, groundPx, petW, places, onClean, on
           data-testid="clean-btn"
           onClick={onClean}
           className="absolute z-[24] min-h-11 -translate-x-1/2 rounded-full bg-white/95 px-4 text-xs font-semibold text-[#5a2b47] shadow"
-          style={beside ? { left: Math.min(stageW - 50, Math.max(50, last.x * stageW)), top: groundPx + petW * 0.24 } : { left: "50%", top: groundPx + petW * 0.12 }}
+          style={beside ? { left: Math.min(stageW - 50, Math.max(50, last.x * stageW)), top: above(groundPx + petW * 0.24) } : { left: "50%", top: above(groundPx + petW * 0.12) }}
         >
           Pulisci
         </button>

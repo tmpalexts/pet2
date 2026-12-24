@@ -1,6 +1,6 @@
 // Un gioco alla volta: tutti partono con la sola pallina e gli altri giochi si aprono con i punti di Legame.
 // Un gioco chiuso si può provare per un giorno: `gameLoan.ts`.
-// I punti si contano sul server e non scendono mai: un gioco aperto resta aperto.
+// I punti si contano sul server. Un gioco aperto resta aperto anche se la pastiglia costa un punto (`prizeScore` in bond.ts).
 import { FAVORITE_GAMES, GAME_IDS, gameLabel, plays, type GameId, type PetId } from "./gameCatalog";
 import { GIFT_IDS, GIFT_POINTS, type RoomGiftId } from "./roomGifts";
 
@@ -38,11 +38,11 @@ export function prizePath(pet: PetId): Prize[] {
   return [...games, ...gifts, { kind: "belly", id: "pancia", at: BELLY_POINTS, label: "i grattini sulla pancia" } satisfies Prize].sort((a, b) => a.at - b.at);
 }
 
-/** Il prossimo premio, da che punteggio si parte e quanto manca. Null quando sono finiti. */
-export function nextPrize(pet: PetId, points: number, won: readonly string[] = []): { prize: Prize; from: number; missing: number } | null {
+/** Il prossimo premio, da che punteggio si parte e quanto manca. `best`: il punteggio che ha già aperto dei premi. Null quando sono finiti. */
+export function nextPrize(pet: PetId, points: number, won: readonly string[] = [], best = points): { prize: Prize; from: number; missing: number } | null {
   const path = prizePath(pet);
-  const prize = path.find((p) => p.at > points && !(p.kind === "game" && won.includes(p.id)));
+  const prize = path.find((p) => p.at > best && !(p.kind === "game" && won.includes(p.id)));
   if (!prize) return null;
-  const from = Math.max(0, ...path.filter((p) => p.at <= points).map((p) => p.at));
+  const from = Math.max(0, ...path.filter((p) => p.at <= best).map((p) => p.at));
   return { prize, from, missing: Math.ceil(prize.at - points) };
 }

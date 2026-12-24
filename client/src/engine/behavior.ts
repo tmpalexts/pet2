@@ -7,8 +7,10 @@ import { linesForCharacter, type SayKey } from "./lines";
 import { clampN } from "./physics";
 import { askForMeal } from "./meal";
 import { startMischief } from "./modes";
+import { startDrink, wantsWater } from "./drink";
 import { treatWait } from "./anger";
 import { actByTemper } from "./temperActs";
+import { amuse, isBored, startBored, TROUBLE_AT } from "./boredom";
 import { objectPlaces, seaSeatX } from "./roomLevels";
 import type { SimState, SimInput, Mode } from "./types";
 import { GRUMPY_AT, sensitivity } from "../../../shared/animalMind";
@@ -25,6 +27,19 @@ export function pickLineFor(
   const chosen = pick(fresh.length ? fresh : lines);
   lastByKey[id] = chosen;
   return chosen;
+}
+
+/** Dove il tappeto è già occupato (macchie, oggetti caduti, biscotto), in pixel: lì niente ciotole. */
+export function busyRug(s: SimState, input: SimInput): number[] {
+    const W = input.w, petW = input.frontPetW ?? input.ninaW, world = s.mindMeta.mondo;
+    if (!world) return [];
+    return [
+        ...world.messes.map((m) => m.x * W),
+        ...objectPlaces(W, input.groundY, petW, input.levels ?? [], input.wide ?? false)
+            .filter((p) => world.objects.some((o) => o.id === p.id && o.state !== "up"))
+            .flatMap((p) => [p.pivot, p.pivot + p.dir * petW]),
+        ...(s.treatX == null ? [] : [s.treatX]),
+    ];
 }
 
 export function decideNextBehavior(s: SimState, now: number, input: SimInput): void {
@@ -108,15 +123,8 @@ export function decideNextBehavior(s: SimState, now: number, input: SimInput): v
     };
     /* 1. fame: va alla ciotola e chiede pappa per nome */
     if (s.satiety < 36) {
-        const petW = input.frontPetW ?? input.ninaW, world = s.mindMeta.mondo;
-        const busy = world ? [
-            ...world.messes.map((m) => m.x * W),
-            ...objectPlaces(W, input.groundY, petW, levels, input.wide ?? false)
-                .filter((p) => world.objects.some((o) => o.id === p.id && o.state !== "up"))
-                .flatMap((p) => [p.pivot, p.pivot + p.dir * petW]),
-            ...(s.treatX == null ? [] : [s.treatX]),
-        ] : [];
-        const at = askForMeal(s.character, s.x, petW, W, busy);
+        const petW = input.frontPetW ?? input.ninaW;
+        const at = askForMeal(s.character, s.x, petW, W, busyRug(s, input));
         s.bowlX = at.bowlX;
         s.bowlUntil = now + 7000;
         setBowlOn(true);
@@ -124,7 +132,6 @@ export function decideNextBehavior(s: SimState, now: number, input: SimInput): v
         s.mode = "askFood";
         s.modeEnd = now + 7000;
         rt.nextAskSoundAt = now + 700;
-        s.needs.noia = Math.max(0, s.needs.noia - 4);
         const usual = brainInfo?.usualFeedHour;
         if (usual !== null && usual !== undefined && Math.abs(usual - hour) <= 1) {
             {
@@ -141,6 +148,13 @@ export function decideNextBehavior(s: SimState, now: number, input: SimInput): v
             }
             say(pickLine("askFood"), 3000);
         }
+        return;
+    }
+    /* 1b. sete: beve da solo dalla sua ciotola */
+    if (wantsWater(s, now)) {
+        startDrink(s, now, input.frontPetW ?? input.ninaW, W, busyRug(s, input));
+        input.events.push({ type: "ui", key: "bowlOn", value: "acqua" });
+        say(pickLine("drink"), 2600);
         return;
     }
     /* 2. stanchezza: si accuccia da sola; se e' notte o e' sfinita, nanna vera */
@@ -171,11 +185,25 @@ export function decideNextBehavior(s: SimState, now: number, input: SimInput): v
             say(pickLine("loaf"), 2600);
         return;
     }
+    /* 1b. si annoia, e si vede. Da solo non gli passa: ci vuole qualcuno che giochi con lui */
+    if (isBored(s)) {
+        if (s.needs.noia >= TROUBLE_AT && now - rt.lastMischiefAt > 75000 && rand(0, 1) < 0.4) {
+            rt.lastMischiefAt = now;
+            startMischief(s, now, 4200, W, input.frontPetW ?? input.ninaW);
+            say(pickLine("boredTrouble"), 2800);
+            return;
+        }
+        if (rand(0, 1) < 0.55) {
+            startBored(s, now, rand(8000, 13000));
+            if (rand(0, 1) < 0.6) say(pickLine("bored"), 3000);
+            return;
+        }
+    }
     /* 2a. il suo carattere: la maggior parte del tempo fa quello che piace a lui, anche se nessuno lo tocca
        (chi è equilibrato, una volta su due) */
     if (actByTemper(s, now, input)) return;
     /* Inattività vera dell'umano: il pet non organizza feste da solo che cancellano la noia;
-       resta annoiato (posa bored se noia > 60, emotion 'annoiata') in attesa della persona! */
+       aspetta la persona. */
     if (now - s.lastInteract > 30000 || s.needs.noia > 65) {
         /* ogni tanto cambia posto dove aspettare: davanti al mare, sulla panca bassa o di nuovo giù. La noia non cala. */
         if (levels.length && rand(0, 1) < 0.22) { changeLevel(); if (s.route) delete s.route.then; return; }
@@ -219,20 +247,17 @@ export function decideNextBehavior(s: SimState, now: number, input: SimInput): v
     /* 4. noia + energia: zoomies, caccia alla coda o porta il gomitolo */
     const noiaScore = s.needs.noia * (0.7 + tr.giocosa / 100) * (mattina ? 1.3 : 1);
     if (noiaScore > 74 && s.energy > 55) {
-        s.needs.noia = 26;
+        amuse(s, 6); /* si arrangia da solo: gli passa solo un pochino */
         const r = rand(0, 1);
         if (r < 0.14 && now - rt.lastZoomiesAt > 75000) {
             rt.lastZoomiesAt = now;
             s.mode = "zoomies";
             s.zoomLegs = 2;
             s.targetX = s.x < W / 2 ? W - 72 : 72;
-            {
-            }
         }
         else if (r < 0.55) {
             s.mode = rand(0, 1) < 0.5 ? "knead" : "groom";
             s.modeEnd = now + rand(5500, 8000);
-            s.needs.noia = Math.max(0, s.needs.noia - 12);
         }
         else {
             s.mode = "watch";
@@ -314,7 +339,6 @@ export function decideNextBehavior(s: SimState, now: number, input: SimInput): v
             s.modeEnd = now + rand(6500, 9500);
             s.nextThink = now + rand(9000, 14000);
         }
-        s.needs.noia = Math.max(0, s.needs.noia - 30);
         return;
     }
     /* ricorda: richiama preferenze e fatti con naturalezza */

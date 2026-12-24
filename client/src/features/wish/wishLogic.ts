@@ -3,6 +3,7 @@
 // fra food / play / cuddle / rest, rispetta nanna, modali, pause e cooldown gentili.
 
 import { APPETITE_THRESHOLD, REST_WISH_THRESHOLD } from "../../../../server/src/domain/needs";
+import { BORED_AT } from "../../../../shared/animalMind";
 
 export type WishKind = "food" | "play" | "cuddle" | "rest";
 
@@ -43,7 +44,8 @@ export interface WishPickContext {
 /** Modalità in cui il peluche sta facendo qualcosa di fisico/gioco: il fumetto non deve disturbare. */
 const BUSY_MODES = new Set([
   "held", "air", "land", "eat", "game", "playtime", "sleep", "sleepRitual", "wake",
-  "zoomies", "mischief", "scared", "angry", "chase", "stalk", "ball", "nap", "treat", "belly",
+  "zoomies", "mischief", "scared", "angry", "chase", "stalk", "ball", "nap", "treat", "belly", "sick",
+  "dizzy", "gulp", "drink", "care",
 ]);
 
 const KIND_LABEL_ARIA: Record<WishKind, string> = {
@@ -119,6 +121,10 @@ export function pickWish(
       (state.happiness < 58 ? (58 - state.happiness) * 0.7 : 0);
     cands.push({ kind: "play", score });
   }
+
+  /* annoiato, col cuore a posto: chiede di giocare, perché con le coccole la noia non passa */
+  const play = cands.find((c) => c.kind === "play"), cuddle = cands.find((c) => c.kind === "cuddle");
+  if (play && cuddle && needs.noia >= BORED_AT && state.happiness >= 50) play.score = Math.max(play.score, cuddle.score + 6);
 
   const viable = cands.filter((c) => {
     const kindCd = context.kindCooldownUntil?.[c.kind];

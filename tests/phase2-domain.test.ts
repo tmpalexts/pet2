@@ -156,6 +156,9 @@ function assert(cond: unknown, message: string): void {
   assert(foodW === "food", `fame languorino batte coccole/noia (${foodW})`);
 
   // Durante nanna: mai food/play/cuddle/rest.
+  assert(pickWish(baseState, { coccole: 95, noia: 62 }, { now: 10_000 }, () => 0.5) === "play", "annoiato: chiede di giocare, non una coccola");
+  assert(pickWish(baseState, { coccole: 95, noia: 52 }, { now: 10_000 }, () => 0.5) === "cuddle", "poca noia e tanta voglia di coccole: chiede una coccola");
+  assert(pickWish({ ...baseState, happiness: 30 }, { coccole: 95, noia: 85 }, { now: 10_000 }, () => 0.5) === "cuddle", "cuore basso: prima la coccola");
   assert(pickWish({ ...baseState, satiety: 10, sleeping: true }, { coccole: 90, noia: 95 }, { now: 10_000 }) === null, "durante nanna nessun desiderio");
 
   // Niente fumetti quando modali aperte, nome obbligatorio, held/air/eat/game.

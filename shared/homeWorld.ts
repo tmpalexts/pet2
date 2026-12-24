@@ -3,6 +3,8 @@
  * Vive dentro la mente animale (campo opzionale `mondo`), quindi viene salvato con animalSync. */
 
 import { parseLoan, type Loan } from "./gameLoan";
+import { healthy, parseHealth, type Health } from "./illness";
+import type { PetId } from "./gameCatalog";
 
 export type ObjState = "up" | "fallen" | "broken";
 export type ObjId = "tazza" | "vaso";
@@ -32,6 +34,8 @@ export interface WorldState {
   ultimaPipi: number;
   /** il gioco chiuso preso in prestito, e in che giorno (shared/gameLoan.ts). */
   prestito: Loan | null;
+  /** di ogni peluche: torti, malattia e tempo per recuperare i punti della pastiglia (shared/illness.ts). Assente = sta bene. */
+  salute: Partial<Record<PetId, Health>>;
 }
 
 /* Dove stanno (panca bassa, panca alta, o ai bordi del tappeto) lo decide `client/src/engine/roomLevels.ts`. */
@@ -72,8 +76,18 @@ export function createWorld(nowMs: number): WorldState {
     dannoTimer: 0,
     ultimaPipi: 0,
     prestito: null,
+    salute: {},
   };
 }
+
+function parseAllHealth(raw: unknown): WorldState["salute"] {
+  const o = raw && typeof raw === "object" ? raw as Record<string, unknown> : {};
+  const out: WorldState["salute"] = {};
+  for (const pet of ["nina", "buddy", "cookie"] as const) if (o[pet]) out[pet] = parseHealth(o[pet]);
+  return out;
+}
+export const healthOf = (w: WorldState | null | undefined, pet: PetId): Health => w?.salute[pet] ?? healthy();
+export const withHealth = (w: WorldState, pet: PetId, health: Health): WorldState => ({ ...w, salute: { ...w.salute, [pet]: health } });
 
 /** Lettura tollerante (JSON corrotto, campi mancanti, valori fuori scala): torna sempre un mondo valido. */
 export function parseWorld(raw: unknown, nowMs: number): WorldState {
@@ -112,6 +126,7 @@ export function parseWorld(raw: unknown, nowMs: number): WorldState {
     dannoTimer: num("dannoTimer", 0, 0, 1e6),
     ultimaPipi: num("ultimaPipi", 0),
     prestito: parseLoan(obj.prestito),
+    salute: parseAllHealth(obj.salute),
   };
 }
 

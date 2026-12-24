@@ -45,6 +45,10 @@ export interface ChatRequestDto {
   timeoutSecs?: number;
   /** giochi già aperti: il peluche propone solo questi (assente = tutti) */
   openGames?: readonly GameId[];
+  /** malato, oppure in castigo (giochi chiusi finché non tornano i punti): assente = tutto bene */
+  health?: "ill" | "punished";
+  /** la noia ha passato `BORED_AT` (shared/animalMind.ts) */
+  bored?: boolean;
 }
 
 export interface ChatReplyDto {

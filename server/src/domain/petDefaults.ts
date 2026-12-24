@@ -3,7 +3,7 @@
 // 5 copie diverse di `70/75/80` o dei tratti iniziali che poi divergono!
 
 import { BASE_NEEDS } from "./needs";
-import { createEmptyStoredBond, parseStoredBond, serializeStoredBond, unlockedGifts } from "./bond";
+import { createEmptyStoredBond, parseStoredBond, serializeStoredBond, prizeScore, unlockedGifts } from "./bond";
 import { temperOf, type TemperId, type Traits } from "../../../shared/temperament";
 import { careProfile, type CareProfile } from "../../../shared/careProfile";
 import { createMind, parseMind, serializeMind } from "../../../shared/animalMind";
@@ -243,7 +243,7 @@ export const traitsOf = (row: TraitFields): Traits => ({
 
 /** Carattere e regali già ricevuti dal peluche attivo: decidono quanto valgono le cure e quanto scendono i bisogni. */
 export function careProfileOf(row: TraitFields & Pick<PetProfileFields, "bondJson" | "character">): CareProfile {
-  return careProfile(traitsOf(row), unlockedGifts(parseStoredBond(row.bondJson).points[row.character]));
+  return careProfile(traitsOf(row), unlockedGifts(prizeScore(parseStoredBond(row.bondJson), row.character)));
 }
 
 export function carattereOf(row: TraitFields): CharacterTraitKey {

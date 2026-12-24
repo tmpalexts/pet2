@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import path from "node:path";
-import { askForMeal, BOWL_ONLY, MEAL_MS, MEAL_POSES, mealChew, mealPetX, mealScale, mealStep, placeMeal, type MealCharacter, type MealStep } from "../client/src/engine/meal";
+import { askForMeal, BOWL_ONLY, DRINK_POSE, WATER_ONLY, MEAL_MS, MEAL_POSES, mealChew, mealPetX, mealScale, mealStep, placeMeal, type MealCharacter, type MealStep } from "../client/src/engine/meal";
 import { computePetWidth } from "../client/src/engine/scale";
 
 const PETS: MealCharacter[] = ["nina", "buddy", "cookie"];
@@ -28,6 +28,13 @@ for (const ch of PETS) {
     assert(p.chewY < p.footY && p.footY <= p.h && p.bodyX <= p.bowlX && p.bowlX < p.w, `punti dentro l'immagine: ${ch} ${NAMES[i]}`);
   }
   assert.deepEqual(webpSize(path.join(dir, `ciotola-${ch}.webp`)), [BOWL_ONLY[ch].w, BOWL_ONLY[ch].h], `misure della ciotola di ${ch}`);
+}
+
+// 1b) bere: la posa è quella di «mangia», e la ciotola dell'acqua da sola sta esattamente dove sta nella posa
+for (const ch of PETS) {
+  const p = DRINK_POSE[ch], w = WATER_ONLY[ch];
+  assert.deepEqual(webpSize(path.join(dir, `${ch}-beve.webp`)), [p.w, p.h], `misure di ${ch}-beve`);
+  assert(w.k === p.k && w.bowlX < w.w && p.bowlX - w.bowlX + w.w <= p.w && p.footY + w.drop <= p.h, `ciotola dell'acqua dentro la posa: ${ch}`);
 }
 
 // 2) l'ordine è sempre annusa -> mangia -> soddisfatto, e tutte e tre si vedono

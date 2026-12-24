@@ -5,6 +5,8 @@ import { z } from "zod";
 
 const bondEntrySchema = z.object({
   points: z.number(),
+  best: z.number(),
+  owed: z.object({ left: z.number(), late: z.number() }).nullable(),
   dayFull: z.boolean(),
   unlockedIds: z.array(z.enum(["cushion", "toy", "rest"])),
 });

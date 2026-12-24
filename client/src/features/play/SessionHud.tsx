@@ -35,6 +35,7 @@ export interface SessionHudProps {
 
 export function SessionHud({ id, punti, vite, serie, gauge, scudo, toy, style, onStop, guide }: SessionHudProps) {
   const mode = modeOf(id);
+  const compact = guide.low;
   const [open, setOpen] = useState(guide.first);
   /* aperte da sole si chiudono al primo punto (il gesto è riuscito), con «?» o dopo poco; se il punto non è arrivato
      tornano alla partita dopo. Riaperte con «?» restano finché servono */
@@ -47,16 +48,16 @@ export function SessionHud({ id, punti, vite, serie, gauge, scudo, toy, style, o
     return () => window.clearTimeout(t);
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
   return (
-    <div data-avoid data-testid="session-hud" className="pointer-events-none absolute z-[21] rounded-2xl bg-[#fffdf9]/95 px-3 py-2 shadow-md ring-1 ring-pink-200/80" style={style}>
+    <div data-avoid data-testid="session-hud" className={`pointer-events-none absolute z-[21] rounded-2xl bg-[#fffdf9]/95 px-3 ${compact ? "py-1.5" : "py-2"} shadow-md ring-1 ring-pink-200/80`} style={style}>
       <div className="flex items-center justify-between gap-2">
         <span className="font-display text-[14px] font-extrabold leading-tight text-[#43253a]">{mode?.label ?? "In bagno"}</span>
         <span className="flex items-center gap-1.5">
         {mode && (
-          <button type="button" data-ui data-testid="session-guide" onClick={() => { learned(); setOpen((v) => !v); }} aria-expanded={open} aria-label={open ? "Nascondi le figure e torna alla regola" : `Come si gioca a ${mode.label}`} className={`pointer-events-auto h-9 w-9 rounded-full font-display text-[15px] font-extrabold ring-1 ring-pink-200 ${open ? "bg-[#be185d] text-white" : "bg-[#fff1f6] text-[#5a2b47]"}`}>
+          <button type="button" data-ui data-testid="session-guide" onClick={() => { learned(); setOpen((v) => !v); }} aria-expanded={open} aria-label={open ? "Nascondi le figure e torna alla regola" : `Come si gioca a ${mode.label}`} className={`pointer-events-auto ${compact ? "h-8 w-8" : "h-9 w-9"} rounded-full font-display text-[15px] font-extrabold ring-1 ring-pink-200 ${open ? "bg-[#be185d] text-white" : "bg-[#fff1f6] text-[#5a2b47]"}`}>
             ?
           </button>
         )}
-        <button type="button" data-ui data-testid="session-stop" onClick={onStop} aria-label={`Ferma ${mode?.label ?? "gioco"}`} className="pointer-events-auto min-h-9 rounded-full bg-[#fff1f6] px-3 text-xs font-bold text-[#5a2b47] ring-1 ring-pink-200">
+        <button type="button" data-ui data-testid="session-stop" onClick={onStop} aria-label={`Ferma ${mode?.label ?? "gioco"}`} className={`pointer-events-auto ${compact ? "min-h-8" : "min-h-9"} rounded-full bg-[#fff1f6] px-3 text-xs font-bold text-[#5a2b47] ring-1 ring-pink-200`}>
           Ferma ×
         </button>
         </span>
@@ -65,7 +66,7 @@ export function SessionHud({ id, punti, vite, serie, gauge, scudo, toy, style, o
         <>
           {open && <GameGuide id={mode.id} character={guide.character} frames={guide.frames} width={style.width - 24} low={guide.low} wide={guide.wide} />}
           <p className={open ? "sr-only" : "mt-1 text-[12px] font-semibold leading-snug text-[#6d4a5e]"}>{mode.rule}</p>
-          <div className="mt-1.5 flex items-center justify-between gap-3">
+          <div className={`${compact ? "mt-1" : "mt-1.5"} flex items-center justify-between gap-3`}>
             <div key={`p${punti}`} className={`flex items-center gap-0.5 ${punti > 0 ? "hud-pop" : ""}`}>
               {Array.from({ length: PUNTI_META }, (_, i) => <StarIcon key={i} on={i < punti} />)}
               {serie >= 2 && <span className="ml-1 rounded-full bg-[#fff0c9] px-1.5 text-[11px] font-extrabold text-[#8a5510]">{serie} di fila</span>}
@@ -79,7 +80,7 @@ export function SessionHud({ id, punti, vite, serie, gauge, scudo, toy, style, o
               {Array.from({ length: VITE_MAX }, (_, i) => <HeartPip key={i} on={i < vite} />)}
             </div>
           </div>
-          <div className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-[#f8e3da]" style={{ opacity: gauge === undefined ? 0 : 1 }} aria-hidden="true">
+          <div className={`${compact ? "hidden" : "mt-1.5"} h-1.5 overflow-hidden rounded-full bg-[#f8e3da]`} style={{ opacity: gauge === undefined ? 0 : 1 }} aria-hidden="true">
             <div className="h-full w-full origin-left rounded-full bg-[#f59e0b]" style={{ transform: `scaleX(${(gauge ?? 0).toFixed(3)})` }} />
           </div>
           <span className="sr-only" role="status">{`Punti ${punti} su ${PUNTI_META}, cuori ${Math.max(0, vite)} su ${VITE_MAX}${scudo ? ", portafortuna pronto" : ""}`}</span>

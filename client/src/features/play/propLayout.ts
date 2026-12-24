@@ -1,7 +1,7 @@
 // Dove e quanto grande si disegna l'oggetto di una sessione. Puro: solo numeri e stringhe CSS.
 // Le misure sono in proporzione al peluche, così telefono e PC mostrano gli stessi rapporti.
 import type { PawPrint, SessionState } from "./playSession";
-import { TUNNEL_HEIGHT, TUNNEL_WIDTH } from "./tunnel";
+import { TUNNEL_GROUND_OFFSET, TUNNEL_HEIGHT, TUNNEL_WIDTH } from "./tunnel";
 
 export { tunnelOpening } from "./tunnel";
 export type { TunnelHole } from "./tunnel";
@@ -63,6 +63,12 @@ export function placeProp({ sess, petW, groundY, t, reduced }: PlacementInput): 
       const k = wet <= 0 ? 0 : fresh * (0.4 + 0.6 * wet);
       return { transform: `translate3d(${px(x - w / 2)}, ${px(groundY - h * 0.5)}, 0) scale(${k.toFixed(3)})`, origin: "50% 50%", shadowX: x, shadowW: 0, shadowO: 0 };
     }
+    case "tunnel":
+      return {
+        transform: `translate3d(${px(x - w / 2)}, ${px(groundY - h + h * TUNNEL_GROUND_OFFSET)}, 0)`,
+        origin: "50% 100%",
+        ...shadow,
+      };
     case "bone":
     case "slipper": {
       /* mentre l'annusa l'oggetto si muove sotto il naso: è il momento di toccarlo */

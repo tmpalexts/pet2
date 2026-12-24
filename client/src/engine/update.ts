@@ -1136,9 +1136,12 @@ export function updateScene(simState: SimState, dt: number, now: number, input: 
                 const edgeLo = bench ? bench.min : Math.max(half * 0.55, 58) + blockLeft;
                 const edgeHi = bench ? bench.max : W - Math.max(half * 0.55, 58) - blockRight;
                 const hv = s.hover;
+                /* Nascondino usa il tappeto come riferimento anche se il peluche era partito da una panca. */
+                const sessionGround = s.session.prop.kind === "tunnel" ? ground : gY;
+                const sessionPetW = s.session.prop.kind === "tunnel" ? input.frontPetW ?? input.ninaW : input.ninaW;
                 const tick = stepSession(s.session, dt, W, s.x, s.dir, { min: edgeLo, max: edgeHi }, {
-                    petW: input.ninaW,
-                    pointer: hv ? { x: hv.x, h: gY - hv.y, age: Math.max(0, now - hv.t) / 1000, down: !!hv.pressed } : null,
+                    petW: sessionPetW,
+                    pointer: hv ? { x: hv.x, h: sessionGround - hv.y, age: Math.max(0, now - hv.t) / 1000, down: !!hv.pressed } : null,
                     objects: (s.mindMeta.mondo ?? createWorld(now)).objects.map((o) => ({ id: o.id, x: places.find((p) => p.id === o.id)!.x, up: o.state === "up" })),
                 });
                 s.session = tick.sess;

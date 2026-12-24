@@ -6,7 +6,7 @@
 import { defineAction, z, type ActionsModule, type Ctx } from "./domain/actionKit";
 import { applyActionPure } from "./domain/applyActionPure";
 import { careProfileOf, freshPetProfileFields, petNameOf, DEFAULT_PET_NAMES, type CharacterKind, type PetRow } from "./domain/petDefaults";
-import { parseBrain } from "./domain/brain";
+import { clearBrain, parseBrain } from "./domain/brain";
 import { createPetRepository } from "../pet-repository";
 import { stateSchema, animalMindSchema, type PetState } from "./domain/stateSchema";
 import { advanceMind, parseMind, resetDayMind, serializeMind } from "../../shared/animalMind";
@@ -18,7 +18,8 @@ import { applyGiftUse } from "../../shared/roomGifts";
 import { applyRoomObject, ROOM_OBJECT_IDS } from "../../shared/roomObjects";
 import { changeText, raiseHeart } from "../../shared/petStats";
 import { openGames } from "../../shared/gameUnlocks";
-import { CARE_PRIZE, healthOf } from "../../shared/homeWorld";
+import { CARE_PRIZE, healthOf, withHealth } from "../../shared/homeWorld";
+import { finishRecovery, mergeHealthForSync, recoveryActive, takePill } from "../../shared/illness";
 import { isTestCode } from "../../shared/testCode";
 
 import { toStatePure } from "./domain/petStateView";
@@ -52,16 +53,56 @@ export function toState(row: PetRow, now: Date, hoursAway = 0): PetState {
   return toStatePure(row, now, hoursAway);
 }
 
+/** Il sonno dopo la terza pastiglia è un timestamp reale, non una nanna che si sveglia da sola.
+ *  Al suo termine azzera il ciclo e riattiva il peluche; durante il riposo la riga resta dormiente. */
+function syncRecovery(row: PetRow, now: Date): { row: PetRow; changed: boolean } {
+  const nowMs = now.getTime();
+  const mind = parseMind(row.mindJson, nowMs);
+  let world = mind.mondo;
+  if (!world) return { row, changed: false };
+  let worldChanged = false;
+  let finishedCurrent = false;
+  /* La salute è per personaggio: chiudono i recovery scaduti di tutti, ma il flag di sonno
+     della riga segue soltanto il personaggio attualmente attivo. */
+  for (const pet of ["nina", "buddy", "cookie"] as const) {
+    const before = healthOf(world, pet);
+    const after = finishRecovery(before, nowMs);
+    if (after !== before) {
+      world = withHealth(world, pet, after);
+      worldChanged = true;
+    }
+    if (pet === row.character && before.riposo > 0 && after.riposo === 0) finishedCurrent = true;
+  }
+  const resting = recoveryActive(healthOf(world, row.character), nowMs);
+  const sleeping = resting ? true : finishedCurrent ? false : row.sleeping;
+  if (!worldChanged && sleeping === row.sleeping) return { row, changed: false };
+  const nextMind = worldChanged ? { ...mind, mondo: world } : mind;
+  return {
+    row: { ...row, sleeping, mindJson: serializeMind(nextMind) },
+    changed: true,
+  };
+}
+
+function isResting(row: PetRow, now: Date): boolean {
+  const mind = parseMind(row.mindJson, now.getTime());
+  return recoveryActive(healthOf(mind.mondo, row.character), now.getTime());
+}
+
 async function loadPet(ctx: Ctx): Promise<{ row: PetRow; now: Date; hoursAway: number }> {
   const repo = petRepo(ctx);
   const pid = profileIdOf(ctx);
   const now = new Date();
-  const existing = await repo.load(pid);
+  const stored = await repo.load(pid);
+  const synced = syncRecovery(stored, now);
+  const existing = synced.row;
 
-  const elapsedMin = Math.max(0, (now.getTime() - existing.updatedAt.getTime()) / 60_000);
+  const elapsedMin = Math.max(0, (now.getTime() - stored.updatedAt.getTime()) / 60_000);
   const hours = elapsedMin / 60;
   // Sotto 3 secondi non riscrive nulla e non sposta `updatedAt`: non si perde e non si conta due volte il tempo.
-  if (elapsedMin < 0.05) return { row: existing, now, hoursAway: hours };
+  if (elapsedMin < 0.05) {
+    if (synced.changed) await repo.save(pid, { ...existing, updatedAt: now });
+    return { row: synced.changed ? { ...existing, updatedAt: now } : existing, now, hoursAway: hours };
+  }
 
   const activeNow = (ctx as unknown as { userActiveNow?: boolean }).userActiveNow !== false;
   const mode = decayModeForRead(elapsedMin, activeNow);
@@ -166,7 +207,7 @@ export const Actions = {
     }),
     async handler(ctx, args) {
       const { row, now } = await loadPet(ctx);
-      const res = applyActionPure(row, args.action, now);
+      const res = applyActionPure(row, args.action, now, isResting(row, now));
       await savePet(ctx, res.next);
       return { state: toState(res.next, now), reaction: { kind: res.kind, message: res.message } };
     },
@@ -227,10 +268,13 @@ export const Actions = {
       const persona = PET_PERSONA_BIOS[character];
       const bond = parseStoredBond(row.bondJson);
       const mind = parseMind(row.mindJson, now.getTime()), bored = mind.noia >= BORED_AT;
+      const initialMemoryEpoch = brain.memoryEpoch ?? 0;
+      const initialMindEpoch = mind.syncEpoch ?? 0;
+      const resting = isResting(row, now);
       const ill = Boolean(healthOf(mind.mondo, character).malato);
-      const health = ill ? "ill" as const : owedOf(bond, character)?.late ? "punished" as const : undefined;
+      const health = resting ? "resting" as const : ill ? "ill" as const : owedOf(bond, character)?.late ? "punished" as const : undefined;
       const open = health ? [] : openGames(character, prizeScore(bond, character), args.wonGames);
-      const offers = chatOffers(args.message, character, { energy: state.energy, sleeping: state.sleeping, open });
+      let offers = chatOffers(args.message, character, { energy: state.energy, sleeping: state.sleeping || resting, open });
       const locked = health ? null : lockedGameAsked(args.message, character, open);
       const system = buildChatSystemPrompt({
         character,
@@ -275,7 +319,9 @@ export const Actions = {
       // 2) Inferenza FUORI da qualsiasi lock globale o per profilo (Pappa e altri profili non aspettano!)
       let out: { reply: string; action: PetChatAction; memoryNotes: string[]; topic: string; learnedOwnerName?: string | null };
       const provider = (ctx as unknown as { chatProvider?: { complete(input: ChatRequestDto): Promise<ChatReplyDto> } }).chatProvider;
-      if (provider && typeof provider.complete === "function") {
+      if (resting) {
+        out = { reply: `Sto ancora dormendo per recuperare, ${petName}. I 30 minuti sono ore reali: non posso fare nessuna azione.`, action: "nessuna", memoryNotes: [], topic: "il recupero" };
+      } else if (provider && typeof provider.complete === "function") {
         out = await provider.complete(dto);
       } else {
         const legacyOut = await ctx.inference!.complete(
@@ -288,6 +334,7 @@ export const Actions = {
               topic: z.string().max(60),
             }),
             system,
+            health: resting ? "resting" : undefined,
             timeout_secs: 60,
           },
         ) as { reply: string; action: PetChatAction; memoryNotes: string[]; topic: string };
@@ -305,7 +352,7 @@ export const Actions = {
           : w.startsWith("stir") ? "stiracchiamento"
           : w.startsWith("salt") ? "salto" : "miagolio";
       }
-      const reply = out.reply
+      let reply = out.reply
         .replace(/\*[^*\n]{1,40}\*/g, "")
         .replace(/\*\*/g, "")
         .replace(/[ \t]{2,}/g, " ")
@@ -320,8 +367,15 @@ export const Actions = {
 
       // 3) Salvataggio sotto BREVE lock del SOLO profilo e su riga FRESCA riletta dal DB: niente lost-update!
       const saveMemories = async () => {
-        const { row: fresh } = await loadPet(ctx);
-        const b2 = parseBrain(fresh.brainJson);
+        const { row: fresh, now: freshNow } = await loadPet(ctx);
+        const freshBrain = parseBrain(fresh.brainJson);
+        const freshMind = parseMind(fresh.mindJson, freshNow.getTime());
+        /* Una chat lenta non deve ricreare ricordi dopo clearMemory, reset o cambio
+           personaggio: la generation letta all'avvio è il confine del suo contesto. */
+        if (fresh.character !== character
+          || (freshBrain.memoryEpoch ?? 0) !== initialMemoryEpoch
+          || (freshMind.syncEpoch ?? 0) !== initialMindEpoch) return;
+        const b2 = freshBrain;
         const known = new Set(b2.facts.map((f) => f.toLowerCase()));
         for (const note of memoryNotes) {
           if (typeof note !== "string") continue;
@@ -342,6 +396,21 @@ export const Actions = {
       const withLock = (ctx as unknown as { withProfileLock?: (pid: string, fn: () => Promise<unknown>) => Promise<unknown> }).withProfileLock;
       if (typeof withLock === "function") await withLock(pid, saveMemories);
       else await saveMemories();
+
+      /* Il recupero può iniziare mentre il provider sta lavorando o mentre salviamo i ricordi:
+         alla risposta finale la regole del riposo hanno sempre la precedenza. */
+      const { row: finalRow, now: finalNow } = await loadPet(ctx);
+      if (finalRow.character !== character) {
+        /* La risposta appartiene al personaggio che era attivo all'inizio: non può far
+           muovere il personaggio nuovo o mostrare i suoi pulsanti. */
+        action = "nessuna";
+        offers = [];
+        reply = `Ora sono ${petNameOf(finalRow, finalRow.character)}. Riprova con lui tra un attimo.`;
+      } else if (isResting(finalRow, finalNow)) {
+        action = "nessuna";
+        offers = [];
+        reply = `Sto ancora dormendo per recuperare, ${petName}. I 30 minuti sono ore reali: non posso fare nessuna azione.`;
+      }
 
       const isBuddy = character === "buddy";
       const isCookie = character === "cookie";
@@ -393,7 +462,18 @@ export const Actions = {
     }),
     async handler(ctx, args): Promise<{ state: PetState; reaction: { kind: "tap"; message: string } }> {
       const { row, now } = await loadPet(ctx);
-      const next: PetRow = { ...row, character: args.character, updatedAt: now };
+      if (isResting(row, now)) {
+        return {
+          state: toState(row, now),
+          reaction: { kind: "tap" as const, message: "Sto ancora dormendo per recuperare: il personaggio non cambia fino alla fine dei 30 minuti." },
+        };
+      }
+      const changed: PetRow = { ...row, character: args.character, updatedAt: now };
+      const synced = syncRecovery(changed, now).row;
+      const nextResting = isResting(synced, now);
+      /* Il sonno obbligatorio non si trasmette al personaggio successivo: cadauno ha la sua salute.
+         Se il nuovo personaggio è lui in recupero, resta comunque dormiente. */
+      const next: PetRow = { ...synced, sleeping: nextResting ? true : synced.sleeping };
       await savePet(ctx, next);
       const nome = row.ownerName?.trim();
       const chosenName = petNameOf(next, args.character);
@@ -480,7 +560,7 @@ export const Actions = {
     response: z.object({ state: stateSchema }),
     async handler(ctx) {
       const { row, now } = await loadPet(ctx);
-      const next: PetRow = { ...row, brainJson: "{}", updatedAt: now };
+      const next: PetRow = { ...row, brainJson: clearBrain(row.brainJson, now.getTime()), updatedAt: now };
       await savePet(ctx, next);
       return { state: toState(next, now) };
     },
@@ -507,6 +587,7 @@ export const Actions = {
     async handler(ctx) {
       const now = new Date();
       const { row: before } = await loadPet(ctx);
+      if (isResting(before, now)) return { state: toState(before, now) };
       const freshFields = freshPetProfileFields(now, {
         ownerName: before.ownerName,
         traitGiocosa: before.traitGiocosa, traitCoccolona: before.traitCoccolona,
@@ -538,9 +619,54 @@ export const Actions = {
     async handler(ctx, args) {
       const pid = profileIdOf(ctx);
       const repo = petRepo(ctx);
-      const row = await repo.load(pid);
-      const mindJson = serializeMind(parseMind(args.mind, Date.now()));
-      await repo.save(pid, { ...row, mindJson });
+      const now = new Date();
+      const rawStored = await repo.load(pid);
+      const syncedStored = syncRecovery(rawStored, now);
+      const stored = syncedStored.row;
+      const nowMs = now.getTime();
+      const rawStoredMind = parseMind(rawStored.mindJson, nowMs);
+      const storedMind = parseMind(stored.mindJson, nowMs);
+      const hasIncomingWorld = Object.hasOwn(args.mind, "mondo") && args.mind.mondo != null;
+      let incoming = parseMind(args.mind, nowMs);
+      /* Dopo un reset la generation è un fence persistente: una sync della generation
+         precedente non può reintrodurre la casa o riaprire un recovery già chiuso.
+         Nei salvataggi legacy (senza epoch) vale ancora il controllo della visita sotto. */
+      if (storedMind.syncEpoch && incoming.syncEpoch !== storedMind.syncEpoch) {
+        if (syncedStored.changed) await repo.save(pid, { ...stored, updatedAt: now });
+        return { ok: true as const };
+      }
+      /* Con una generation valida il timestamp non è più un fence: due schede della stessa
+         giornata possono avere visite diverse e una sync non deve restare bloccata.
+         Conserviamo il massimo della visita; il vecchio controllo vale solo per i salvataggi
+         legacy senza epoch, dove il reset non ha ancora una generation da confrontare. */
+      const savedResting = recoveryActive(healthOf(storedMind.mondo, stored.character), nowMs);
+      if (!storedMind.syncEpoch && incoming.ultimaVisitaMs < storedMind.ultimaVisitaMs && !savedResting) {
+        if (syncedStored.changed) await repo.save(pid, { ...stored, updatedAt: now });
+        return { ok: true as const };
+      }
+      if (storedMind.syncEpoch) {
+        incoming = { ...incoming, ultimaVisitaMs: Math.max(incoming.ultimaVisitaMs, storedMind.ultimaVisitaMs) };
+      }
+      /* Una sync che non porta il mondo non deve cancellarlo: conserva anche il recovery. */
+      if (!hasIncomingWorld && storedMind.mondo) incoming = { ...incoming, mondo: storedMind.mondo };
+      /* La mente locale trasporta anche la salute. Il merge usa la riga grezza appena letta,
+         così una scadenza appena terminata non confonde una sync vecchia con un nuovo ciclo. */
+      if (incoming.mondo) {
+        let world = incoming.mondo;
+        for (const pet of ["nina", "buddy", "cookie"] as const) {
+          const savedHealth = healthOf(rawStoredMind.mondo, pet);
+          const incomingHealth = healthOf(world, pet);
+          world = withHealth(world, pet, mergeHealthForSync(savedHealth, incomingHealth, nowMs));
+        }
+        incoming = { ...incoming, mondo: world };
+      }
+      const resting = recoveryActive(healthOf(incoming.mondo ?? storedMind.mondo, stored.character), nowMs);
+      await repo.save(pid, {
+        ...stored,
+        mindJson: serializeMind(incoming),
+        sleeping: resting ? true : stored.sleeping,
+        updatedAt: now,
+      });
       return { ok: true as const };
     },
   }),
@@ -556,6 +682,7 @@ export const Actions = {
     }),
     async handler(ctx) {
       const { row, now } = await loadPet(ctx);
+      if (isResting(row, now)) return { state: toState(row, now), unlockedNow: [], change: "" };
       const next: PetRow = { ...row, updatedAt: now };
       const gain = withBondGain(next, next.character, REWARD_BOND_POINTS.round_complete, {
         nowMs: now.getTime(),
@@ -588,6 +715,7 @@ export const Actions = {
     }),
     async handler(ctx, args) {
       const { row, now } = await loadPet(ctx);
+      if (isResting(row, now)) return { state: toState(row, now), unlockedNow: [], gained: 0, capReached: false, change: "" };
       const b = parseBrain(row.brainJson);
       const today = now.toDateString();
       const doneToday = b.events.filter((e) => e.kind === "premio" && e.detail === args.game && new Date(e.t).toDateString() === today).length;
@@ -622,7 +750,7 @@ export const Actions = {
     async handler(ctx, args) {
       const { row, now } = await loadPet(ctx);
       const bond = parseStoredBond(row.bondJson);
-      if (row.sleeping || !unlockedGifts(prizeScore(bond, row.character)).includes(args.gift)) {
+      if (isResting(row, now) || row.sleeping || !unlockedGifts(prizeScore(bond, row.character)).includes(args.gift)) {
         return { state: toState(row, now), applied: false, waitMs: 0, change: "" };
       }
       const key = `use:${args.gift}`;
@@ -644,7 +772,7 @@ export const Actions = {
       const { row, now } = await loadPet(ctx);
       const bond = parseStoredBond(row.bondJson);
       const key = `obj:${args.object}`;
-      const res = row.sleeping ? null : applyRoomObject(row, args.object, bond.lastByReason[key] ?? 0, now.getTime());
+      const res = row.sleeping || isResting(row, now) ? null : applyRoomObject(row, args.object, bond.lastByReason[key] ?? 0, now.getTime());
       if (!res?.applied) return { state: toState(row, now), applied: false, waitMs: res?.waitMs ?? 0, change: "" };
       bond.lastByReason[key] = now.getTime();
       const next: PetRow = { ...res.stats, bondJson: serializeStoredBond(bond), updatedAt: now };
@@ -660,9 +788,23 @@ export const Actions = {
     response: z.object({ state: stateSchema }),
     async handler(ctx, args) {
       const { row, now } = await loadPet(ctx);
+      if (isResting(row, now)) return { state: toState(row, now) };
+      const mind = parseMind(row.mindJson, now.getTime());
+      const world = mind.mondo;
+      const before = healthOf(world, row.character);
+      const validPill = args.event === "pill" && Boolean(before.malato) && !recoveryActive(before, now.getTime());
+      const after = validPill ? takePill(before, now.getTime()) : before;
+      if (args.event === "pill" && !validPill) return { state: toState(row, now) };
       const prev = parseStoredBond(row.bondJson);
       const bond = args.event === "pill" ? spendForPill(prev, row.character) : missDeadline(prev, row.character);
-      const next: PetRow = { ...row, bondJson: serializeStoredBond(bond), updatedAt: now };
+      const nextMind = world && after !== before ? { ...mind, mondo: withHealth(world, row.character, after) } : mind;
+      const next: PetRow = {
+        ...row,
+        bondJson: serializeStoredBond(bond),
+        mindJson: serializeMind(nextMind),
+        sleeping: recoveryActive(after, now.getTime()) ? true : row.sleeping,
+        updatedAt: now,
+      };
       await savePet(ctx, next);
       return { state: toState(next, now) };
     },
@@ -675,6 +817,7 @@ export const Actions = {
     response: z.object({ state: stateSchema, gained: z.number() }),
     async handler(ctx) {
       const { row, now } = await loadPet(ctx);
+      if (isResting(row, now)) return { state: toState(row, now), gained: 0 };
       const next: PetRow = { ...row, updatedAt: now };
       const { gained } = withBondGain(next, next.character, CARE_PRIZE, { nowMs: now.getTime(), reasonKey: "day_cares", dayPrize: true });
       await savePet(ctx, next);
@@ -692,6 +835,7 @@ export const Actions = {
     }),
     async handler(ctx, args) {
       const { row, now } = await loadPet(ctx);
+      if (isResting(row, now)) return { state: toState(row, now), unlockedNow: [] };
       const next: PetRow = { ...row, updatedAt: now };
       const reasonKey: BondRewardReason = args.kind === "food" ? "wish_food"
         : args.kind === "cuddle" ? "wish_cuddle"

@@ -354,6 +354,15 @@ export function createLocalInference(hooks: LocalInferenceHooks = {}) {
     const facts = factsFromSystem(system);
     const topics = topicsFromSystem(system);
     const stats = moodAndStatsFromSystem(system);
+    if (options.health === "resting") {
+      return buildFullReply(
+        `Sto ancora dormendo per recuperare, ${prof.petName}. I 30 minuti sono ore reali: non posso fare nessuna azione.`,
+        "nessuna",
+        [],
+        "il recupero",
+        options,
+      );
+    }
 
     // Nome dell'umano letto dallo stato DB (da system). Se in questo turno l'utente dice un nome
     // nuovo ("mi chiamo ..."), quello vince subito perché è la dichiarazione più recente!
@@ -632,6 +641,15 @@ export function createLocalChatProvider(hooks: { aiManager?: AiManager; storageD
         dto.kind === "buddy" || dto.kind === "cookie" || dto.kind === "nina" ? dto.kind : "nina";
       const defaultName = kind === "buddy" ? "Buddy" : kind === "cookie" ? "Cookie" : "Nina";
       const petName = (typeof dto.petName === "string" && dto.petName.trim()) ? dto.petName.trim() : defaultName;
+      if (dto.health === "resting") {
+        return assembleChatReply(
+          `Sto ancora dormendo per recuperare, ${petName}. I 30 minuti sono ore reali: non posso fare nessuna azione.`,
+          "nessuna",
+          [],
+          "il recupero",
+          null,
+        );
+      }
       const masc = typeof dto.masc === "boolean" ? dto.masc : kind !== "nina";
       const species = dto.species === "gattina" || dto.species === "cagnolino" || dto.species === "coniglietto"
         ? dto.species

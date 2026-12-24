@@ -1,9 +1,8 @@
-// Oggetti fotografici della scena: pozzanghera, schizzi, stella, piuma e ciò che succede quando tazza e vaso
+// Oggetti fotografici della scena: pozzanghera, schizzi, piuma e ciò che succede quando tazza e vaso
 // si ribaltano. Le immagini nascono da `scripts/prepara-oggetti.py` (foto in `sprite-src-oggetti/`).
 // Qui si decide solo come si appoggiano al tappeto: la luce viene dalla finestra a destra, l'ombra va a sinistra.
 import pozzangheraImg from "../../assets/oggetti/pozzanghera.webp";
 import schizzoImg from "../../assets/oggetti/schizzo.webp";
-import stellaImg from "../../assets/oggetti/stella.webp";
 import piumaImg from "../../assets/oggetti/piuma.webp";
 import cioccolataImg from "../../assets/mondo/cioccolata.webp";
 import acquaVasoImg from "../../assets/mondo/acqua-vaso.webp";
@@ -62,11 +61,6 @@ export function PawPrintArt({ long = false }: { long?: boolean }) {
       {toes.map(([x, y]) => <ellipse key={`${x}-${y}`} cx={x} cy={y} rx={long ? 9 : 11} ry={long ? 5 : 6.5} />)}
     </svg>
   );
-}
-
-/** Stella di peluche da raggiungere in «Percorsi». */
-export function StarArt() {
-  return <Photo src={stellaImg} className="star-hover object-contain object-bottom" />;
 }
 
 /** Piume con campanella di «Agguato»: il filo sale verso il dito. */

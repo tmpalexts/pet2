@@ -179,6 +179,16 @@ export function createLocalBackend(options: LocalBackendOptions) {
     return run;
   }
 
+  /** Acquisisce più code nello stesso ordine, così due operazioni che toccano profili diversi
+      non possono deadlock. Le chat restano fuori: qui si serializzano solo le azioni brevi. */
+  function withProfileLocks<T>(profileIds: readonly string[], fn: () => Promise<T>): Promise<T> {
+    const ids = [...new Set(profileIds.filter(Boolean))].sort();
+    const acquire = (index: number): Promise<T> => index >= ids.length
+      ? fn()
+      : withProfileLock(ids[index]!, () => acquire(index + 1));
+    return acquire(0);
+  }
+
   function makeRequestCtx(profileId: string, reqProfileId?: string): Ctx {
     const perRequestCtx: Ctx = {
       profileId,
@@ -203,6 +213,9 @@ export function createLocalBackend(options: LocalBackendOptions) {
   async function executeAction(actionName: string, rawArgs: unknown, reqProfileId?: string): Promise<unknown> {
     profilesStore.ensureInitialProfile();
     const reqPidValid = typeof reqProfileId === "string" && profilesStore.hasProfile(reqProfileId) ? reqProfileId : undefined;
+    if (reqProfileId && !reqPidValid) {
+      throw Object.assign(new Error("Il profilo di questa scheda non esiste più: riprova dal pannello profili."), { statusCode: 404 });
+    }
     const fallbackActive = profilesStore.summarize().activeId;
     const useId = reqPidValid || fallbackActive || profilesStore.summarize().activeId;
     const reqCtx = makeRequestCtx(useId, reqPidValid);
@@ -213,7 +226,11 @@ export function createLocalBackend(options: LocalBackendOptions) {
         throw Object.assign(new Error(`Azione profilo sconosciuta: ${actionName}`), { statusCode: 404 });
       }
       const parsedArgs = pDef.request.parse(rawArgs ?? {});
-      const rawOut = await pDef.handler(reqCtx, parsedArgs);
+      const raw = (rawArgs && typeof rawArgs === "object" ? rawArgs : {}) as Record<string, unknown>;
+      const targetId = typeof raw.id === "string" && profilesStore.hasProfile(raw.id) ? raw.id : "";
+      /* profileResetAll privilegia l'header; includere entrambi gli ID copre anche delete/switch
+         e impedisce a due chiamate di toccare la stessa riga in ordine diverso. */
+      const rawOut = await withProfileLocks([useId, targetId], async () => pDef.handler(reqCtx, parsedArgs));
       return pDef.response.parse(rawOut);
     }
 

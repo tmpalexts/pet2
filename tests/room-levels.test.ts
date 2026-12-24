@@ -72,4 +72,4 @@ for (const [W, H, wide] of SCREENS) {
   assert.equal(seaSeatX([], true), null);
   assert.equal(routeStep([], 0, 100, { level: 2, x: 300 }, petW, W).hop, null, "senza panche non salta da nessuna parte");
 }
-console.log("✓ Test stanza su tre piani OK: misure, oggetti, regali, tocchi, percorsi.");
+console.log("✓ Test stanza su tre piani OK: misure, oggetti, regali, tocchi, cammini.");

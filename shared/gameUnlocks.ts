@@ -6,8 +6,8 @@ import { GIFT_IDS, GIFT_POINTS, type RoomGiftId } from "./roomGifts";
 
 /** In che ordine ognuno impara i giochi: la pallina c'è subito, poi vengono quelli che gli somigliano di più. */
 export const GAME_ORDER: Readonly<Record<PetId, readonly GameId[]>> = {
-  nina: ["pallina", ...FAVORITE_GAMES.nina, "scatola", "corda", "capricciosa", "percorsi", "acqua", "riporto"],
-  buddy: ["pallina", ...FAVORITE_GAMES.buddy, "corda", "acqua", "agguato", "farfalla", "scatola", "percorsi"],
+  nina: ["pallina", ...FAVORITE_GAMES.nina, "scatola", "corda", "capricciosa", "nascondino", "acqua", "riporto"],
+  buddy: ["pallina", ...FAVORITE_GAMES.buddy, "corda", "acqua", "agguato", "farfalla", "scatola", "nascondino"],
   cookie: ["pallina", ...FAVORITE_GAMES.cookie, "farfalla", "corda", "capricciosa", "acqua", "agguato", "riporto"],
 };
 /** Punti di Legame per il primo, secondo, terzo… gioco dell'ordine. I regali stanno in mezzo (18, 54, 108).

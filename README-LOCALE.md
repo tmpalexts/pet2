@@ -281,7 +281,7 @@ Tutti partono con la sola **Pallina**, oltre al giocattolo a mano libera. Gli al
 | Punti | Nina | Buddy | Cookie |
 |---|---|---|---|
 | 0 | Pallina | Pallina | Pallina |
-| 10 | Agguato | Riporto | Percorsi |
+| 10 | Agguato | Riporto | Nascondino |
 | 18 | *Cuscino* | *Cuscino* | *Cuscino* |
 | 22 | Farfalla | Rosicchia | Scatola |
 | 28 | Scatola | Corda | Farfalla |
@@ -289,10 +289,10 @@ Tutti partono con la sola **Pallina**, oltre al giocattolo a mano libera. Gli al
 | 42 | Corda | Zampe bagnate | Corda |
 | 54 | *Giocattolo speciale* | *Giocattolo speciale* | *Giocattolo speciale* |
 | 70 | Capricciosa | Agguato | Capricciosa |
-| 90 | Percorsi | Farfalla | Zampe bagnate |
+| 90 | Nascondino | Farfalla | Zampe bagnate |
 | 108 | *Angolino del riposo* | *Angolino del riposo* | *Angolino del riposo* |
 | 126 | Zampe bagnate | Scatola | Agguato |
-| 150 | Riporto | Percorsi | Riporto |
+| 150 | Riporto | Nascondino | Riporto |
 
 - **Venti punti al giorno** per ogni peluche (`DAILY_BOND_MAX` in `server/src/domain/bond.ts`): ogni giorno arriva almeno un premio e per averli tutti servono otto giorni. Finiti i punti si continua a giocare: Cuore, stelle e record salgono lo stesso, e sotto la barra si legge che gli altri punti arrivano domani.
 - **Il prestito del giorno** (`shared/gameLoan.ts`): in «Gioca» si tocca un gioco chiuso e poi «Provalo oggi». Resta aperto fino a mezzanotte con la scritta «In prova oggi»; il giorno dopo se ne sceglie un altro. Se ne sceglie uno al giorno per profilo e si salva con la casa. Vincere dà punti come negli altri giochi: 4, 8 o 12 secondo le stelle, e 8 le cinque prese con il giocattolo a mano.
@@ -466,7 +466,7 @@ Se scrivi o esegui test automatici con browser reale:
 
 **Come si gioca.** La prima volta che apri un gioco, il cartoncino mostra due figure con il gesto da fare (`client/src/features/play/guide.ts` per le scene, `GameGuide.tsx` per il disegno). Non fermano la partita e non ricevono tocchi; si chiudono al primo punto o dopo 12 secondi e «?» le riapre. Il primo punto viene ricordato per profilo nel `localStorage` (`nina-come-si-gioca-v1`); con movimento ridotto la manina sta ferma.
 
-**Sessioni di gioco (v23).** «Gioca» apre la scelta tra nove modalità: pallina, agguato, scatola, corda, farfalla, percorsi, riporto, zampe bagnate e capricciosa. Nel riporto (e in pallina) **trascini la palla e la lasci: parte alla velocità del dito**; un tocco semplice la lancia piano, e parte da sola dopo 5 secondi solo se non stai giocando. Il peluche la riporta in bocca e te la offre: prendila e rilanciala. La modalità capricciosa (Nina e Cookie) fa dispetti, come far cadere la tazza. Buddy al suo posto ha **Rosicchia**: quando annusa la pantofola la tocchi e gliela scambi con il suo osso di gomma, mentre l'osso va lasciato a lui; i tocchi a raffica non valgono. Nella **corda** un capo lo tieni tu e l'altro lo morde lui: la corda ha una lunghezza fissa (`ropeSim.ts`), si piega ma non si allunga. In **Zampe bagnate** (id `acqua`) asciughi la pozzanghera con il panno mentre lui cerca di camminarci dentro; un tocco lo fa tornare indietro, e se ci arriva lascia impronte che si puliscono con lo stesso panno. 
+**Sessioni di gioco (v23).** «Gioca» apre la scelta tra nove modalità: pallina, agguato, scatola, corda, farfalla, nascondino, riporto, zampe bagnate e capricciosa. Nel riporto (e in pallina) **trascini la palla e la lasci: parte alla velocità del dito**; un tocco semplice la lancia piano, e parte da sola dopo 5 secondi solo se non stai giocando. Il peluche la riporta in bocca e te la offre: prendila e rilanciala. La modalità capricciosa (Nina e Cookie) fa dispetti, come far cadere la tazza. Buddy al suo posto ha **Rosicchia**: quando annusa la pantofola la tocchi e gliela scambi con il suo osso di gomma, mentre l'osso va lasciato a lui; i tocchi a raffica non valgono. Nella **corda** un capo lo tieni tu e l'altro lo morde lui: la corda ha una lunghezza fissa (`ropeSim.ts`), si piega ma non si allunga. In **Zampe bagnate** (id `acqua`) asciughi la pozzanghera con il panno mentre lui cerca di camminarci dentro; un tocco lo fa tornare indietro, e se ci arriva lascia impronte che si puliscono con lo stesso panno. In **Nascondino** il peluche entra nel tunnel laterale e resta nascosto; poi esce automaticamente da uno dei tre fori (inizio, centro o fine), scegliendo a caso l'uscita a ogni giro. Devi vedere il muso e toccarlo prima che si ritiri: se perdi il giro scende un cuore e il tunnel cambia posizione. Non ci sono percorsi o pali da seguire.
 
 **Quando arriva un premio.** Il cartoncino aspetta che non ci siano giochi, menu o chat aperti e che la mano sia ferma da un secondo e mezzo: così chi sta accarezzando non preme «Giochiamo» per sbaglio. Più premi si vedono uno alla volta.
 

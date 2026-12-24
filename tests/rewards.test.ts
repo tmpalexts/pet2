@@ -107,6 +107,12 @@ for (const pet of PETS) {
   assert.deepEqual(keptOpen(first.all, "bruno", EMPTY_RECORDS).ids, []);
   assert.deepEqual(keptOpen("rotto", "anna", EMPTY_RECORDS).ids, []);
   assert.deepEqual(keptOpen({}, "anna", { ...EMPTY_RECORDS, stelle: { agguato: 1 } }, { anna: ["corda"] }).ids.sort(), ["agguato", "corda"], "passando alla sola pallina, chi giocava già tiene quello che ha vinto");
+  const oldList = keptOpen({ anna: ["percorsi"] }, "anna", EMPTY_RECORDS);
+  assert.deepEqual(oldList.ids, ["nascondino"], "il gioco già aperto con il vecchio nome resta aperto");
+  assert.equal(oldList.fresh, true, "la lista migrata viene riscritta con il nuovo ID");
+  assert.deepEqual(oldList.all.anna, ["nascondino"]);
+  assert.deepEqual(keptOpen(oldList.all, "anna", EMPTY_RECORDS).fresh, false, "dopo la migrazione la fotografia non si rifà");
+  assert.deepEqual(keptOpen({}, "anna", EMPTY_RECORDS, { anna: ["percorsi"] }).ids, ["nascondino"], "anche l'elenco della prima versione viene migrato");
 }
 /* 3b. Il prestito: un gioco chiuso al giorno, a scelta, fino a mezzanotte */
 {

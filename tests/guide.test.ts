@@ -33,6 +33,17 @@ for (const id of ["corda", "acqua"] as const) {
   assert.ok(!needsGuide(id, won, "carla", store), id);
 }
 assert.ok(!needsGuide("agguato", EMPTY_RECORDS, "carla", store));
+/* la vecchia guida a Percorsi non nasconde le figure del nuovo Nascondino */
+m.set("nina-come-si-gioca-v1", JSON.stringify({ carla: ["percorsi"] }));
+const oldWin = { ...EMPTY_RECORDS, stelle: { nascondino: 3 } };
+assert.ok(needsGuide("nascondino", oldWin, "carla", store), "il vecchio salvataggio non conta come nuova guida vista");
+rememberGuide("nascondino", "carla", store);
+assert.ok(!needsGuide("nascondino", oldWin, "carla", store), "dopo la nuova guida resta registrata");
+/* la revisione a tre uscite si mostra una volta anche a chi aveva visto la versione precedente */
+m.set("nina-come-si-gioca-v1", JSON.stringify({ carla: ["nascondino-3"] }));
+assert.ok(needsGuide("nascondino", oldWin, "carla", store), "la guida a tre fori non è nascosta dalla revisione precedente");
+rememberGuide("nascondino", "carla", store);
+assert.ok(!needsGuide("nascondino", oldWin, "carla", store), "la guida a tre fori resta registrata");
 /* memoria rovinata o bloccata: le figure si vedono e nessuno si ferma */
 for (const bad of ["{non json", "[]", "null", '{"anna":"agguato"}', '{"anna":[1,"nonEsiste"]}']) {
   const s = { getItem: () => bad, setItem: () => { throw new Error("pieno"); } };

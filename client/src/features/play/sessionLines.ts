@@ -9,7 +9,7 @@ const POINT: Partial<Record<SessionId, string>> = {
   scatola: "Uffa, che riflessi!",
   corda: "Ehi, quanta forza!",
   farfalla: "È volata via!",
-  percorsi: "Stella presa!",
+  nascondino: "Hai vinto il giro! Mi nascondi ancora?",
   acqua: "Uffa, volevo sguazzarci!",
   capricciosa: "Chi, io? Stavo solo guardando…",
 };
@@ -20,7 +20,7 @@ const MISS: Partial<Record<SessionId, string>> = {
   scatola: "Bù! Zampata!",
   corda: "La corda è mia!",
   farfalla: "Quasi mia! Ora la lascio volare.",
-  percorsi: "La stella si è spenta… eccone un'altra!",
+  nascondino: "Riproviamo? Esco da un altro buco!",
   acqua: "Ciac ciac! Impronte dappertutto!",
 };
 
@@ -41,6 +41,7 @@ export function sessionLine(id: SessionId, event: SessionEvent, sess: SessionSta
     case "miss": return (id === "rosicchia" ? CHEW[sess.giro ?? "preso"] : MISS[id]) ?? null;
     case "saved": return "Il portafortuna ti salva il cuore!";
     case "heart": return "Tre di fila: ti torna un cuore!";
+    case "hide": return id === "nascondino" ? "Nascondino! Esco da un buco a caso: tocca il mio muso." : null;
     case "knock": return `Ops! Giù ${obj}…`;
     case "nothing": return "È già tutto per terra! Rimettiamo in piedi qualcosa?";
     case "bark": return "Grrr! Che tiro alla fune!";

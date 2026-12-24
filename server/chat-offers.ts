@@ -28,7 +28,7 @@ const SAID: readonly [RegExp, readonly GameId[]][] = [
   [/\bscatol/, ["scatola"]],
   [/\bcorda|tira e molla/, ["corda"]],
   [/\bfarfall/, ["farfalla"]],
-  [/\bpercors|\bstell/, ["percorsi"]],
+  [/\bnascondin|\btunnel\b/, ["nascondino"]],
   [/\bacqua|\bschizz|\bpozzangher|\bbagnat|\basciug|\bpanno\b|\bimpront/, ["acqua"]],
   [/\bcapricc|\bdispett/, ["capricciosa"]],
   [/\brosicch|\bosso\b|\bpantofol/, ["rosicchia"]],
@@ -61,9 +61,10 @@ export function chatOffers(message: string, pet: PetId, state: { energy?: number
   /* prima i due che gli somigliano di più, se li ha già; la pallina c'è sempre */
   const best = [...GAME_ORDER[pet].slice(1), "pallina" as const].filter(isOpen).slice(0, 2);
   const { energy = 60, sleeping = false } = state;
-  const nap: ChatOffer[] = sleeping ? [] : ["nanna"];
+  if (sleeping) return [];
+  const nap: ChatOffer[] = ["nanna"];
   switch (chatWish(norm)) {
-    case "calma": return isOpen("percorsi") ? ["coccole", "percorsi"] : ["coccole"];
+    case "calma": return isOpen("nascondino") ? ["coccole", "nascondino"] : ["coccole"];
     case "gioco": {
       if (energy < TIRED_BELOW) return nap;
       const said = saidGames(norm, pet).filter(isOpen);

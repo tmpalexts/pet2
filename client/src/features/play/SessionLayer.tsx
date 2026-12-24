@@ -11,7 +11,9 @@ import pantofolaImg from "../../assets/oggetti/pantofola.webp";
 import ninaScatolaImg from "../../assets/oggetti/nina-scatola.webp";
 import buddyScatolaImg from "../../assets/oggetti/buddy-scatola.webp";
 import cookieScatolaImg from "../../assets/oggetti/cookie-scatola.webp";
-import { BATH_MAT, BathMat, ContactShadow, FeatherArt, PawPrintArt, PuddleArt, SplashArt, StarArt } from "../props/objectArt";
+import tunnelImg from "../../assets/oggetti/tunnel-lato.webp";
+import tunnelFrontImg from "../../assets/oggetti/tunnel-lato-fronte.webp";
+import { BATH_MAT, BathMat, ContactShadow, FeatherArt, PawPrintArt, PuddleArt, SplashArt } from "../props/objectArt";
 import { CLOTH_SIZE, PRINT_SIZE, PROP_SIZE, placeCloth, placePrint, placeProp } from "./propLayout";
 import { isBallInMouth, isChewing, isInsideBox, PRINTS_MAX, type SessionState } from "./playSession";
 
@@ -20,7 +22,7 @@ type PetId = "nina" | "buddy" | "cookie";
 /** Peluche dentro la scatola: immagine quadrata con scatola e animale insieme. */
 const BOX_IN_IMG: Record<PetId, string> = { nina: ninaScatolaImg, buddy: buddyScatolaImg, cookie: cookieScatolaImg };
 const PET_IN_BOX_W = 1.3;
-const PROP_IMG: Record<string, string> = { ball: palliniaImg, butterfly: farfallaImg, bone: ossoImg, slipper: pantofolaImg };
+const PROP_IMG: Record<string, string> = { ball: palliniaImg, butterfly: farfallaImg, bone: ossoImg, slipper: pantofolaImg, tunnel: tunnelImg };
 const OFFSTAGE = "translate3d(-9999px, 0, 0)";
 
 export interface SessionPaint {
@@ -39,6 +41,7 @@ interface SessionLayerProps { character: PetId; kind: string; bathroom: boolean;
 
 export const SessionLayer = forwardRef<SessionLayerHandle, SessionLayerProps>(function SessionLayer({ character, kind, bathroom, petW }, ref) {
   const propRef = useRef<HTMLDivElement>(null);
+  const tunnelFrontRef = useRef<HTMLDivElement>(null);
   const shadowRef = useRef<HTMLDivElement>(null);
   const boxPetRef = useRef<HTMLDivElement>(null);
   const matRef = useRef<HTMLDivElement>(null);
@@ -50,7 +53,7 @@ export const SessionLayer = forwardRef<SessionLayerHandle, SessionLayerProps>(fu
     paint({ sess, petX, petW: w, stageW, groundY, pointer, now, reduced }) {
       const prop = propRef.current;
       if (!sess) {
-        for (const el of [prop, shadowRef.current, boxPetRef.current, matRef.current, splashRef.current, clothRef.current]) if (el) el.style.transform = OFFSTAGE;
+        for (const el of [prop, tunnelFrontRef.current, shadowRef.current, boxPetRef.current, matRef.current, splashRef.current, clothRef.current]) if (el) el.style.transform = OFFSTAGE;
         for (const el of printsRef.current?.children ?? []) (el as HTMLElement).style.transform = OFFSTAGE;
         return;
       }
@@ -61,6 +64,14 @@ export const SessionLayer = forwardRef<SessionLayerHandle, SessionLayerProps>(fu
       prop.style.transform = at.transform;
       prop.style.transformOrigin = at.origin;
       prop.style.visibility = hiddenByPet ? "hidden" : "visible";
+      const tunnelFront = tunnelFrontRef.current;
+      if (tunnelFront) {
+        tunnelFront.style.transform = at.transform;
+        tunnelFront.style.transformOrigin = at.origin;
+        /* Il front layer resta sopra il peluche anche durante l'uscita: i fori
+           transparenti lasciano vedere solo la testa dentro l'apertura scelta. */
+        tunnelFront.style.visibility = sess.prop.kind === "tunnel" ? "visible" : "hidden";
+      }
       const sh = shadowRef.current;
       if (sh) {
         const sw = isInsideBox(sess) ? w * 0.95 : at.shadowW;
@@ -91,8 +102,8 @@ export const SessionLayer = forwardRef<SessionLayerHandle, SessionLayerProps>(fu
 
   const [rw, rh] = PROP_SIZE[kind] ?? [0, 0];
   const size = { width: rw * petW, height: rh * petW, transform: OFFSTAGE };
-  /* pozzanghera e stella stanno sul tappeto, dietro al peluche; il resto davanti */
-  const behind = kind === "puddle" || kind === "marker";
+  /* pozzanghera e tunnel stanno sul tappeto, dietro al peluche; il resto davanti */
+  const behind = kind === "puddle" || kind === "tunnel";
   return (
     <>
       {bathroom && (
@@ -114,9 +125,20 @@ export const SessionLayer = forwardRef<SessionLayerHandle, SessionLayerProps>(fu
             className={`pointer-events-none absolute left-0 top-0 will-change-transform ${behind ? "z-[9]" : "z-[12]"}`}
             style={size}
           >
-            {kind === "puddle" ? <PuddleArt /> : kind === "marker" ? <StarArt /> : kind === "lure" ? <FeatherArt />
+            {kind === "puddle" ? <PuddleArt /> : kind === "lure" ? <FeatherArt />
               : <img src={kind === "box" ? scatolaImg : PROP_IMG[kind]} alt="" draggable={false} className={`block h-full w-full object-contain object-bottom ${kind === "box" ? "box-empty" : ""}`} />}
           </div>
+          {kind === "tunnel" && (
+            <div
+              ref={tunnelFrontRef}
+              data-testid="tunnel-front"
+              aria-hidden="true"
+              className="pointer-events-none absolute left-0 top-0 z-[12] will-change-transform"
+              style={size}
+            >
+              <img src={tunnelFrontImg} alt="" draggable={false} className="block h-full w-full object-contain object-bottom" />
+            </div>
+          )}
           {kind === "box" && (
             <div ref={boxPetRef} data-testid="pet-in-box" data-box-state="out" aria-hidden="true" className="box-pet pointer-events-none absolute left-0 top-0 z-[12]" style={{ width: petW * PET_IN_BOX_W, height: petW * PET_IN_BOX_W, transform: OFFSTAGE }}>
               <img src={BOX_IN_IMG[character]} alt="" draggable={false} className="block h-full w-full object-contain object-bottom" />

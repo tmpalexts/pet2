@@ -50,10 +50,20 @@ function addBond(row: PetRow, character: CharacterKind, amount: number, opts: Pa
 /**
  * Calcola il nuovo `PetRow` dopo un'azione di cura su `row` nell'istante `now` (immutabile: non modifica `row`).
  */
-export function applyActionPure(row: PetRow, action: CareActionKind, now: Date): CareActionResult {
+export function applyActionPure(row: PetRow, action: CareActionKind, now: Date, mandatorySleep = false): CareActionResult {
   const next: PetRow = { ...row, updatedAt: now };
   let kind: CareReactionKind = action;
   let message = "";
+
+  /* Dopo la terza pastiglia anche Sveglia e Nanna sono bloccate: il riposo dura fino alla scadenza reale. */
+  if (mandatorySleep) {
+    return {
+      next,
+      kind: "blocked",
+      message: "Sto ancora riposando: per 30 minuti non posso fare nessuna azione.",
+      outcome: "blocked_sleep",
+    };
+  }
 
   const MSG = messagesForRow(row);
   const care = applyCareEffectPure(

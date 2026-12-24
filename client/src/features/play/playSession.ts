@@ -7,6 +7,7 @@
  * guadagna `punti`, perde `vite`. Chi guarda soltanto non guadagna e non perde niente. */
 
 import { GAME_CATALOG, type GameId, type PetId } from "../../../../shared/gameCatalog";
+import { tunnelOpening, TUNNEL_HOLE_IDS, TUNNEL_WIDTH, type TunnelHole } from "./tunnel";
 
 export type SessionId = GameId | "bagno";
 
@@ -18,7 +19,7 @@ const RULES: Record<GameId, { hint: string; rule: string }> = {
   scatola: { hint: "Passa davanti e scappa", rule: "Passa davanti alla scatola e non farti prendere!" },
   corda: { hint: "Tiro alla fune con te", rule: "Quando la morde, muovi veloce avanti e indietro!" },
   farfalla: { hint: "Guida la farfalla in salvo", rule: "Abbassa la farfalla: al salto, falla volare via!" },
-  percorsi: { hint: "Una corsa di stella in stella", rule: "Il dito fa da guida: sulla stella, prima che si spenga!" },
+  nascondino: { hint: "Guarda i tre buchi del tunnel", rule: "Esce da un buco a caso: tocca il muso prima che si ritiri!" },
   riporto: { hint: "Lancia e riprendila", rule: "Trascina la palla e lanciala lontano. Quando te la riporta, prendigliela!" },
   acqua: { hint: "Asciuga prima che ci passi sopra", rule: "Strofina l'acqua finché sparisce. Se si avvicina, un tocco e scappa via!" },
   capricciosa: { hint: "Salva la tazza e il vaso dai dispetti", rule: "Quando alza la zampa, passa lì davanti: il dispetto sfuma!" },
@@ -32,7 +33,7 @@ export const modesFor = (pet: PlayPet): PlayMode[] => PLAY_SESSION_MODES.filter(
 export type SessionClip = "walk" | "run" | "stalk" | "crouch" | "leap" | "bat" | "playbow" | "hide" | "idle" | "chew" | "potty" | "tug";
 
 export interface SessionProp {
-  kind: "ball" | "lure" | "box" | "rope" | "butterfly" | "puddle" | "marker" | "bone" | "slipper" | "none";
+  kind: "ball" | "lure" | "box" | "rope" | "butterfly" | "puddle" | "bone" | "slipper" | "tunnel" | "none";
   /** posizione orizzontale in px dello stage */
   x: number;
   /** altezza sopra il suolo in px */
@@ -86,6 +87,8 @@ export interface SessionState {
   born?: number;
   /** da che parte sta chi tira (corda) */
   side?: 1 | -1;
+  /** uscita scelta automaticamente per il giro di Nascondino */
+  tunnelHole?: TunnelHole;
   esito?: SessionOutcome;
   /** portafortuna (giocattolo speciale sbloccato): true = pronto, false = già usato, assente = non ce l'ha */
   scudo?: boolean;
@@ -93,7 +96,7 @@ export interface SessionState {
   lastInput?: number;
   /** tocco del giocatore, consumato al passo successivo */
   tap?: { x: number; h: number } | null;
-  /** barra 0..1 da mostrare (tiro alla fune, stella che si spegne, tempo per riprendere la pallina…) */
+  /** barra 0..1 da mostrare (tiro alla fune, obiettivo che si spegne, tempo per riprendere la pallina…) */
   gauge?: number;
   /** balzo del peluche in corso */
   leap?: (Arc & { hit: boolean }) | null;
@@ -142,7 +145,7 @@ export interface SessionTick {
 }
 
 export type SessionEvent =
-  | "grab" | "drop" | "pounce" | "hide" | "splash" | "knock" | "bark" | "marker" | "done"
+  | "grab" | "drop" | "pounce" | "hide" | "splash" | "knock" | "bark" | "done"
   /* pipì: gli scappa, si accuccia, ha fatto */
   | "hurry" | "bathroom" | "relief"
   | "throw" | "alert" | "nothing" | "slip"
@@ -179,9 +182,39 @@ function frac(n: number): number {
 }
 const clampN = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
 
+/* Hash intero deterministico: a differenza di Math.random i test e i salvataggi
+   restano ripetibili, ma le tre uscite non seguono una sequenza predeterminata. */
+function hash01(n: number): number {
+  let x = (Math.floor(n) + 0x9e3779b9) | 0;
+  x = Math.imul(x ^ (x >>> 16), 0x21f0aaad);
+  x = Math.imul(x ^ (x >>> 15), 0x735a2d97);
+  x ^= x >>> 15;
+  return (x >>> 0) / 4294967296;
+}
+
+/** Uscita automatica del giro: inizio, centro o fine, senza scelta del giocatore. */
+export function tunnelHoleForCycle(cycle: number): TunnelHole {
+  const index = Math.floor(hash01(cycle + 1) * TUNNEL_HOLE_IDS.length);
+  return TUNNEL_HOLE_IDS[index] ?? "middle";
+}
+
+/** Il tunnel intero deve restare visibile; il peluche può comunque arrivare al suo centro. */
+function tunnelSafeX(x: number, W: number, petW: number): number {
+  const half = TUNNEL_WIDTH * petW / 2 + 8;
+  return W <= half * 2 ? W / 2 : clampN(x, half, W - half);
+}
+
 /** Il corpo del peluche è disegnato dall'immagine della scatola: il motore visivo non deve disegnarlo due volte. */
 export function isInsideBox(s: SessionState | null | undefined): boolean {
   return !!s && s.id === "scatola" && (s.phase === "inside" || s.phase === "ready");
+}
+
+/** Nel tunnel il corpo resta nascosto; solo durante «peek» il muso viene disegnato all'apertura. */
+export function isHiddenInTunnel(s: SessionState | null | undefined): boolean {
+  return !!s && s.id === "nascondino" && (s.phase === "hide" || s.phase === "peek");
+}
+export function isPeekingFromTunnel(s: SessionState | null | undefined): boolean {
+  return !!s && s.id === "nascondino" && s.phase === "peek";
 }
 
 /** Pallina tenuta in bocca (Pallina e Riporto). */
@@ -218,8 +251,14 @@ export function startSession(id: SessionId, W: number, petX: number, lucky = fal
       return { ...base, phase: "swing", prop: { kind: "rope", x: W * 0.5, y: 0 } };
     case "farfalla":
       return { ...base, phase: "flutter", prop: { kind: "butterfly", x: W * 0.5, y: 120 } };
-    case "percorsi":
-      return { ...base, phase: "run", prop: { kind: "marker", x: W * 0.15, y: 0 }, timer: 6, life: 6 };
+    case "nascondino":
+      /* Il peluche va al tunnel; a ogni giro esce automaticamente da uno dei tre fori.
+         Il seed iniziale dipende da posizione e schermo: la partita è ripetibile,
+         ma non comincia sempre dall'uscita centrale. */
+      return {
+        ...base, phase: "toTunnel", timer: 8, tunnelHole: tunnelHoleForCycle(Math.floor(petX * 0.37 + W * 0.11)),
+        prop: { kind: "tunnel", x: left ? W * 0.68 : W * 0.32, y: 0 },
+      };
     case "acqua":
       return { ...base, phase: "wait", timer: 1.1, wet: 1, born: 0, prints: [], prop: { kind: "puddle", x: left ? W * 0.68 : W * 0.32, y: 0 } };
     case "capricciosa":
@@ -609,31 +648,74 @@ export function stepSession(
       }
       break;
     }
-    case "percorsi": {
-      /* con il dito in scena il peluche segue te; da solo corre alle stelle, ma non sono punti tuoi */
-      const guided = !!ptr && active;
-      targetX = guided ? clampX(ptr!.x) : s.phase === "gap" ? petX : s.prop.x;
-      clip = Math.abs(targetX - petX) > 6 ? "run" : "idle"; speed = 215;
-      if (s.phase === "gap") {
-        /* presa o spenta: un attimo di respiro, poi se ne accende un'altra lontano */
-        if (s.timer <= 0) {
-          let nx = W * (0.14 + 0.72 * frac(s.cycle + 5));
-          if (Math.abs(nx - petX) < W * 0.34) nx = petX < W / 2 ? nx + W * 0.42 : nx - W * 0.42;
-          s.prop.x = clampX(nx); s.prop.kind = "marker";
-          /* dura quanto serve per arrivarci, più un margine che cala a ogni punto */
-          s.life = Math.max(0.7, 1.7 - s.punti * 0.2) + Math.abs(s.prop.x - petX) / (speed * pace);
-          enter("run", s.life);
+    case "nascondino": {
+      /* Un giro è un nascondino a tre uscite: il peluche resta nascosto e poi
+         esce automaticamente da un buco scelto in modo casuale. Il punto vale
+         solo se il giocatore tocca il muso durante la breve apparizione. */
+      const tunnelDuration = 8;
+      const peekDuration = () => Math.max(1.6, 2.35 - s.punti * 0.12);
+      const currentHole = (): TunnelHole => s.tunnelHole ?? tunnelHoleForCycle(s.cycle);
+      const opening = () => tunnelOpening(s.prop.x, petW, 0, currentHole());
+      const nextRound = () => {
+        const old = s.prop.x;
+        let nx = tunnelSafeX(W * (0.24 + 0.52 * frac(s.cycle + 11)), W, petW);
+        if (Math.abs(nx - old) < W * 0.22) nx = tunnelSafeX(old < W / 2 ? W * 0.76 : W * 0.24, W, petW);
+        s.prop = { kind: "tunnel", x: nx, y: 0 };
+        s.tunnelHole = tunnelHoleForCycle(s.cycle);
+        s.life = undefined;
+        enter("toTunnel", tunnelDuration);
+      };
+      const retreat = () => {
+        const at = opening(), h = currentHole();
+        const direction = h === "start" ? -1 : h === "end" ? 1 : at.cx < W / 2 ? -1 : 1;
+        const out = clampX(at.cx + direction * petW * 2.2);
+        targetX = out; clip = Math.abs(out - petX) > 8 ? "run" : "playbow"; speed = 220; faceX = out;
+      };
+      s.prop.x = tunnelSafeX(s.prop.x, W, petW);
+      if (!s.tunnelHole) s.tunnelHole = currentHole();
+      if (s.phase === "toTunnel") {
+        targetX = s.prop.x; clip = "run"; speed = 215; faceX = s.prop.x;
+        if (near(s.prop.x, petW * 0.42) || s.timer <= 0) {
+          /* Il fallback evita una sessione bloccata se il motore non ha raggiunto il bersaglio. */
+          enter("hide", 0.65 + frac(s.cycle + 5) * 0.85); events.push("hide");
         }
         break;
       }
-      s.gauge = clampN(s.timer / (s.life ?? 6), 0, 1);
-      const reached = near(s.prop.x, petW * 0.32);
-      if (reached || s.timer <= 0) {
-        if (reached) { s.score += 1; events.push("marker"); if (guided) win(); }
-        else if (guided) lose();
-        s.cycle += 1; s.prop.kind = "none";
-        enter("gap", 0.55);
+      if (s.phase === "hide") {
+        targetX = s.prop.x; clip = "hide"; faceX = s.prop.x;
+        if (s.timer <= 0) {
+          s.life = peekDuration();
+          enter("peek", s.life); events.push("alert");
+        }
+        break;
       }
+      if (s.phase === "peek") {
+        targetX = s.prop.x; clip = "idle"; faceX = opening().cx;
+        s.gauge = clampN(s.timer / (s.life ?? 2.35), 0, 1);
+        const at = opening();
+        /* Con groundY=0, -cy è l'altezza del muso sopra il tappeto. Il tocco
+           deve essere vicino a quel muso, non genericmente al tunnel. */
+        const noseH = -at.cy;
+        const hitRx = Math.max(petW * 0.26, at.rx * 1.2);
+        const hitRy = Math.max(petW * 0.26, at.ry * 1.1);
+        const found = !!tap && ((tap.x - at.cx) / hitRx) ** 2 + ((tap.h - noseH) / hitRy) ** 2 <= 1;
+        if (found) {
+          s.cycle += 1; s.score += 1; win(); enter("found", 1.05);
+        } else if (s.timer <= 0) {
+          /* Lui ha vinto il giro: per chi gioca scende un cuore e cambia nascondiglio. */
+          s.cycle += 1; s.score += 1; lose();
+          if (!s.esito) enter("retreat", 0.7);
+        }
+        break;
+      }
+      if (s.phase === "found" || s.phase === "retreat") {
+        /* Esce dal buco invece di restare dentro: il punto è anche una celebrazione. */
+        retreat();
+        if (s.timer <= 0 && !s.esito) nextRound();
+        break;
+      }
+      /* Salvataggi o stati intermedi non devono lasciare una sessione appesa. */
+      nextRound();
       break;
     }
     case "acqua": {

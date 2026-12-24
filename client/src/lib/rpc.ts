@@ -22,6 +22,14 @@ export interface ActionClientOptions {
   getProfileId?: () => string;
 }
 
+export type ActionClient<T extends Record<string, AnyAction>> = {
+  [K in keyof T]: (
+    args: z.input<T[K]["request"]>,
+    /** Override opzionale: utile per completare una operazione sul profilo da cui è partita. */
+    profileId?: string,
+  ) => Promise<z.output<T[K]["response"]>>;
+};
+
 export function defaultTabProfileId(): string {
   try {
     if (typeof window !== "undefined" && window.sessionStorage) {
@@ -33,21 +41,19 @@ export function defaultTabProfileId(): string {
 
 export function createActionClient<T extends Record<string, AnyAction>>(
   options?: ActionClientOptions,
-): {
-  [K in keyof T]: (args: z.input<T[K]["request"]>) => Promise<z.output<T[K]["response"]>>;
-} {
+): ActionClient<T> {
   const endpoint = options?.endpoint || "/actions";
   const getPid = options?.getProfileId || defaultTabProfileId;
 
   return new Proxy({} as Record<string, unknown>, {
     get(_target, prop) {
       if (typeof prop !== "string" || prop === "then") return undefined;
-      return async (args: unknown) => {
+      return async (args: unknown, profileId?: string) => {
         const headers: Record<string, string> = {
           "Content-Type": "application/json",
           "x-nina-client": "1",
         };
-        const pid = getPid();
+        const pid = profileId !== undefined ? profileId : getPid();
         if (pid) headers["x-nina-profile-id"] = pid;
 
         const res = await fetch(endpoint, {
@@ -78,7 +84,5 @@ export function createActionClient<T extends Record<string, AnyAction>>(
         return data;
       };
     },
-  }) as {
-    [K in keyof T]: (args: z.input<T[K]["request"]>) => Promise<z.output<T[K]["response"]>>;
-  };
+  }) as ActionClient<T>;
 }

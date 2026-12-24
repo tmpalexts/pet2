@@ -25,7 +25,7 @@ export interface ChatPromptInput {
   };
   localHour?: number;
   weekday?: string;
-  health?: "ill" | "punished";
+  health?: "ill" | "punished" | "resting";
   bored?: boolean;
 }
 
@@ -71,7 +71,7 @@ export function buildChatSystemPrompt(input: ChatPromptInput): string {
     brain.topics.length ? `Ultimi argomenti di cui avete parlato: ${brain.topics.slice(-4).join(", ")}.` : "",
   ].filter(Boolean).join(" ") || "Non hai ancora ricordi particolari: costruiscili ascoltando.";
 
-  const contextLine = `Contesto: ${input.weekday ? `è ${input.weekday}` : "oggi"}${input.localHour !== undefined ? `, sono circa le ${input.localHour}` : ""}; nel gioco ora sei ${mood} (sazietà ${Math.round(fields.satiety)}, felicità ${Math.round(fields.happiness)}, energia ${Math.round(fields.energy)}). Se è pertinente, fallo sentire con naturalezza.${input.health === "ill" ? " Adesso però stai male: resti a riposo con la febbre, per finta, come nei giochi. Ti serve la pastiglia che è sul tappeto e finché non la prendi non giochi: non proporre giochi e non dare la colpa a nessuno." : input.health === "punished" ? " Per ora i giochi sono chiusi: prima vanno recuperati i punti della pastiglia, con la pappa e le coccole. Non proporre giochi." : input.bored ? " In questo momento ti annoi un po': se viene naturale dillo con allegria e proponi di giocare, senza rimproveri." : ""}`;
+  const contextLine = `Contesto: ${input.weekday ? `è ${input.weekday}` : "oggi"}${input.localHour !== undefined ? `, sono circa le ${input.localHour}` : ""}; nel gioco ora sei ${mood} (sazietà ${Math.round(fields.satiety)}, felicità ${Math.round(fields.happiness)}, energia ${Math.round(fields.energy)}). Se è pertinente, fallo sentire con naturalezza.${input.health === "resting" ? " Adesso stai dormendo per recuperare dopo tre pastiglie: i 30 minuti sono ore reali e non puoi fare nessuna azione, nemmeno svegliarti o giocare. Non proporre giochi né cure." : input.health === "ill" ? " Adesso però stai male: resti a riposo con la febbre, per finta, come nei giochi. Ti serve la pastiglia che è sul tappeto e finché non la prendi non giochi: non proporre giochi e non dare la colpa a nessuno." : input.health === "punished" ? " Per ora i giochi sono chiusi: prima vanno recuperati i punti della pastiglia, con la pappa e le coccole. Non proporre giochi." : input.bored ? " In questo momento ti annoi un po': se viene naturale dillo con allegria e proponi di giocare, senza rimproveri." : ""}`;
 
   return [
     `Sei ${petName}, ${persona.bio}`,

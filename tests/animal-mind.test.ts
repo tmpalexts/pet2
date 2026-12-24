@@ -195,6 +195,7 @@ const HOUR = 60 * 60 * 1000;
   assert(reset.irritazione === 0 && reset.noia !== 60, "nuova giornata: irritazione e bisogni tornano al punto di partenza");
   assert(reset.fiducia === 88, "nuova giornata: la fiducia si conserva");
   assert(reset.abitudini[7] === 4, "nuova giornata: le abitudini si conservano");
+  assert(reset.syncEpoch !== undefined && reset.syncEpoch > (lived.syncEpoch ?? 0), "nuova giornata: la generation invalida le sync precedenti");
 }
 
 /* ---------- 6. Persistenza tollerante ---------- */
@@ -204,6 +205,7 @@ const HOUR = 60 * 60 * 1000;
   assert(Math.abs(round.irritazione - m.irritazione) < 1e-9 && round.fiducia === m.fiducia, "salvataggio e rilettura conservano i valori");
   const garbage = parseMind("{non json", NOW);
   assert(garbage.noia === createMind(NOW).noia && garbage.abitudini.length === 24, "JSON corrotto: torna alla mente di partenza");
+  assert(parseMind({ noia: 10 }, NOW).syncEpoch === undefined, "i salvataggi legacy restano senza generation inventata");
   const tampered = parseMind({ irritazione: "999", abitudini: [1, "x", -5] }, NOW);
   assert(tampered.irritazione === 0, "valore non numerico ignorato (torna al default)");
   assert(tampered.abitudini[0] === 1 && tampered.abitudini[1] === 0 && tampered.abitudini[2] === 0, "abitudini: valori non validi azzerati, mai negativi");
@@ -218,8 +220,9 @@ const HOUR = 60 * 60 * 1000;
   } as unknown as SimState;
   const m = readMind(s);
   assert(m.noia === 10 && m.irritazione === 44 && m.fiducia === 70, "lettura dal motore: campi allineati");
-  writeMind(s, { ...m, irritazione: 12, noia: 55 });
+  writeMind(s, { ...m, irritazione: 12, noia: 55, syncEpoch: NOW });
   assert(s.annoyance === 12 && s.needs.noia === 55, "scrittura nel motore: irritazione e noia aggiornate");
+  assert(readMind(s).syncEpoch === NOW, "la generation attraversa lettura e scrittura della mente");
   assert(readMind(s).abitudini !== s.mindMeta.abitudini, "le abitudini vengono copiate, non condivise per riferimento");
 }
 

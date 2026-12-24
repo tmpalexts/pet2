@@ -10,7 +10,7 @@ export const GAME_CATALOG = [
   { id: "scatola", label: "Scatola" },
   { id: "corda", label: "Corda" },
   { id: "farfalla", label: "Farfalla" },
-  { id: "percorsi", label: "Percorsi" },
+  { id: "nascondino", label: "Nascondino" },
   { id: "riporto", label: "Riporto" },
   { id: "acqua", label: "Zampe bagnate" },
   { id: "capricciosa", label: "Capricciosa", only: ["nina", "cookie"] },
@@ -20,11 +20,21 @@ export const GAME_CATALOG = [
 export type GameId = (typeof GAME_CATALOG)[number]["id"];
 export const GAME_IDS = GAME_CATALOG.map((g) => g.id) as [GameId, ...GameId[]];
 
+/** Vecchi identificativi ancora presenti nei salvataggi locali. Non sono nuove modalità. */
+export const LEGACY_GAME_ID_ALIASES = { percorsi: "nascondino" } as const satisfies Readonly<Record<string, GameId>>;
+
+/** Normalizza un ID letto da un salvataggio: il vecchio «Percorsi» diventa il nuovo «Nascondino». */
+export function canonicalGameId(value: unknown): GameId | null {
+  if (typeof value !== "string") return null;
+  const id = (LEGACY_GAME_ID_ALIASES as Readonly<Record<string, string>>)[value] ?? value;
+  return (GAME_IDS as readonly string[]).includes(id) ? id as GameId : null;
+}
+
 /** I giochi che ognuno propone per primi. */
 export const FAVORITE_GAMES: Record<PetId, readonly [GameId, GameId]> = {
   nina: ["agguato", "farfalla"],
   buddy: ["riporto", "rosicchia"],
-  cookie: ["percorsi", "scatola"],
+  cookie: ["nascondino", "scatola"],
 };
 
 const onlyOf = (g: (typeof GAME_CATALOG)[number]): readonly PetId[] | undefined => ("only" in g ? g.only : undefined);

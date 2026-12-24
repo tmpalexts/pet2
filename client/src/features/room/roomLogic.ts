@@ -36,7 +36,7 @@ export interface RoomTapGuardInput {
 /** Regola pura: quando è lecito avviare l'azione di uno hotspot della stanza? */
 export function canTriggerRoomHotspot(g: RoomTapGuardInput): boolean {
   if (g.sleeping || g.inGame || g.mustGiveName || g.modalOpen || g.onPet) return false;
-  if (["held", "air", "land", "eat", "sleep", "sleepRitual", "playtime", "nap", "session", "treat", "sick"].includes(g.mode)) return false;
+  if (["held", "air", "land", "eat", "sleep", "sleepRitual", "playtime", "nap", "session", "treat", "sick", "dizzy", "gulp", "drink", "care"].includes(g.mode)) return false;
   return true;
 }
 

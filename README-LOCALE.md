@@ -212,14 +212,23 @@ Le regole sono in `shared/illness.ts`, uguali per server e gioco. Ogni peluche h
 | **Fame** | Pappa sotto 35 per 3 minuti insieme. A metà avvisa. |
 | **Malato** | Si sdraia con la borsa del ghiaccio e non gioca. Pappa, Coccole, Nanna e Chat funzionano, ma lo guarisce solo la pastiglia. |
 | **Pastiglia** | È sul tappeto (`data-testid="pill"`): si tocca o si trascina su di lui. Costa 1 punto di Legame. |
-| **Recupero** | Il punteggio di prima va ripreso in 3 minuti insieme. Il conto è nella scheda in alto (`data-testid="health-note"`). |
+| **Recupero** | Il punteggio di prima va ripreso in 3 minuti insieme. Il conto è nella scheda in alto (`data-testid="health-note"`) e un minuto prima lo ricorda lui. |
 | **Castigo** | Scaduto il tempo: un altro punto in meno e giochi chiusi finché il punteggio non torna. Si ripete al massimo tre volte. |
 
+**Curarlo prima che si ammali** (stesso gesto della pastiglia: si tocca o si trascina su di lui)
+
+| Che cosa | Regola |
+|---|---|
+| **Cerotto** | Compare da solo dopo uno spavento (`data-testid="plaster"`). Ne cancella uno subito; per il prossimo servono 5 minuti insieme, così chi lancia di continuo lo fa ammalare lo stesso. |
+| **Visita** | Pulsante nella scheda in alto (`visit`): porta lo stetoscopio (`stethoscope`). Tre battiti, poi dice come sta: spaventi rimasti, fame, sonno o coccole. Non cambia nessun valore. |
+
+- Dopo un volo si vede la botta: per due secondi e mezzo gli gira la testa (`stordito-0.webp`). Presa la pastiglia fa la smorfia (`pillola-0.webp`), poi beve.
+- **Beve da solo** (`client/src/engine/drink.ts`, `pasto/*-beve.webp`): dopo la pappa, un gioco o la pastiglia, e comunque ogni sette minuti circa. La ciotola non finisce sulle macchie se c'è posto pulito. È solo da guardare: non cambia le barre.
 - I tempi contano solo mentre si sta insieme: con la pagina chiusa, o senza toccare niente da due minuti, si fermano.
 - Si rimedia sempre: i punti tolti abbassano anche il conto di oggi, quindi pappa e coccole bastano anche a punti del giorno finiti.
 - I premi già aperti non si richiudono: vale il punteggio più alto raggiunto (`best`).
 - I punti li cambia solo il server, con l'azione `health` (`pill` o `late`). Il motore è in `client/src/engine/sick.ts`; le prove in `tests/illness.test.ts`.
-- Pose `malato-0.webp` e passo dell'agguato `furtiva-0..7.webp`: si rifanno con `python3 scripts/prepara-malato.py` e `python3 scripts/prepara-furtiva.py`.
+- Pose `malato-0.webp`, `stordito-0.webp`, `pillola-0.webp` e attrezzi: `python3 scripts/prepara-malato.py`. Pose «beve»: `python3 scripts/prepara-beve.py`. Passo dell'agguato `furtiva-0..7.webp`: `python3 scripts/prepara-furtiva.py`.
 
 ### 5.2 ter La stanza su tre piani
 

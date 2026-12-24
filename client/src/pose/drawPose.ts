@@ -1,6 +1,6 @@
 // Disegna una posa come fa il gioco: stesso ritaglio, stessa scala, piedi sulla linea e petto sull'asse.
 import type { FrameDef } from "../engine/types";
-import { MEAL_POSES, mealScale, type MealPose } from "../engine/meal";
+import { DRINK_POSE, MEAL_POSES, mealScale, type MealPose } from "../engine/meal";
 import { spriteAnchorOffsetFor, spriteBoxFor, spriteScaleK } from "../spriteBounds";
 import type { CharacterDef } from "../App";
 
@@ -16,7 +16,7 @@ export function poseImage(src: string, onReady: () => void): HTMLImageElement | 
 export interface PoseBox { sx: number; sy: number; sw: number; sh: number; /** asse del petto e linea dei piedi, nell'immagine */ axis: number; foot: number; scale: number }
 
 export function poseBox(pet: CharacterDef, d: FrameDef, img: HTMLImageElement, refW: number, petW: number): PoseBox {
-  const meal = MEAL_POSES[pet.id][pet.frames.meal.indexOf(d)] as MealPose | undefined;
+  const meal = d === pet.frames.drink ? DRINK_POSE[pet.id] : MEAL_POSES[pet.id][pet.frames.meal.indexOf(d)] as MealPose | undefined;
   if (meal) return { sx: 0, sy: 0, sw: meal.w, sh: meal.h, axis: meal.bodyX, foot: meal.footY, scale: mealScale(meal, petW) };
   const [sx, sy, sw, sh] = spriteBoxFor(d.src) ?? [0, 0, img.naturalWidth, img.naturalHeight];
   return { sx, sy, sw, sh, axis: sx + spriteAnchorOffsetFor(d.src), foot: sy + sh, scale: (petW / refW) * spriteScaleK(d.src) };

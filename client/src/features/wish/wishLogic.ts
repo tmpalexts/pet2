@@ -44,6 +44,7 @@ export interface WishPickContext {
 const BUSY_MODES = new Set([
   "held", "air", "land", "eat", "game", "playtime", "sleep", "sleepRitual", "wake",
   "zoomies", "mischief", "scared", "angry", "chase", "stalk", "ball", "nap", "treat", "belly", "sick",
+  "dizzy", "gulp", "drink", "care",
 ]);
 
 const KIND_LABEL_ARIA: Record<WishKind, string> = {

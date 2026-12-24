@@ -21,6 +21,8 @@ export function clipsOf(s: FrameSet): Clip[] {
     { id: "cammina", label: "Cammina", steps: loop(s.walk, 95) },
     { id: "corre", label: "Corre", steps: loop(s.run, 90) },
     { id: "malato", label: "Malato", steps: [[s.sick, 3000]] },
+    { id: "stordito", label: "Stordito", steps: [[base, 500], [s.dizzy, 2600]] },
+    { id: "pastiglia", label: "Pastiglia", steps: [[s.sick, 1400], [s.gulp, 1900], [s.drink, 3000]] },
     { id: "agguato", label: "Agguato", steps: [...loop([...s.sneak, ...s.sneak], 80), [s.stalk, 700], [s.ready, 900], ...loop(s.jump, 200), [s.landPose, 480]] },
     { id: "zampata", label: "Zampata", steps: loop(s.bat, 420) },
     { id: "rotola", label: "Rotola", steps: loop(s.roll4, 270) },
@@ -32,7 +34,7 @@ export function clipsOf(s: FrameSet): Clip[] {
     { id: "tira", label: "Tira la corda", steps: [[s.tug, 3400]] },
     { id: "impasta", label: "Impasta", steps: loop(s.knead, 850) },
     { id: "voce", label: "Ti chiama", steps: loop([s.voice, s.voice, base], 850) },
-    { id: "pappa", label: "Pappa", steps: [[s.meal[0]!, 1100], [s.meal[1]!, 2800], [s.meal[2]!, 1500]] },
+    { id: "pappa", label: "Pappa", steps: [[s.meal[0]!, 1100], [s.meal[1]!, 2800], [s.meal[2]!, 1500], [s.drink, 3000]] },
     { id: "emozioni", label: "Emozioni", steps: loop([s.happy, base, s.love, base, s.sad, base, s.scared, base, s.angry, base, s.hungry, base], 1100) },
     ...(s.chew ? [{ id: "rosicchia", label: "Rosicchia", steps: [...loop(s.chew.bone, 280), ...loop(s.chew.bone, 280), ...loop(s.chew.slipper, 280), ...loop(s.chew.slipper, 280)] }] : []),
     { id: "in-mano", label: "In mano", steps: loop(s.held, 160) },
@@ -40,7 +42,7 @@ export function clipsOf(s: FrameSet): Clip[] {
 }
 
 const USED: Partial<Record<keyof FrameSet, string>> = {
-  idle: "riposo", smile: "sorriso", wink: "occhiolino", walk: "cammina", run: "corre", stalk: "agguato", sneak: "agguato", sick: "malato", jump: "salto", bat: "zampata",
+  idle: "riposo", smile: "sorriso", wink: "occhiolino", walk: "cammina", run: "corre", stalk: "agguato", sneak: "agguato", sick: "malato", dizzy: "stordito", gulp: "pastiglia", drink: "beve", jump: "salto", bat: "zampata",
   roll: "rotola", roll4: "rotola", eat: "leccarsi", groom: "pulizia", knead: "impasta", stretch: "stiracchiamento", yawn: "sbadiglio",
   voice: "richiamo", held: "in mano", purr: "fusa", angry: "arrabbiato", love: "amore", scared: "spaventato", sad: "triste", happy: "felice",
   drowsy: "assonnato", hungry: "affamato", tail: "coda", loaf: "accucciato", ready: "pronto a scattare", playBow: "invito al gioco",

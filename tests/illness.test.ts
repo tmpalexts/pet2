@@ -1,6 +1,6 @@
 // Malattia, pastiglia e castigo: regole pure, punti sul server, motore di scena e chat.
 import assert from "node:assert/strict";
-import { cured, debtClock, DEBT_S, FORGET_S, healthy, HUNGER_AT, HUNGER_S, MAX_LATE, parseHealth, tickHealth, TOGETHER_MS, wrong, WRONGS_TO_ILL, type Health } from "../shared/illness";
+import { cured, debtClock, DEBT_S, FORGET_S, healthy, HUNGER_AT, HUNGER_S, MAX_LATE, checkup, parseHealth, REMIND_S, plaster, plasterReady, PLASTER_S, tickHealth, TOGETHER_MS, wrong, WRONGS_TO_ILL, type Health } from "../shared/illness";
 import { createWorld, healthOf, parseWorld, withHealth, type WorldState } from "../shared/homeWorld";
 import { applyBondGainPure, bondViewFromStored, createEmptyStoredBond, DAILY_BOND_MAX, missDeadline, owedOf, parseStoredBond, prizeScore, serializeStoredBond, spendForPill, toggleAllPrizes, unlockedGifts } from "../server/src/domain/bond";
 import { BASE_NEEDS } from "../server/src/domain/needs";
@@ -34,6 +34,27 @@ const calm = { satiety: 80, owed: false };
   assert.deepEqual(live(ill, 3600, { satiety: 5, owed: true }), { h: ill, news: [] }, "da malato non scade niente");
   assert.deepEqual(cured(), healthy());
 }
+/* 1b. cerotto: un torto in meno subito, ma non a ogni volo */
+{
+  const once = wrong(healthy(), "volo"), twice = wrong(once, "volo");
+  assert.deepEqual([plasterReady(healthy()), plasterReady(once), plasterReady(wrong(twice, "volo"))], [false, true, false], "serve solo a chi ha un torto e non è malato");
+  const p = plaster(twice);
+  assert.deepEqual([p.torti, p.calma, p.cerotto, plasterReady(p)], [1, 0, PLASTER_S, false]);
+  assert.equal(plaster(p), p, "due cerotti di fila non valgono");
+  assert.equal(wrong(wrong(p, "volo"), "volo").malato, "volo", "con il cerotto appena messo i torti contano come prima");
+  assert.deepEqual([live(p, PLASTER_S - 5, calm).h.cerotto, live(p, PLASTER_S, calm).h.cerotto], [5, 0]);
+  assert.deepEqual(parseHealth(JSON.parse(JSON.stringify(p))), p);
+  assert.equal(parseHealth({ torti: 1 }).cerotto, 0, "vecchi salvataggi: il cerotto c'è");
+  /* visita: dice sempre la cosa che serve di più */
+  const well = { satiety: 80, energy: 80, happiness: 80 };
+  assert.match(checkup(healthy(), well), /sto bene/);
+  assert.match(checkup(twice, well), /2 spaventi\. Un cerotto/);
+  assert.match(checkup(p, well), /uno spavento\. Con la calma ne passa uno fra 5 minuti/);
+  assert.match(checkup({ ...p, calma: FORGET_S - 20 }, well), /fra 1 minuto\./);
+  assert.match(checkup(healthy(), { ...well, satiety: HUNGER_AT - 1 }), /pappa/);
+  assert.match(checkup(healthy(), { ...well, energy: 10 }), /sonno/);
+  assert.match(checkup(healthy(), { ...well, happiness: 10 }), /coccole/);
+}
 /* 2. fame */
 {
   const r = live(healthy(), HUNGER_S, { satiety: HUNGER_AT - 1, owed: false });
@@ -47,7 +68,8 @@ const calm = { satiety: 80, owed: false };
 /* 3. tempo per recuperare */
 {
   const r = live(healthy(), DEBT_S, { satiety: 80, owed: true });
-  assert.deepEqual([r.news, r.h.ritardo], [["late"], 0]);
+  assert.deepEqual([r.news, r.h.ritardo], [["soon", "late"], 0], "un minuto prima lo ricorda");
+  assert.deepEqual(live(healthy(), DEBT_S - REMIND_S - 5, { satiety: 80, owed: true }).news, []);
   assert.deepEqual([debtClock({ ritardo: 0 }), debtClock({ ritardo: 25 }), debtClock({ ritardo: DEBT_S })], ["3:00", "2:35", "0:00"]);
 }
 /* 4. salvataggio: ogni peluche ha la sua salute, e i dati rotti non fanno danni */
@@ -96,10 +118,10 @@ for (const pet of PETS) {
   const s = { mindMeta: { mondo: createWorld(NOW) as WorldState }, character: pet, mode: "sit", sleeping: false, hop: null, session: null } as unknown as SimState;
   assert.deepEqual([hurt(s, "volo"), hurt(s, "rabbia"), isIll(s), mustLieDown(s)], [1, 2, false, false]);
   assert.deepEqual([hurt(s, "volo"), isIll(s), mustLieDown(s), hurt(s, "volo")], [WRONGS_TO_ILL, true, true, 0]);
-  for (const mode of ["held", "air", "land", "eat", "sleep", "sick"] as const) assert.ok(!mustLieDown({ ...s, mode } as SimState), mode);
+  for (const mode of ["held", "air", "land", "eat", "sleep", "sick", "dizzy", "gulp", "drink", "care"] as const) assert.ok(!mustLieDown({ ...s, mode } as SimState), mode);
   assert.ok(!mustLieDown({ ...s, sleeping: true } as SimState));
   for (const other of PETS) if (other !== pet) assert.ok(!isIll({ ...s, character: other } as SimState), "si ammala solo lui");
-  for (const key of ["hurt", "hurtAgain", "furious", "furiousAgain", "starving", "fellIll", "sick", "sickStroke", "sickFeed", "sickPlay", "cured"] as const) assert.ok({ nina: SAY, buddy: SAY_BUDDY, cookie: SAY_COOKIE }[pet][key].length > 0, `${pet}: ${key}`);
+  for (const key of ["hurt", "hurtAgain", "furious", "furiousAgain", "starving", "fellIll", "sick", "sickStroke", "sickFeed", "sickPlay", "cured", "patched", "visit", "drink", "owedSoon"] as const) assert.ok({ nina: SAY, buddy: SAY_BUDDY, cookie: SAY_COOKIE }[pet][key].length > 0, `${pet}: ${key}`);
 }
 assert.deepEqual([isThrow(700, 0, 390), isThrow(0, -700, 390), isThrow(0, 2000, 390), isThrow(300, 0, 390), isThrow(700, 0, 1280), isThrow(1100, 0, 1280)], [true, true, false, false, false, true], "appoggiarlo in fretta non è un lancio");
 /* 7. server e chat */

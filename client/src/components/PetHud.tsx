@@ -8,7 +8,7 @@ export interface PetHudProps extends NeedsBarsProps {
   mood: string;
   moodColor: string;
   /** salute: com'è adesso, e che cosa serve (pastiglia o punti da recuperare); `stern` = castigo in corso */
-  health?: { state: string; note: string | null; stern: boolean };
+  health?: { state: string; note: string | null; stern: boolean; /** porta lo stetoscopio; null se adesso non si può */ onVisit: (() => void) | null };
   /** arrabbiato perché trascurato: al posto dell'umore si legge che cosa gli serve */
   needsCare: boolean;
   masc: boolean;
@@ -76,7 +76,12 @@ export function PetHud({ health, petName, mood, moodColor, needsCare, masc, grow
         <div id="pet-hud-details" data-avoid data-testid="pet-hud-details" className="bubble-pop pointer-events-auto absolute inset-x-0 top-full mt-1.5 rounded-2xl bg-white/97 px-3 py-2.5 text-[13px] font-semibold leading-snug text-[#4b2a3d] shadow-md ring-1 ring-pink-200/70">
           <p><b className="font-extrabold">Giorno {growth.day}</b> insieme · {stageFor(growth.stage, masc)}</p>
           <p className="mt-1">Carattere: <b data-testid="pet-temper" className="font-extrabold">{growth.temper}</b></p>
-          {health && <p data-testid="health-state" className="mt-1">Salute: {health.state}</p>}
+          {health && (
+            <div className="mt-1 flex items-center justify-between gap-2">
+              <p data-testid="health-state">Salute: {health.state}</p>
+              {health.onVisit && <button type="button" data-testid="visit" onClick={() => { setOpen(false); health.onVisit?.(); }} aria-label={`Visita ${petName}: porta lo stetoscopio e ascolta il cuore`} className="min-h-11 shrink-0 rounded-full bg-[#e3f6f8] px-4 font-display text-[13px] font-extrabold text-[#0b5563] ring-1 ring-[#a9dbe2] transition active:scale-95">Visita</button>}
+            </div>
+          )}
           <div className="mt-1.5">{growth.prize}</div>
           <p className="mt-1.5 flex items-center gap-2">
             Cure di oggi

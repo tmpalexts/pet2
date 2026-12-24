@@ -61,6 +61,8 @@ import furtiva5 from "./assets/frames2/furtiva-5.webp";
 import furtiva6 from "./assets/frames2/furtiva-6.webp";
 import furtiva7 from "./assets/frames2/furtiva-7.webp";
 import malato0 from "./assets/frames2/malato-0.webp";
+import stordito0 from "./assets/frames2/stordito-0.webp";
+import pillola0 from "./assets/frames2/pillola-0.webp";
 import rotola0 from "./assets/frames2/rotola-0.webp";
 import rotola1 from "./assets/frames2/rotola-1.webp";
 import eat0 from "./assets/frames/eat-0.webp";
@@ -154,6 +156,8 @@ import bFurtiva5 from "./assets/buddy/furtiva-5.webp";
 import bFurtiva6 from "./assets/buddy/furtiva-6.webp";
 import bFurtiva7 from "./assets/buddy/furtiva-7.webp";
 import bMalato0 from "./assets/buddy/malato-0.webp";
+import bStordito0 from "./assets/buddy/stordito-0.webp";
+import bPillola0 from "./assets/buddy/pillola-0.webp";
 import bRoll0 from "./assets/buddy/roll-0.webp";
 import bRoll1 from "./assets/buddy/roll-1.webp";
 
@@ -238,6 +242,8 @@ import cFurtiva5 from "./assets/coniglio/furtiva-5.webp";
 import cFurtiva6 from "./assets/coniglio/furtiva-6.webp";
 import cFurtiva7 from "./assets/coniglio/furtiva-7.webp";
 import cMalato0 from "./assets/coniglio/malato-0.webp";
+import cStordito0 from "./assets/coniglio/stordito-0.webp";
+import cPillola0 from "./assets/coniglio/pillola-0.webp";
 import cRoll0 from "./assets/coniglio/roll-0.webp";
 import cRoll1 from "./assets/coniglio/roll-1.webp";
 
@@ -271,7 +277,7 @@ import cConiglioFoto from "./assets/coniglio/coniglio-foto.webp";
 
 
 
-import { FoodBowlIllustration, ToyPropIllustration, ParticleArt, SleepSkyArt } from "./Props";
+import { FoodBowlIllustration, WaterBowlIllustration, ToyPropIllustration, ParticleArt, SleepSkyArt } from "./Props";
 import { drawPetRings, isRingStyleId, type RingStyleId } from "./rings";
 import { petSounds } from "./sounds";
 import { spriteBoxFor, spriteScaleK, spriteAnchorOffsetFor } from "./spriteBounds";
@@ -325,14 +331,18 @@ import bSazio from "./assets/pasto/buddy-sazio.webp";
 import cAnnusa from "./assets/pasto/cookie-annusa.webp";
 import cMangia from "./assets/pasto/cookie-mangia.webp";
 import cSazio from "./assets/pasto/cookie-sazio.webp";
+import nBeve from "./assets/pasto/nina-beve.webp";
+import bBeve from "./assets/pasto/buddy-beve.webp";
+import cBeve from "./assets/pasto/cookie-beve.webp";
 import { angerLevel, giveTreat, isAngry, isLift, isUpset, makePeace as calmDown, provoke, soothe, treatWait } from "./engine/anger";
 import { isOnPet, treatHidden, treatRange, treatSpot, TREAT_CHEW_MS, TREAT_MS } from "./engine/treat";
 import { Treat } from "./features/treat/Treat";
-import { isIll, isThrow } from "./engine/sick";
-import { cured, debtClock, MAX_LATE, WRONGS_TO_ILL, type Owed } from "../../shared/illness";
+import { GULP_MS, isIll, isThrow, startCare } from "./engine/sick";
+import { drawCare, drawDizzyStars } from "./features/treat/careArt";
+import { checkup, cured, debtClock, MAX_LATE, plaster, plasterReady, WRONGS_TO_ILL, type Owed } from "../../shared/illness";
 import { drawTreatInMouth, TREAT_IMG } from "./features/treat/treatArt";
 import { footY, hitLevel, landingLevel, levelOf, objectPlaces, roomLevels, seaSeatX, type LevelId } from "./engine/roomLevels";
-import { BOWL_ONLY, MEAL_MS, MEAL_POSES, mealChew, mealScale, mealStep, placeMeal, type MealPose } from "./engine/meal";
+import { BOWL_ONLY, DRINK_POSE, WATER_ONLY, MEAL_MS, MEAL_POSES, mealChew, mealScale, mealStep, placeMeal, type MealPose } from "./engine/meal";
 import { allowAgain, canLeak } from "../../shared/bathroom";
 import { borrow, canBorrow, loanNow } from "../../shared/gameLoan";
 import { createWorld, healthOf, withHealth, knockObject, repairObject, addMess, relieve, cleanMesses, registerCare, dayNumber, homeObjectBlock, careCard, growthStage, type WorldState, type ObjId } from "../../shared/homeWorld";
@@ -367,7 +377,7 @@ import { newRest, restPose, type RestPose, type RestStyle } from "./engine/restP
 import { MAX_BODY_STRETCH, posesClash } from "./engine/bodyMotion";
 import { createRng } from "./engine/random";
 import {
-  type ChewItem, type ClipName, type Mode, type Sim, type FrameDef, type Emotion as EngineEmotion,
+  type CareTool, type ChewItem, type ClipName, type Mode, type Sim, type FrameDef, type Emotion as EngineEmotion,
 } from "./engine/types";
 export type Emotion = EngineEmotion;
 
@@ -604,6 +614,10 @@ export interface FrameSet {
   sneak: FrameDef[];
   /** malato, con la borsa del ghiaccio e il termometro */
   sick: FrameDef;
+  /** stordito dopo un volo; smorfia della pastiglia; beve (la ciotola è nell'immagine, come nella pappa) */
+  dizzy: FrameDef;
+  gulp: FrameDef;
+  drink: FrameDef;
 }
 const N_SIT = 400 / 472;
 const NINA_SET: FrameSet = {
@@ -617,7 +631,8 @@ const NINA_SET: FrameSet = {
   potty: F(bagno0, 1.2, 502 / 441),
   tug: F(tira0, 1.15, 462 / 361),
   sneak: [furtiva0, furtiva1, furtiva2, furtiva3, furtiva4, furtiva5, furtiva6, furtiva7].map((x) => F(x, 1, 493 / 256)),
-  sick: F(malato0, 1, 449 / 403),
+  sick: F(malato0, 1, 452 / 403),
+  dizzy: F(stordito0, 1, 371 / 464), gulp: F(pillola0, 1, 402 / 483), drink: F(nBeve, 1, 1),
   eat: EAT_F,
   groom: GROOM_F,
   knead: KNEAD_F,
@@ -666,7 +681,8 @@ const BUDDY_SET: FrameSet = {
   potty: F(bBagno0, 1.3, 587 / 449),
   tug: F(bTira0, 1.13, 453 / 333),
   sneak: [bFurtiva0, bFurtiva1, bFurtiva2, bFurtiva3, bFurtiva4, bFurtiva5, bFurtiva6, bFurtiva7].map((x) => F(x, 1, 515 / 256)),
-  sick: F(bMalato0, 1, 458 / 318),
+  sick: F(bMalato0, 1, 460 / 388),
+  dizzy: F(bStordito0, 1, 383 / 451), gulp: F(bPillola0, 1, 425 / 415), drink: F(bBeve, 1, 1),
   eat: [F(bEat1, 1, B_SIT), F(bEat1, 1, B_SIT), F(bEat1, 1, B_SIT)],
   groom: [bGroom0, bGroom0].map((x) => F(x, 1, B_SIT)),
   knead: [bImpasta0, bImpasta0, bImpasta0].map((x) => F(x, 1, B_SIT)),
@@ -724,6 +740,7 @@ const COOKIE_SET: FrameSet = {
   tug: F(cTira0, 1.2, 479 / 299),
   sneak: [cFurtiva0, cFurtiva1, cFurtiva2, cFurtiva3, cFurtiva4, cFurtiva5, cFurtiva6, cFurtiva7].map((x) => F(x, 1, 479 / 241)),
   sick: F(cMalato0, 1, 470 / 353),
+  dizzy: F(cStordito0, 1, 251 / 471), gulp: F(cPillola0, 1, 237 / 483), drink: F(cBeve, 1, 1),
   eat: [cEat1, cEat1, cEat1].map((x) => F(x, 1, C_SIT)),
   groom: [cGroom0, cGroom0].map((x) => F(x, 1, C_SIT)),
   knead: [F(cBat1, 1, C_SIT), F(cIdle0, 1, C_SIT), F(cBat1, 1, C_SIT)],
@@ -758,7 +775,7 @@ const setDefs = (set: FrameSet): FrameDef[] => [
   set.playBow, set.landPose, set.flightPro, set.sleepPose, set.wakePose, ...set.nannaRitual,
   ...set.idle, ...set.walk, ...set.run, set.stalk, ...set.jump, ...set.bat,
   ...set.roll, ...set.eat, ...set.meal, ...set.groom, ...set.knead, ...set.held, ...set.nanna,
-  ...set.jump8, ...set.roll4, ...set.belly, set.potty, set.tug, ...set.sneak, set.sick, ...set.purr, ...set.stretchSeq, ...set.tail,
+  ...set.jump8, ...set.roll4, ...set.belly, set.potty, set.tug, ...set.sneak, set.sick, set.dizzy, set.gulp, set.drink, ...set.purr, ...set.stretchSeq, ...set.tail,
   ...(set.chew ? [...set.chew.bone, ...set.chew.slipper] : []),
 ];
 const REST_INDEX = { base: 0, half: 1, closed: 2, ear: 3, right: 4, left: 5 } as const;
@@ -780,7 +797,7 @@ export const REST_MISSING: Record<CharacterId, ReadonlySet<RestPose>> = {
 /** Misure della posa di pappa di un fotogramma; undefined per tutte le altre pose. */
 const MEAL_OF = new Map<FrameDef, MealPose>(
   ([["nina", NINA_SET], ["buddy", BUDDY_SET], ["cookie", COOKIE_SET]] as const)
-    .flatMap(([ch, set]) => set.meal.map((d, i) => [d, MEAL_POSES[ch][i] as MealPose] as const)),
+    .flatMap(([ch, set]) => [...set.meal.map((d, i) => [d, MEAL_POSES[ch][i] as MealPose] as const), [set.drink, DRINK_POSE[ch]] as const]),
 );
 const ALL_DEFS: FrameDef[] = [...new Set([...setDefs(NINA_SET), ...setDefs(BUDDY_SET), ...setDefs(COOKIE_SET)])];
 /* v18: insiemi di appartenenza per specie. Un FrameDef può apparire sul canvas SOLO se
@@ -949,11 +966,12 @@ export function App() {
     }, 300);
     return () => window.clearInterval(h);
   }, []);
-  const healthNewsRef = useRef<(news: "hurt" | "hungry" | "ill" | "late") => void>(() => {});
+  const checkupRef = useRef<() => void>(() => {});
+  const healthNewsRef = useRef<(news: "hurt" | "hungry" | "ill" | "late" | "soon") => void>(() => {});
   const scheduleMindRef = useRef<() => void>(() => {});
   const handleSessionEventRef = useRef<(id: SessionId, event: SessionEvent, sess: SessionState) => void>(() => {});
   /* vuota quando la chiede, piena quando gliela servi */
-  const [bowlOn, setBowlOn] = useState<false | "vuota" | "piena">(false);
+  const [bowlOn, setBowlOn] = useState<false | "vuota" | "piena" | "acqua">(false);
   const [confirmReset, setConfirmReset] = useState(false);
   const [notice, setNotice] = useState("");
   const [spritesReady, setSpritesReady] = useState(false);
@@ -1507,7 +1525,7 @@ export function App() {
     if (temperBefore.current !== null && temperBefore.current !== id) {
       const now = performance.now();
       s.temperShow = true; s.cuddleTimes = [];
-      if (!s.sleeping && !["held", "air", "land", "session", "game", "eat", "treat", "sleep", "sleepRitual", "wake"].includes(s.mode)) { s.mode = "sit"; s.vx = 0; s.modeTime = 0; s.nextThink = now + 400; }
+      if (!s.sleeping && !["held", "air", "land", "session", "game", "eat", "treat", "sleep", "sleepRitual", "wake", "dizzy", "gulp", "drink", "care"].includes(s.mode)) { s.mode = "sit"; s.vx = 0; s.modeTime = 0; s.nextThink = now + 400; }
     }
     temperBefore.current = null;
   }, [settingsOpen]);
@@ -2058,6 +2076,7 @@ export function App() {
     if (fromChat) setChatMsgs((prev) => [...prev, { role: "nina", text: `${offerLabel(id)}: ${sessionEndLine(sess)}` }]);
     const esito = sess.esito ?? "pari";
     if (sess.lastInput === undefined) return;
+    sim.current.thirsty = true; /* un gioco vero mette sete: appena si è riposato va a bere */
     const stars = sessionStars(sess);
     const profile = activeProfileIdRef.current;
     const next = applyResult(loadRecords(profile), id, esito, stars);
@@ -2165,6 +2184,7 @@ export function App() {
     setPlayUi(false);
     roomIntentRef.current = null; pendingGiftRef.current = null;
     if (s.mode === "game") {
+      s.thirsty = true;
       s.mode = s.sleeping ? "sleep" : "sit";
       s.modeTime = 0;
       s.modeStartWall = now;
@@ -2189,6 +2209,10 @@ export function App() {
   const treatDragRef = useRef(false);
   /* pastiglia sul tappeto accanto a lui; `pillAtRef`: dove si trova, scelto una volta o lasciato a mano */
   const [pillX, setPillX] = useState<number | null>(null);
+  /* cerotto (dopo uno spavento) o stetoscopio (chiesto con «Visita»): uno solo alla volta, stesso gesto della pastiglia */
+  const [toolUi, setToolUi] = useState<{ tool: CareTool; x: number } | null>(null);
+  const toolAtRef = useRef<number | null>(null);
+  const visitUntilRef = useRef(0);
   const pillAtRef = useRef<number | null>(null);
   const pillBusyRef = useRef(false);
   const owedRef = useRef<Owed | null>(null);
@@ -2222,7 +2246,7 @@ export function App() {
     if (!prizeWaiting) return;
     const t = window.setInterval(() => {
       const now = performance.now();
-      if (now >= prizeFromRef.current && now - sim.current.lastPointerAt > 1500 && !scratchRef.current) setPrizeReady(true);
+      if (now >= prizeFromRef.current && now - sim.current.lastPointerAt > 1500 && !scratchRef.current && !["dizzy", "gulp", "drink", "care"].includes(sim.current.mode)) setPrizeReady(true);
     }, 250);
     return () => window.clearInterval(t);
   }, [prizeWaiting]);
@@ -2424,6 +2448,7 @@ export function App() {
 
   function triggerRoomHotspot(id: TappableRoomId) {
     const s = sim.current;
+    if (s.mode === "sick" && tooIll()) return; /* da malato lo dice, invece di non fare niente */
     const now = performance.now();
     const W = sizeRef.current.w;
     const H = sizeRef.current.h;
@@ -2471,7 +2496,7 @@ export function App() {
     if (tooIll()) return;
     if (s.mode === "playtime") { s.ball = null; setBallOn(false); s.mode = "sit"; }
     if (s.mode === "nap" && !s.giftUse) s.mode = "sit";
-    if (["air", "land", "eat", "treat"].includes(s.mode)) { pendingGiftRef.current = { gift: { level, x }, until: now + 9000 }; return; }
+    if (["air", "land", "eat", "treat", "dizzy", "gulp", "drink", "care"].includes(s.mode)) { pendingGiftRef.current = { gift: { level, x }, until: now + 9000 }; return; }
     if (s.session?.id === "bagno") { pendingGiftRef.current = { gift: { level, x }, until: now + 16000 }; say("Un attimo e arrivo!", 1800); return; }
     if (!canTriggerRoomHotspot({
       sleeping: Boolean(s.sleeping || sleepingUi), inGame: Boolean(s.mode === "game" || playUi), mustGiveName: Boolean(mustGiveNameRef.current),
@@ -2689,10 +2714,10 @@ export function App() {
       flushMindRef.current();
       const now = performance.now();
       s.emotionOverride = "felice"; s.emotionUntil = now + 4000;
-      if (s.mode === "sick") { s.mode = "stretch"; s.modeTime = 0; s.modeStartWall = now; s.modeEnd = now + 2200; s.nextThink = now + 6000; }
+      if (s.mode === "sick") { s.mode = "gulp"; s.modeTime = 0; s.modeStartWall = now; s.modeEnd = now + GULP_MS; s.nextThink = now + 9000; } /* smorfia, poi un sorso d'acqua */
+      else { burst("sparkle", 6); burst("heart", 5); }
       s.lastLocalActionAt = now;
       setPillX(null);
-      burst("sparkle", 6); burst("heart", 5);
       if (soundRef.current) playSound("cuddle", pet);
       say(pickLine("cured"), 3400);
     }).catch(() => setNotice(`Ops, la pastiglia non è arrivata a ${curDef().name}. Riprova tra un attimo.`)).finally(() => { pillBusyRef.current = false; });
@@ -2705,6 +2730,61 @@ export function App() {
     pillAtRef.current = p.x;
     syncPill();
   }
+  /* ---- Cerotto e visita: si toccano o si trascinano su di lui, che si siede e si lascia curare ---- */
+  function canCare(): boolean {
+    const s = sim.current;
+    return s.ready && !isIll(s) && !s.hop && !isAngry(s) && canTriggerRoomHotspot({
+      sleeping: s.sleeping, inGame: Boolean(s.session) || s.mode === "game", mustGiveName: mustGiveNameRef.current, modalOpen: false, mode: s.mode, onPet: false,
+    });
+  }
+  function syncTool() {
+    const s = sim.current, now = performance.now();
+    if (now > visitUntilRef.current || isIll(s) || s.sleeping) visitUntilRef.current = 0;
+    const tool: CareTool | null = visitUntilRef.current ? "visita" : plasterReady(healthOf(s.mindMeta.mondo, s.character)) ? "cerotto" : null;
+    if (!tool || !canCare() || s.treatX != null) { setToolUi(null); if (!tool) toolAtRef.current = null; return; }
+    const reach = treatReach(), petW = frontPetW();
+    if (toolAtRef.current === null || (!s.level && Math.abs(s.vx) < 5 && treatHidden(toolAtRef.current, s.x, petW))) toolAtRef.current = treatSpot(reach, s.x, petW, busyFloor());
+    const x = Math.round(clampN(toolAtRef.current, reach.lo, reach.hi));
+    setToolUi((cur) => (cur?.tool === tool && cur.x === x ? cur : { tool, x }));
+  }
+  function askVisit() {
+    if (tooIll()) return;
+    visitUntilRef.current = performance.now() + 45000;
+    sim.current.lastInteract = performance.now();
+    syncTool();
+    say("Lo stetoscopio è sul tappeto: vuoi sentirmi il cuore, {nome}?", 3200);
+  }
+  function useTool(tool: CareTool) {
+    const s = sim.current, now = performance.now();
+    if (!canCare()) return;
+    if (tool === "cerotto") {
+      if (!plasterReady(healthOf(s.mindMeta.mondo, s.character))) return;
+      homeMutate((w) => withHealth(w, s.character, plaster(healthOf(w, s.character))));
+      flushMindRef.current();
+      s.emotionOverride = "amore"; s.emotionUntil = now + 5500;
+      if (soundRef.current) playSound("cuddle", s.character);
+    }
+    visitUntilRef.current = 0; toolAtRef.current = null;
+    roomIntentRef.current = null; pendingGiftRef.current = null;
+    grabRef.current.pending = false; touchPoseRef.current = { def: null, until: 0 };
+    s.bowlUntil = 0; setBowlOn(false);
+    startCare(s, tool, now);
+    s.lastInteract = now; s.lastCall = now; s.lastLocalActionAt = now;
+    setToolUi(null);
+    say(pickLine(tool === "cerotto" ? "patched" : "visit"), 3000);
+  }
+  function dropTool(tool: CareTool, p: { x: number; y: number } | null) {
+    const s = sim.current;
+    if (!p) return;
+    if (isOnPet(p, { x: s.x, y: s.y, w: s.drawW ?? ninaW(), h: s.drawH ?? ninaW() })) { useTool(tool); return; }
+    if (p.y > groundY() + 48) return;
+    toolAtRef.current = p.x;
+    syncTool();
+  }
+  checkupRef.current = () => {
+    const s = sim.current;
+    say(checkup(healthOf(s.mindMeta.mondo, s.character), s), 5200);
+  };
   /* notizie dal motore: ogni torto si salva subito; tempo scaduto = un punto in meno e giochi chiusi */
   healthNewsRef.current = (news) => {
     scheduleMindRef.current();
@@ -3581,7 +3661,7 @@ export function App() {
         "idle", "walk", "run", "stalk", "leap", "fall", "held", "land", "roll",
         "eat", "groom", "purr", "knead", "stretch", "sleep", "sleepRitual", "bat", "meow",
         "yawn", "wake", "crouch", "zoomies", "tail", "hide", "headbutt", "watch",
-        "angry", "love", "scared", "sad", "happy", "bored", "hungry", "sleepy", "calm", "playbow", "chew", "belly",
+        "angry", "love", "scared", "sad", "happy", "bored", "hungry", "sleepy", "calm", "playbow", "chew", "belly", "sick", "dizzy", "gulp", "care",
       ],
       force: (what: string) => {
         const s = sim.current;
@@ -3593,6 +3673,9 @@ export function App() {
         else if (what === "roll") { s.mode = "roll"; s.rollStart = now; s.modeEnd = now + 1900; }
         else if (what === "belly") startBelly(s, now);
         else if (what === "meow") { s.mode = "meow"; s.modeEnd = now + 2200; sayRef.current(s.character === "buddy" ? "Bau bau!" : s.character === "cookie" ? "Squittio!" : "Miao!", 2000); }
+        else if (what === "dizzy") { s.mode = "dizzy"; s.modeEnd = now + 2600; }
+        else if (what === "gulp") { s.mode = "gulp"; s.modeEnd = now + GULP_MS; }
+        else if (what === "drink") { s.thirsty = true; s.drankAt = -1e9; s.mode = "sit"; s.nextThink = now; s.lastLocalActionAt = 0; }
         else if (what === "crouch") { s.mode = "crouch"; s.modeEnd = now + 3600; }
         else if (what === "knead") { s.mode = "knead"; s.modeEnd = now + 3600; }
         else if (what === "stretch") { s.mode = "stretch"; s.modeEnd = now + 1900; }
@@ -3632,7 +3715,7 @@ export function App() {
       const set = CHARACTERS[s.character].frames;
       /* Tocco col dito/mouse: tiene esattamente lo stesso fotogramma, quindi nessuna variazione
          di posa, larghezza o altezza ("corpo che pompa"), e mai penzolamento. */
-      if (!["held", "air", "sleep", "sleepRitual", "playtime", "game", "eat", "session", "treat", "belly"].includes(s.mode)) {
+      if (!["held", "air", "sleep", "sleepRitual", "playtime", "game", "eat", "session", "treat", "belly", "dizzy", "gulp", "drink", "care"].includes(s.mode)) {
         if (!grabRef.current.pending && touchPoseRef.current.def && now >= touchPoseRef.current.until) {
           touchPoseRef.current = { def: null, until: 0 };
         }
@@ -3778,6 +3861,14 @@ export function App() {
           return set.tug;
         case "sick":
           return set.sick;
+        case "dizzy":
+          return set.dizzy;
+        case "gulp":
+          return set.gulp;
+        case "care":
+          return set.idle[0] as FrameDef;
+        case "drink":
+          return frameReadySafe(set.drink) ? set.drink : set.stalk;
         case "stretch":
           return set.stretch;
         default:
@@ -3905,7 +3996,7 @@ const drawPose = (d: FrameDef, alphaVal: number) => {
           ctx.translate(s.bowlX, gY);
           ctx.scale(facing, 1);
           const x0 = -mp.bowlX * dm.sc, cut = (mp.chewY - mp.footY) * dm.sc;
-          const top = mp.chewY * dm.sc * mealChew(CHARACTERS[s.character].frames.meal.indexOf(d) as 0 | 1 | 2, s.modeTime, reduced);
+          const top = mp.chewY * dm.sc * mealChew(d === CHARACTERS[s.character].frames.drink ? 1 : CHARACTERS[s.character].frames.meal.indexOf(d) as 0 | 1 | 2, s.modeTime, reduced);
           ctx.drawImage(dm.img, 0, mp.chewY - 1, mp.w, mp.h - mp.chewY + 1, x0, cut - dm.sc, dm.dw, (mp.h - mp.chewY + 1) * dm.sc);
           ctx.drawImage(dm.img, 0, 0, mp.w, mp.chewY, x0, cut - top, dm.dw, top);
         } else if (s.mode === "held") {
@@ -3942,6 +4033,9 @@ const drawPose = (d: FrameDef, alphaVal: number) => {
             if (s.mode === "treat" && d === CHARACTERS[s.character].frames.idle[0]) {
               drawTreatInMouth(ctx, s.character, s.modeTime * 1000, (x, y) => [(x - dm.bx - dm.axOff) * dm.sc, (y - dm.by) * dm.sc - dm.dh], dm.sc, canvasImg, reduced);
             }
+            if (s.mode === "care" && s.careTool && d === CHARACTERS[s.character].frames.idle[0]) {
+              drawCare(ctx, s.character, s.careTool, s.modeTime * 1000, (x, y) => [(x - dm.bx - dm.axOff) * dm.sc, (y - dm.by) * dm.sc - dm.dh], dm.sc, canvasImg, reduced);
+            }
           }
         }
         ctx.restore();
@@ -3975,6 +4069,7 @@ if (def.img && def.img.complete && def.img.naturalWidth > 0) {
         }
       }
 ctx.globalAlpha = 1;
+if (s.mode === "dizzy") drawDizzyStars(ctx, s.x, s.y - dhMain * 0.97, ninaW(), s.modeTime, s.modeEnd - now, canvasImg, reduced);
 if (s.mode === "belly" && s.belly && s.belly.at === null && !s.hop && s.modeTime > 0.5) {
         /* aspetta i grattini: una manina mostra il gesto finché non arriva la tua */
         const hand = canvasImg(maninaImg);
@@ -4018,7 +4113,7 @@ s.lastRenderedPrev = prevDrawnThisFrame;
 s.lastRenderedCh = s.character;
 /* in mano dondola: il riquadro tiene conto dell'oscillazione da tutte e due le parti, così il fumetto sta fermo */
 const sway = w * 0.5 + Math.abs(Math.sin(s.theta)) * h * 0.6;
-const petBox: Box = s.mode === "held" ? { x: s.anchor.x - sway, y: s.anchor.y - 6, w: sway * 2, h: h + 6 } : { x: s.x - w * 0.4, y: s.y - h, w: w * 0.8, h };
+const petBox: Box = s.mode === "held" ? { x: s.anchor.x - sway, y: s.anchor.y - 6, w: sway * 2, h: h + 6 } : mealDef ? { x: poseCx - w / 2, y: s.y - h, w, h } : { x: s.x - w * 0.4, y: s.y - h, w: w * 0.8, h };
       for (const [el, spot] of [[bubbleRef.current, bubbleSpot.current], [wishPosRef.current, wishSpot.current]] as const) {
         if (!el || !spot.w) continue;
         const at = placeBubble({ stage: { w: W, h: H }, size: spot, pet: petBox, avoid: avoidRef.current, prev: spot.side });
@@ -4050,7 +4145,7 @@ if (zzzRef.current) {
       }
       if (bowlRef.current && s.bowlUntil) {
         /* nella posa di pappa la ciotola è già nell'immagine: quella da sola serve prima, quando la chiede */
-        const bo = BOWL_ONLY[s.character], k = mealScale(bo, frontPetW());
+        const bo = (bowlRef.current.dataset.bowl === "acqua" ? WATER_ONLY : BOWL_ONLY)[s.character], k = mealScale(bo, frontPetW());
         bowlRef.current.style.visibility = mealDef ? "hidden" : "visible";
         bowlRef.current.style.transform = `translate3d(${(s.bowlX - bo.bowlX * k).toFixed(1)}px, ${(gY + (bo.drop - bo.h) * k).toFixed(1)}px, 0) scaleX(${s.bowlX >= s.x ? 1 : -1})`;
       }
@@ -4114,11 +4209,12 @@ if (zzzRef.current) {
           else if (ev.type === "mind") applyMindLocalRef.current(ev.kind);
           else if (ev.type === "gift") finishGiftRef.current(ev.id);
           else if (ev.type === "health") healthNewsRef.current(ev.news);
+          else if (ev.type === "checkup") checkupRef.current();
           else if (ev.type === "session") handleSessionEventRef.current(ev.id, ev.event, ev.sess);
           else if (ev.type === "ui") {
-            if (ev.key === "ballOn" && ev.value !== null) setBallOn(ev.value);
-            else if (ev.key === "bowlOn" && ev.value !== null) setBowlOn(ev.value ? "vuota" : false);
+            if (ev.key === "bowlOn") setBowlOn(ev.value === "acqua" ? "acqua" : ev.value ? "vuota" : false);
             else if (ev.key === "sleeping") setSleepUi(ev.value);
+            else if (ev.value !== null) setBallOn(ev.value);
           }
         }
       },
@@ -4338,7 +4434,7 @@ if (zzzRef.current) {
       grabRef.current = { pending: false, downOnPet: false, startX: p.x, startY: p.y, pressStart: performance.now() };
       touchPoseRef.current = { def: null, until: 0 };
       s.finger = null;
-      if (!s.sleeping && !["air", "eat", "held", "playtime", "treat"].includes(s.mode)) {
+      if (!s.sleeping && !["air", "eat", "held", "playtime", "treat", "dizzy", "gulp", "drink", "care"].includes(s.mode)) {
         const nowG = performance.now();
         const tx = clampN(p.x, 56, sizeRef.current.w - 56);
         s.targetX = tx;
@@ -4677,6 +4773,8 @@ if (zzzRef.current) {
   syncTreatRef.current = syncTreat;
   const syncPillRef = useRef(syncPill);
   syncPillRef.current = syncPill;
+  const syncToolRef = useRef(syncTool);
+  syncToolRef.current = syncTool;
   useEffect(() => {
     const id = window.setInterval(() => {
       setEmotionUi(sim.current.emotion);
@@ -4684,12 +4782,14 @@ if (zzzRef.current) {
       setStatsUi({ satiety: Math.round(sim.current.satiety), happiness: Math.round(sim.current.happiness), energy: Math.round(sim.current.energy), anger: angerLevel(sim.current) });
       syncTreatRef.current();
       syncPillRef.current();
+      syncToolRef.current();
       measureUi();
     }, 400);
     return () => window.clearInterval(id);
   }, []);
 
   /* un gioco occupa il posto in alto: con il telefono girato la scheda si riduce a nome e umore */
+  const bowlShape = (bowlOn === "acqua" ? WATER_ONLY : BOWL_ONLY)[characterUi];
   const gameOn = Boolean(sessionView) || playUi || Boolean(sessionResult);
   const slimHud = gameOn && wideRoomUi && sizeRef.current.h < 480;
   const shownEmotion = sleepingUi ? "dorme" : statsUi.anger > 0 ? "arrabbiata" : emotionUi;
@@ -4771,15 +4871,16 @@ if (zzzRef.current) {
             ref={bowlRef}
             aria-hidden="true"
             data-testid="food-bowl"
+            data-bowl={bowlOn}
             className="pointer-events-none absolute left-0 top-0 z-[7] will-change-transform"
             style={{
-              width: BOWL_ONLY[characterUi].w * mealScale(BOWL_ONLY[characterUi], frontPetW()),
-              transformOrigin: `${((BOWL_ONLY[characterUi].bowlX / BOWL_ONLY[characterUi].w) * 100).toFixed(1)}% 100%`,
+              width: bowlShape.w * mealScale(bowlShape, frontPetW()),
+              transformOrigin: `${((bowlShape.bowlX / bowlShape.w) * 100).toFixed(1)}% 100%`,
               visibility: "hidden",
             }}
           >
             <ContactShadow className="absolute -bottom-[14%] left-[-8%] h-[44%] w-[116%]" />
-            <FoodBowlIllustration character={characterUi} full={bowlOn === "piena"} />
+            {bowlOn === "acqua" ? <WaterBowlIllustration ratio={bowlShape.w / bowlShape.h} /> : <FoodBowlIllustration character={characterUi} full={bowlOn === "piena"} />}
           </div>
         )}
 
@@ -4821,10 +4922,18 @@ if (zzzRef.current) {
         )}
         {pillX !== null && !sessionResult && (
           <Treat
-            pill character={characterUi} petName={charDef.name}
+            tool="pastiglia" character={characterUi} petName={charDef.name}
             x={pillX} floorY={groundY() + 10} petW={frontPetW()} wait={0} coming={false}
             onGrab={() => { sim.current.lastInteract = performance.now(); }}
             onTap={givePill} onDrop={dropPill}
+          />
+        )}
+        {toolUi && !sessionResult && !bondCelebration && (
+          <Treat
+            key={toolUi.tool} tool={toolUi.tool} character={characterUi} petName={charDef.name}
+            x={toolUi.x} floorY={groundY() + 10} petW={frontPetW()} wait={0} coming={false}
+            onGrab={() => { sim.current.lastInteract = performance.now(); if (visitUntilRef.current) visitUntilRef.current = performance.now() + 45000; }}
+            onTap={() => useTool(toolUi.tool)} onDrop={(p) => dropTool(toolUi.tool, p)}
           />
         )}
         {treatUi && !sessionResult && (
@@ -5074,6 +5183,7 @@ if (zzzRef.current) {
               note: health.malato ? "Pastiglia: costa 1 punto" : !owed ? null
                 : `${owed.late ? "Castigo, niente giochi. " : ""}Da recuperare: ${pointsWord(owed.left)}${owed.late < MAX_LATE ? ` in ${debtClock(health)}` : ""}`,
               stern: !health.malato && Boolean(owed?.late),
+              onVisit: health.malato || sleepingUi ? null : askVisit,
             }}
             needsCare={!sleepingUi && !health.malato && statsUi.anger > 0 && !!homeView?.world.arrabbiatoBisogni}
             growth={homeView ? { day: homeView.day, stage: growthStage(homeView.day), ...careCard(homeView.world, homeView.day), temper: temperName(temperOf(state?.traits ?? sim.current.traits).id, characterUi), prize: <NextPrize pet={characterUi} points={bondPoints} best={bestPoints} won={keptGames} full={bondFull} /> } : null}

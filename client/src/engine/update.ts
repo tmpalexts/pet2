@@ -8,7 +8,7 @@ import { dailyAnger, isAngry, makePeace, RABBIA_AL_SECONDO, SPAVENTO_IMPATTO, st
 import { depthOf, footY, hopAt, landingLevel, levelOf, makeHop, objectPlaces, routeStep, type LevelId } from "./roomLevels";
 import type { SimState, SimInput, SimEvent, Mode, ClipName, Emotion, CharacterId } from "./types";
 import { clampN, moveToward, damp, GRAV, applyJump } from "./physics";
-import { decideNextBehavior, pickLineFor } from "./behavior";
+import { busyRug, decideNextBehavior, pickLineFor } from "./behavior";
 import { gameContactScale } from "./scale";
 import type { SayKey } from "./lines";
 import { advanceMind } from "../../../shared/animalMind";
@@ -18,12 +18,13 @@ import { CHEW_CARRY_S, enforceSessionMode, startMischief } from "./modes";
 import { pointerTease } from "./tease";
 import { displayedBodyMotion } from "./bodyMotion";
 import { mealPetX, mealStep, placeMeal } from "./meal";
+import { startDrink } from "./drink";
 import { TREAT_CHEW_MS, treatBites } from "./treat";
 import { temperPause } from "./temperActs";
 import { BELLY_HALF } from "./belly";
 import { createWorld, bisogniArrabbiato, healthOf, tickAngerDamage, withHealth } from "../../../shared/homeWorld";
 import { TOGETHER_MS, WRONGS_TO_ILL, tickHealth, type IllCause } from "../../../shared/illness";
-import { hurt, isIll, mustLieDown } from "./sick";
+import { BEATS, DIZZY_MS, hurt, isIll, mustLieDown } from "./sick";
 import { readMind, writeMind } from "./mind";
 
 /** Durata del risveglio in secondi di simulazione (fasi: sleepPose <0.7, yawn 0.7-1.75, drowsy >=1.75). */
@@ -33,8 +34,10 @@ const WAKE_SIM_S = 2.4;
 const STALK_STRIDE = 0.31;
 const STALK_STEPS_S = 1.7;
 
+/** Mentre lo si cura (o beve, o gli gira la testa) il dito sullo schermo non lo fa correre. */
+const CARED: ReadonlySet<Mode> = new Set<Mode>(["sick", "dizzy", "gulp", "drink", "care"]);
 /** Quello che si fa solo sul tappeto. Riposare, guardare, pulirsi, fare le fusa e dormire vanno bene anche sulle panche. */
-const ON_THE_RUG: ReadonlySet<Mode> = new Set<Mode>(["chase", "stalk", "eat", "ball", "playtime", "roll", "zoomies", "hide", "askFood", "askCuddle", "explore", "mischief", "game", "belly"]);
+const ON_THE_RUG: ReadonlySet<Mode> = new Set<Mode>(["chase", "stalk", "eat", "ball", "playtime", "roll", "zoomies", "hide", "askFood", "askCuddle", "explore", "mischief", "game", "belly", "drink"]);
 
 export function updateScene(simState: SimState, dt: number, now: number, input: SimInput): SimEvent[] {
   const s = simState;
@@ -120,9 +123,17 @@ export function updateScene(simState: SimState, dt: number, now: number, input: 
     const wronged = (cause: IllCause) => {
         const count = hurt(s, cause), ill = count >= WRONGS_TO_ILL;
         s.hurtAt = now;
-        if (cause === "volo" || ill) { s.emotionOverride = "spaventata"; s.emotionUntil = now + 3200; burstRef.current("sweat", 4); }
+        if (cause === "volo") s.dizzy = true; /* appena è sulle zampe gli gira la testa */
+        if (cause === "volo" || ill) { s.emotionOverride = "spaventata"; s.emotionUntil = now + 3200; if (cause !== "volo") burstRef.current("sweat", 4); }
         sayRef.current(pickLine(ill ? "fellIll" : count === 2 ? (cause === "volo" ? "hurtAgain" : "furiousAgain") : cause === "volo" ? "hurt" : "furious"), 3400);
         events.push({ type: "health", news: ill ? "ill" : "hurt" });
+    };
+    /* di nuovo sulle zampe dopo una caduta: se è arrabbiato batte la zampa, si scosta un po' e poi tiene il muso */
+    const backOnPaws = () => {
+        if (!isAngry(s)) { s.mode = "sit"; s.modeEnd = now + 7000; s.nextThink = now + rand(9000, 14000); return; }
+        s.mode = "angry"; s.modeEnd = now + Math.min(3000, (s.anger / RABBIA_AL_SECONDO) * 1000); s.lastAngryAt = now;
+        if (now - (s.hurtAt ?? -1e9) > 3000) sayRef.current(pickLine(s.brim?.warned && input.leakAllowed ? "inTime" : "putDown"), 2800);
+        if (s.brim) s.brim.warned = false;
     };
     /* malato: si sdraia dov'è e aspetta la pastiglia */
     if (mustLieDown(s)) {
@@ -323,6 +334,7 @@ export function updateScene(simState: SimState, dt: number, now: number, input: 
                         s.emotionOverride = news === "ill" ? "spaventata" : "affamata"; s.emotionUntil = now + 5000;
                         sayRef.current(pickLine(news === "ill" ? "fellIll" : "starving"), 3600);
                     }
+                    if (news === "soon") sayRef.current(pickLine("owedSoon"), 3800); /* il castigo non arriva mai senza preavviso */
                     if (news) events.push({ type: "health", news });
                 }
             }
@@ -421,7 +433,7 @@ export function updateScene(simState: SimState, dt: number, now: number, input: 
             emo = "spaventata";
         else if (s.mode === "headbutt" || s.mode === "purr" || s.mode === "knead" || s.mode === "askCuddle" || s.mode === "belly")
             emo = "amore";
-        else if (s.mode === "eat")
+        else if (s.mode === "eat" || s.mode === "drink")
             emo = "felice"; /* sta già mangiando: «Affamata» a pappa quasi finita non avrebbe senso */
         else if (s.satiety < 32 || s.mode === "askFood")
             emo = "affamata";
@@ -443,11 +455,12 @@ export function updateScene(simState: SimState, dt: number, now: number, input: 
                                     : emo === "spaventata" || emo === "malata" ? 85
                                         : emo === "dorme" ? 60 : 38;
         s.emotionIntensity += (targetIntensity - s.emotionIntensity) * damp(3.2, dt);
+        const plain = s.dizzy || s.mode === "dizzy" || s.mode === "gulp" || s.mode === "care"; /* pose da guardare: niente cuori o gocce davanti al muso */
         if (emo !== s.emotion) {
             s.emotion = emo;
             s.emotionSince = now;
             /* particelle coerenti al cambio di emozione */
-            if (!s.sleeping && s.ready && s.mode !== "held" && now - s.lastEmotionParticle > 1100) {
+            if (!s.sleeping && s.ready && s.mode !== "held" && !plain && now - s.lastEmotionParticle > 1100) {
                 const kind = emo === "amore" ? "heart" : emo === "arrabbiata" ? "anger"
                     : emo === "triste" ? "tear" : emo === "spaventata" ? "sweat"
                         : emo === "felice" ? "sparkle" : emo === "assonnata" ? "zzz" : null;
@@ -458,7 +471,7 @@ export function updateScene(simState: SimState, dt: number, now: number, input: 
             }
         }
         /* emissione continua discreta finche' l'emozione e' intensa */
-        if (s.ready && !s.sleeping && s.mode !== "held" && s.emotionIntensity > 78
+        if (s.ready && !s.sleeping && s.mode !== "held" && !plain && s.emotionIntensity > 78
             && now - s.lastEmotionParticle > 1900) {
             const kind = emo === "amore" ? "heart" : emo === "arrabbiata" ? "anger"
                 : emo === "triste" ? "tear" : emo === "spaventata" ? "sweat"
@@ -496,7 +509,7 @@ export function updateScene(simState: SimState, dt: number, now: number, input: 
     /* pappa, giochi e corse si fanno sul tappeto: se è su una panca prima scende */
     if (s.level && !s.hop && (ON_THE_RUG.has(s.mode) || (s.mode === "session" && !naughty))) {
         const near = clampN(s.targetX, s.x - petW0 * 0.9, s.x + petW0 * 0.9);
-        const x = s.mode === "eat" && s.bowlX ? mealPetX(s.character, 0, s.bowlX, s.dir, petW0)
+        const x = (s.mode === "eat" || s.mode === "drink") && s.bowlX ? mealPetX(s.character, s.mode === "eat" ? 0 : 1, s.bowlX, s.dir, petW0)
             : ["askFood", "explore", "hide", "askCuddle"].includes(s.mode) ? near : s.x;
         startHop(0, clampN(x, Math.min(58, W / 2), Math.max(W - 58, W / 2)));
     }
@@ -522,7 +535,7 @@ export function updateScene(simState: SimState, dt: number, now: number, input: 
             if (soundRef.current) playSound("land", s.character);
         }
     }
-    else if (fingerActive && s.finger && s.mode !== "air" && s.mode !== "eat" && s.mode !== "treat" && s.mode !== "purr" && s.mode !== "belly" && s.mode !== "sick") {
+    else if (fingerActive && s.finger && s.mode !== "air" && s.mode !== "eat" && s.mode !== "treat" && s.mode !== "purr" && s.mode !== "belly" && !CARED.has(s.mode)) {
         const f = s.finger;
         const dx = f.x - s.x;
         const fingerHigh = f.y < gY - 118;
@@ -745,16 +758,52 @@ export function updateScene(simState: SimState, dt: number, now: number, input: 
                 squashX = 1 + k * 0.05;
                 s.landImpact = 0;
                 if (now >= s.modeEnd && s.leak) { s.mode = "sit"; s.nextThink = now + 4000; } /* il bagno ha la precedenza sul muso */
-                else if (now >= s.modeEnd && isAngry(s)) {
-                    /* di nuovo a terra: batte la zampa, si scosta un po' e poi tiene il muso */
-                    s.mode = "angry"; s.modeEnd = now + Math.min(3000, (s.anger / RABBIA_AL_SECONDO) * 1000); s.lastAngryAt = now;
-                    if (now - (s.hurtAt ?? -1e9) > 3000) sayRef.current(pickLine(s.brim?.warned && input.leakAllowed ? "inTime" : "putDown"), 2800);
-                    if (s.brim) s.brim.warned = false;
+                else if (now >= s.modeEnd && s.dizzy && !s.sleeping && now - (s.hurtAt ?? -1e9) < 4000) { s.mode = "dizzy"; s.modeEnd = now + DIZZY_MS; }
+                else if (now >= s.modeEnd) backOnPaws();
+                if (s.mode !== "land") s.dizzy = false;
+                break;
+            }
+            case "dizzy": {
+                /* seduto e stordito: ciondola, con le stelline che girano (le disegna la scena); poi muso, malattia o tutto come prima */
+                clip = "dizzy";
+                s.vx = 0;
+                rot = reduced ? 0 : Math.sin(s.modeTime * 4.4) * 3.4 * clampN((s.modeEnd - now) / 900, 0, 1);
+                if (now >= s.modeEnd) backOnPaws();
+                break;
+            }
+            case "gulp": {
+                /* la pastiglia va giù: smorfia, poi un sorso d'acqua */
+                clip = "gulp";
+                s.vx = 0;
+                scaleY = reduced ? 1 : 1 - 0.028 * Math.abs(Math.sin(s.modeTime * 7)) * clampN((s.modeEnd - now) / 700, 0, 1);
+                if (now >= s.modeEnd) {
+                    burstRef.current("heart", 3); /* prima avrebbero coperto la smorfia */
+                    startDrink(s, now, petW0, W, busyRug(s, input));
+                    events.push({ type: "ui", key: "bowlOn", value: "acqua" });
                 }
-                else if (now >= s.modeEnd) {
-                    s.mode = "sit";
-                    s.modeEnd = now + 7000;
-                    s.nextThink = now + rand(9000, 14000);
+                break;
+            }
+            case "drink": {
+                /* come la pappa: la ciotola è nella posa e resta ferma, lui le sta accanto */
+                clip = "drink";
+                s.vx = 0;
+                s.x = mealPetX(s.character, 1, s.bowlX, s.dir, petW0);
+                if (now >= s.modeEnd) {
+                    s.mode = "sit"; s.modeEnd = now + 6000; s.nextThink = now + rand(7000, 11000);
+                    burstRef.current("sparkle", 2);
+                }
+                break;
+            }
+            case "care": {
+                /* cerotto o visita: seduto di fronte. Con lo stetoscopio un cuoricino a ogni battito, poi l'interfaccia dice come sta */
+                clip = "care";
+                s.vx = 0;
+                const ms = s.modeTime * 1000;
+                if (s.careTool === "visita" && BEATS.some((b) => ms >= b && ms - dt * 1000 < b)) burstRef.current("heart", 1);
+                if (s.careTool === "cerotto" && ms >= 2200 && ms - dt * 1000 < 2200) burstRef.current("heart", 3); /* prima si deve vedere il cerotto */
+                if (now >= s.modeEnd) {
+                    if (s.careTool === "visita") events.push({ type: "checkup" });
+                    s.mode = "sit"; s.nextThink = now + rand(5000, 8000);
                 }
                 break;
             }
@@ -833,6 +882,7 @@ export function updateScene(simState: SimState, dt: number, now: number, input: 
                 s.x = mealPetX(s.character, step, s.bowlX, s.dir, petW0);
                 if (now >= s.modeEnd) {
                     s.mode = "sit";
+                    s.thirsty = true; /* dopo la pappa viene sete */
                     s.modeEnd = now + 6000;
                     s.nextThink = now + rand(8000, 12000);
                 }

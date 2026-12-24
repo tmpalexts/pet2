@@ -7,6 +7,8 @@ import { createRng } from "../client/src/engine/random";
 import { newRest } from "../client/src/engine/restPose";
 import { createSimRuntime, type SimState, type SimInput, type FrameDef, type CharacterId } from "../client/src/engine/types";
 import { SPECIES_SIM_META } from "../client/src/engine/meta";
+import { BEATS, CARE_MS, startCare } from "../client/src/engine/sick";
+import { startDrink } from "../client/src/engine/drink";
 import { startSleepStatePure, startWakeStatePure, startWalkToPure } from "../client/src/engine/modes";
 import { groundYFor } from "../client/src/engine/roomLayout";
 import { displayedBodyMotion, MAX_BODY_STRETCH } from "../client/src/engine/bodyMotion";
@@ -896,3 +898,96 @@ for (const [id, open, does] of [["coccolona", true, true], ["coccolona", false, 
   assert.ok(PATIENCE.arrabbiata < PATIENCE.equilibrata && PATIENCE.equilibrata < PATIENCE.coccolona);
 }
 console.log("✓ Test carattere OK: sette modi di fare diversi su tutti e tre, si vede appena lo cambi, pazienza per le coccole.");
+
+/* Cura: la botta lo stordisce, la pastiglia fa fare la smorfia e poi bere, la sete la passa da solo, cerotto e visita lo tengono fermo */
+{
+  const PW = 86;
+  for (const ch of ["nina", "buddy", "cookie"] as const) for (const reduced of [false, true]) {
+    const tag = `cura ${ch}${reduced ? " (movimento ridotto)" : ""}`;
+    const makeInput = makeInputFactory(ch, 11, reduced, PW, true);
+    let now = 100000;
+    const s = makeSim(ch);
+    s.mindMeta = { ...s.mindMeta, mondo: createWorld(0) };
+    s.lastInteract = now;
+    const run = (sec: number) => {
+      const seen: string[] = [], events: SimInput["events"] = [];
+      for (let i = 0; i < sec * 60; i++) {
+        now += DT * 1000;
+        const input = makeInput(now);
+        updateScene(s, DT, now, input);
+        if (seen[seen.length - 1] !== s.mode) seen.push(s.mode);
+        events.push(...input.events);
+        assert.ok(Number.isFinite(s.x) && s.x >= 0 && s.x <= 390, `${tag}: sempre in scena`);
+      }
+      return { seen, events };
+    };
+    const fling = (anger = 0) => { s.mode = "air"; s.modeTime = 0; s.perch = true; s.flung = true; s.y -= 160; s.vx = 60; s.vy = -200; s.anger = anger; s.sulking = anger > 0; };
+
+    fling();
+    let r = run(4.5);
+    assert.deepEqual(r.seen, ["air", "land", "dizzy", "sit"], `${tag}: dopo un volo gli gira la testa (${r.seen})`);
+    assert.equal(s.mindMeta.mondo?.salute[ch]?.torti, 1);
+    fling(40);
+    r = run(4.5);
+    assert.deepEqual(r.seen.slice(0, 4), ["air", "land", "dizzy", "angry"], `${tag}: se era arrabbiato, prima è stordito e poi tiene il muso (${r.seen})`);
+    s.anger = 0; s.sulking = false; s.mode = "sit"; s.nextThink = now + 1e6;
+    fling();
+    r = run(4.5);
+    assert.deepEqual(r.seen.filter((m) => m !== "sit"), ["air", "land", "dizzy", "sick"], `${tag}: al terzo si sdraia, ma prima si vede la botta (${r.seen})`);
+
+    /* appoggiato piano: niente giramenti */
+    s.mindMeta.mondo = createWorld(0);
+    s.mode = "air"; s.modeTime = 0; s.perch = true; s.flung = false; s.y -= 20; s.vx = 0; s.vy = 0; s.nextThink = now + 1e6;
+    r = run(1.5);
+    assert.ok(!r.seen.includes("dizzy"), `${tag}: appoggiato piano non succede niente (${r.seen})`);
+
+    /* pastiglia: smorfia, poi beve, e la ciotola non esce dallo schermo */
+    s.mode = "gulp"; s.modeTime = 0; s.modeEnd = now + 1900; s.nextThink = now + 1e6;
+    r = run(7.5);
+    assert.deepEqual(r.seen, ["gulp", "drink", "sit"], `${tag}: dopo la pastiglia un sorso d'acqua (${r.seen})`);
+    assert.ok(r.events.some((e) => e.type === "ui" && e.key === "bowlOn" && e.value === "acqua"));
+    assert.ok(s.bowlX > 20 && s.bowlX < 370 && s.bowlUntil > now, `${tag}: la ciotola resta lì ancora un momento`);
+    run(3);
+    assert.equal(s.bowlUntil, 0, `${tag}: poi va via`);
+
+    /* la ciotola non finisce su una macchia se dall'altra parte è pulito, e per bere non fa scatti */
+    for (const x of [150, 240]) {
+      s.mode = "sit"; s.level = 0; s.x = x;
+      startDrink(s, now, PW, 390);
+      const usual = s.bowlX, k = Math.abs(usual - x);
+      startDrink(s, now, PW, 390, [usual]);
+      assert.ok(Math.abs(Math.abs(s.bowlX - x) - k) < 1 && Math.sign(s.bowlX - x) !== Math.sign(usual - x), `${tag}: ciotola dal lato pulito (${usual} -> ${s.bowlX})`);
+      run(0.2);
+      assert.ok(Math.abs(s.x - x) < 2, `${tag}: si china dov'è (${s.x} da ${x})`);
+    }
+    run(6);
+
+    /* sete: dopo la pappa beve da solo, una volta; senza motivo solo ogni tanto; se è sulla panca prima scende */
+    const drinks = (sec: number, keep: () => void = () => {}) => { let n = 0, was = false; for (let i = 0; i < sec; i++) { keep(); const got = run(1).seen.includes("drink"); if (got && !was) n++; was = got; } return n; };
+    const fine = () => { s.satiety = 80; s.happiness = 80; s.energy = 80; s.lastInteract = now; };
+    s.thirsty = false; s.drankAt = now; s.nextThink = now + 500;
+    assert.equal(drinks(200, fine), 0, `${tag}: senza sete non beve di continuo`);
+    s.thirsty = true; s.mode = "sit"; s.nextThink = now + 500; s.lastLocalActionAt = 0;
+    assert.equal(drinks(60, fine), 1, `${tag}: con la sete beve, una volta sola`);
+    s.level = 1; s.x = 100; s.thirsty = true; s.drankAt = now - 1e6; s.mode = "sit"; s.route = null; s.nextThink = now;
+    r = run(3);
+    assert.ok(r.seen.includes("drink") && s.level === 0, `${tag}: dalla panca scende a bere`);
+    run(6);
+
+    /* cerotto e visita: fermo per tutto il tempo, anche se un dito passa sullo schermo; tre battiti e poi dice come sta */
+    for (const tool of ["cerotto", "visita"] as const) {
+      s.mode = "sit"; s.route = null; s.hop = null; s.level = 0; s.thirsty = false; s.drankAt = now;
+      const x = s.x;
+      startCare(s, tool, now);
+      s.finger = { x: 360, y: 500, down: true, id: 1 };
+      const still = run(CARE_MS[tool] / 1000 - 0.1);
+      assert.deepEqual([still.seen, Math.abs(s.x - x) < 1], [["care"], true], `${tag}: ${tool}, resta fermo (${still.seen}, ${s.x - x})`);
+      s.finger = null;
+      r = run(0.3);
+      r.events.unshift(...still.events);
+      assert.equal(r.events.filter((e) => e.type === "checkup").length, tool === "visita" ? 1 : 0);
+      if (tool === "visita") assert.equal(r.events.filter((e) => e.type === "burst" && e.kind === "heart").length, BEATS.length, `${tag}: un cuoricino a battito`);
+    }
+  }
+}
+console.log("✓ Test cura OK: stordito dopo un volo, smorfia e acqua, sete da solo, cerotto e visita su tutti e tre.");

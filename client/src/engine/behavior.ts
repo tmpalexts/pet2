@@ -7,6 +7,7 @@ import { linesForCharacter, type SayKey } from "./lines";
 import { clampN } from "./physics";
 import { askForMeal } from "./meal";
 import { startMischief } from "./modes";
+import { startDrink, wantsWater } from "./drink";
 import { treatWait } from "./anger";
 import { actByTemper } from "./temperActs";
 import { objectPlaces, seaSeatX } from "./roomLevels";
@@ -25,6 +26,19 @@ export function pickLineFor(
   const chosen = pick(fresh.length ? fresh : lines);
   lastByKey[id] = chosen;
   return chosen;
+}
+
+/** Dove il tappeto è già occupato (macchie, oggetti caduti, biscotto), in pixel: lì niente ciotole. */
+export function busyRug(s: SimState, input: SimInput): number[] {
+    const W = input.w, petW = input.frontPetW ?? input.ninaW, world = s.mindMeta.mondo;
+    if (!world) return [];
+    return [
+        ...world.messes.map((m) => m.x * W),
+        ...objectPlaces(W, input.groundY, petW, input.levels ?? [], input.wide ?? false)
+            .filter((p) => world.objects.some((o) => o.id === p.id && o.state !== "up"))
+            .flatMap((p) => [p.pivot, p.pivot + p.dir * petW]),
+        ...(s.treatX == null ? [] : [s.treatX]),
+    ];
 }
 
 export function decideNextBehavior(s: SimState, now: number, input: SimInput): void {
@@ -108,15 +122,8 @@ export function decideNextBehavior(s: SimState, now: number, input: SimInput): v
     };
     /* 1. fame: va alla ciotola e chiede pappa per nome */
     if (s.satiety < 36) {
-        const petW = input.frontPetW ?? input.ninaW, world = s.mindMeta.mondo;
-        const busy = world ? [
-            ...world.messes.map((m) => m.x * W),
-            ...objectPlaces(W, input.groundY, petW, levels, input.wide ?? false)
-                .filter((p) => world.objects.some((o) => o.id === p.id && o.state !== "up"))
-                .flatMap((p) => [p.pivot, p.pivot + p.dir * petW]),
-            ...(s.treatX == null ? [] : [s.treatX]),
-        ] : [];
-        const at = askForMeal(s.character, s.x, petW, W, busy);
+        const petW = input.frontPetW ?? input.ninaW;
+        const at = askForMeal(s.character, s.x, petW, W, busyRug(s, input));
         s.bowlX = at.bowlX;
         s.bowlUntil = now + 7000;
         setBowlOn(true);
@@ -141,6 +148,13 @@ export function decideNextBehavior(s: SimState, now: number, input: SimInput): v
             }
             say(pickLine("askFood"), 3000);
         }
+        return;
+    }
+    /* 1b. sete: beve da solo dalla sua ciotola */
+    if (wantsWater(s, now)) {
+        startDrink(s, now, input.frontPetW ?? input.ninaW, W, busyRug(s, input));
+        input.events.push({ type: "ui", key: "bowlOn", value: "acqua" });
+        say(pickLine("drink"), 2600);
         return;
     }
     /* 2. stanchezza: si accuccia da sola; se e' notte o e' sfinita, nanna vera */

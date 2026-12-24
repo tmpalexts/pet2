@@ -9,6 +9,7 @@ import type { PetRepository } from "../../../server/src/domain/petRepositoryPort
 import { createBrowserAi } from "./browserAi";
 import { clearOfflineSession, createLocalChatProvider } from "../../../server/local-inference";
 import { cleanChat, cleanPersonName, type ChatEntry, type ProfilesStore } from "../../../server/profiles";
+import { isRecoveryState } from "../../../server/recovery";
 
 export const DEMO_STORAGE_KEY = "nina-demo-v1";
 
@@ -163,10 +164,13 @@ export function createBrowserBackend(storage: KeyValue | null, webOrigin = "http
     },
     async resetProfileIsolated(target) {
       const id = hasProfile(target) ? target : activeId();
+      const current = await stateOfProfile(id);
+      if (isRecoveryState(current, new Date())) return bundle(id);
+      const previousMind = (current as { mind?: import("../../../shared/animalMind").AnimalMind } | null)?.mind;
       change((d) => {
         const p = person(d, id)!;
         p.name = ""; p.chat = []; p.updatedAt = Date.now();
-        d.pets[id] = { ...freshPetProfileFields(new Date(), {}), profileId: id };
+        d.pets[id] = { ...freshPetProfileFields(new Date(), {}, previousMind), profileId: id };
       });
       clearOfflineSession(id);
       return bundle(id);
@@ -182,6 +186,13 @@ export function createBrowserBackend(storage: KeyValue | null, webOrigin = "http
     queues.set(id, run.then(() => undefined, () => undefined));
     return run;
   };
+  const withProfileLocks = <T>(ids: readonly string[], fn: () => Promise<T>): Promise<T> => {
+    const ordered = [...new Set(ids.filter(Boolean))].sort();
+    const acquire = (index: number): Promise<T> => index >= ordered.length
+      ? fn()
+      : withProfileLock(ordered[index]!, () => acquire(index + 1));
+    return acquire(0);
+  };
 
   type AnyDef = { request: { parse(v: unknown): unknown }; response: { parse(v: unknown): unknown }; handler: (ctx: Ctx, args: never) => unknown };
   const actions = Actions as unknown as Record<string, AnyDef>;
@@ -189,6 +200,9 @@ export function createBrowserBackend(storage: KeyValue | null, webOrigin = "http
 
   async function executeAction(name: string, args: unknown, tabProfileId?: string): Promise<unknown> {
     const active = activeId();
+    if (tabProfileId && !hasProfile(tabProfileId)) {
+      throw Object.assign(new Error("Il profilo di questa scheda non esiste più."), { statusCode: 404 });
+    }
     const reqProfileId = hasProfile(tabProfileId) ? tabProfileId : undefined;
     const profileId = reqProfileId ?? active;
     const ctx = { profileId, reqProfileId, petRepository, chatProvider, profilesStore, userActiveNow: true, withProfileLock, invalidateQueries() { /* niente cache */ } } as Ctx;
@@ -196,7 +210,13 @@ export function createBrowserBackend(storage: KeyValue | null, webOrigin = "http
     if (!isProfile && !Object.hasOwn(actions, name)) throw Object.assign(new Error(`Azione sconosciuta: ${name}`), { statusCode: 404 });
     const def = (isProfile ? profileActions : actions)[name]!;
     const parsed = def.request.parse(args ?? {}) as never;
-    const out = isProfile || name === "chatNina" ? await def.handler(ctx, parsed) : await withProfileLock(profileId, async () => def.handler(ctx, parsed));
+    const raw = (args && typeof args === "object" ? args : {}) as Record<string, unknown>;
+    const targetId = typeof raw.id === "string" && hasProfile(raw.id) ? raw.id : "";
+    const out = name === "chatNina"
+      ? await def.handler(ctx, parsed)
+      : isProfile
+        ? await withProfileLocks([profileId, targetId], async () => def.handler(ctx, parsed))
+        : await withProfileLock(profileId, async () => def.handler(ctx, parsed));
     if (name === "clearMemory") clearOfflineSession(profileId);
     return def.response.parse(out);
   }

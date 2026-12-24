@@ -116,7 +116,7 @@ export interface Sim {
   mindAcc: number;
   /** Orologio di simulazione (secondi): cresce con dt, non con il tempo di parete. Gli intenti della stanza lo usano. */
   simElapsed?: number;
-  mindMeta: { fiducia: number; abitudini: number[]; ultimaVisitaMs: number; ultimaRabbiaMs: number; mondo?: WorldState };
+  mindMeta: { fiducia: number; abitudini: number[]; ultimaVisitaMs: number; ultimaRabbiaMs: number; syncEpoch?: number; mondo?: WorldState };
   lastAngryAt: number;
   lastInteract: number; lastCall: number; noAutoSleepUntil: number; hideSide: 1 | -1; zoomLegs: number;
   thought: { icon: string; text: string; until: number } | null;
@@ -221,6 +221,9 @@ export interface SimInput {
   localHour: number;
   /** Giorno della settimana 0–6 (0 = domenica) iniettato da chi chiama `updateScene`. */
   weekday: number;
+  /** Orologio reale epoch ms: il recupero di 30 minuti non dipende dal tempo della pagina.
+      Obbligatorio: non usare mai `now`, che nel motore è il clock monotonic di `performance.now()`. */
+  wallMs: number;
   reduced: boolean;
   /** oggi la pipì può ancora scappargli (una al giorno, shared/bathroom.ts) */
   leakAllowed?: boolean;

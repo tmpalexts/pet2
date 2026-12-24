@@ -21,6 +21,8 @@ export const animalMindSchema = z.object({
   abitudini: z.array(z.number()).max(24),
   ultimaVisitaMs: z.number(),
   ultimaRabbiaMs: z.number(),
+  /* generation del reset: assente nei salvataggi precedenti */
+  syncEpoch: z.number().optional(),
   /* mondo della casa (v23): validato e normalizzato da parseMind/parseWorld */
   mondo: z.any().optional(),
 });

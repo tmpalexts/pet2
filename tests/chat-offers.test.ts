@@ -14,7 +14,7 @@ for (const pet of PETS) {
   assert.deepEqual(modesFor(pet).map((m) => m.id), GAME_CATALOG.filter((g) => plays(pet, g.id)).map((g) => g.id));
   assert.ok(FAVORITE_GAMES[pet].every((id) => plays(pet, id)), `${pet}: propone giochi che fa davvero`);
 
-  for (const ask of ["Giochiamo?", "Ti va di giocare con me?", "a cosa giochiamo?", "facciamo un gioco", "Giochiamo a nascondino?"]) {
+  for (const ask of ["Giochiamo?", "Ti va di giocare con me?", "a cosa giochiamo?", "facciamo un gioco"]) {
     assert.deepEqual(chatOffers(ask, pet, awake), FAVORITE_GAMES[pet], `${pet} «${ask}»`);
     assert.deepEqual(chatOffers(ask, pet, { energy: 12 }), ["nanna"], `${pet}: stanco, prima la nanna`);
   }
@@ -23,7 +23,7 @@ for (const pet of PETS) {
     if (plays(pet, m.id)) assert.equal(got[0], m.id, `${pet}: chiede ${m.label}`);
     else assert.deepEqual(got, FAVORITE_GAMES[pet], `${pet} non fa ${m.label}`);
   }
-  for (const ask of ["facciamo qualcosa di tranquillo", "Ti va di fare qualcosa di più tranquillo?", "facciamo un gioco tranquillo"]) assert.deepEqual(chatOffers(ask, pet, awake), ["coccole", "percorsi"], ask);
+  for (const ask of ["facciamo qualcosa di tranquillo", "Ti va di fare qualcosa di più tranquillo?", "facciamo un gioco tranquillo"]) assert.deepEqual(chatOffers(ask, pet, awake), ["coccole", "nascondino"], ask);
   for (const ask of ["andiamo a dormire", "Buonanotte!", "è ora di dormire", "facciamo la nanna?"]) {
     assert.deepEqual(chatOffers(ask, pet, awake), ["nanna"], ask);
     assert.deepEqual(chatOffers(ask, pet, { energy: 60, sleeping: true }), [], "chi dorme non va messo a dormire");

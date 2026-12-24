@@ -24,7 +24,7 @@ import { TREAT_CHEW_MS, treatBites } from "./treat";
 import { temperPause } from "./temperActs";
 import { BELLY_HALF } from "./belly";
 import { createWorld, bisogniArrabbiato, healthOf, tickAngerDamage, withHealth } from "../../../shared/homeWorld";
-import { TOGETHER_MS, WRONGS_TO_ILL, tickHealth, type IllCause } from "../../../shared/illness";
+import { TOGETHER_MS, WRONGS_TO_ILL, finishRecovery, recoveryActive, tickHealth, type IllCause } from "../../../shared/illness";
 import { BEATS, DIZZY_MS, hurt, isIll, mustLieDown } from "./sick";
 import { readMind, writeMind } from "./mind";
 
@@ -92,6 +92,43 @@ export function updateScene(simState: SimState, dt: number, now: number, input: 
   const setBallOn = (v: boolean) => events.push({ type: "ui", key: "ballOn", value: v });
   const setBowlOn = (v: boolean) => events.push({ type: "ui", key: "bowlOn", value: v });
   const setSleepUi = (v: boolean | null) => events.push({ type: "ui", key: "sleeping", value: v });
+
+  /* Il riposo dopo la terza pastiglia è autoritario e usa l'epoch, non i 90 secondi di una nanna.
+     Se la pagina era chiusa, al primo frame si conclude solo quando è davvero scaduto. */
+  const wallMs = input.wallMs;
+  const savedHealth = healthOf(s.mindMeta.mondo, s.character);
+  const currentHealth = finishRecovery(savedHealth, wallMs);
+  if (currentHealth !== savedHealth) {
+    if (s.mindMeta.mondo) s.mindMeta.mondo = withHealth(s.mindMeta.mondo, s.character, currentHealth);
+    if (savedHealth.riposo > 0 && !recoveryActive(currentHealth, wallMs)) {
+      s.sleeping = false;
+      s.sleepSince = 0;
+      s.sleepOverrideUntil = now + 12000;
+      s.mode = "wake"; s.modeStartWall = now; s.modeTime = 0; s.modeEnd = now + 2400;
+      setSleepUi(false);
+    }
+  }
+  const mandatoryRest = recoveryActive(healthOf(s.mindMeta.mondo, s.character), wallMs);
+  if (mandatoryRest) {
+    const enteringRest = !s.sleeping || !["sleep", "sleepRitual"].includes(s.mode);
+    if (enteringRest) {
+      setSleepUi(true);
+      /* Una cura già iniziata si interrompe: non può finire o premiare mentre dorme. */
+      s.finger = null; s.hover = null; s.hop = null; s.route = null; s.airTarget = null;
+      s.session = null; s.ball = null; s.game = null; s.treatX = null;
+      s.belly = null; s.giftUse = null; s.careTool = undefined; s.bowlUntil = 0;
+      s.leak = false; s.dizzy = false;
+      s.level = 0; s.y = ground;
+      setBallOn(false); setBowlOn(false);
+    }
+    s.sleeping = true;
+    if (!s.sleepSince) s.sleepSince = now;
+    if (!["sleep", "sleepRitual"].includes(s.mode)) {
+      s.mode = "sleepRitual"; s.modeStartWall = now; s.modeTime = 0; s.modeEnd = now + 4200;
+    }
+    s.vx = 0; s.vy = 0;
+  }
+
   const jumpRef = { current: (tx: number, ty: number, power = 1) => {
     applyJump(s, tx, ty, now, power);
     if (input.soundEnabled) events.push({ type: "sound", name: "jump", character: s.character });
@@ -126,8 +163,9 @@ export function updateScene(simState: SimState, dt: number, now: number, input: 
     s.simElapsed = (s.simElapsed ?? 0) + dt;
     /* Un torto: si spaventa, dice quanto gli ha fatto male e, al terzo, si ammala. */
     const wronged = (cause: IllCause) => {
+        if (mandatoryRest) return;
         const was = healthOf(s.mindMeta.mondo, s.character), shield = was.scudo && !was.malato; /* visitato: questo non conta */
-        const count = hurt(s, cause), ill = count >= WRONGS_TO_ILL;
+        const count = hurt(s, cause, wallMs), ill = count >= WRONGS_TO_ILL;
         s.hurtAt = now;
         if (cause === "volo") s.dizzy = true; /* appena è sulle zampe gli gira la testa */
         if (cause === "volo" || ill) { s.emotionOverride = "spaventata"; s.emotionUntil = now + 3200; if (cause !== "volo") burstRef.current("sweat", 4); }
@@ -345,7 +383,7 @@ export function updateScene(simState: SimState, dt: number, now: number, input: 
                 /* fame, torti e punteggio da recuperare: contano solo i minuti passati davvero insieme, fuori dai giochi */
                 const world = s.mindMeta.mondo;
                 if (world && present && !s.session && now - s.lastInteract < TOGETHER_MS) {
-                    const { health, news } = tickHealth(healthOf(world, s.character), 5, { satiety: s.satiety, owed: input.owed ?? false });
+                    const { health, news } = tickHealth(healthOf(world, s.character), 5, { satiety: s.satiety, owed: input.owed ?? false, wallMs });
                     s.mindMeta.mondo = withHealth(world, s.character, health);
                     if (news === "hungry" || news === "ill") {
                         s.emotionOverride = news === "ill" ? "spaventata" : "affamata"; s.emotionUntil = now + 5000;
@@ -412,7 +450,7 @@ export function updateScene(simState: SimState, dt: number, now: number, input: 
             s.energy = clampN(s.energy + dt * (20 / 60), 0, 100);
         else
             s.energy = clampN(s.energy - dt * (3 / 3600), 0, 100);
-        if (s.sleeping && s.energy >= 100 && s.sleepSince && now - s.sleepSince > 90000 && s.mode === "sleep") {
+        if (s.sleeping && !mandatoryRest && s.energy >= 100 && s.sleepSince && now - s.sleepSince > 90000 && s.mode === "sleep") {
             s.sleeping = false;
             s.sleepSince = 0;
             s.sleepOverrideUntil = now + 12000;
@@ -957,7 +995,7 @@ export function updateScene(simState: SimState, dt: number, now: number, input: 
                 const b = s.ball!;
                 b.until = now + 3600000;
                 s.modeEnd = now + 60000;
-                s.sleeping = false;
+                if (!mandatoryRest) s.sleeping = false;
                 s.emotionOverride = "felice";
                 s.emotionUntil = now + 3000;
                 // La noia scende solo giocando davvero col giocattolo (non col bottone e non da seduto fermo).

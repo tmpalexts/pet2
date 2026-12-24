@@ -1,6 +1,10 @@
 // Dove e quanto grande si disegna l'oggetto di una sessione. Puro: solo numeri e stringhe CSS.
 // Le misure sono in proporzione al peluche, così telefono e PC mostrano gli stessi rapporti.
 import type { PawPrint, SessionState } from "./playSession";
+import { TUNNEL_HEIGHT, TUNNEL_WIDTH } from "./tunnel";
+
+export { tunnelOpening } from "./tunnel";
+export type { TunnelHole } from "./tunnel";
 
 /** Larghezza e altezza in multipli della larghezza del peluche. */
 export const PROP_SIZE: Record<string, readonly [number, number]> = {
@@ -9,9 +13,9 @@ export const PROP_SIZE: Record<string, readonly [number, number]> = {
   butterfly: [0.72, 0.531],
   box: [1.2, 1.06],
   puddle: [1.7, 0.595],
-  marker: [0.66, 0.66],
   bone: [0.56, 0.254],
   slipper: [0.6, 0.273],
+  tunnel: [TUNNEL_WIDTH, TUNNEL_HEIGHT],
 };
 
 export interface PropPlacement {
@@ -59,8 +63,6 @@ export function placeProp({ sess, petW, groundY, t, reduced }: PlacementInput): 
       const k = wet <= 0 ? 0 : fresh * (0.4 + 0.6 * wet);
       return { transform: `translate3d(${px(x - w / 2)}, ${px(groundY - h * 0.5)}, 0) scale(${k.toFixed(3)})`, origin: "50% 50%", shadowX: x, shadowW: 0, shadowO: 0 };
     }
-    case "marker":
-      return { transform: `translate3d(${px(x - w / 2)}, ${px(groundY - h - petW * 0.06)}, 0)`, origin: "50% 100%", ...shadow };
     case "bone":
     case "slipper": {
       /* mentre l'annusa l'oggetto si muove sotto il naso: è il momento di toccarlo */

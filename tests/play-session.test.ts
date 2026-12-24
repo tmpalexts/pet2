@@ -5,6 +5,9 @@ import {
   PLAY_SESSION_MODES,
   modesFor,
   isChewing,
+  isHiddenInTunnel,
+  isPeekingFromTunnel,
+  tunnelHoleForCycle,
   startSession,
   stepSession,
   PUNTI_META,
@@ -16,7 +19,7 @@ import {
 } from "../client/src/features/play/playSession";
 import { applyResult, parseRecords, EMPTY_RECORDS } from "../client/src/features/play/gameRecords";
 import { sessionEndLine, sessionLine } from "../client/src/features/play/sessionLines";
-import { PROP_SIZE, placeCloth, placeProp, RUN_MOUTH, TUG_MOUTH } from "../client/src/features/play/propLayout";
+import { PROP_SIZE, placeCloth, placeProp, RUN_MOUTH, TUG_MOUTH, tunnelOpening } from "../client/src/features/play/propLayout";
 import { createRope, ropeLength, ropeSlices, ROPE_LEN, stepRope } from "../client/src/features/play/ropeSim";
 import { sfidaBond } from "../shared/gameRewards";
 
@@ -60,7 +63,7 @@ function run(id: SessionId, seconds: number, petX0 = W * 0.2) {
   for (const pet of ["nina", "buddy", "cookie"] as const) {
     const ids = new Set(modesFor(pet).map((m) => m.id));
     assert(modesFor(pet).length === 9 && ids.size === 9, `catalogo ${pet}: 9 modalità (sono ${modesFor(pet).length})`);
-    for (const want of ["agguato", "pallina", "scatola", "corda", "farfalla", "percorsi", "riporto", "acqua"]) assert(ids.has(want as SessionId), `catalogo ${pet} contiene ${want}`);
+    for (const want of ["agguato", "pallina", "scatola", "corda", "farfalla", "nascondino", "riporto", "acqua"]) assert(ids.has(want as SessionId), `catalogo ${pet} contiene ${want}`);
     assert(ids.has("rosicchia") === (pet === "buddy") && ids.has("capricciosa") === (pet !== "buddy"), `catalogo ${pet}: dispetti o rosicchiate, secondo il carattere`);
   }
   assert(PLAY_SESSION_MODES.every((m) => m.label.length > 0 && m.hint.length > 0), "catalogo: etichette e suggerimenti presenti");
@@ -235,7 +238,7 @@ function play(id: SessionId, bot: Bot, stageW: number, petW: number) {
       /* gioca, ma non scappa mai: gli balla davanti al muso */
       move(petX + dir * petW * 0.3 + wiggle * 12, petW * 0.6, 900);
       if (id === "capricciosa" || id === "corda") { px.x = stageW * 0.5 + wiggle; px.age = 0; }
-      if (id === "percorsi") { px.x = stageW * 0.5 + wiggle; px.age = 0; }
+      if (id === "nascondino") { px.x = stageW * 0.5 + wiggle; px.age = 0; }
       /* tamburella sull'oggetto otto volte al secondo, qualunque cosa sia */
       if (id === "rosicchia" && i % 7 === 0) sess.tap = { x: sess.prop.x, h: 8 };
       if (id === "acqua") { px.x = sess.prop.x + wiggle * 12; px.age = 0; }
@@ -263,8 +266,11 @@ function play(id: SessionId, bot: Bot, stageW: number, petW: number) {
       } else if (id === "farfalla") {
         if (sess.phase === "ready" || sess.phase === "lunge") move(away, petW * 2.9, 1100);
         else move(stageW * 0.5 + Math.sin(sess.t * 1.5) * stageW * 0.35, petW * 1.4, 700);
-      } else if (id === "percorsi") move(sess.prop.x, petW * 0.4 + wiggle * 4, 1100);
-      else if (id === "acqua") {
+      } else if (id === "nascondino") {
+        const opening = tunnelOpening(sess.prop.x, petW, 0, sess.tunnelHole ?? "middle");
+        move(opening.cx, -opening.cy, 1100);
+        if (sess.phase === "peek" && seen) sess.tap = { x: opening.cx, h: -opening.cy };
+      } else if (id === "acqua") {
         /* strofina avanti e indietro; quando il peluche è vicino, un tocco per fermarlo */
         if (sess.phase === "sneak" && seen && Math.abs(petX - sess.prop.x) < petW * 1.1 && (sess.wet ?? 1) > 0.3) sess.tap = { x: petX, h: petW * 0.4 };
         else { if (Math.abs(px.x - sess.prop.x) > petW * 0.6) sweep = px.x > sess.prop.x ? -1 : 1; move(sess.prop.x + sweep * petW * 0.7, petW * 0.2, 900); }
@@ -323,6 +329,60 @@ if (process.env.BILANCIO || failed > 0) console.log(rows.join("\n"));
   assert(alone.sess.vite === VITE_MAX && alone.sess.punti === 0, "scatola senza dito: gioca da solo, nessuna penalità");
 }
 
+/* 10a. Nascondino: tre uscite automatiche, muso da toccare e giro perso con penalità */
+{
+  const petW = 86, tunnelX = 250;
+  const at = (phase: string, timer: number, hole: "start" | "middle" | "end" = "middle"): SessionState => ({
+    ...startSession("nascondino", W, tunnelX), phase, timer, t: 10, lastInput: 9, tunnelHole: hole,
+    prop: { kind: "tunnel", x: tunnelX, y: 0 }, life: phase === "peek" ? 2 : undefined,
+  });
+  const go = (s: SessionState, tap?: { x: number; h: number }) => stepSession(
+    { ...s, tap }, DT, W, tunnelX, 1, { min: 58, max: W - 58 }, { petW },
+  );
+  const nose = (hole: "start" | "middle" | "end") => {
+    const opening = tunnelOpening(tunnelX, petW, 0, hole);
+    return { x: opening.cx, h: -opening.cy };
+  };
+  const early = go(at("hide", 1), nose("middle"));
+  assert(early.sess.phase === "hide" && early.sess.punti === 0, "nascondino: il tocco prima dell'uscita non vale");
+  const automatic = go(at("toTunnel", 0.01, "end"));
+  assert(automatic.sess.phase === "hide" && automatic.sess.tunnelHole === "end", "nascondino: il tunnel porta automaticamente al nascondimento");
+  const automaticPeek = go({ ...automatic.sess, timer: 0.01 });
+  assert(automaticPeek.sess.phase === "peek" && automaticPeek.sess.tunnelHole === "end" && isPeekingFromTunnel(automaticPeek.sess), "nascondino: dopo il nascondimento esce senza un tocco");
+  const hidden = go(at("hide", 0.01, "start"));
+  assert(hidden.sess.phase === "peek" && hidden.sess.tunnelHole === "start" && isHiddenInTunnel(hidden.sess) && isPeekingFromTunnel(hidden.sess), "nascondino: esce automaticamente dalla prima uscita");
+  const other = nose("end");
+  const wrong = go(hidden.sess, other);
+  assert(wrong.sess.punti === 0 && wrong.sess.phase === "peek", "nascondino: toccare un altro buco non fa punti");
+  const wiggle = stepSession(hidden.sess, DT, W, tunnelX, 1, { min: 58, max: W - 58 }, {
+    petW, pointer: { x: other.x, h: other.h, age: 0 },
+  });
+  assert(wiggle.sess.punti === 0 && wiggle.sess.phase === "peek", "nascondino: muovere il dito senza toccare il muso non fa punti");
+  const floor = go(hidden.sess, { x: nose("start").x, h: 0 });
+  assert(floor.sess.punti === 0 && floor.sess.phase === "peek", "nascondino: toccare il pavimento non è toccare il muso");
+  const found = go(hidden.sess, nose("start"));
+  assert(found.sess.punti === 1 && found.sess.phase === "found" && found.events.includes("point"), "nascondino: il muso della prima uscita vale un punto");
+  assert(!isPeekingFromTunnel(found.sess) && found.sess.prop.kind === "tunnel", "nascondino: trovato il peluche torna visibile, senza pali");
+  const next = go({ ...found.sess, timer: 0.01 });
+  assert(next.sess.phase === "toTunnel" && next.sess.prop.kind === "tunnel" && next.sess.prop.x !== tunnelX, "nascondino: il prossimo giro cambia tunnel");
+  assert(next.sess.tunnelHole === tunnelHoleForCycle(found.sess.cycle), "nascondino: il nuovo giro sceglie automaticamente l'uscita");
+  const missed = go({ ...at("peek", 0.01, "end"), vite: 3 });
+  assert(missed.sess.vite === 2 && missed.sess.phase === "retreat" && missed.sess.prop.kind === "tunnel", "nascondino: se si ritira scende un cuore");
+  assert(go({ ...missed.sess, timer: 0.01 }).sess.phase === "toTunnel", "nascondino: dopo la ritirata riparte da un nuovo giro");
+  for (const hole of ["start", "middle", "end"] as const) {
+    const hit = go(at("peek", 1, hole), nose(hole));
+    assert(hit.sess.punti === 1 && hit.sess.phase === "found", `nascondino: il muso dell'uscita ${hole} vale un punto`);
+    const opening = tunnelOpening(tunnelX, petW, 700, hole);
+    assert(Number.isFinite(opening.cx + opening.cy + opening.rx + opening.ry) && opening.rx > 0 && opening.ry > 0, `nascondino: geometria ${hole} valida`);
+  }
+  const start = tunnelOpening(tunnelX, petW, 700, "start"), middle = tunnelOpening(tunnelX, petW, 700, "middle"), end = tunnelOpening(tunnelX, petW, 700, "end");
+  assert(start.cx < middle.cx && middle.cx < end.cx && middle.cy < start.cy && middle.cy < end.cy, "nascondino: inizio, centro e fine sono distinti");
+  const chosen = new Set(Array.from({ length: 40 }, (_, i) => tunnelHoleForCycle(i)));
+  assert(chosen.size === 3 && ["start", "middle", "end"].every((h) => chosen.has(h as "start" | "middle" | "end")), "nascondino: la scelta automatica copre tutti e tre i fori");
+  const initialHoles = new Set([startSession("nascondino", 390, 156).tunnelHole, startSession("nascondino", 390, 200).tunnelHole, startSession("nascondino", 1440, 576).tunnelHole]);
+  assert(initialHoles.size > 1, "nascondino: il primo giro non è sempre lo stesso foro");
+}
+
 /* 10b. Rosicchia: scambio, osso lasciato a lui, tocchi sbagliati. Niente oggetti della stanza in gioco */
 {
   const at = (kind: "bone" | "slipper", timer: number): SessionState => ({ ...startSession("rosicchia", W, 150), phase: "sniff", timer, life: 1.5, t: 10, lastInput: 9, prop: { kind, x: 180, y: 0 } });
@@ -360,6 +420,9 @@ if (process.env.BILANCIO || failed > 0) console.log(rows.join("\n"));
   assert(r.serie === 0 && r.serieMax === 2 && r.stelle.scatola === 2, "sconfitta: azzera la serie, non le stelle");
   assert(JSON.stringify(parseRecords({ stelle: { scatola: 99, boh: 3, corda: "x" }, serie: -4 })) === JSON.stringify({ stelle: { scatola: 3 }, serie: 0, serieMax: 0 }), "record rovinati: ripuliti");
   assert(parseRecords("rotto") === EMPTY_RECORDS, "record illeggibili: si riparte da vuoto");
+  const migrated = parseRecords({ stelle: { percorsi: 2 } });
+  assert(migrated.stelle.nascondino === 2, "il vecchio record Percorsi diventa Nascondino");
+  assert(parseRecords({ stelle: { percorsi: 1, nascondino: 3 } }).stelle.nascondino === 3, "se ci sono entrambe le chiavi vale il miglior record");
 }
 
 /* 12. Frasi: ogni gioco ha la sua per punto e cuore perso; chi guarda non viene chiamato in causa */

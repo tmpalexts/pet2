@@ -45,8 +45,8 @@ export interface ChatRequestDto {
   timeoutSecs?: number;
   /** giochi già aperti: il peluche propone solo questi (assente = tutti) */
   openGames?: readonly GameId[];
-  /** malato, oppure in castigo (giochi chiusi finché non tornano i punti): assente = tutto bene */
-  health?: "ill" | "punished";
+  /** malato, in castigo, oppure nel recupero obbligatorio: assente = tutto bene */
+  health?: "ill" | "punished" | "resting";
   /** la noia ha passato `BORED_AT` (shared/animalMind.ts) */
   bored?: boolean;
 }

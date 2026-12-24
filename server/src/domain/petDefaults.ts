@@ -6,7 +6,7 @@ import { BASE_NEEDS } from "./needs";
 import { createEmptyStoredBond, parseStoredBond, serializeStoredBond, prizeScore, unlockedGifts } from "./bond";
 import { temperOf, type TemperId, type Traits } from "../../../shared/temperament";
 import { careProfile, type CareProfile } from "../../../shared/careProfile";
-import { createMind, parseMind, serializeMind } from "../../../shared/animalMind";
+import { createMind, parseMind, serializeMind, type AnimalMind } from "../../../shared/animalMind";
 import { parseBrain } from "./brain";
 
 export type CharacterKind = "nina" | "buddy" | "cookie";
@@ -60,7 +60,11 @@ export function asCharacterKind(v: unknown, fallback: CharacterKind = "nina"): C
   return v === "nina" || v === "buddy" || v === "cookie" ? v : fallback;
 }
 
-export function freshPetProfileFields(now: Date, overrides: Partial<PetProfileFields> = {}): PetProfileFields {
+export function freshPetProfileFields(
+  now: Date,
+  overrides: Partial<PetProfileFields> = {},
+  previousMind?: AnimalMind,
+): PetProfileFields {
   const base: PetProfileFields = {
     satiety: BASE_NEEDS.satiety,
     happiness: BASE_NEEDS.happiness,
@@ -78,7 +82,7 @@ export function freshPetProfileFields(now: Date, overrides: Partial<PetProfileFi
     emotionRing: false,
     lifts: 0, taps: 0,
     bondJson: serializeStoredBond(createEmptyStoredBond()),
-    mindJson: serializeMind(createMind(now.getTime())),
+    mindJson: serializeMind(createMind(now.getTime(), previousMind?.syncEpoch ?? previousMind?.ultimaVisitaMs)),
     createdAt: now,
     updatedAt: now,
   };

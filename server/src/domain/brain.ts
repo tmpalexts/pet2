@@ -20,6 +20,8 @@ export interface Brain {
   events: BrainEvent[];
   chatCount: number;
   lastChatAt: number;
+  /** Generation del clearMemory: invalida le chat lente partite prima della cancellazione. */
+  memoryEpoch?: number;
 }
 
 function numOr(v: unknown, fallback = 0): number {
@@ -102,6 +104,9 @@ export function parseBrain(json: string | null | undefined): Brain {
       events: cleanEvents(r.events),
       chatCount: nonNegInt(r.chatCount),
       lastChatAt: numOr(r.lastChatAt, 0),
+      ...(typeof r.memoryEpoch === "number" && Number.isFinite(r.memoryEpoch) && r.memoryEpoch > 0
+        ? { memoryEpoch: Math.floor(r.memoryEpoch) }
+        : {}),
     };
   } catch {
     return empty;
@@ -110,6 +115,14 @@ export function parseBrain(json: string | null | undefined): Brain {
 
 export function serializeBrainClean(json: string | null | undefined): string {
   return JSON.stringify(parseBrain(json));
+}
+
+/** Svuota la memoria episodica e aumenta la generation, anche due clear nella stesso ms. */
+export function clearBrain(json: string | null | undefined, nowMs: number): string {
+  const previous = parseBrain(json);
+  const cleared = parseBrain(null);
+  cleared.memoryEpoch = Math.max(1, Math.floor(nowMs), (previous.memoryEpoch ?? 0) + 1);
+  return JSON.stringify(cleared);
 }
 
 export function romeHour(now: Date): number {

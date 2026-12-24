@@ -15,6 +15,7 @@ export function readMind(s: SimState): AnimalMind {
     abitudini: s.mindMeta.abitudini.slice(),
     ultimaVisitaMs: s.mindMeta.ultimaVisitaMs,
     ultimaRabbiaMs: s.mindMeta.ultimaRabbiaMs,
+    syncEpoch: s.mindMeta.syncEpoch,
     mondo: s.mindMeta.mondo,
   };
 }
@@ -29,6 +30,7 @@ export function writeMind(s: SimState, m: AnimalMind): void {
     abitudini: m.abitudini.slice(),
     ultimaVisitaMs: m.ultimaVisitaMs,
     ultimaRabbiaMs: m.ultimaRabbiaMs,
+    syncEpoch: m.syncEpoch,
     mondo: m.mondo ?? s.mindMeta.mondo,
   };
 }

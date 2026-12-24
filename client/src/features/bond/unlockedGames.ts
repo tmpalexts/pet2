@@ -1,18 +1,28 @@
 // Giochi già vinti prima che esistessero i premi: restano aperti a chi li giocava, per profilo e solo in questo browser.
 // Si fotografano una volta sola: da lì in poi un gioco si apre soltanto con i punti di Legame.
 // La «v2» è di quando si parte con la sola pallina: chi giocava già tiene tutto quello che aveva vinto fino a quel giorno.
-import { GAME_IDS, type GameId } from "../../../../shared/gameCatalog";
+import { canonicalGameId, GAME_IDS, type GameId } from "../../../../shared/gameCatalog";
 import type { GameRecords } from "../play/gameRecords";
 
 const KEY = "nina-giochi-aperti-v2", OLD_KEY = "nina-giochi-aperti-v1";
 
+/** Converte una lista salvata senza perdere i giochi già aperti; segnala se serve riscriverla. */
+function savedIds(raw: unknown): { ids: GameId[]; changed: boolean } | null {
+  if (!Array.isArray(raw)) return null;
+  const canonical = raw.map(canonicalGameId).filter((id): id is GameId => id !== null);
+  const changed = raw.some((value) => typeof value !== "string" || canonicalGameId(value) !== value)
+    || new Set(canonical).size !== canonical.length;
+  return { ids: GAME_IDS.filter((id) => canonical.includes(id)), changed };
+}
+
 /** Legge l'elenco del profilo; se `raw` non ce l'ha ancora lo crea dai record di adesso e dall'elenco di prima (`before`). */
 export function keptOpen(raw: unknown, profileId: string, records: GameRecords, before: unknown = null): { ids: GameId[]; all: Record<string, unknown>; fresh: boolean } {
   const all = raw && typeof raw === "object" && !Array.isArray(raw) ? (raw as Record<string, unknown>) : {};
-  const saved = all[profileId];
-  if (Array.isArray(saved)) return { ids: GAME_IDS.filter((id) => saved.includes(id)), all, fresh: false };
+  const saved = savedIds(all[profileId]);
+  if (saved) return { ids: saved.ids, all: saved.changed ? { ...all, [profileId]: saved.ids } : all, fresh: saved.changed };
   const old = before && typeof before === "object" ? (before as Record<string, unknown>)[profileId] : null;
-  const ids = GAME_IDS.filter((id) => (records.stelle[id] ?? 0) > 0 || (Array.isArray(old) && old.includes(id)));
+  const oldSaved = savedIds(old);
+  const ids = GAME_IDS.filter((id) => (records.stelle[id] ?? 0) > 0 || oldSaved?.ids.includes(id));
   return { ids, all: { ...all, [profileId]: ids }, fresh: true };
 }
 

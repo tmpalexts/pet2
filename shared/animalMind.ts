@@ -29,6 +29,8 @@ export interface AnimalMind {
   ultimaVisitaMs: number;
   /** Epoch ms dell'ultima volta che si è arrabbiato (0 = mai). */
   ultimaRabbiaMs: number;
+  /** Generazione persistente della mente: cambia solo al reset, per respingere sync obsolete. */
+  syncEpoch?: number;
   /** v23: mondo della casa (oggetti, sporco, rabbia da bisogni, crescita). Opzionale per retrocompatibilità. */
   mondo?: WorldState;
 }
@@ -87,7 +89,9 @@ function cloneHours(h: readonly number[]): number[] {
   return Array.from({ length: 24 }, (_, i) => Math.max(0, Number(h[i]) || 0));
 }
 
-export function createMind(nowMs: number): AnimalMind {
+export function createMind(nowMs: number, previousSyncEpoch?: number): AnimalMind {
+  const previous = typeof previousSyncEpoch === "number" && Number.isFinite(previousSyncEpoch) ? Math.floor(previousSyncEpoch) : 0;
+  const epoch = Math.max(Math.floor(nowMs), previous > 0 ? previous + 1 : 0);
   return {
     noia: MIND_DEFAULTS.noia,
     curiosita: MIND_DEFAULTS.curiosita,
@@ -97,6 +101,7 @@ export function createMind(nowMs: number): AnimalMind {
     abitudini: new Array<number>(24).fill(0),
     ultimaVisitaMs: nowMs,
     ultimaRabbiaMs: 0,
+    ...(epoch > 0 ? { syncEpoch: epoch } : {}),
   };
 }
 
@@ -290,6 +295,7 @@ export function parseMind(raw: unknown, nowMs: number): AnimalMind {
     return typeof v === "number" && Number.isFinite(v) && v > 0 ? Math.floor(v) : 0;
   };
   const base = createMind(nowMs);
+  const syncEpoch = ts("syncEpoch");
   return {
     noia: num("noia", base.noia),
     curiosita: num("curiosita", base.curiosita),
@@ -299,6 +305,8 @@ export function parseMind(raw: unknown, nowMs: number): AnimalMind {
     abitudini: habits,
     ultimaVisitaMs: ts("ultimaVisitaMs") || nowMs,
     ultimaRabbiaMs: ts("ultimaRabbiaMs"),
+    /* Nei salvataggi legacy resta assente: non inventiamo una generation a ogni lettura. */
+    ...(syncEpoch > 0 ? { syncEpoch } : {}),
     mondo: parseWorld(obj.mondo, nowMs),
   };
 }
@@ -313,7 +321,10 @@ export function serializeMind(m: AnimalMind): string {
  */
 export function resetDayMind(m: AnimalMind, nowMs: number): AnimalMind {
   return {
-    ...createMind(nowMs),
+    /* Anche il reset della giornata invalida le sync partite prima di esso.
+       La casa resta, ma la generation cambia: così una copia vecchia non può
+       reintrodurre needs o un recovery già chiuso. */
+    ...createMind(nowMs, m.syncEpoch ?? m.ultimaVisitaMs),
     fiducia: clamp100(m.fiducia),
     abitudini: cloneHours(m.abitudini),
     ultimaVisitaMs: nowMs,

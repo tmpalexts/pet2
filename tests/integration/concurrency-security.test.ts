@@ -174,6 +174,16 @@ async function runSuite() {
     const stAAfter = await getSt(backend, idA) as any;
     assert.equal(stAAfter.meals, mealsBeforeChatEnds, "Il salvataggio dopo la chat lenta non deve cancellare pasti fatti nel frattempo (no lost-update)!");
     assert.ok(slowCounter >= 1);
+
+    // Una seconda chat lenta attraversa un clearMemory: alla fine non deve resuscitare i ricordi cancellati.
+    const clearChatPromise = backend.executeAction("chatNina", { message: "Ehi __LENTA_500__ ancora", history: [] }, idA) as Promise<any>;
+    await new Promise((r) => setTimeout(r, 30));
+    const cleared = await backend.executeAction("clearMemory", {}, idA) as any;
+    assert.equal(cleared.state.brain.chatCount, 0, "clearMemory azzera il contatore delle chat");
+    await clearChatPromise;
+    const afterClear = await getSt(backend, idA) as any;
+    assert.equal(afterClear.brain.chatCount, 0, "la chat lenta non ricrea il contatore dopo clearMemory");
+    assert.deepEqual(afterClear.brain.facts, [], "la chat lenta non ricrea i fatti cancellati");
   } finally {
     backend.close();
     rmWorkspace(w.base);

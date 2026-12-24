@@ -14,6 +14,7 @@ import type Database from "better-sqlite3";
 import { eq, sql } from "drizzle-orm";
 import * as schema from "./src/schema";
 import { freshPetProfileFields } from "./src/domain/petDefaults";
+import { isRecoveryState } from "./recovery";
 
 export interface ProfileSummary {
   id: string;
@@ -349,6 +350,20 @@ export function createProfilesStore(deps: ProfilesStoreDeps) {
     ensureInitialProfile();
     const pid = hasProfile(targetId) ? targetId : activeId();
     const now = new Date();
+    const current = await stateOfProfile(pid);
+    if (isRecoveryState(current, now)) {
+      const sum = summarize();
+      const meta = sum.profiles.find((p) => p.id === pid);
+      return {
+        ...sum,
+        activeId: pid,
+        needsName: !meta || !meta.name.trim(),
+        state: current,
+        chat: loadChat(pid),
+        stateProfileId: pid,
+      };
+    }
+    const previousMind = (current as { mind?: import("../shared/animalMind").AnimalMind } | null)?.mind;
     const fields = freshPetProfileFields(now, {
       ownerName: null,
       character: "nina",
@@ -356,7 +371,7 @@ export function createProfilesStore(deps: ProfilesStoreDeps) {
       catName: "Nina",
       dogName: "Buddy",
       emotionRing: false,
-    });
+    }, previousMind);
     db.transaction((tx) => {
       const existing = tx.select({ profileId: schema.petProfileState.profileId })
         .from(schema.petProfileState)

@@ -15,7 +15,7 @@ import { startSleepStatePure, startWakeStatePure, startWalkToPure } from "../cli
 import { groundYFor } from "../client/src/engine/roomLayout";
 import { displayedBodyMotion, MAX_BODY_STRETCH } from "../client/src/engine/bodyMotion";
 import { createWorld, healthOf, homeObjectBlock, knockObject, withHealth, type ObjId } from "../shared/homeWorld";
-import { visited } from "../shared/illness";
+import { healthy, PILL_REST_MS, takePill, visited } from "../shared/illness";
 import { startSession, type SessionId } from "../client/src/features/play/playSession";
 import { footY, levelOf, roomLevels, seaSeatX } from "../client/src/engine/roomLevels";
 import { angerLevel, FASTIDIO_PRESA, giveTreat, isAngry, isLift, makePeace, MUSO_DA, PACE_SOTTO, provoke, RABBIA_AL_SECONDO, soothe, stepAnger } from "../client/src/engine/anger";
@@ -87,6 +87,7 @@ function makeInputFactory(character: CharacterId, seed: number, reduced = false,
     jumpFrameCount: 4,
     localHour: 10, // ore 10:00 fisse (deterministico!)
     weekday: 3,    // mercoledì fisso
+    wallMs: now,   // nei test senza recupero coincide con il clock di simulazione
     reduced,
     soundEnabled: false,
     mustGiveName: false,
@@ -234,11 +235,11 @@ function startSessionSim(id: SessionId, seed = 5) {
 
 {
   // Un gioco che nessuno interrompe NON viene chiuso prima del tempo e finisce da solo
-  const { s, stepUntil, events } = startSessionSim("percorsi");
+  const { s, stepUntil, events } = startSessionSim("nascondino");
   stepUntil(() => !s.session, 60);
-  assert.ok(s.session && s.mode === "session", "percorsi: dopo 60 s il gioco è ancora in corso");
-  assert.ok(stepUntil(() => !s.session, 30), "percorsi: finisce da solo entro il tempo massimo");
-  assert.ok(events.includes("done"), "percorsi: la fine naturale emette «done»");
+  assert.ok(s.session && s.mode === "session", "nascondino: dopo 60 s il gioco è ancora in corso");
+  assert.ok(stepUntil(() => !s.session, 30), "nascondino: finisce da solo entro il tempo massimo");
+  assert.ok(events.includes("done"), "nascondino: la fine naturale emette «done»");
 }
 
 {
@@ -456,7 +457,7 @@ console.log("✓ Test motore engine OK: Mulberry32 + 10.000 step deterministici 
     s.hover = { x: s.x + Math.sin(sweep / 6) * 90, y: input.groundY - 60, t: now, pressed: false };
     updateScene(s, DT, now, input);
   };
-  s.session = startSession("percorsi", 390, s.x);
+  s.session = startSession("nascondino", 390, s.x);
   s.mode = "session";
   for (let i = 0; i < 30; i++) step();
   s.session = null; s.mode = "sit"; s.modeEnd = now + 99999; s.nextThink = now + 99999;
@@ -1092,3 +1093,38 @@ for (const ch of ["nina", "buddy", "cookie"] as const) {
   assert.ok(active < 60 && idle > active + 8, `noia dopo un gioco: ${active.toFixed(0)} giocando, ${idle.toFixed(0)} guardando`);
 }
 console.log("✓ Test noia e corsa OK: rincorre il dito di corsa, si annoia da solo, gli passa giocando.");
+
+/* ---------------- Recupero dopo la terza pastiglia ---------------- */
+{
+  const s = makeSim("nina"), makeInput = makeInputFactory("nina", 99);
+  const start = 1_800_000_000_000;
+  const rest = takePill({ ...healthy(), malato: "volo", pills: 2 }, start);
+  s.mindMeta.mondo = withHealth(createWorld(start), "nina", rest);
+  s.sleeping = true; s.mode = "session"; s.sleepSince = 1000;
+  s.session = startSession("nascondino", 390, s.x);
+  s.ball = { x: 200, y: 600, vx: 0, vy: 0, until: 9999999 };
+  const step = (wallMs: number, now: number) => {
+    const input = makeInput(now);
+    input.wallMs = wallMs;
+    updateScene(s, 1 / 60, now, input);
+    return input.events;
+  };
+  step(start + 1000, 1000);
+  assert.equal(s.sleeping, true, "il terzo sorso mette il motore a dormire");
+  assert.equal(s.session, null, "il gioco già avviato si interrompe");
+  assert.equal(s.ball, null, "il giocattolo non continua durante il recupero");
+  assert.ok(["sleep", "sleepRitual"].includes(s.mode), "il motore resta nel sonno");
+
+  s.energy = 100; s.sleepSince = 1000; s.mode = "sleep";
+  step(start + 100_000, 100_000);
+  assert.equal(s.sleeping, true, "l'energia piena non sveglia durante i 30 minuti");
+
+  const end = start + PILL_REST_MS;
+  step(end + 1, 200_000);
+  assert.equal(s.sleeping, false, "alla scadenza reale il motore si sveglia");
+  assert.deepEqual([healthOf(s.mindMeta.mondo, "nina").pills, healthOf(s.mindMeta.mondo, "nina").riposo], [0, 0], "il ciclo delle pastiglie riparte");
+
+  s.sleeping = true; s.mode = "sleep"; s.sleepSince = 200_000; s.energy = 100;
+  step(end + 2000, 300_000);
+  assert.equal(s.sleeping, false, "dopo il recupero una nanna normale può ancora terminare da sola");
+}

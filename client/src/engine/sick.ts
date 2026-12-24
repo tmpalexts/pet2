@@ -26,10 +26,10 @@ export function startCare(s: SimState, tool: CareTool, now: number): void {
 export const isIll = (s: Pick<SimState, "mindMeta" | "character">): boolean => Boolean(s.mindMeta.mondo?.salute[s.character]?.malato);
 
 /** Un torto al peluche. Torna quanti ne ha addosso: `WRONGS_TO_ILL` = si è ammalato adesso, 0 = era già malato. */
-export function hurt(s: Pick<SimState, "mindMeta" | "character">, cause: IllCause): number {
+export function hurt(s: Pick<SimState, "mindMeta" | "character">, cause: IllCause, nowMs?: number): number {
   const world = s.mindMeta.mondo, before = healthOf(world, s.character);
   if (!world || before.malato) return 0;
-  const after = wrong(before, cause);
+  const after = wrong(before, cause, nowMs);
   s.mindMeta.mondo = withHealth(world, s.character, after);
   return after.malato ? WRONGS_TO_ILL : after.torti;
 }

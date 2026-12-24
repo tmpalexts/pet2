@@ -261,6 +261,7 @@ import cRoll1 from "./assets/coniglio/roll-1.webp";
 
 import cEat1 from "./assets/coniglio/eat-1.webp";
 import cGroom0 from "./assets/coniglio/groom-0.webp";
+import cNascondi0 from "./assets/coniglio/nascondi-0.webp";
 
 import cPenzola0 from "./assets/coniglio/penzola-0.webp";
 import cPenzola1 from "./assets/coniglio/penzola-1.webp";
@@ -295,9 +296,10 @@ import { petSounds } from "./sounds";
 import { spriteBoxFor, spriteScaleK, spriteAnchorOffsetFor } from "./spriteBounds";
 import { computePetWidth, gameContactScale, isWideStage, WIDE_MEDIA_QUERY } from "./engine/scale";
 import { computeRoomHotspotRects, groundYFor, hitTestRoomHotspots, roomObjectPosition } from "./engine/roomLayout";
-import { isBallInMouth, isInsideBox, modesFor, sessionStars, startSession, type SessionEvent, type SessionId, type SessionState } from "./features/play/playSession";
+import { isBallInMouth, isHiddenInTunnel, isInsideBox, isPeekingFromTunnel, modesFor, sessionStars, startSession, type SessionEvent, type SessionId, type SessionState } from "./features/play/playSession";
 import { ContactShadow } from "./features/props/objectArt";
 import { SessionLayer, type SessionLayerHandle } from "./features/play/SessionLayer";
+import { TUNNEL_PEEK_IMG } from "./features/play/tunnelPeek";
 import { SessionHud, SessionResult, StarIcon, type SessionResultView } from "./features/play/SessionHud";
 import { sessionEndLine, sessionLine } from "./features/play/sessionLines";
 import { HeartIcon, Icon, MoonIcon } from "./components/icons";
@@ -305,7 +307,7 @@ import { CHAT_OFFERS, offerLabel, type ChatOffer, type GameId } from "../../shar
 import { GameIcon, type GuideFrames } from "./features/play/GameGuide";
 import { needsGuide, rememberGuide } from "./features/play/guide";
 import { applyResult, clearRecords, loadRecords, saveRecords, EMPTY_RECORDS, type GameRecords } from "./features/play/gameRecords";
-import { MOUTH_BALL, MOUTH_CHEW, RUN_MOUTH, TUG_MOUTH } from "./features/play/propLayout";
+import { MOUTH_BALL, MOUTH_CHEW, RUN_MOUTH, TUG_MOUTH, tunnelOpening } from "./features/play/propLayout";
 import { createRope, drawRope, ROPE_LEN, stepRope, type Pt, type Rope } from "./features/play/ropeSim";
 import cordaImg from "./assets/oggetti/corda.webp";
 import { applyMindEvent, applyVisit, parseMind, rifiutaPresa, type AnimalMind, type MindEvent } from "../../shared/animalMind";
@@ -351,7 +353,7 @@ import { isOnPet, treatHidden, treatRange, treatSpot, TREAT_CHEW_MS, TREAT_MS } 
 import { Treat } from "./features/treat/Treat";
 import { GULP_MS, isIll, isThrow, startCare } from "./engine/sick";
 import { drawPlaster, drawDizzyStars } from "./features/treat/careArt";
-import { checkup, cured, debtClock, MAX_LATE, plaster, plasterHint, plasterReady, visited, visitHint, visitReady, WRONGS_TO_ILL, type Owed } from "../../shared/illness";
+import { anyRecoveryActive, checkup, cured, debtClock, finishRecovery, MAX_LATE, plaster, plasterHint, plasterReady, recoveryActive, recoveryClock, takePill, visited, visitHint, visitReady, WRONGS_TO_ILL, type Owed } from "../../shared/illness";
 import { drawTreatInMouth, TREAT_IMG } from "./features/treat/treatArt";
 import { footY, hitLevel, landingLevel, levelOf, objectPlaces, roomLevels, seaSeatX, type LevelId } from "./engine/roomLevels";
 import { BOWL_ONLY, DRINK_POSE, WATER_ONLY, MEAL_MS, MEAL_POSES, mealChew, mealScale, mealStep, placeMeal, type MealPose } from "./engine/meal";
@@ -762,7 +764,7 @@ const COOKIE_SET: FrameSet = {
   sneak: [cFurtiva0, cFurtiva1, cFurtiva2, cFurtiva3, cFurtiva4, cFurtiva5, cFurtiva6, cFurtiva7].map((x) => F(x, 1, 479 / 241)),
   sick: F(cMalato0, 1, 470 / 353),
   visit: F(cVisita0, 1, 233 / 476), dizzy: F(cStordito0, 1, 251 / 471), gulp: F(cPillola0, 1, 237 / 483), drink: F(cBeve, 1, 1),
-  bored: F(cNoia0, 1.29, 515 / 297), peek: F(cGroom0, 1, C_SIT),
+  bored: F(cNoia0, 1.29, 515 / 297), peek: F(cNascondi0, 1, 400 / 480),
   eat: [cEat1, cEat1, cEat1].map((x) => F(x, 1, C_SIT)),
   groom: [cGroom0, cGroom0].map((x) => F(x, 1, C_SIT)),
   knead: [F(cBat1, 1, C_SIT), F(cIdle0, 1, C_SIT), F(cBat1, 1, C_SIT)],
@@ -809,7 +811,7 @@ function guideFramesOf(set: FrameSet): GuideFrames {
   const src = (d: FrameDef | undefined) => (d ?? (set.idle[0] as FrameDef)).src;
   return {
     sit: src(set.idle[0]), crouch: src(set.stalk), leap: src(set.flightPro), run: src(set.run[0]), walk: src(set.walk[1]),
-    bat: src(set.bat[0]), bow: src(set.playBow), tug: src(set.tug), happy: src(set.happy), chew: set.chew?.bone[1]?.src,
+    bat: src(set.bat[0]), bow: src(set.playBow), tug: src(set.tug), happy: src(set.happy), peek: src(set.peek), chew: set.chew?.bone[1]?.src,
   };
 }
 /** Gesti di riposo che un personaggio non può fare: manca l'immagine. */
@@ -953,6 +955,7 @@ interface SessionViewData { id: string; kind: string; punti: number; vite: numbe
 
 export function App() {
   const queryClient = useQueryClient();
+  const cancelPetQuery = () => { void queryClient.cancelQueries({ queryKey: ["pet"] }); };
   const [message, setMessage] = useState<{ text: string; nonce: number; leaving?: boolean } | null>(null);
   const [particles, setParticles] = useState<Particle[]>([]);
   const [ballOn, setBallOn] = useState(false);
@@ -979,6 +982,11 @@ export function App() {
   const [gameRecords, setGameRecords] = useState<GameRecords>(EMPTY_RECORDS);
   /* v23: mondo della casa (oggetti, sporco, cure) letto dalla mente ogni 300 ms, solo se cambia */
   const [homeView, setHomeView] = useState<null | { world: WorldState; day: number }>(null);
+  const [wallUi, setWallUi] = useState(() => Date.now());
+  useEffect(() => {
+    const h = window.setInterval(() => setWallUi(Date.now()), 1000);
+    return () => window.clearInterval(h);
+  }, []);
   useEffect(() => {
     const h = window.setInterval(() => {
       const now = Date.now();
@@ -1010,6 +1018,9 @@ export function App() {
   const [activeProfileId, setActiveProfileId] = useState<string>("");
   const activeProfileIdRef = useRef<string>("");
   activeProfileIdRef.current = activeProfileId;
+  /* Durante un reset non si mette in coda una nuova sync: quelle già partite vengono
+     attese, poi il reset diventa il confine persistente della mente. */
+  const mindResetBarrierRef = useRef(0);
   /* giochi vinti prima dei premi: restano aperti */
   const [keptGames, setKeptGames] = useState<GameId[]>([]);
   const [gain, setGain] = useState<{ text: string; id: number } | null>(null);
@@ -1103,6 +1114,7 @@ export function App() {
   const chatMsgsRef = useRef(chatMsgs);
   chatMsgsRef.current = chatMsgs;
   const chatOwnerIdRef = useRef<string>("");
+  const chatGenerationRef = useRef(0);
   const chatCacheRef = useRef<Record<string, { role: "user" | "nina"; text: string; viaDuck?: boolean }[]>>({});
   const [chatDraft, setChatDraft] = useState("");
   const [chatError, setChatError] = useState("");
@@ -1213,7 +1225,42 @@ export function App() {
     return () => { alive = false; };
   }, []);
 
-  function chatProfileApplyGuard(_id: string) { /* punto di ancoraggio per debug pulito */ }
+  /** Invalida le risposte già in volo quando cambia il contesto della chat.
+   *  La mutazione React Query non annulla la promise: senza questa generazione una risposta
+   *  vecchio potrebbe finire nella chat del profilo o del personaggio successivo. */
+  function chatProfileApplyGuard(id: string) {
+    chatGenerationRef.current += 1;
+    chatOwnerIdRef.current = id;
+    chatCharacterRef.current = sim.current.character;
+    lastChatActionRef.current = null;
+    setChatOffers(null);
+  }
+
+  function chatCharacterApplyGuard(character: CharacterId) {
+    if (chatCharacterRef.current === character) return;
+    chatGenerationRef.current += 1;
+    chatCharacterRef.current = character;
+    lastChatActionRef.current = null;
+    setChatOffers(null);
+  }
+
+  function chatResponseIsCurrent(v: { profileAtSend: string; characterAtSend: CharacterId; generationAtSend: number }): boolean {
+    return Boolean(v.profileAtSend)
+      && v.generationAtSend === chatGenerationRef.current
+      && v.profileAtSend === activeProfileIdRef.current
+      && v.profileAtSend === chatOwnerIdRef.current
+      && v.characterAtSend === sim.current.character
+      && v.characterAtSend === chatCharacterRef.current;
+  }
+
+  type AsyncProfileContext = { profile: string; generation: number };
+  const asyncProfileContext = (): AsyncProfileContext => ({
+    profile: activeProfileIdRef.current || getTabProfileId(),
+    generation: chatGenerationRef.current,
+  });
+  const asyncProfileContextIsCurrent = (context: AsyncProfileContext): boolean =>
+    context.profile === (activeProfileIdRef.current || getTabProfileId())
+    && context.generation === chatGenerationRef.current;
 
   // Salva con calma l'ultima versione della chat sul profilo a cui appartiene (mai sopra un altro!).
   useEffect(() => {
@@ -1236,22 +1283,25 @@ export function App() {
   const pet = useQuery({ queryKey: ["pet"], queryFn: () => api.getState({}), refetchInterval: 15_000 });
   const state = pet.data?.state;
   const sleeping = state?.sleeping ?? false;
-  /* UI nanna immediata al tocco, senza aspettare il server */
-  const sleepingUi = sleepUi ?? sleeping;
+  const recoveryNow = recoveryActive(healthOf(sim.current.mindMeta.mondo, sim.current.character), wallUi);
+  /* UI nanna immediata al tocco, senza aspettare il server. Il recupero non si può chiudere con Sveglia. */
+  const sleepingUi = recoveryNow || (sleepUi ?? sleeping);
 
   useEffect(() => {
+    const effectiveSleeping = recoveryNow || sleeping;
     /* Se Alexander ha appena premuto Nanna/Sveglia, la clip locale vince:
-       una risposta del server in ritardo non deve annullare la transizione. */
-    if (performance.now() < sim.current.sleepOverrideUntil) return;
+       una risposta del server in ritardo non deve annullare la transizione.
+       Durante il recupero invece il timestamp reale ha sempre la precedenza. */
+    if (performance.now() < sim.current.sleepOverrideUntil && !recoveryNow) return;
     setSleepUi(null);
-    sim.current.sleeping = sleeping;
+    sim.current.sleeping = effectiveSleeping;
     if (state) {
       sim.current.ready = true;
       /* mentre dorme l'energia locale sale in tempo reale: mai farla
          arretrare per una risposta del server arrivata in ritardo */
-      sim.current.energy = sleeping ? Math.max(sim.current.energy, state.energy) : state.energy;
-      if (sleeping && !sim.current.sleepSince) sim.current.sleepSince = performance.now();
-      if (!sleeping) sim.current.sleepSince = 0;
+      sim.current.energy = effectiveSleeping ? Math.max(sim.current.energy, state.energy) : state.energy;
+      if (effectiveSleeping && !sim.current.sleepSince) sim.current.sleepSince = performance.now();
+      if (!effectiveSleeping) sim.current.sleepSince = 0;
       sim.current.happiness = state.happiness;
       sim.current.satiety = state.satiety;
       if (state.mind && !mindLoadedRef.current) adoptServerMind(state.mind);
@@ -1277,6 +1327,7 @@ export function App() {
         const nextChar = state.character ?? "nina";
         if (sim.current.character !== nextChar) {
           sim.current.character = nextChar;
+          chatCharacterApplyGuard(nextChar);
           sim.current.lastGoodDef = null;
           sim.current.prevDrawDef = null;
           sim.current.fadeStart = -9999;
@@ -1303,7 +1354,7 @@ export function App() {
           returns: state.brain.returns, facts: state.brain.facts,
         };
       }
-      if (sleeping) setMessage(null);
+      if (effectiveSleeping) setMessage(null);
       if (!greetedRef.current) {
         greetedRef.current = true;
         sim.current.lastInteract = performance.now();
@@ -1313,7 +1364,7 @@ export function App() {
           setMustGiveName(true);
           sim.current.noAutoSleepUntil = performance.now() + 600000;
           sim.current.mode = "sit";
-        } else if (state.ownerName && !state.sleeping) {
+        } else if (state.ownerName && !effectiveSleeping) {
           /* Saluto caldo in scena (fumetto + cuoricini, nessun pannello che blocca il gioco):
              usa ora/tempo trascorso (hoursAway) e giorni insieme (dayTogether), senza mai far sentire in colpa. */
           const greetPid = activeProfileIdRef.current;
@@ -1343,7 +1394,7 @@ export function App() {
       sim.current.mode = "wake";
       sim.current.modeEnd = performance.now() + 2600;
     }
-  }, [sleeping, state]);
+  }, [sleeping, state, recoveryNow]);
 
   const lastSayTextRef = useRef("");
   const say = (text: string, ms = 3800) => {
@@ -1437,9 +1488,11 @@ export function App() {
   const [gateSpecies, setGateSpecies] = useState<CharacterId>("nina");
   const [confirmClearMem, setConfirmClearMem] = useState(false);
   const chooseGateSpecies = (id: CharacterId) => {
+    cancelPetQuery();
     setGateSpecies(id);
     characterOverrideUntil.current = performance.now() + 60000;
     sim.current.character = id;
+    chatCharacterApplyGuard(id);
     setCharacterUi(id);
     sim.current.clipTime = 0;
     sim.current.curDef = CHARACTERS[id].frames.idle[0] as FrameDef;
@@ -1454,22 +1507,29 @@ export function App() {
     (window as unknown as { __ninaPreloadSpecies?: (c: CharacterId) => void }).__ninaPreloadSpecies?.(id);
   };
   const firstNameSave = useMutation({
-    mutationFn: async (args: { name: string; species: CharacterId }) => {
+    mutationFn: async (args: { name: string; species: CharacterId; profile: string }) => {
+      cancelPetQuery();
+      const currentProfile = () => activeProfileIdRef.current || getTabProfileId();
+      if (currentProfile() !== args.profile) throw new Error("Il profilo è cambiato: salvataggio annullato.");
       // Nel gate sim.current.character mostra già l'anteprima scelta: per sapere cosa c'è
       // davvero sul server usiamo lo stato caricato da getState (pet.data), non l'anteprima.
       const serverSpecies = (pet.data?.state.character || "nina") as CharacterId;
       if (args.species !== serverSpecies) {
-        await api.chooseCharacter({ character: args.species });
+        await api.chooseCharacter({ character: args.species }, args.profile);
       }
-      return api.setName({ name: args.name });
+      if (currentProfile() !== args.profile) throw new Error("Il profilo è cambiato: salvataggio annullato.");
+      return api.setName({ name: args.name }, args.profile);
     },
-    onSuccess: (data) => {
+    onSuccess: (data, args) => {
+      if (args.profile !== (activeProfileIdRef.current || getTabProfileId())) return;
+      cancelPetQuery();
       nameSavingUntilRef.current = 0;
       characterOverrideUntil.current = 0;
       queryClient.setQueryData(["pet"], { state: data.state });
       const nm = (data.state.ownerName || "").trim();
       const sp = (data.state.character || gateSpecies) as CharacterId;
       sim.current.character = sp;
+      chatCharacterApplyGuard(sp);
       setCharacterUi(sp);
       sim.current.curDef = CHARACTERS[sp].frames.idle[0] as FrameDef;
       sim.current.lastGoodDef = null;
@@ -1501,7 +1561,8 @@ export function App() {
         setProfilesList(r.profiles);
       }).catch(() => {});
     },
-    onError: () => {
+    onError: (_error, args) => {
+      if (args.profile !== (activeProfileIdRef.current || getTabProfileId())) return;
       nameSavingUntilRef.current = 0;
       characterOverrideUntil.current = 0;
       setNameError("Ops, il nome non si è salvato al volo. Riprova pure tra un secondo!");
@@ -1514,7 +1575,7 @@ export function App() {
     nameSavingUntilRef.current = performance.now() + 20000;
     sim.current.name = name;
     setLocalName(name);
-    firstNameSave.mutate({ name, species: gateSpecies });
+    firstNameSave.mutate({ name, species: gateSpecies, profile: activeProfileIdRef.current || getTabProfileId() });
   };
 
   const saveCharacter = useMutation({
@@ -1561,6 +1622,7 @@ export function App() {
   const chooseCharacter = useMutation({
     mutationFn: (character: CharacterId) => api.chooseCharacter({ character }),
     onSuccess: (data) => {
+      cancelPetQuery();
       queryClient.setQueryData(["pet"], { state: data.state });
       say(data.reaction.message, 3400);
     },
@@ -1568,9 +1630,12 @@ export function App() {
   });
   const switchCharacter = (character: CharacterId) => {
     if (character === sim.current.character) return;
+    if (blockRecovery()) return;
+    cancelPetQuery();
     characterOverrideUntil.current = performance.now() + 15000;
     sim.current.character = character;
     setCharacterUi(character);
+    chatProfileApplyGuard(activeProfileIdRef.current);
     const def = withPetName(CHARACTERS[character]);
     /* clip del nuovo personaggio subito: posa neutra (o nanna se dormiva) */
     sim.current.clipTime = 0;
@@ -1662,26 +1727,49 @@ export function App() {
     onError: () => setSettingsNotice("Nomi non ripristinati. Riprova."),
   });
   const clearMemory = useMutation({
-    mutationFn: () => api.clearMemory({}),
-    onSuccess: (data) => {
+    mutationFn: (context: AsyncProfileContext) => api.clearMemory({}, context.profile),
+    onSuccess: (data, context) => {
+      if (!asyncProfileContextIsCurrent(context)) return;
+      cancelPetQuery();
       queryClient.setQueryData(["pet"], { state: data.state });
       sim.current.brainInfo = null;
+      chatProfileApplyGuard(context.profile);
       setChatMsgs([]);
-      if (activeProfileIdRef.current) chatCacheRef.current[activeProfileIdRef.current] = [];
+      chatCacheRef.current[context.profile] = [];
       chat.reset();
       queryClient.invalidateQueries({ queryKey: ["ai-status"] });
       setConfirmClearMem(false);
       // Il nome resta: NON riattivare mai mustGiveName qui!
       setSettingsNotice("Ricordi e vecchi messaggi della chat cancellati. Il tuo nome resta: non l'ho dimenticato!");
     },
-    onError: () => setSettingsNotice("Memoria non cancellata. Riprova."),
+    onError: (_error, context) => {
+      if (asyncProfileContextIsCurrent(context)) setSettingsNotice("Memoria non cancellata. Riprova.");
+    },
   });
 
   const reset = useMutation({
-    mutationFn: () => apiProfile.profileResetAll({}),
-    onSuccess: (data) => {
+    mutationFn: async (context: AsyncProfileContext) => {
+      cancelPetQuery();
+      mindResetBarrierRef.current += 1;
+      if (mindTimerRef.current !== null) {
+        window.clearTimeout(mindTimerRef.current);
+        mindTimerRef.current = null;
+      }
+      await flushMindRef.current();
+      if (!asyncProfileContextIsCurrent(context)) throw new Error("Il contesto è cambiato: reset annullato.");
+      return apiProfile.profileResetAll({}, context.profile);
+    },
+    onSuccess: (data, context) => {
+      if (!asyncProfileContextIsCurrent(context)) return;
+      cancelPetQuery();
       type StT = ApiResponse<typeof api, "getState">["state"];
       const st = (data.state || null) as StT | null;
+      if (st?.mind && anyRecoveryActive(st.mind.mondo, Date.now())) {
+        queryClient.setQueryData(["pet"], { state: st });
+        setConfirmReset(false);
+        setSettingsNotice("Sto ancora recuperando: il reset completo sarà possibile dopo i 30 minuti.");
+        return;
+      }
       const targetPid = (data.stateProfileId || activeProfileIdRef.current || data.activeId) as string;
       setTabProfileId(targetPid);
       activeProfileIdRef.current = targetPid;
@@ -1698,6 +1786,7 @@ export function App() {
       setLocalName(null);
       sim.current.character = (st?.character as CharacterId | undefined) || "nina";
       setCharacterUi(sim.current.character);
+      chatProfileApplyGuard(targetPid);
       sim.current.sleeping = false;
       setSleepUi(false);
       sim.current.lastGoodDef = null;
@@ -1723,6 +1812,11 @@ export function App() {
       forgetKeptOpen(targetPid); setKeptGames([]);
       objectReadyRef.current = {}; sim.current.cuddleTimes = [];
       /* anche la mente riparte: senza, giorni, stelline e abitudini di prima tornavano sul server al primo salvataggio */
+      mindGenerationRef.current += 1;
+      if (mindTimerRef.current !== null) {
+        window.clearTimeout(mindTimerRef.current);
+        mindTimerRef.current = null;
+      }
       mindDirtyRef.current = false; mindLoadedRef.current = false;
       if (st?.mind) adoptServerMind(st.mind);
       stopInteractivePlayLocal(true);
@@ -1742,30 +1836,51 @@ export function App() {
       mustGiveNameRef.current = true;
       setMustGiveName(true);
     },
-    onError: () => setNotice("Non si riesce a ricominciare. Riprova."),
+    onError: (_error, context) => {
+      if (asyncProfileContextIsCurrent(context)) setNotice("Non si riesce a ricominciare. Riprova.");
+    },
+    onSettled: (_data, _error, context) => {
+      mindResetBarrierRef.current = Math.max(0, mindResetBarrierRef.current - 1);
+      if (mindResetBarrierRef.current === 0 && mindLoadedRef.current && mindDirtyRef.current) scheduleMindSync();
+    },
   });
 
+  type ChatVariables = {
+    message: string;
+    history: { role: "user" | "nina"; text: string }[];
+    localHour: number;
+    weekday: string;
+    profileAtSend: string;
+    characterAtSend: CharacterId;
+    generationAtSend: number;
+    wonGames: GameId[];
+  };
   const chat = useMutation({
-    mutationFn: (args: { message: string; history: { role: "user" | "nina"; text: string }[]; localHour: number; weekday: string; profileAtSend: string }) =>
-      api.chatNina({ message: args.message, history: args.history, localHour: args.localHour, weekday: args.weekday, wonGames: loan && !keptGames.includes(loan) ? [...keptGames, loan] : keptGames }),
+    mutationFn: (args: ChatVariables) =>
+      api.chatNina({ message: args.message, history: args.history, localHour: args.localHour, weekday: args.weekday, wonGames: args.wonGames }, args.profileAtSend),
     onSuccess: (data, variables) => {
-      // Se l'utente ha cambiato profilo mentre l'AI stava pensando, NON riversiamo la risposta dell'altra persona qui!
-      if (variables.profileAtSend !== activeProfileIdRef.current) return;
+      // Una risposta vecchio non può scrivere sul profilo/personaggio successivo.
+      if (!chatResponseIsCurrent(variables)) return;
       setChatError("");
-      const action = data.action as ChatAction;
+      const resting = recoveringNow();
+      const action = (resting ? "nessuna" : data.action) as ChatAction;
       if (action !== "nessuna") lastChatActionRef.current = action;
+      else lastChatActionRef.current = null;
       setChatPose((prev) => ({ pose: action, nonce: prev.nonce + 1 }));
       const answer = { role: "nina" as const, text: cleanChatText(data.reply) };
       setChatMsgs((prev) => [...prev, answer]);
-      setChatOffers({ under: answer, items: data.offers ?? [] });
+      setChatOffers(resting ? null : { under: answer, items: data.offers ?? [] });
       // Caso in cui l'utente abbia scritto "mi chiamo ..." in chat: rileggi subito lo stato per mostrarne il nome.
       void queryClient.invalidateQueries({ queryKey: ["pet"] });
       void queryClient.invalidateQueries({ queryKey: ["ai-status"] });
-      if (soundRef.current) playSound(action === "miagolio" || action === "salto" ? curDef().voiceSound : "cuddle", sim.current.character);
+      if (soundRef.current && action !== "nessuna") playSound(action === "miagolio" || action === "salto" ? curDef().voiceSound : "cuddle", sim.current.character);
     },
-    onError: () => setChatError(sim.current.character === "buddy" ? "Bau… non sono riuscito a rispondere. Controlla la connessione e riprova."
-      : sim.current.character === "cookie" ? "Squittio… non sono riuscito a rispondere. Controlla la connessione e riprova."
-      : "Miao… non sono riuscita a rispondere. Controlla la connessione e riprova."),
+    onError: (_error, variables) => {
+      if (!chatResponseIsCurrent(variables)) return;
+      setChatError(sim.current.character === "buddy" ? "Bau… non sono riuscito a rispondere. Controlla la connessione e riprova."
+        : sim.current.character === "cookie" ? "Squittio… non sono riuscito a rispondere. Controlla la connessione e riprova."
+        : "Miao… non sono riuscita a rispondere. Controlla la connessione e riprova.");
+    },
   });
 
 
@@ -1807,6 +1922,7 @@ export function App() {
   const touchPoseRef = useRef<{ def: FrameDef | null; until: number }>({ def: null, until: 0 });
   function jumpToward(tx: number, ty: number, power = 1) {
     const s = sim.current;
+    if (recoveringNow()) return;
     const rise = Math.max(60, s.y - ty);
     s.vy = -Math.sqrt(2 * GRAV * rise) * power;
     const tAir = (2 * Math.abs(s.vy)) / GRAV;
@@ -1824,6 +1940,7 @@ export function App() {
      -> palla accucciata entro ~4 secondi, da qualsiasi stato. */
   function startSleepRitual() {
     const s = sim.current;
+    if (recoveringNow()) return;
     const now = performance.now();
     s.lastLocalActionAt = now;
     s.sleeping = true;
@@ -1913,6 +2030,7 @@ export function App() {
   const wantsBelly = (s: Sim) => Boolean(s.bellyOpen) && !s.hop && (s.mode === "purr" || s.mode === "askCuddle");
   function lieOnBack(now: number) {
     const s = sim.current;
+    if (recoveringNow()) return;
     s.finger = null; s.samples = []; s.route = null; roomIntentRef.current = null;
     grabRef.current.pending = false; touchPoseRef.current = { def: null, until: 0 };
     s.bowlUntil = 0; setBowlOn(false);
@@ -1924,6 +2042,7 @@ export function App() {
   /* un grattino: con il dito che va avanti e indietro, un tocco o il pulsante Coccole. A lungo vale come le coccole, con la stessa pazienza */
   function scratchNow(now: number) {
     const s = sim.current;
+    if (recoveringNow()) return;
     const first = s.belly?.at == null;
     const care = scratchBelly(s, now);
     s.lastInteract = now; s.lastCall = now; s.lastLocalActionAt = now;
@@ -1942,6 +2061,7 @@ export function App() {
   /* carezza col dito o col mouse: la stessa cura del pulsante Coccole, con un gesto più breve */
   function strokePet(now: number) {
     const s = sim.current;
+    if (blockRecovery()) return;
     if (s.sleeping) { burst("heart", 2); act.mutate("tap"); return; }
     const ill = isIll(s); /* chi sta male resta sdraiato, e le coccole non sono mai troppe */
     if (!ill && enoughCuddles(now)) return;
@@ -1958,6 +2078,16 @@ export function App() {
     }
     burst("heart", 6);
     act.mutate("cuddle");
+  }
+
+  /** Il Recovery è reale anche se una risposta del server è ancora in arrivo. */
+  function recoveringNow(): boolean {
+    return recoveryActive(healthOf(sim.current.mindMeta.mondo, sim.current.character), Date.now());
+  }
+  function blockRecovery(): boolean {
+    if (!recoveringNow()) return false;
+    say("Shh… sto recuperando: per 30 minuti non faccio nessuna azione.", 2600);
+    return true;
   }
 
   /* malato: non si alza da lì, e dice di che cosa ha bisogno */
@@ -1978,7 +2108,7 @@ export function App() {
   function applyLocalAction(action: ActionKind, asked = false) {
     const s = sim.current;
     const now = performance.now();
-    if (mustGiveNameRef.current) return;
+    if (mustGiveNameRef.current || blockRecovery()) return;
     if (action === "cuddle" && s.mode === "belly") { scratchNow(now); return; }
     if (action === "cuddle" && s.mode === "sick") { strokePet(now); return; }
     if (action === "play" && s.mode !== "game" && !playUi && gamesShut()) return;
@@ -2056,6 +2186,7 @@ export function App() {
   /* v23: avvio/arresto delle sessioni di gioco a modalità */
   function startSessionUi(wanted: GameId) {
     chatGameRef.current = null;
+    if (blockRecovery()) return;
     /* un personaggio cambiato nel frattempo: il gioco di Buddy e quello di Nina e Cookie si scambiano il posto */
     const id: GameId = modesFor(sim.current.character).some((m) => m.id === wanted) ? wanted : wanted === "capricciosa" ? "rosicchia" : "capricciosa";
     const s = sim.current;
@@ -2083,7 +2214,7 @@ export function App() {
   }
   /** «Provalo oggi»: un gioco chiuso, a scelta, fino a mezzanotte. */
   function borrowGame(id: GameId) {
-    if (mustGiveNameRef.current || gamesShut() || !canBorrow(sim.current.mindMeta.mondo?.prestito, Date.now())) return;
+    if (blockRecovery() || mustGiveNameRef.current || gamesShut() || !canBorrow(sim.current.mindMeta.mondo?.prestito, Date.now())) return;
     homeMutate((w) => ({ ...w, prestito: borrow(id, Date.now()) }));
     startSessionUi(id);
   }
@@ -2167,7 +2298,7 @@ export function App() {
   function startOrStopInteractivePlay() {
     const s = sim.current;
     const now = performance.now();
-    if (mustGiveNameRef.current) return;
+    if (mustGiveNameRef.current || blockRecovery()) return;
     if (s.mode === "game" || playUi) {
       stopInteractivePlayLocal(false);
       return;
@@ -2308,6 +2439,7 @@ export function App() {
   const owed: Owed | null = state?.bond?.[characterUi]?.owed ?? null;
   owedRef.current = owed;
   const health = healthOf(homeView?.world, characterUi);
+  const recovering = recoveryActive(health, wallUi);
   const bondFull = state?.bond?.[characterUi]?.dayFull ?? false;
   /* il gioco chiuso preso in prestito per oggi: si gioca come gli altri, ma i premi restano quelli dei punti */
   const loan = loanNow(homeView?.world.prestito, characterUi, Date.now());
@@ -2363,6 +2495,7 @@ export function App() {
     setSettingsOpen(false); settingsOpenRef.current = false;
     if (bondCelebration) closePrize(9000);
     const s = sim.current;
+    if (blockRecovery()) return;
     if (bondPoints < BELLY_POINTS || s.session) return;
     if (s.sleeping) { say("Shh… adesso sto dormendo.", 2200); return; }
     if (tooIll()) return;
@@ -2408,7 +2541,7 @@ export function App() {
   /* Esaudimento di un desiderio: prima azione/cura locale coerente, poi UNA sola chiamata api.fulfillWish. */
   const wishBusyRef = useRef(false);
   const satisfyWish = (kind: WishKind) => {
-    if (wishBusyRef.current) return;
+    if (wishBusyRef.current || blockRecovery()) return;
     const s = sim.current;
     const now = performance.now();
     if (s.sleeping && kind !== "rest") return;
@@ -2477,6 +2610,7 @@ export function App() {
   /* Avanza il giocattolo della modalità speciale per la reazione della festa 2C. */
   function triggerCushionPlay() {
     const s = sim.current;
+    if (blockRecovery()) return;
     const now = performance.now();
     roomIntentRef.current = null;
     s.lastInteract = now; s.lastCall = now; s.lastLocalActionAt = now;
@@ -2496,6 +2630,7 @@ export function App() {
 
   function triggerRoomHotspot(id: TappableRoomId) {
     const s = sim.current;
+    if (blockRecovery()) return;
     if (s.mode === "sick" && tooIll()) return; /* da malato lo dice, invece di non fare niente */
     const now = performance.now();
     const W = sizeRef.current.w;
@@ -2539,6 +2674,7 @@ export function App() {
      se è in volo o sta mangiando ci va appena ha finito, così il tocco non cade mai nel vuoto. */
   function goToLevel(level: LevelId, x: number) {
     const s = sim.current;
+    if (blockRecovery()) return;
     const now = performance.now();
     if (s.sleeping || sleepingUi) { say("Shh… adesso sto dormendo.", 2200); return; }
     if (tooIll()) return;
@@ -2566,6 +2702,7 @@ export function App() {
   function goToGift(gift: UsableGift, fromUi = false) {
     const s = sim.current;
     const now = performance.now();
+    if (blockRecovery()) return;
     if (!bondUnlockedForActive.includes(gift)) return;
     if (s.sleeping) { if (fromUi) say("Shh… adesso sto dormendo.", 2200); return; }
     if (s.session || tooIll()) return;
@@ -2617,6 +2754,7 @@ export function App() {
   function goToObject(id: ObjId) {
     const s = sim.current;
     const now = performance.now();
+    if (blockRecovery()) return;
     const place = placesNow().find((p) => p.id === id);
     if (tooIll()) return;
     if (!place || !standing(id) || !canTriggerRoomHotspot({
@@ -2677,6 +2815,7 @@ export function App() {
   /* toccato, o lasciato sul tappeto: viene a prenderselo di corsa */
   function goToTreat() {
     const s = sim.current;
+    if (blockRecovery()) return;
     const now = performance.now();
     treatDragRef.current = false;
     if (s.treatX == null || s.sleeping || s.session) return;
@@ -2705,6 +2844,7 @@ export function App() {
   /* lo mangia dov'è: la rabbia sparisce al primo morso, tutti gli altri valori restano com'erano */
   function serveTreat() {
     const s = sim.current;
+    if (blockRecovery()) return;
     const now = performance.now();
     if (!giveTreat(s, now)) return;
     applyMindLocal("angerPassed");
@@ -2722,6 +2862,7 @@ export function App() {
   /* lasciato andare: su di lui lo mangia subito, altrove cade sul tappeto, sopra i pulsanti torna al suo posto */
   function dropTreat(p: { x: number; y: number } | null) {
     const s = sim.current;
+    if (blockRecovery()) return;
     treatDragRef.current = false;
     if (!p || s.treatX == null) return;
     const onPet = isOnPet(p, { x: s.x, y: s.y, w: s.drawW ?? ninaW(), h: s.drawH ?? ninaW() });
@@ -2750,23 +2891,41 @@ export function App() {
   }
   function givePill() {
     const s = sim.current;
-    if (pillBusyRef.current || !isIll(s) || s.sleeping) return;
+    if (pillBusyRef.current || blockRecovery() || !isIll(s) || s.sleeping) return;
     pillBusyRef.current = true;
     const profile = activeProfileIdRef.current, pet = s.character;
     s.lastInteract = performance.now();
     api.health({ event: "pill" }).then((res) => {
       if (activeProfileIdRef.current !== profile || sim.current.character !== pet) return;
       queryClient.setQueryData(["pet"], { state: res.state });
-      homeMutate((w) => withHealth(w, pet, cured(healthOf(w, pet))));
+      /* Il server è autorevole: al terzo sorso restituisce anche il timestamp del recupero. */
+      if (res.state.mind) {
+        const nextMind = parseMind(res.state.mind, Date.now());
+        writeMind(sim.current, nextMind);
+        mindLoadedRef.current = true;
+      } else {
+        homeMutate((w) => withHealth(w, pet, takePill(healthOf(w, pet), Date.now())));
+      }
       flushMindRef.current();
       const now = performance.now();
-      s.emotionOverride = "felice"; s.emotionUntil = now + 4000;
-      if (s.mode === "sick") { s.mode = "gulp"; s.modeTime = 0; s.modeStartWall = now; s.modeEnd = now + GULP_MS; s.nextThink = now + 9000; } /* smorfia, poi un sorso d'acqua */
-      else { burst("sparkle", 6); burst("heart", 5); }
+      const nextHealth = healthOf(sim.current.mindMeta.mondo, pet);
+      const resting = recoveryActive(nextHealth, Date.now());
+      if (resting) {
+        endSession(s); stopInteractivePlayLocal(true);
+        s.sleeping = true; s.sleepSince = now; s.sleepOverrideUntil = now + 12000;
+        s.mode = "sleepRitual"; s.modeStartWall = now; s.modeTime = 0; s.modeEnd = now + 4200;
+        s.vx = 0; s.vy = 0; s.ball = null; s.game = null;
+        setSleepUi(true);
+        say("Tre pastiglie! Adesso dormo per 30 minuti: non faccio nessuna azione, nemmeno svegliarmi.", 5200);
+      } else {
+        s.emotionOverride = "felice"; s.emotionUntil = now + 4000;
+        if (s.mode === "sick") { s.mode = "gulp"; s.modeTime = 0; s.modeStartWall = now; s.modeEnd = now + GULP_MS; s.nextThink = now + 9000; } /* smorfia, poi un sorso d'acqua */
+        else { burst("sparkle", 6); burst("heart", 5); }
+        say(pickLine("cured"), 3400);
+      }
       s.lastLocalActionAt = now;
       setPillX(null);
       if (soundRef.current) playSound("cuddle", pet);
-      say(pickLine("cured"), 3400);
     }).catch(() => setNotice(`Ops, la pastiglia non è arrivata a ${curDef().name}. Riprova tra un attimo.`)).finally(() => { pillBusyRef.current = false; });
   }
   function dropPill(p: { x: number; y: number } | null) {
@@ -2787,7 +2946,7 @@ export function App() {
   function syncTool() {
     const s = sim.current, now = performance.now();
     if (now > visitUntilRef.current || isIll(s) || s.sleeping) visitUntilRef.current = 0;
-    const tool: CareTool | null = visitUntilRef.current ? "visita" : plasterReady(healthOf(s.mindMeta.mondo, s.character)) ? "cerotto" : null;
+    const tool: CareTool | null = visitUntilRef.current ? "visita" : plasterReady(healthOf(s.mindMeta.mondo, s.character), Date.now()) ? "cerotto" : null;
     if (!tool || !canCare() || s.treatX != null) { setToolUi(null); if (!tool) toolAtRef.current = null; return; }
     const reach = treatReach(), petW = frontPetW();
     if (toolAtRef.current === null || (!s.level && Math.abs(s.vx) < 5 && treatHidden(toolAtRef.current, s.x, petW))) toolAtRef.current = treatSpot(reach, s.x, petW, busyFloor());
@@ -2807,8 +2966,8 @@ export function App() {
     const s = sim.current, now = performance.now();
     if (!canCare()) return;
     if (tool === "cerotto") {
-      if (!plasterReady(healthOf(s.mindMeta.mondo, s.character))) return;
-      homeMutate((w) => withHealth(w, s.character, plaster(healthOf(w, s.character))));
+      if (!plasterReady(healthOf(s.mindMeta.mondo, s.character), Date.now())) return;
+      homeMutate((w) => withHealth(w, s.character, plaster(healthOf(w, s.character), Date.now())));
       const left = healthOf(s.mindMeta.mondo, s.character).torti;
       setGain({ text: left ? `Spaventi: ${left} su ${WRONGS_TO_ILL}` : "Nessuno spavento", id: now });
       flushMindRef.current();
@@ -2870,6 +3029,7 @@ export function App() {
   /* arrivato: sale sul cuscino a fare le fusa, o si acciambella per il riposino */
   function settleOnGift(gift: UsableGift) {
     const s = sim.current;
+    if (blockRecovery()) return;
     const now = performance.now();
     const rect = giftRectsNow().find((r) => r.gift === gift);
     if (!rect) return;
@@ -2908,6 +3068,12 @@ export function App() {
   const stepRoomIntentRef = useRef<(now: number, simNow: number) => void>(() => {});
   /* now = tempo di parete (campi di scena); simNow = orologio di simulazione (scadenza e arrivo dell'intento). */
   stepRoomIntentRef.current = (now: number, simNow: number) => {
+    if (recoveringNow()) {
+      roomIntentRef.current = null;
+      pendingGiftRef.current = null;
+      pendingTreatRef.current = 0;
+      return;
+    }
     const intent = roomIntentRef.current;
     const waiting = pendingGiftRef.current;
     if (waiting && !intent) {
@@ -2990,6 +3156,28 @@ export function App() {
       return;
     }
   };
+
+  /* Se il recupero arriva da un polling o da un'altra scheda, chiude anche ciò che era già in scena. */
+  useEffect(() => {
+    if (!recoveryNow) return;
+    setPlayPicker(false);
+    setPlayUi(false);
+    setSessionView(null);
+    setSessionResult(null);
+    setPillX(null);
+    setToolUi(null);
+    setTreatUi(null);
+    setChatOffers(null);
+    lastChatActionRef.current = null;
+    roomIntentRef.current = null;
+    pendingGiftRef.current = null;
+    pendingTreatRef.current = 0;
+    treatDragRef.current = false;
+    toyDragRef.current = { active: false, pointerId: -1, samples: [] };
+    sessionPidRef.current = null;
+    scratchRef.current = null;
+    grabRef.current.pending = false;
+  }, [recoveryNow]);
 
   /* Round dei 5 punti collegato al gioco interattivo reale (contatti fra peluche e giocattolo). */
   const roundUiRef = useRef({ score: 0, phase: "idle" as RoundPhase, timedOut: false });
@@ -3081,9 +3269,29 @@ export function App() {
 
   /* Reset giornata 3F: conserva Legame, nomi, personaggio, tratti e chi non deve ridare il nome. */
   const dayReset = useMutation({
-    mutationFn: () => api.resetPet({}),
-    onSuccess: (res) => {
+    mutationFn: async (context: AsyncProfileContext) => {
+      cancelPetQuery();
+      mindResetBarrierRef.current += 1;
+      if (mindTimerRef.current !== null) {
+        window.clearTimeout(mindTimerRef.current);
+        mindTimerRef.current = null;
+      }
+      await flushMindRef.current();
+      if (!asyncProfileContextIsCurrent(context)) throw new Error("Il contesto è cambiato: reset annullato.");
+      return api.resetPet({}, context.profile);
+    },
+    onSuccess: (res, context) => {
+      if (!asyncProfileContextIsCurrent(context)) return;
+      cancelPetQuery();
       queryClient.setQueryData(["pet"], { state: res.state });
+      if (res.state.mind && recoveryActive(healthOf(res.state.mind.mondo, res.state.character), Date.now())) {
+        setConfirmResetDay(false);
+        setSettingsNotice("Sto ancora recuperando: il reset della giornata sarà possibile dopo i 30 minuti.");
+        return;
+      }
+      mindGenerationRef.current += 1;
+      mindDirtyRef.current = false;
+      chatProfileApplyGuard(activeProfileIdRef.current);
       if (res.state.mind) writeMind(sim.current, parseMind(res.state.mind, Date.now()));
       mindLoadedRef.current = true;
       void queryClient.invalidateQueries({ queryKey: ["pet"] });
@@ -3095,7 +3303,13 @@ export function App() {
         say("È un nuovo giorno insieme, {nome}! Cosa facciamo di bello?", 3600);
       }
     },
-    onError: () => setSettingsNotice("Non si riesce a ricominciare la giornata. Riprova."),
+    onError: (_error, context) => {
+      if (asyncProfileContextIsCurrent(context)) setSettingsNotice("Non si riesce a ricominciare la giornata. Riprova.");
+    },
+    onSettled: () => {
+      mindResetBarrierRef.current = Math.max(0, mindResetBarrierRef.current - 1);
+      if (mindResetBarrierRef.current === 0 && mindLoadedRef.current && mindDirtyRef.current) scheduleMindSync();
+    },
   });
 
   const closeSettings = () => {
@@ -3201,11 +3415,18 @@ export function App() {
   type ProfilePetStateT = ApiResponse<typeof api, "getState">["state"];
 
   function applyProfileSwitchResult(res: { profiles: ProfileSummaryItem[]; activeId: string; chat?: { role: "user" | "nina"; text: string; viaDuck?: boolean }[]; state?: unknown }, targetId: string) {
+    cancelPetQuery();
+    nameSavingUntilRef.current = 0;
+    characterOverrideUntil.current = 0;
     const curPid = activeProfileIdRef.current;
     if (curPid && curPid !== targetId) chatCacheRef.current[curPid] = chatMsgsRef.current;
-    /* gli ultimi cambi d'umore sono ancora di chi si sta lasciando: si salvano adesso, finché la scheda porta il suo id.
-       Se quel profilo è stato eliminato non si scrive niente, altrimenti la sua riga rinascerebbe. */
-    if (curPid && curPid !== targetId && res.profiles.some((pr) => pr.id === curPid)) flushMindRef.current();
+    /* Il salvataggio del profilo precedente è già stato atteso prima della richiesta.
+       Qui si invalida soltanto il timer: una risposta vecchia non deve più scrivere questo profilo. */
+    mindGenerationRef.current += 1;
+    if (mindTimerRef.current !== null) {
+      window.clearTimeout(mindTimerRef.current);
+      mindTimerRef.current = null;
+    }
     mindDirtyRef.current = false;
     mindLoadedRef.current = false; /* la mente del nuovo profilo si carica e conta come visita */
     endSession(sim.current); /* il gioco in corso appartiene al profilo che si sta lasciando */
@@ -3275,10 +3496,9 @@ export function App() {
     (window as unknown as { __ninaPreloadSpecies?: (c: CharacterId) => void }).__ninaPreloadSpecies?.(sim.current.character);
 
     const nextChat = Array.isArray(res.chat) ? res.chat : (chatCacheRef.current[targetId] || []);
-    chatOwnerIdRef.current = targetId;
+    chatProfileApplyGuard(targetId);
     chatCacheRef.current[targetId] = nextChat;
     setChatMsgs(nextChat);
-    chatCharacterRef.current = sim.current.character;
     chat.reset();
     setChatError("");
     setChatDraft("");
@@ -3294,13 +3514,14 @@ export function App() {
   }
 
   async function switchProfileById(targetId: string) {
-    if (profileBusy || targetId === activeProfileIdRef.current) return;
+    if (profileBusy || firstNameSave.isPending || targetId === activeProfileIdRef.current) return;
     setProfileBusy(true);
     setProfileNotice("");
     try {
       const prevPid = activeProfileIdRef.current || chatOwnerIdRef.current;
       if (prevPid && prevPid !== targetId) {
         await apiProfile.profileSaveChat({ id: prevPid, chat: chatMsgsRef.current }).catch(() => {});
+        await flushMindRef.current();
       }
       chatOwnerIdRef.current = targetId;
       const res = await apiProfile.profileSwitch({ id: targetId });
@@ -3320,6 +3541,7 @@ export function App() {
     setProfileBusy(true);
     setProfileNotice("");
     try {
+      await flushMindRef.current();
       const res = await apiProfile.profileCreate({ name: clean });
       applyProfileSwitchResult(res, res.activeId);
       setAddingProfile(false);
@@ -3337,6 +3559,7 @@ export function App() {
     if (!clean) { setProfileNotice("Scrivi un nome valido per il profilo."); return; }
     setProfileBusy(true);
     try {
+      await flushMindRef.current();
       const res = await apiProfile.profileRename({ id, name: clean });
       setProfilesList(res.profiles);
       if (id === activeProfileIdRef.current) {
@@ -3367,6 +3590,7 @@ export function App() {
     setProfileBusy(true);
     try {
       await apiProfile.profileSaveChat({ id: activeProfileIdRef.current || chatOwnerIdRef.current, chat: chatMsgsRef.current }).catch(() => {});
+      await flushMindRef.current();
       const res = await apiProfile.profileDelete({ id });
       setDeleteConfirmId(null);
       if (id === activeProfileIdRef.current) {
@@ -3388,6 +3612,7 @@ export function App() {
   function handleReaction(r: Reaction) {
     const s = sim.current;
     const now = performance.now();
+    if (recoveringNow()) { say("Sto ancora dormendo per recuperare: nessuna azione fino alla fine dei 30 minuti.", 3000); return; }
     /* Mentre giochiamo davvero in modalità interattiva la risposta server di play non riavvia il filmato! */
     if ((s.mode === "game" || s.mode === "session") && (r.kind === "play" || r.kind === "blocked")) return;
     /* Quando l'azione è bloccata mostriamo SOLO il messaggio: niente cambio pose, palle o nanna! */
@@ -3605,7 +3830,7 @@ export function App() {
         }
         return {
           mode: s.mode, clip: s.clip,
-          session: s.session ? { id: s.session.id, phase: s.session.phase, timer: Math.round(s.session.timer * 100) / 100, t: Math.round(s.session.t * 10) / 10, propX: Math.round(s.session.prop.x), propY: Math.round(s.session.prop.y), x: Math.round(s.x), targetX: Math.round(s.targetX ?? -1), carrying: s.session.carrying, punti: s.session.punti, vite: s.session.vite, leap: !!s.session.leap } : null,
+          session: s.session ? { id: s.session.id, phase: s.session.phase, timer: Math.round(s.session.timer * 100) / 100, t: Math.round(s.session.t * 10) / 10, propX: Math.round(s.session.prop.x), propY: Math.round(s.session.prop.y), tunnelHole: s.session.tunnelHole, x: Math.round(s.x), targetX: Math.round(s.targetX ?? -1), carrying: s.session.carrying, punti: s.session.punti, vite: s.session.vite, leap: !!s.session.leap } : null,
           leak: !!s.leak, brim: s.brim ? { over: Math.round(s.brim.over), held: Math.round(s.brim.held * 10) / 10 } : null,
           frame: ((s.lastRenderedDef || s.curDef).img?.currentSrc || (s.lastRenderedDef || s.curDef).src).split("/").pop(),
           src: (s.lastRenderedDef || s.curDef).src,
@@ -3691,6 +3916,7 @@ export function App() {
       forceAttentionNow: () => {
         const s = sim.current;
         const now = performance.now();
+        if (recoveringNow()) return s.mode;
         s.sleeping = false;
         s.energy = Math.max(s.energy, 72);
         s.happiness = Math.max(s.happiness, 50);
@@ -4019,9 +4245,12 @@ const dhMain = mainDims.dh;
 ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
 ctx.globalAlpha = 1;
 ctx.clearRect(0, 0, W, H);
-/* dentro la scatola il peluche è disegnato dall'immagine della scatola: il corpo del canvas
-   (con ombra e anelli) va nascosto, altrimenti compare un secondo pet dietro la scatola. */
+/* Dentro la scatola il peluche è disegnato dall'immagine della scatola; nel tunnel
+   il corpo resta dentro l'apertura e solo il muso sbircia. Ombra e anelli non escono. */
 const hiddenInBox = isInsideBox(s.session);
+const hiddenInTunnel = isHiddenInTunnel(s.session);
+const tunnelPeek = isPeekingFromTunnel(s.session);
+const hiddenPet = hiddenInBox || hiddenInTunnel;
 const ballInMouth = isBallInMouth(s.session);
 const levels = levelsNow();
 /* in mano o in caduta l'ombra è sulla panca o sul tappeto dove si poserebbe; in un balzo passa da un piano all'altro */
@@ -4036,16 +4265,36 @@ const facing = s.dir >= 0 ? 1 : -1;
 /* nella pappa la figura comprende la ciotola: il suo centro non è quello del corpo */
 const poseCx = mealDef ? s.bowlX + facing * (mealDef.w / 2 - mealDef.bowlX) * mainDims.sc : s.x;
 const shadowH = shadowW * (mealDef ? 0.17 : 0.25);
-if (!hiddenInBox) ctx.drawImage(shadowSprite, poseCx - shadowW / 2, floorY - shadowH / 2 + 2, shadowW, shadowH);
+if (!hiddenPet) ctx.drawImage(shadowSprite, poseCx - shadowW / 2, floorY - shadowH / 2 + 2, shadowW, shadowH);
 if (mealDef) {
         const bowlW = ninaW() * 0.62, bowlY = gY + (mealDef.h - mealDef.footY - 3) * mainDims.sc;
         ctx.drawImage(shadowSprite, s.bowlX - bowlW * 0.54, bowlY - bowlW * 0.13, bowlW, bowlW * 0.22);
       }
 ctx.globalAlpha = 1;
 const drawPose = (d: FrameDef, alphaVal: number) => {
-        if (hiddenInBox) return;
+        if (hiddenInBox || (hiddenInTunnel && !tunnelPeek)) return;
         const dm = dimsFor(d);
         if (!dm.img || dm.img.naturalWidth <= 0) return;
+        if (tunnelPeek && s.session) {
+          /* Disegna solo la testa ritagliata dentro l'uscita scelta. Il front
+             layer del tunnel copre tutto il resto del corpo. */
+          const peek = TUNNEL_PEEK_IMG[s.character];
+          const img = canvasImg(peek.src);
+          if (!img) return;
+          const opening = tunnelOpening(s.session.prop.x, ninaW(), line, s.session.tunnelHole ?? "middle");
+          const scale = Math.max((opening.rx * 2) / img.naturalWidth, (opening.ry * 2) / img.naturalHeight) * 1.12;
+          const dw = img.naturalWidth * scale, dh = img.naturalHeight * scale;
+          ctx.globalAlpha = alphaVal;
+          ctx.save();
+          ctx.beginPath();
+          ctx.ellipse(opening.cx, opening.cy, opening.rx, opening.ry, 0, 0, Math.PI * 2);
+          ctx.clip();
+          ctx.translate(opening.cx, opening.cy);
+          ctx.scale(facing, 1);
+          ctx.drawImage(img, -dw / 2, -dh * peek.noseY, dw, dh);
+          ctx.restore();
+          return;
+        }
         ctx.globalAlpha = alphaVal;
         ctx.save();
         const mp = MEAL_OF.get(d);
@@ -4102,7 +4351,7 @@ let prevDrawnThisFrame: FrameDef | null = null;
 const h = dhMain;
 s.drawW = mainDims.dw;
 s.drawH = mainDims.dh;
-if (!hiddenInBox) drawPetRings({
+if (!hiddenPet) drawPetRings({
         ctx,
         cx: s.mode === "held" ? s.anchor.x + Math.sin(s.theta) * h * 0.42 : poseCx,
         cy: s.mode === "held" ? s.anchor.y + Math.cos(s.theta) * h * 0.42 : s.y - drawBob - dhMain / 2,
@@ -4138,7 +4387,7 @@ if (s.mode === "belly" && s.belly && s.belly.at === null && !s.hop && s.modeTime
           ctx.globalAlpha = 1;
         }
       }
-if (!hiddenInBox) drawPetRings({
+if (!hiddenPet) drawPetRings({
         ctx,
         cx: s.mode === "held" ? s.anchor.x + Math.sin(s.theta) * h * 0.42 : poseCx,
         cy: s.mode === "held" ? s.anchor.y + Math.cos(s.theta) * h * 0.42 : s.y - drawBob - dhMain / 2,
@@ -4242,6 +4491,7 @@ if (zzzRef.current) {
           /* ora vera: `now` conta i millisecondi dall'apertura della pagina, con quello era sempre notte */
           localHour: new Date().getHours(),
           weekday: new Date().getDay(),
+          wallMs: Date.now(),
           reduced,
           owed: owedRef.current !== null && owedRef.current.late < MAX_LATE,
           leakAllowed: canLeak(s.mindMeta.mondo, Date.now()),
@@ -4293,6 +4543,8 @@ if (zzzRef.current) {
   const mindLoadedRef = useRef(false);
   const mindDirtyRef = useRef(false);
   const mindTimerRef = useRef<number | null>(null);
+  const mindGenerationRef = useRef(0);
+  const mindSendQueueRef = useRef<Promise<void>>(Promise.resolve());
   const applyMindLocalRef = useRef<(kind: MindEvent) => void>(() => {});
   scheduleMindRef.current = () => scheduleMindSync();
   /* v23: modifica del mondo della casa: passa dalla mente, quindi viene salvata con lo stesso sync */
@@ -4312,12 +4564,35 @@ if (zzzRef.current) {
     setPlayPicker(false);
     say("Pipì ricaricata! Tienimi su in aria a lungo e vediamo che succede…", 4200);
   };
-  const flushMindRef = useRef<() => void>(() => {});
+  const flushMindRef = useRef<() => Promise<void>>(() => Promise.resolve());
 
-  const flushMind = () => {
-    if (!mindLoadedRef.current || !mindDirtyRef.current) return;
-    mindDirtyRef.current = false;
-    api.animalSync({ mind: readMind(sim.current) }).catch(() => { mindDirtyRef.current = true; });
+  const flushMind = async (): Promise<void> => {
+    /* Un reset ha priorità sul timer: attende la coda esistente, ma non ne aggiunge
+       una nuova fino a quando il server non ha confermato o respinto il reset. */
+    if (mindResetBarrierRef.current > 0) {
+      await mindSendQueueRef.current;
+      return;
+    }
+    /* Ogni richiesta conserva profilo, generazione e snapshot: il timer non può più
+       leggere la mente del profilo successivo mentre sta scrivendo quella di prima. */
+    if (mindLoadedRef.current && mindDirtyRef.current && activeProfileIdRef.current) {
+      const profile = activeProfileIdRef.current;
+      const generation = mindGenerationRef.current;
+      const snapshot = readMind(sim.current);
+      mindDirtyRef.current = false;
+      const send = async () => {
+        if (generation !== mindGenerationRef.current || profile !== activeProfileIdRef.current) return;
+        try {
+          await api.animalSync({ mind: snapshot }, profile);
+        } catch {
+          if (generation === mindGenerationRef.current && profile === activeProfileIdRef.current) mindDirtyRef.current = true;
+        }
+      };
+      mindSendQueueRef.current = mindSendQueueRef.current.then(send, send);
+    }
+    /* Anche senza una nuova richiesta attende quelle già partite: il cambio profilo/reset
+       deve ordinarsi dopo l'ultimo salvataggio del profilo che si sta lasciando. */
+    await mindSendQueueRef.current;
   };
   const scheduleMindSync = () => {
     mindDirtyRef.current = true;
@@ -4343,18 +4618,21 @@ if (zzzRef.current) {
 
   useEffect(() => {
     /* La mente cambia anche senza eventi (evolve nel tempo): sincronizzazione periodica e alla chiusura. */
-    const periodic = window.setInterval(() => { mindDirtyRef.current = true; flushMindRef.current(); }, 30000);
-    const onHide = () => {
-      if (document.visibilityState !== "hidden") return;
+    const save = () => {
+      if (!mindLoadedRef.current) return;
       mindDirtyRef.current = true;
-      flushMindRef.current();
+      void flushMindRef.current();
     };
-    document.addEventListener("visibilitychange", onHide);
-    window.addEventListener("pagehide", onHide);
+    const periodic = window.setInterval(save, 30000);
+    const onVisibilityChange = () => { if (document.visibilityState === "hidden") save(); };
+    /* pagehide può arrivare con la pagina ancora visibile: non deve dipendere da visibilityState. */
+    const onPageHide = () => save();
+    document.addEventListener("visibilitychange", onVisibilityChange);
+    window.addEventListener("pagehide", onPageHide);
     return () => {
       window.clearInterval(periodic);
-      document.removeEventListener("visibilitychange", onHide);
-      window.removeEventListener("pagehide", onHide);
+      document.removeEventListener("visibilitychange", onVisibilityChange);
+      window.removeEventListener("pagehide", onPageHide);
     };
   }, []);
 
@@ -4372,7 +4650,7 @@ if (zzzRef.current) {
     sim.current.lastPointerAt = performance.now();
     sim.current.lastInteract = performance.now();
     if ((e.target as HTMLElement).closest("[data-ui]")) return;
-    if (mustGiveNameRef.current) return;
+    if (mustGiveNameRef.current || blockRecovery()) return;
     const p = pointerPos(e);
     const s = sim.current;
     if (!acceptsPointerDown(s.finger, e.pointerId, e.isPrimary)) return;
@@ -4511,6 +4789,12 @@ if (zzzRef.current) {
 
   const onPointerMove = (e: React.PointerEvent) => {
     const s = sim.current;
+    if (recoveringNow()) {
+      s.finger = null;
+      grabRef.current.pending = false;
+      scratchRef.current = null;
+      return;
+    }
     const p = pointerPos(e);
     const rub = scratchRef.current;
     if (rub && rub.id === e.pointerId) {
@@ -4578,6 +4862,13 @@ if (zzzRef.current) {
 
   const onPointerUp = (e: React.PointerEvent) => {
     const s = sim.current;
+    if (recoveringNow()) {
+      s.finger = null;
+      grabRef.current.pending = false;
+      scratchRef.current = null;
+      sessionPidRef.current = null;
+      return;
+    }
     if (scratchRef.current?.id === e.pointerId) { scratchRef.current = null; return; }
     if (sessionPidRef.current === e.pointerId) {
       /* fine del tocco durante un gioco: chi tiene la palla la lancia adesso */
@@ -4698,6 +4989,11 @@ if (zzzRef.current) {
     if (!CHAT_OFFERS.includes(offer) || mustGiveNameRef.current) return;
     setChatOffers(null);
     setChatOpen(false);
+    lastChatActionRef.current = null;
+    if (recoveringNow()) {
+      say("Sto ancora dormendo per recuperare: nessuna azione fino alla fine dei 30 minuti.", 3000);
+      return;
+    }
     if (offer === "nanna") { applyLocalAction("sleep"); return; }
     if (offer === "coccole") { applyLocalAction("cuddle", true); return; }
     startSessionUi(offer);
@@ -4706,6 +5002,11 @@ if (zzzRef.current) {
 
   const closeChat = () => {
     setChatOpen(false);
+    if (recoveringNow()) {
+      lastChatActionRef.current = null;
+      setChatOffers(null);
+      return;
+    }
     /* Uscendo dalla chat, il personaggio nel gioco esegue l'ultima azione affettuosa. */
     const s = sim.current;
     if (s.sleeping || s.mode === "held" || s.mode === "air" || isIll(s)) return;
@@ -4822,8 +5123,12 @@ if (zzzRef.current) {
     setChatPose((prev) => ({ pose: "pensando", nonce: prev.nonce + 1 }));
     setChatMsgs((prev) => [...prev, { role: "user", text }]);
     const profileAtSend = activeProfileIdRef.current;
+    const characterAtSend = sim.current.character;
+    const generationAtSend = chatGenerationRef.current;
+    setChatOffers(null);
     chat.mutate({
-      message: text, history, profileAtSend,
+      message: text, history, profileAtSend, characterAtSend, generationAtSend,
+      wonGames: loan && !keptGames.includes(loan) ? [...keptGames, loan] : [...keptGames],
       localHour: new Date().getHours(),
       weekday: new Intl.DateTimeFormat("it-IT", { weekday: "long" }).format(new Date()),
     });
@@ -4859,7 +5164,7 @@ if (zzzRef.current) {
   /* l'oggetto che servirebbe adesso luccica, se l'attesa è passata e non c'è già un regalo che luccica */
   const objectHint: ObjId | null = sessionView || playUi || giftHint || sleepingUi || statsUi.anger > 0 ? null
     : (["tazza", "vaso"] as const).find((id) => (id === "tazza" ? statsUi.satiety : statsUi.happiness) < 55 && performance.now() > (objectReadyRef.current[id] ?? 0)) ?? null;
-  const wishShown = sessionView || sessionResult || message || statsUi.anger > 0 || health.malato || (owed?.late && wishUi === "play") ? null : wishUi; /* il desiderio aspetta la fine del gioco, del broncio e di quello che sta dicendo */
+  const wishShown = sessionView || sessionResult || message || statsUi.anger > 0 || health.malato || recovering || (owed?.late && wishUi === "play") ? null : wishUi; /* il desiderio aspetta la fine del gioco, del broncio e di quello che sta dicendo */
   useLayoutEffect(measureUi, [gameOn, slimHud, sessionView?.id, sessionResult, statsUi.anger > 0, sleepingUi]);
   useLayoutEffect(() => {
     const el = bubbleRef.current;
@@ -5227,7 +5532,7 @@ if (zzzRef.current) {
           onSatisfy={(kind) => satisfyWish(kind)}
         />
 
-        {bondCelebration && !health.malato && (
+        {bondCelebration && !health.malato && !recovering && (
           <PrizeToast
             prize={bondCelebration} pet={characterUi} petName={charDef.name}
             hint={modesFor(characterUi).find((m) => m.id === bondCelebration.id)?.hint}
@@ -5241,15 +5546,15 @@ if (zzzRef.current) {
             petName={charDef.name} character={characterUi} masc={charDef.masc} sleeping={sleepingUi} {...statsUi}
             mood={!state ? "Sta arrivando…" : emotionLabelFor(shownEmotion, charDef.masc).replace(" di coccole", "") /* breve: intero sta nelle impostazioni */} moodColor={EMOTION_META[shownEmotion].ring}
             health={{
-              state: health.malato ? "sta male, serve la pastiglia." : health.torti ? `${health.torti} ${health.torti === 1 ? "spavento" : "spaventi"} su ${WRONGS_TO_ILL}.` : "tutto bene.",
-              note: health.malato ? "Pastiglia: costa 1 punto" : !owed ? null
+              state: recovering ? "dorme per recuperare." : health.malato ? "sta male, serve la pastiglia." : health.torti ? `${health.torti} ${health.torti === 1 ? "spavento" : "spaventi"} su ${WRONGS_TO_ILL}.` : "tutto bene.",
+              note: recovering ? `Recupero: ${recoveryClock(health, wallUi)}. Nessuna azione per 30 minuti.` : health.malato ? "Pastiglia: costa 1 punto" : !owed ? null
                 : `${owed.late ? "Castigo, niente giochi. " : ""}Da recuperare: ${pointsWord(owed.left)}${owed.late < MAX_LATE ? ` in ${debtClock(health)}` : ""}`,
-              stern: !health.malato && Boolean(owed?.late),
-              scares: !health.malato && health.torti ? { n: health.torti, of: WRONGS_TO_ILL, hint: plasterHint(health) } : null,
-              visit: health.malato ? null : visitHint(health, Date.now()),
-              onVisit: sleepingUi || !visitReady(health, Date.now()) ? null : askVisit,
+              stern: recovering || (!health.malato && Boolean(owed?.late)),
+              scares: !recovering && !health.malato && health.torti ? { n: health.torti, of: WRONGS_TO_ILL, hint: plasterHint(health) } : null,
+              visit: recovering || health.malato ? null : visitHint(health, Date.now()),
+              onVisit: recovering || sleepingUi || !visitReady(health, Date.now()) ? null : askVisit,
             }}
-            needsCare={!sleepingUi && !health.malato && statsUi.anger > 0 && !!homeView?.world.arrabbiatoBisogni}
+            needsCare={!sleepingUi && !recovering && !health.malato && statsUi.anger > 0 && !!homeView?.world.arrabbiatoBisogni}
             growth={homeView ? { points: Math.round(bondPoints), day: homeView.day, stage: growthStage(homeView.day), ...careCard(homeView.world, homeView.day), temper: temperName(temperOf(state?.traits ?? sim.current.traits).id, characterUi), prize: <NextPrize pet={characterUi} points={bondPoints} best={bestPoints} won={keptGames} full={bondFull} /> } : null}
             ownerName={localName ?? state?.ownerName ?? null}
             onRename={() => { setNameDraft(localName ?? state?.ownerName ?? ""); setEditingName(true); }}
@@ -5323,7 +5628,7 @@ if (zzzRef.current) {
                   <p className="text-[11.5px] font-bold text-[#8a6a7d]">Hai già un profilo su questo dispositivo?</p>
                   <div className="mt-2 flex flex-wrap justify-center gap-1.5">
                     {profilesList.filter((pr) => pr.name.trim() && pr.id !== activeProfileId).slice(0, 4).map((pr) => (
-                      <button key={pr.id} type="button" disabled={profileBusy} aria-label={`Riprendi il profilo di ${pr.name}`} onClick={() => void switchProfileById(pr.id)} className="rounded-full bg-pink-50 px-3 py-1.5 font-display text-[12px] font-extrabold text-[#7c2d5c] ring-1 ring-pink-200 active:scale-95 disabled:opacity-50">
+                      <button key={pr.id} type="button" disabled={profileBusy || firstNameSave.isPending} aria-label={`Riprendi il profilo di ${pr.name}`} onClick={() => void switchProfileById(pr.id)} className="rounded-full bg-pink-50 px-3 py-1.5 font-display text-[12px] font-extrabold text-[#7c2d5c] ring-1 ring-pink-200 active:scale-95 disabled:opacity-50">
                         {pr.name}
                       </button>
                     ))}
@@ -5376,7 +5681,7 @@ if (zzzRef.current) {
                 key={b.action}
                 type="button"
                 onClick={() => applyLocalAction(b.action)}
-                disabled={!state || mustGiveName}
+                disabled={!state || mustGiveName || recovering}
                 aria-label={b.aria}
                 aria-pressed={b.action === "play" ? playUi : undefined}
                 className={`flex min-h-[58px] min-w-0 flex-1 flex-col items-center justify-center gap-0.5 rounded-[1.25rem] px-0.5 py-1.5 font-display text-[10.5px] min-[350px]:text-[12px] font-extrabold leading-tight text-white shadow-[0_3px_0_rgba(0,0,0,0.25)] transition active:translate-y-0.5 disabled:opacity-55 ${sleepingUi && b.action !== "wake" ? "opacity-55 saturate-50" : ""}`}
@@ -5417,7 +5722,7 @@ if (zzzRef.current) {
               state={state}
               confirmClearMem={confirmClearMem}
               setConfirmClearMem={setConfirmClearMem}
-              clearMemory={clearMemory}
+              clearMemory={{ ...clearMemory, mutate: () => clearMemory.mutate(asyncProfileContext()) }}
               ringUi={ringUi}
               toggleRing={toggleRing}
               ringStyleUi={ringStyleUi}
@@ -5469,13 +5774,13 @@ if (zzzRef.current) {
                 saveName,
               }}
               onClose={closeSettings}
-              onResetDay={() => dayReset.mutateAsync().then(() => undefined)}
+              onResetDay={() => dayReset.mutateAsync(asyncProfileContext()).then(() => undefined)}
               resetDayPending={dayReset.isPending}
               confirmResetDay={confirmResetDay}
               setConfirmResetDay={setConfirmResetDay}
               confirmReset={confirmReset}
               setConfirmReset={setConfirmReset}
-              reset={reset}
+              reset={{ ...reset, mutate: () => reset.mutate(asyncProfileContext()) }}
               soundOn={soundOn}
               toggleSound={toggleSound}
               settingsNotice={settingsNotice}

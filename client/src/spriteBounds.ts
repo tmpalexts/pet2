@@ -153,6 +153,7 @@ import cVisita0 from "./assets/coniglio/visita-0.webp";
 import cStordito0 from "./assets/coniglio/stordito-0.webp";
 import cFame0 from "./assets/coniglio/fame-0.webp";
 import cNoia0 from "./assets/coniglio/noia-0.webp";
+import cNascondi0 from "./assets/coniglio/nascondi-0.webp";
 import cPillola0 from "./assets/coniglio/pillola-0.webp";
 import cPancia0 from "./assets/coniglio/pancia-0.webp";
 import cPancia1 from "./assets/coniglio/pancia-1.webp";
@@ -433,6 +434,7 @@ const RAW_BOXES: Array<[string, Box]> = [
   [cVisita0, [2, 3, 229, 471]],
   [cStordito0, [2, 2, 247, 467]],
   [cNoia0, [2, 2, 511, 293]],
+  [cNascondi0, [81, 5, 238, 469]],
   [cFame0, [2, 2, 232, 470]],
   [cPillola0, [2, 3, 233, 478]],
   [cPancia0, [2, 2, 684, 286]],
@@ -714,6 +716,7 @@ const RAW_AX: Array<[string, number]> = [
   [cVisita0, 114],
   [cStordito0, 138],
   [cNoia0, 256],
+  [cNascondi0, 119],
   [cFame0, 116],
   [cPillola0, 117],
   [cPancia0, 342],

@@ -10,7 +10,6 @@ import pallina from "../../assets/oggetti/pallina.webp";
 import piuma from "../../assets/oggetti/piuma.webp";
 import corda from "../../assets/oggetti/corda.webp";
 import farfalla from "../../assets/oggetti/farfalla.webp";
-import stella from "../../assets/oggetti/stella.webp";
 import pozzanghera from "../../assets/oggetti/pozzanghera.webp";
 import panno from "../../assets/oggetti/panno.webp";
 import osso from "../../assets/oggetti/osso.webp";
@@ -21,10 +20,14 @@ import scintilla from "../../assets/effetti/scintilla.webp";
 import ninaScatola from "../../assets/oggetti/nina-scatola.webp";
 import buddyScatola from "../../assets/oggetti/buddy-scatola.webp";
 import cookieScatola from "../../assets/oggetti/cookie-scatola.webp";
+import tunnel from "../../assets/oggetti/tunnel-lato.webp";
+import tunnelFront from "../../assets/oggetti/tunnel-lato-fronte.webp";
 import ninaPalla from "../../assets/oggetti/nina-palla.webp";
 import buddyPalla from "../../assets/oggetti/buddy-palla.webp";
 import cookiePalla from "../../assets/oggetti/cookie-palla.webp";
 import { MOUTH_BALL, RUN_MOUTH } from "./propLayout";
+import { TUNNEL_HOLES } from "./tunnel";
+import { TUNNEL_PEEK_IMG } from "./tunnelPeek";
 import { GUIDE, type GuideMove, type GuidePose, type GuideProp, type GuideStep } from "./guide";
 
 const IN_BOX: Record<PetId, string> = { nina: ninaScatola, buddy: buddyScatola, cookie: cookieScatola };
@@ -33,8 +36,9 @@ const WITH_BALL: Record<PetId, { src: string; ar: number }> = {
 };
 /** immagine e altezza/larghezza */
 const PROP: Record<GuideProp, readonly [string, number]> = {
-  ball: [pallina, 1], lure: [piuma, 521 / 260], rope: [corda, 163 / 760], butterfly: [farfalla, 177 / 240], star: [stella, 296 / 300],
+  ball: [pallina, 1], lure: [piuma, 521 / 260], rope: [corda, 163 / 760], butterfly: [farfalla, 177 / 240],
   puddle: [pozzanghera, 196 / 560], cloth: [panno, 194 / 420], cup: [tazza, 297 / 320], bone: [osso, 163 / 360], slipper: [pantofola, 164 / 360],
+  tunnel: [tunnel, 505 / 1200],
 };
 const HAND_W = 0.42, HAND_AR = 251 / 150, TIP = 0.27;
 
@@ -51,6 +55,25 @@ function Pose({ src, x, y, petW, flip, children }: { src: string; x: number; y: 
       {children}
     </div>
   );
+}
+
+/** Nella guida il muso è dentro il foro centrale, con lo stesso front layer del gioco. */
+function TunnelPeek({ character, tunnel, petW, X, Y }: {
+  character: PetId;
+  tunnel?: { x: number; y?: number; w: number };
+  petW: number;
+  X: (n: number) => number;
+  Y: (n?: number) => number;
+}) {
+  const at = tunnel ?? { x: 0, y: 0, w: 1.65 };
+  const w = at.w * petW, h = w * 505 / 1200;
+  const left = X(at.x) - w / 2, top = Y(at.y ?? 0) - h;
+  const [u, v, ru, rv] = TUNNEL_HOLES.middle;
+  const cx = left + w * u, cy = top + h * v, rx = w * ru, ry = h * rv;
+  const peek = TUNNEL_PEEK_IMG[character];
+  const scale = Math.max((rx * 2) / peek.width, (ry * 2) / peek.height) * 1.12;
+  const dw = peek.width * scale, dh = peek.height * scale;
+  return <img src={peek.src} alt="" draggable={false} className="absolute max-w-none" style={{ left: cx - dw / 2, top: cy - dh * peek.noseY, width: dw, height: dh, clipPath: `ellipse(${rx}px ${ry}px at ${dw / 2}px ${dh * peek.noseY}px)` }} />;
 }
 
 const ARROW: Record<Exclude<GuideMove, "tap" | "still">, string> = {
@@ -97,28 +120,31 @@ export function GuideScene({ step, character, frames, width, height, wide }: { s
   const run = pose === "run" ? frames.run : null;
   const mouth = RUN_MOUTH[character][0]!;
   const box = run ? spriteBoxFor(run) ?? [0, 0, 460, 280] : null;
-  const under = step.props?.filter((p) => p.kind === "puddle" || p.kind === "star") ?? [];
-  const over = step.props?.filter((p) => p.kind !== "puddle" && p.kind !== "star") ?? [];
-  const prop = (p: NonNullable<GuideStep["props"]>[number], i: number) => {
+  const under = step.props?.filter((p) => ["puddle", "tunnel"].includes(p.kind)) ?? [];
+  const over = step.props?.filter((p) => !["puddle", "tunnel"].includes(p.kind)) ?? [];
+  const prop = (p: NonNullable<GuideStep["props"]>[number], i: number, front = false) => {
     const [src, ar] = PROP[p.kind], w = p.w * petW;
-    return <img key={p.kind + i} src={src} alt="" draggable={false} className="absolute max-w-none" style={{ left: X(p.x) - w / 2, top: Y(p.y) - w * ar, width: w, height: w * ar, transform: p.rot ? `rotate(${p.rot}deg)` : undefined }} />;
+    return <img key={p.kind + i + (front ? "-front" : "")} src={front ? tunnelFront : src} alt="" draggable={false} className="absolute max-w-none" style={{ left: X(p.x) - w / 2, top: Y(p.y) - w * ar, width: w, height: w * ar, transform: p.rot ? `rotate(${p.rot}deg)` : undefined }} />;
   };
   return (
     <div className="relative shrink-0 overflow-hidden rounded-xl ring-1 ring-pink-200" style={{ width, height, backgroundImage: `url(${wide ? stanzaWideImg : stanzaImg})`, backgroundSize: `auto ${1200 * zoom}px`, backgroundPosition: `${width / 2 - (wide ? 990 : 470) * zoom}px ${floor - 1015 * zoom}px` }}>
       <div className="absolute inset-0 bg-[#fff6ee]/25" />
-      {under.map(prop)}
+      {under.map((p, i) => prop(p, i))}
       <div className="absolute rounded-full bg-[radial-gradient(ellipse_at_center,rgba(74,38,28,.4)_0%,rgba(74,38,28,0)_70%)]" style={{ left: X(x) - petW * 0.55, top: floor - petW * 0.08, width: petW * 1.1, height: petW * 0.17 }} />
       {pose === "inBox"
         ? <img src={IN_BOX[character]} alt="" draggable={false} className={`absolute max-w-none ${step.hand?.move === "away" ? "guide-shake" : ""}`} style={{ left: X(x) - petW * 0.65, top: Y() - petW * 1.27, width: petW * 1.3, height: petW * 1.3 }} />
         : pose === "ballMouth"
           ? <img src={WITH_BALL[character].src} alt="" draggable={false} className="absolute max-w-none" style={{ left: X(x) - petW * 0.45, top: Y() - (petW * 0.9) / WITH_BALL[character].ar, width: petW * 0.9, height: (petW * 0.9) / WITH_BALL[character].ar }} />
-          : (
+          : pose === "peek"
+            ? <TunnelPeek character={character} tunnel={step.props?.find((p) => p.kind === "tunnel")} petW={petW} X={X} Y={Y} />
+            : (
             <Pose src={(pose === "chew" ? frames.chew : frames[pose]) ?? frames.sit} x={X(x)} y={Y(y)} petW={petW} flip={flip}>
               {run && box && <img src={pallina} alt="" draggable={false} className="absolute max-w-none" style={{ left: mouth[0] - box[0] - spriteAnchorOffsetFor(run) - MOUTH_BALL * 200, top: mouth[1] - box[1] - box[3] - MOUTH_BALL * 200, width: MOUTH_BALL * 400, height: MOUTH_BALL * 400 }} />}
             </Pose>
           )}
       {step.hand && step.hand.move !== "tap" && <Arrow x={X(step.hand.x)} y={Y(step.hand.y)} move={step.hand.move} petW={petW} />}
-      {over.map(prop)}
+      {over.map((p, i) => prop(p, i))}
+      {pose === "peek" && step.props?.filter((p) => p.kind === "tunnel").map((p, i) => prop(p, i, true))}
       {step.hand?.move === "tap" && <Arrow x={X(step.hand.x)} y={Y(step.hand.y)} move="tap" petW={petW} />}
       {step.happy && [[-0.62, 1.12, 0.26], [0.5, 1.2, 0.2], [0.72, 0.86, 0.15]].map(([dx, dy, w], i) => (
         <img key={i} src={scintilla} alt="" draggable={false} className="absolute max-w-none" style={{ left: X(x + (dx as number)) - ((w as number) * petW) / 2, top: Y(dy) - ((w as number) * petW) / 2, width: (w as number) * petW }} />
@@ -147,7 +173,7 @@ export function GameGuide({ id, character, frames, width, low, wide }: { id: Gam
 }
 
 const ICON: Record<Exclude<GameId, "riporto">, string> = {
-  agguato: piuma, pallina, scatola, corda, farfalla, percorsi: stella, acqua: panno, capricciosa: tazza, rosicchia: osso,
+  agguato: piuma, pallina, scatola, corda, farfalla, nascondino: tunnel, acqua: panno, capricciosa: tazza, rosicchia: osso,
 };
 /** Il disegno di un gioco nel menu: l'oggetto con cui si gioca. */
 export function GameIcon({ id, character }: { id: GameId; character: PetId }) {

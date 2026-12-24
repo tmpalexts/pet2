@@ -50,8 +50,8 @@ export interface OfflineBrainInput {
   energy?: number;
   /** giochi già aperti (assente = tutti) */
   openGames?: readonly GameId[];
-  /** malato o in castigo: niente giochi */
-  health?: "ill" | "punished";
+  /** malato, in castigo o nel recupero obbligatorio: niente azioni */
+  health?: "ill" | "punished" | "resting";
   /** si sta annoiando */
   bored?: boolean;
 }
@@ -881,6 +881,11 @@ function petSelfAnswer(norm: string, input: OfflineBrainInput, name: string): Of
   const o = masc ? "o" : "a";
   const wish = chatWish(norm);
   const lively = wish === "stanco" && (input.energy ?? 0) > LIVELY_ABOVE;
+  /* Il recupero vale per ogni messaggio, non solo per «giochiamo»: anche pappa,
+     coccole, nanna o una storia non devono produrre un'azione mentre dorme. */
+  if (input.health === "resting") {
+    return { reply: `Sto ancora dormendo per recuperare, ${name}. I 30 minuti sono ore reali: non posso fare nessuna azione finché non finisco di riposare.`, action: "nessuna", topic: "il recupero" };
+  }
   if (input.health === "ill" && (wish === "gioco" || lively || ASKS_HEALTH.test(norm) || ASKS_STATE.test(norm) || ASKS_HAPPY.test(norm))) {
     const reply = wish === "gioco"
       ? `Mi piacerebbe, ${name}, ma non sto bene: sono sdraiat${o} con la borsa del ghiaccio in testa. La pastiglia è sul tappeto: appena la prendo si gioca!`
@@ -980,8 +985,8 @@ function petSelfAnswer(norm: string, input: OfflineBrainInput, name: string): Of
     return { reply, action: "miagolio", topic: "pappa del peluche" };
   }
   if (wish === "calma") {
-    const walk = !input.openGames || input.openGames.includes("percorsi");
-    return { reply: `Volentieri, ${name}: mi piacciono anche le cose tranquille. ${walk ? "Due coccole, oppure mi porti piano piano fino alla stella?" : "Ti va una coccola?"} Tocca qui sotto.`, action: "fusa", topic: "qualcosa di tranquillo" };
+    const walk = !input.openGames || input.openGames.includes("nascondino");
+    return { reply: `Volentieri, ${name}: mi piacciono anche le cose tranquille. ${walk ? "Due coccole, oppure mi porti piano piano fino al tunnel per giocare a nascondino?" : "Ti va una coccola?"} Tocca qui sotto.`, action: "fusa", topic: "qualcosa di tranquillo" };
   }
   if (wish === "gioco") {
     const offers = chatOffers(norm, kind, { energy: input.energy, open: input.openGames }).map((id) => `«${offerLabel(id)}»`);
@@ -1049,7 +1054,8 @@ export function createOfflineBrain(): OfflineBrainEngine {
 
     const finish = (reply: string, action: OfflineAction, topic?: string): OfflineBrainResult => ({
       reply: withTemper(reply.replace(/\*/g, "").replace(/[ \t]{2,}/g, " ").replace(/\n{3,}/g, "\n\n").trim(), topic ?? "", pet, hashText(`${userText}-${input.turns.length}`)),
-      action,
+      /* anche un percorso speciale della chat non può restituire un gesto durante il recupero */
+      action: input.health === "resting" ? "nessuna" : action,
       topic: (topic || computeTopic(userText)).slice(0, 50),
     });
 

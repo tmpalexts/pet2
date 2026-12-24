@@ -1,6 +1,7 @@
 // Stelle migliori per gioco e serie di vittorie, per profilo. Vivono solo in questo browser (localStorage):
 // il salvataggio del peluche non cambia formato. Letture sempre difensive.
-import { PLAY_SESSION_MODES, VITE_MAX, type SessionId, type SessionOutcome } from "./playSession";
+import { canonicalGameId } from "../../../../shared/gameCatalog";
+import { VITE_MAX, type SessionId, type SessionOutcome } from "./playSession";
 
 const KEY = "nina-giochi-v1";
 
@@ -14,9 +15,12 @@ export function parseRecords(raw: unknown): GameRecords {
   const o = raw as { stelle?: unknown; serie?: unknown; serieMax?: unknown };
   const src = (o.stelle && typeof o.stelle === "object" ? o.stelle : {}) as Record<string, unknown>;
   const stelle: GameRecords["stelle"] = {};
-  for (const { id } of PLAY_SESSION_MODES) {
-    const n = int(src[id], VITE_MAX);
-    if (n > 0) stelle[id] = n;
+  /* Il vecchio ID viene convertito in lettura; se ci sono entrambe le chiavi vale il record migliore. */
+  for (const [rawId, value] of Object.entries(src)) {
+    const id = canonicalGameId(rawId);
+    if (!id) continue;
+    const n = int(value, VITE_MAX);
+    if (n > 0) stelle[id] = Math.max(stelle[id] ?? 0, n);
   }
   const serie = int(o.serie, 9999);
   return { stelle, serie, serieMax: Math.max(serie, int(o.serieMax, 9999)) };

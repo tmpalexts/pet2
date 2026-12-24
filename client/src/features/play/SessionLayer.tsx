@@ -31,6 +31,8 @@ export interface SessionPaint {
   petW: number;
   stageW: number;
   groundY: number;
+  /** Il tunnel sta sempre sul tappeto, anche mentre il peluche salta da una panca. */
+  tunnelGroundY?: number;
   pointer: { x: number; y: number; t: number } | null;
   now: number;
   reduced: boolean;
@@ -50,7 +52,7 @@ export const SessionLayer = forwardRef<SessionLayerHandle, SessionLayerProps>(fu
   const printsRef = useRef<HTMLDivElement>(null);
 
   useImperativeHandle(ref, () => ({
-    paint({ sess, petX, petW: w, stageW, groundY, pointer, now, reduced }) {
+    paint({ sess, petX, petW: w, stageW, groundY, tunnelGroundY, pointer, now, reduced }) {
       const prop = propRef.current;
       if (!sess) {
         for (const el of [prop, tunnelFrontRef.current, shadowRef.current, boxPetRef.current, matRef.current, splashRef.current, clothRef.current]) if (el) el.style.transform = OFFSTAGE;
@@ -59,7 +61,14 @@ export const SessionLayer = forwardRef<SessionLayerHandle, SessionLayerProps>(fu
       }
       if (matRef.current) matRef.current.style.transform = `translate3d(${(sess.prop.x - (w * BATH_MAT.w) / 2).toFixed(1)}px, ${(groundY - w * BATH_MAT.at).toFixed(1)}px, 0)`;
       if (!prop) return;
-      const at = placeProp({ sess, petW: w, groundY, t: now / 1000, reduced });
+      const at = placeProp({
+        sess,
+        petW: w,
+        /* Il tunnel sta sul tappeto anche quando il peluche salta da una panca. */
+        groundY: sess.prop.kind === "tunnel" ? tunnelGroundY ?? groundY : groundY,
+        t: now / 1000,
+        reduced,
+      });
       const hiddenByPet = isInsideBox(sess) || isBallInMouth(sess) || isChewing(sess);
       prop.style.transform = at.transform;
       prop.style.transformOrigin = at.origin;
@@ -76,7 +85,9 @@ export const SessionLayer = forwardRef<SessionLayerHandle, SessionLayerProps>(fu
       if (sh) {
         const sw = isInsideBox(sess) ? w * 0.95 : at.shadowW;
         sh.style.transform = `translate3d(${(at.shadowX - w).toFixed(1)}px, ${(groundY - w * 0.12).toFixed(1)}px, 0) scale(${(sw / (w * 2)).toFixed(3)}, ${Math.min(1, sw / w).toFixed(3)})`;
-        sh.style.opacity = isBallInMouth(sess) || isChewing(sess) ? "0" : at.shadowO.toFixed(2);
+        /* Il tunnel ha un'ombra agganciata al proprio contorno; la ellissi generica
+           resterebbe staccata dalla base curva e lo farebbe sembrare in volo. */
+        sh.style.opacity = sess.prop.kind === "tunnel" || isBallInMouth(sess) || isChewing(sess) ? "0" : at.shadowO.toFixed(2);
       }
       const inside = boxPetRef.current;
       if (inside) {
@@ -123,7 +134,7 @@ export const SessionLayer = forwardRef<SessionLayerHandle, SessionLayerProps>(fu
             data-kind={kind}
             aria-hidden="true"
             className={`pointer-events-none absolute left-0 top-0 will-change-transform ${behind ? "z-[9]" : "z-[12]"}`}
-            style={size}
+            style={{ ...size, filter: kind === "tunnel" ? "drop-shadow(0 2px 1.5px rgba(70,35,20,.38))" : undefined }}
           >
             {kind === "puddle" ? <PuddleArt /> : kind === "lure" ? <FeatherArt />
               : <img src={kind === "box" ? scatolaImg : PROP_IMG[kind]} alt="" draggable={false} className={`block h-full w-full object-contain object-bottom ${kind === "box" ? "box-empty" : ""}`} />}

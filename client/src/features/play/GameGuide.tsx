@@ -26,7 +26,7 @@ import ninaPalla from "../../assets/oggetti/nina-palla.webp";
 import buddyPalla from "../../assets/oggetti/buddy-palla.webp";
 import cookiePalla from "../../assets/oggetti/cookie-palla.webp";
 import { MOUTH_BALL, RUN_MOUTH } from "./propLayout";
-import { TUNNEL_HOLES } from "./tunnel";
+import { TUNNEL_GROUND_OFFSET, TUNNEL_HOLES } from "./tunnel";
 import { TUNNEL_PEEK_IMG } from "./tunnelPeek";
 import { GUIDE, type GuideMove, type GuidePose, type GuideProp, type GuideStep } from "./guide";
 
@@ -67,7 +67,7 @@ function TunnelPeek({ character, tunnel, petW, X, Y }: {
 }) {
   const at = tunnel ?? { x: 0, y: 0, w: 1.65 };
   const w = at.w * petW, h = w * 505 / 1200;
-  const left = X(at.x) - w / 2, top = Y(at.y ?? 0) - h;
+  const left = X(at.x) - w / 2, top = Y(at.y ?? 0) - h + h * TUNNEL_GROUND_OFFSET;
   const [u, v, ru, rv] = TUNNEL_HOLES.middle;
   const cx = left + w * u, cy = top + h * v, rx = w * ru, ry = h * rv;
   const peek = TUNNEL_PEEK_IMG[character];
@@ -124,7 +124,8 @@ export function GuideScene({ step, character, frames, width, height, wide }: { s
   const over = step.props?.filter((p) => !["puddle", "tunnel"].includes(p.kind)) ?? [];
   const prop = (p: NonNullable<GuideStep["props"]>[number], i: number, front = false) => {
     const [src, ar] = PROP[p.kind], w = p.w * petW;
-    return <img key={p.kind + i + (front ? "-front" : "")} src={front ? tunnelFront : src} alt="" draggable={false} className="absolute max-w-none" style={{ left: X(p.x) - w / 2, top: Y(p.y) - w * ar, width: w, height: w * ar, transform: p.rot ? `rotate(${p.rot}deg)` : undefined }} />;
+    const groundOffset = p.kind === "tunnel" ? w * ar * TUNNEL_GROUND_OFFSET : 0;
+    return <img key={p.kind + i + (front ? "-front" : "")} src={front ? tunnelFront : src} alt="" draggable={false} className="absolute max-w-none" style={{ left: X(p.x) - w / 2, top: Y(p.y) - w * ar + groundOffset, width: w, height: w * ar, transform: p.rot ? `rotate(${p.rot}deg)` : undefined }} />;
   };
   return (
     <div className="relative shrink-0 overflow-hidden rounded-xl ring-1 ring-pink-200" style={{ width, height, backgroundImage: `url(${wide ? stanzaWideImg : stanzaImg})`, backgroundSize: `auto ${1200 * zoom}px`, backgroundPosition: `${width / 2 - (wide ? 990 : 470) * zoom}px ${floor - 1015 * zoom}px` }}>
@@ -158,7 +159,7 @@ export function GuideScene({ step, character, frames, width, height, wide }: { s
 export function GameGuide({ id, character, frames, width, low, wide }: { id: GameId; character: PetId; frames: GuideFrames; width: number; /** schermo basso */ low: boolean; wide: boolean }) {
   const w = Math.max(96, Math.floor((width - 8) / 2)), fw = low ? 88 : w, h = low ? 50 : Math.round(Math.min(w * 0.47, 88));
   return (
-    <ol data-testid="game-guide" aria-label={`Come si gioca a ${gameLabel(id)}`} className="mt-1.5 flex gap-2">
+    <ol data-testid="game-guide" aria-label={`Come si gioca a ${gameLabel(id)}`} className={`${low ? "mt-1" : "mt-1.5"} flex gap-2`}>
       {GUIDE[id].map((step, i) => (
         <li key={i} className={low ? "flex items-center gap-1.5" : "flex flex-col gap-1"} style={{ width: w }}>
           <GuideScene step={step} character={character} frames={frames} width={fw} height={h} wide={wide} />

@@ -31,6 +31,15 @@ export function placeBubble(o: { stage: { w: number; h: number }; size: { w: num
     { side: "sinistra", x: pet.x - GAP / 2 - size.w, y: beside, cost: 401 },
     { side: "sotto", x: mid - size.w / 2, y: pet.y + pet.h + GAP / 2, cost: 700 },
   ];
+  /* Su uno schermo basso le posizioni intorno al peluche possono tutte essere
+     occupate (guida, tunnel, dock). Proviamo anche i lati liberi dei riquadri:
+     così un fumetto non finisce per coprire il tunnel per manca di alternative. */
+  spots.push(...avoid.flatMap((b): { side: BubbleSide; x: number; y: number; cost: number }[] => [
+    { side: "destra", x: b.x + b.w + EDGE, y: b.y, cost: 450 },
+    { side: "sinistra", x: b.x - EDGE - size.w, y: b.y, cost: 451 },
+    { side: "sopra", x: b.x, y: b.y - EDGE - size.h, cost: 452 },
+    { side: "sotto", x: b.x, y: b.y + b.h + EDGE, cost: 453 },
+  ]).filter((s) => s.x >= EDGE && s.x <= maxX && s.y >= EDGE && s.y <= maxY));
   let best = spots[0]!, least = Infinity;
   for (const s of spots) {
     s.x = Math.min(maxX, Math.max(EDGE, s.x)); s.y = Math.min(maxY, Math.max(EDGE, s.y));

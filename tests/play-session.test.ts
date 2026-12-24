@@ -20,6 +20,7 @@ import {
 import { applyResult, parseRecords, EMPTY_RECORDS } from "../client/src/features/play/gameRecords";
 import { sessionEndLine, sessionLine } from "../client/src/features/play/sessionLines";
 import { PROP_SIZE, placeCloth, placeProp, RUN_MOUTH, TUG_MOUTH, tunnelOpening } from "../client/src/features/play/propLayout";
+import { TUNNEL_GROUND_OFFSET, TUNNEL_HEIGHT, TUNNEL_HOLES, TUNNEL_WIDTH } from "../client/src/features/play/tunnel";
 import { createRope, ropeLength, ropeSlices, ROPE_LEN, stepRope } from "../client/src/features/play/ropeSim";
 import { sfidaBond } from "../shared/gameRewards";
 
@@ -381,6 +382,16 @@ if (process.env.BILANCIO || failed > 0) console.log(rows.join("\n"));
   assert(chosen.size === 3 && ["start", "middle", "end"].every((h) => chosen.has(h as "start" | "middle" | "end")), "nascondino: la scelta automatica copre tutti e tre i fori");
   const initialHoles = new Set([startSession("nascondino", 390, 156).tunnelHole, startSession("nascondino", 390, 200).tunnelHole, startSession("nascondino", 1440, 576).tunnelHole]);
   assert(initialHoles.size > 1, "nascondino: il primo giro non è sempre lo stesso foro");
+
+  /* Il bordo opaco, non i 15 px transparenti della tela, appoggia al tappeto.
+     Disegno e aperture condividono lo stesso offset: il muso resta nel foro. */
+  const tunnelH = TUNNEL_HEIGHT * petW;
+  const tunnelTop = 700 - tunnelH + tunnelH * TUNNEL_GROUND_OFFSET;
+  const placed = placeProp({ sess: at("peek", 1, "middle"), petW, groundY: 700, t: 0, reduced: true });
+  assert(placed.transform === `translate3d(${(tunnelX - TUNNEL_WIDTH * petW / 2).toFixed(1)}px, ${tunnelTop.toFixed(1)}px, 0)`, "nascondino: il tunnel usa il bordo opaco come appoggio");
+  assert(Math.abs(tunnelTop + tunnelH * (1 - TUNNEL_GROUND_OFFSET) - 700) < 1e-9, "nascondino: il bordo opaco tocca il pavimento");
+  const placedOpening = tunnelOpening(tunnelX, petW, 700, "middle");
+  assert(Math.abs(tunnelTop + tunnelH * TUNNEL_HOLES.middle[1] - placedOpening.cy) < 1e-9, "nascondino: disegno e hit area usano la stessa geometria");
 }
 
 /* 10b. Rosicchia: scambio, osso lasciato a lui, tocchi sbagliati. Niente oggetti della stanza in gioco */

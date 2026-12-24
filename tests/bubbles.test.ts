@@ -56,6 +56,21 @@ assert.ok(cases > 5_000, "provate davvero tante posizioni");
   assert.ok(at.side !== "sopra" && !meet({ x: at.x, y: at.y, ...size }, s.card) && !meet({ x: at.x, y: at.y, ...size }, pet));
 }
 
+/* In orizzontale basso il fumetto usa il lato libero del tunnel, non lo copre. */
+{
+  const tunnel: Box = { x: 465.9, y: 145.8, w: 216, h: 90.9 };
+  const avoid: Box[] = [
+    { x: 222, y: 10, w: 400, h: 126 },
+    tunnel,
+    { x: 12, y: 9.6, w: 147.6, h: 32.7 },
+    { x: 736, y: 9.6, w: 96, h: 44 },
+    { x: 202, y: 274.8, w: 440, h: 74 },
+  ];
+  const size = { w: 272, h: 55.875 }, pet: Box = { x: 545, y: 104, w: 58, h: 130 };
+  const at = placeBubble({ stage: { w: 844, h: 360 }, size, pet, avoid });
+  assert.ok(!meet({ x: at.x, y: at.y, ...size }, tunnel), "il fumetto non copre il tunnel negli schermi bassi");
+}
+
 /* Durata: mai meno del richiesto, più lunga con il testo, mai infinita. */
 assert.equal(bubbleMs("Miao!", 3800), 3800);
 assert.ok(bubbleMs("x".repeat(90), 3000) > bubbleMs("x".repeat(50), 3000), "un testo lungo resta di più");

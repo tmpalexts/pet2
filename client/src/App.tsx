@@ -1136,6 +1136,8 @@ export function App() {
   const bubbleSpot = useRef<{ w: number; h: number; side: BubbleSide | null }>({ w: 0, h: 0, side: null });
   const wishSpot = useRef<{ w: number; h: number; side: BubbleSide | null }>({ w: 0, h: 0, side: null });
   const avoidRef = useRef<Box[]>([]);
+  /* Il tunnel si sposta a ogni giro: la sua area va riletta dopo paint, non solo al layout. */
+  const tunnelAvoidRef = useRef<Box | null>(null);
   const cardRef = useRef<HTMLDivElement | null>(null);
   const buttonsRef = useRef<HTMLDivElement | null>(null);
   const [topUi, setTopUi] = useState({ right: 316, bottom: 79, left: 282, under: 54 }); /* bordi della scheda e dei pulsanti in alto */
@@ -4281,7 +4283,7 @@ const drawPose = (d: FrameDef, alphaVal: number) => {
           const peek = TUNNEL_PEEK_IMG[s.character];
           const img = canvasImg(peek.src);
           if (!img) return;
-          const opening = tunnelOpening(s.session.prop.x, ninaW(), line, s.session.tunnelHole ?? "middle");
+          const opening = tunnelOpening(s.session.prop.x, frontPetW(), groundY(), s.session.tunnelHole ?? "middle");
           const scale = Math.max((opening.rx * 2) / img.naturalWidth, (opening.ry * 2) / img.naturalHeight) * 1.12;
           const dw = img.naturalWidth * scale, dh = img.naturalHeight * scale;
           ctx.globalAlpha = alphaVal;
@@ -4414,16 +4416,24 @@ else {
         const img = canvasImg(cordaImg);
         if (img) drawRope(ctx, img, shadowSprite, rope, len, line, mouth !== null);
       }
-sessionLayerRef.current?.paint({ sess: s.session ?? null, petX: s.x, petW: ninaW(), stageW: W, groundY: line, pointer: s.hover, now, reduced });
+sessionLayerRef.current?.paint({ sess: s.session ?? null, petX: s.x, petW: ninaW(), stageW: W, groundY: line, tunnelGroundY: groundY(), pointer: s.hover, now, reduced });
+const tunnelEl = stageRef.current?.querySelector<HTMLElement>('[data-testid="session-prop"][data-kind="tunnel"]');
+if (s.session?.prop.kind === "tunnel" && tunnelEl) {
+  const r = tunnelEl.getBoundingClientRect();
+  tunnelAvoidRef.current = { x: r.left, y: r.top, w: r.width, h: r.height };
+} else {
+  tunnelAvoidRef.current = null;
+}
 s.lastRenderedDef = def;
 s.lastRenderedPrev = prevDrawnThisFrame;
 s.lastRenderedCh = s.character;
 /* in mano dondola: il riquadro tiene conto dell'oscillazione da tutte e due le parti, così il fumetto sta fermo */
 const sway = w * 0.5 + Math.abs(Math.sin(s.theta)) * h * 0.6;
 const petBox: Box = s.mode === "held" ? { x: s.anchor.x - sway, y: s.anchor.y - 6, w: sway * 2, h: h + 6 } : mealDef ? { x: poseCx - w / 2, y: s.y - h, w, h } : { x: s.x - w * 0.4, y: s.y - h, w: w * 0.8, h };
+      const avoid = tunnelAvoidRef.current ? [...avoidRef.current, tunnelAvoidRef.current] : avoidRef.current;
       for (const [el, spot] of [[bubbleRef.current, bubbleSpot.current], [wishPosRef.current, wishSpot.current]] as const) {
         if (!el || !spot.w) continue;
-        const at = placeBubble({ stage: { w: W, h: H }, size: spot, pet: petBox, avoid: avoidRef.current, prev: spot.side });
+        const at = placeBubble({ stage: { w: W, h: H }, size: spot, pet: petBox, avoid, prev: spot.side });
         spot.side = at.side;
         if (el.dataset.side !== at.side) el.dataset.side = at.side;
         el.style.transform = `translate3d(${at.x.toFixed(1)}px, ${at.y.toFixed(1)}px, 0)`;
@@ -4658,7 +4668,7 @@ if (zzzRef.current) {
     if (s.session && s.session.id !== "bagno") {
       /* durante un gioco il dito appartiene al gioco: niente presa, coccole, passeggiate o mobili della stanza */
       sessionPidRef.current = e.pointerId;
-      s.session.tap = { x: p.x, h: floorLine() - p.y };
+      s.session.tap = { x: p.x, h: (s.session.prop.kind === "tunnel" ? groundY() : floorLine()) - p.y };
       s.hover = { x: p.x, y: p.y, t: performance.now(), pressed: true };
       s.finger = null; s.samples = [];
       grabRef.current.pending = false; touchPoseRef.current = { def: null, until: 0 };

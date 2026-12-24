@@ -1,7 +1,7 @@
 // Malattia, pastiglia e castigo: regole pure, punti sul server, motore di scena e chat.
 import assert from "node:assert/strict";
-import { cured, debtClock, DEBT_S, FORGET_S, healthy, HUNGER_AT, HUNGER_S, MAX_LATE, checkup, parseHealth, REMIND_S, plaster, plasterHint, plasterReady, PLASTER_S, tickHealth, TOGETHER_MS, wrong, WRONGS_TO_ILL, type Health } from "../shared/illness";
-import { createWorld, healthOf, parseWorld, withHealth, type WorldState } from "../shared/homeWorld";
+import { cured, debtClock, DEBT_S, FORGET_S, healthy, HUNGER_AT, HUNGER_S, MAX_LATE, checkup, parseHealth, REMIND_S, plaster, plasterHint, plasterReady, PLASTER_S, tickHealth, TOGETHER_MS, visited, visitHint, visitReady, wrong, WRONGS_TO_ILL, type Health } from "../shared/illness";
+import { CARE_PRIZE, createWorld, healthOf, parseWorld, withHealth, type WorldState } from "../shared/homeWorld";
 import { applyBondGainPure, bondViewFromStored, createEmptyStoredBond, DAILY_BOND_MAX, missDeadline, owedOf, parseStoredBond, prizeScore, serializeStoredBond, spendForPill, toggleAllPrizes, unlockedGifts } from "../server/src/domain/bond";
 import { BASE_NEEDS } from "../server/src/domain/needs";
 import { nextPrize, openGames } from "../shared/gameUnlocks";
@@ -32,7 +32,7 @@ const calm = { satiety: 80, owed: false };
   const ill = wrong(h, "rabbia");
   assert.equal(wrong(ill, "volo"), ill, "chi è già malato non sta peggio");
   assert.deepEqual(live(ill, 3600, { satiety: 5, owed: true }), { h: ill, news: [] }, "da malato non scade niente");
-  assert.deepEqual(cured(), healthy());
+  assert.deepEqual(cured(ill), healthy());
 }
 /* 1b. cerotto: un torto in meno subito, ma non a ogni volo */
 {
@@ -46,12 +46,23 @@ const calm = { satiety: 80, owed: false };
   assert.deepEqual([live(p, PLASTER_S - 5, calm).h.cerotto, live(p, PLASTER_S, calm).h.cerotto], [5, 0]);
   assert.deepEqual(parseHealth(JSON.parse(JSON.stringify(p))), p);
   assert.equal(parseHealth({ torti: 1 }).cerotto, 0, "vecchi salvataggi: il cerotto c'è");
-  /* visita: dice sempre la cosa che serve di più */
+  /* visita: una al giorno, e il prossimo torto non conta */
+  const DAY = 86_400_000, v = visited(once, NOW), used = wrong(v, "volo");
+  assert.deepEqual([visitReady(once, NOW), visitReady(v, NOW), v.scudo, v.torti], [true, false, true, 1]);
+  assert.deepEqual([used.torti, used.scudo, used.calma, wrong(used, "volo").torti], [1, false, 0, 2], "il primo non conta, il secondo sì");
+  assert.deepEqual([visited(used, NOW + 1000), visitReady(used, NOW + DAY)], [used, true], "un'altra solo domani");
+  assert.equal(visitReady(v, NOW + DAY), false, "se è ancora protetto non serve");
+  const later = cured(wrong(wrong(used, "volo"), "volo"));
+  assert.deepEqual([later.torti, visitReady(later, NOW + 1000)], [0, false], "ammalarsi non regala un'altra visita");
+  assert.equal(live(v, HUNGER_S, { satiety: 5, owed: false }).h.malato, "fame", "la visita non protegge dalla fame");
+  assert.deepEqual(parseHealth(JSON.parse(JSON.stringify(v))), v);
+  assert.deepEqual([once, v, used].map((h) => visitHint(h, NOW)), ["Una visita al giorno: dopo, il prossimo spavento non conta.", "Visita fatta: il prossimo spavento non conta.", "La prossima visita è domani."]);
+  /* e dice sempre la cosa che serve di più */
   const well = { satiety: 80, energy: 80, happiness: 80 };
   assert.match(checkup(healthy(), well), /sto bene/);
   assert.match(checkup(twice, well), /2 spaventi\. Un cerotto/);
-  assert.match(checkup(p, well), /uno spavento\. Con la calma ne passa uno fra 5 minuti/);
-  assert.match(checkup({ ...p, calma: FORGET_S - 20 }, well), /fra 1 minuto\./);
+  assert.match(checkup(p, well), /uno spavento\. Con la calma ne passa uno fra 5 minuti, \{nome\}\. Il prossimo non conta/);
+  assert.match(checkup({ ...p, calma: FORGET_S - 20 }, well), /fra 1 minuto,/);
   assert.match(checkup(healthy(), { ...well, satiety: HUNGER_AT - 1 }), /pappa/);
   assert.match(checkup(healthy(), { ...well, energy: 10 }), /sonno/);
   assert.match(checkup(healthy(), { ...well, happiness: 10 }), /coccole/);
@@ -148,6 +159,10 @@ for (const pet of PETS) {
   assert.doesNotMatch((await talk("Come stai?")).reply, /annoi/);
   assert.doesNotMatch((await talk("Mi annoio, che faccio?")).reply, /mi spalmo/, "la noia di chi scrive non è la sua");
   for (const q of ["A cosa serve il cerotto?", "Cos'è il cerotto?", "Quanti spaventi hai?"]) assert.match((await talk(q)).reply, /al terzo mi ammalo\. Il cerotto ne toglie uno/, `${pet}: ${q}`);
+  for (const q of ["A cosa serve lo stetoscopio?", "a che cosa serve la visita?"]) assert.match((await talk(q)).reply, /prossimo spavento non conta/, `${pet}: ${q}`);
+  assert.doesNotMatch((await talk("Ho fatto una visita al museo")).reply, /spavento/);
+  for (const q of ["A cosa servono le stelline?", "Perché compare il cuore?"]) assert.match((await talk(q)).reply, /I cuori sono il mio grazie/, `${pet}: ${q}`);
+  assert.doesNotMatch((await talk("Cosa sono le stelle nel cielo?")).reply, /il mio grazie/);
   assert.match((await talk("Perché devi prendere la pastiglia?")).reply, /costa 1 punto/i);
   await setHealth({ ...healthy(), malato: "volo" });
   for (const q of ["Giochiamo?", "Giochiamo a corda?"]) {
@@ -157,7 +172,7 @@ for (const pet of PETS) {
   for (const q of ["Come stai?", "Stai male?", "Sei stanco?".replace("stanco", pet === "nina" ? "malata" : "malato")]) assert.match((await talk(q)).reply, /pastiglia/, `${pet}: ${q}`);
   assert.ok((await talk("Facciamo qualcosa di tranquillo?")).offers.includes("coccole"));
   const pill = (await run<{ state: S }>("health", { event: "pill" }, activeId)).state.bond[pet]!;
-  await setHealth(cured());
+  await setHealth(cured({ ...healthy(), malato: "volo" }));
   assert.deepEqual(pill.owed, { left: 1, late: 0 });
   assert.ok((await talk("Giochiamo?")).offers.length > 0, "guarito: si gioca, mentre si recupera");
   const late = (await run<{ state: S }>("health", { event: "late" }, activeId)).state.bond[pet]!;
@@ -169,6 +184,12 @@ for (const pet of PETS) {
   assert.ok(after.owed === null && after.points >= 1, "una pappa chiude il castigo");
   assert.ok((await talk("Giochiamo?")).offers.length > 0);
   assert.match((await talk("Stai male?")).reply, /Sto bene/);
+  /* tre cure di oggi: 3 punti subito, una volta al giorno, anche a punti del giorno finiti */
+  const points = async () => (await run<{ state: S }>("getState", {}, activeId)).state.bond[pet]!.points;
+  for (let i = 0; i < 3; i++) await run("fulfillWish", { kind: (["food", "cuddle", "play"] as const)[i] }, activeId);
+  const had = await points();
+  const prize = await run<{ gained: number }>("dayCares", {}, activeId), again = await run<{ gained: number }>("dayCares", {}, activeId);
+  assert.deepEqual([prize.gained, again.gained, (await points()) - had], [CARE_PRIZE, 0, CARE_PRIZE], `${pet}: premio delle cure`);
   await assert.rejects(() => run("health", { event: "altro" }, activeId));
 }
 console.log("✓ Test malattia OK: torti, fame, pastiglia, recupero, castigo, chat.");

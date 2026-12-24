@@ -61,6 +61,7 @@ import furtiva5 from "./assets/frames2/furtiva-5.webp";
 import furtiva6 from "./assets/frames2/furtiva-6.webp";
 import furtiva7 from "./assets/frames2/furtiva-7.webp";
 import malato0 from "./assets/frames2/malato-0.webp";
+import visita0 from "./assets/frames2/visita-0.webp";
 import stordito0 from "./assets/frames2/stordito-0.webp";
 import noia0 from "./assets/frames2/noia-0.webp";
 import coda0 from "./assets/frames2/coda-0.webp";
@@ -159,6 +160,7 @@ import bFurtiva5 from "./assets/buddy/furtiva-5.webp";
 import bFurtiva6 from "./assets/buddy/furtiva-6.webp";
 import bFurtiva7 from "./assets/buddy/furtiva-7.webp";
 import bMalato0 from "./assets/buddy/malato-0.webp";
+import bVisita0 from "./assets/buddy/visita-0.webp";
 import bStordito0 from "./assets/buddy/stordito-0.webp";
 import bNoia0 from "./assets/buddy/noia-0.webp";
 import bCoda0 from "./assets/buddy/coda-0.webp";
@@ -248,6 +250,7 @@ import cFurtiva5 from "./assets/coniglio/furtiva-5.webp";
 import cFurtiva6 from "./assets/coniglio/furtiva-6.webp";
 import cFurtiva7 from "./assets/coniglio/furtiva-7.webp";
 import cMalato0 from "./assets/coniglio/malato-0.webp";
+import cVisita0 from "./assets/coniglio/visita-0.webp";
 import cStordito0 from "./assets/coniglio/stordito-0.webp";
 import cFame0 from "./assets/coniglio/fame-0.webp";
 import cNoia0 from "./assets/coniglio/noia-0.webp";
@@ -347,14 +350,14 @@ import { angerLevel, giveTreat, isAngry, isLift, isUpset, makePeace as calmDown,
 import { isOnPet, treatHidden, treatRange, treatSpot, TREAT_CHEW_MS, TREAT_MS } from "./engine/treat";
 import { Treat } from "./features/treat/Treat";
 import { GULP_MS, isIll, isThrow, startCare } from "./engine/sick";
-import { drawCare, drawDizzyStars } from "./features/treat/careArt";
-import { checkup, cured, debtClock, MAX_LATE, plaster, plasterHint, plasterReady, WRONGS_TO_ILL, type Owed } from "../../shared/illness";
+import { drawPlaster, drawDizzyStars } from "./features/treat/careArt";
+import { checkup, cured, debtClock, MAX_LATE, plaster, plasterHint, plasterReady, visited, visitHint, visitReady, WRONGS_TO_ILL, type Owed } from "../../shared/illness";
 import { drawTreatInMouth, TREAT_IMG } from "./features/treat/treatArt";
 import { footY, hitLevel, landingLevel, levelOf, objectPlaces, roomLevels, seaSeatX, type LevelId } from "./engine/roomLevels";
 import { BOWL_ONLY, DRINK_POSE, WATER_ONLY, MEAL_MS, MEAL_POSES, mealChew, mealScale, mealStep, placeMeal, type MealPose } from "./engine/meal";
 import { allowAgain, canLeak } from "../../shared/bathroom";
 import { borrow, canBorrow, loanNow } from "../../shared/gameLoan";
-import { createWorld, healthOf, withHealth, knockObject, repairObject, addMess, relieve, cleanMesses, registerCare, dayNumber, homeObjectBlock, careCard, growthStage, type WorldState, type ObjId } from "../../shared/homeWorld";
+import { createWorld, healthOf, withHealth, knockObject, repairObject, addMess, relieve, cleanMesses, registerCare, dayNumber, homeObjectBlock, careCard, carePrizeDue, carePrizeTaken, growthStage, type WorldState, type ObjId } from "../../shared/homeWorld";
 import { WishBubble } from "./features/wish/WishBubble";
 import {
   createWishSlot, stepWishSlot, satisfyWishSlot, wishRewardPlan,
@@ -627,6 +630,8 @@ export interface FrameSet {
   sick: FrameDef;
   /** stordito dopo un volo; smorfia della pastiglia; beve (la ciotola è nell'immagine, come nella pappa) */
   dizzy: FrameDef;
+  /** seduto con lo stetoscopio al collo */
+  visit: FrameDef;
   gulp: FrameDef;
   drink: FrameDef;
   /** annoiato, spalmato a terra; nascosto dietro le zampe */
@@ -646,7 +651,7 @@ const NINA_SET: FrameSet = {
   tug: F(tira0, 1.15, 462 / 361),
   sneak: [furtiva0, furtiva1, furtiva2, furtiva3, furtiva4, furtiva5, furtiva6, furtiva7].map((x) => F(x, 1, 493 / 256)),
   sick: F(malato0, 1, 452 / 403),
-  dizzy: F(stordito0, 1, 371 / 464), gulp: F(pillola0, 1, 402 / 483), drink: F(nBeve, 1, 1),
+  visit: F(visita0, 1, 369 / 460), dizzy: F(stordito0, 1, 371 / 464), gulp: F(pillola0, 1, 402 / 483), drink: F(nBeve, 1, 1),
   bored: F(noia0, 1.37, 547 / 308), peek: F(nascondi0, 1, 426 / 475),
   eat: EAT_F,
   groom: GROOM_F,
@@ -697,7 +702,7 @@ const BUDDY_SET: FrameSet = {
   tug: F(bTira0, 1.13, 453 / 333),
   sneak: [bFurtiva0, bFurtiva1, bFurtiva2, bFurtiva3, bFurtiva4, bFurtiva5, bFurtiva6, bFurtiva7].map((x) => F(x, 1, 515 / 256)),
   sick: F(bMalato0, 1, 460 / 388),
-  dizzy: F(bStordito0, 1, 383 / 451), gulp: F(bPillola0, 1, 425 / 415), drink: F(bBeve, 1, 1),
+  visit: F(bVisita0, 1, 378 / 458), dizzy: F(bStordito0, 1, 383 / 451), gulp: F(bPillola0, 1, 425 / 415), drink: F(bBeve, 1, 1),
   bored: F(bNoia0, 1.37, 547 / 328), peek: F(bNascondi0, 1, 382 / 461),
   eat: [F(bEat1, 1, B_SIT), F(bEat1, 1, B_SIT), F(bEat1, 1, B_SIT)],
   groom: [bGroom0, bGroom0].map((x) => F(x, 1, B_SIT)),
@@ -756,7 +761,7 @@ const COOKIE_SET: FrameSet = {
   tug: F(cTira0, 1.2, 479 / 299),
   sneak: [cFurtiva0, cFurtiva1, cFurtiva2, cFurtiva3, cFurtiva4, cFurtiva5, cFurtiva6, cFurtiva7].map((x) => F(x, 1, 479 / 241)),
   sick: F(cMalato0, 1, 470 / 353),
-  dizzy: F(cStordito0, 1, 251 / 471), gulp: F(cPillola0, 1, 237 / 483), drink: F(cBeve, 1, 1),
+  visit: F(cVisita0, 1, 233 / 476), dizzy: F(cStordito0, 1, 251 / 471), gulp: F(cPillola0, 1, 237 / 483), drink: F(cBeve, 1, 1),
   bored: F(cNoia0, 1.29, 515 / 297), peek: F(cGroom0, 1, C_SIT),
   eat: [cEat1, cEat1, cEat1].map((x) => F(x, 1, C_SIT)),
   groom: [cGroom0, cGroom0].map((x) => F(x, 1, C_SIT)),
@@ -792,7 +797,7 @@ const setDefs = (set: FrameSet): FrameDef[] => [
   set.playBow, set.landPose, set.flightPro, set.sleepPose, set.wakePose, ...set.nannaRitual,
   ...set.idle, ...set.walk, ...set.run, set.stalk, ...set.jump, ...set.bat,
   ...set.roll, ...set.eat, ...set.meal, ...set.groom, ...set.knead, ...set.held, ...set.nanna,
-  ...set.jump8, ...set.roll4, ...set.belly, set.potty, set.tug, ...set.sneak, set.sick, set.dizzy, set.gulp, set.drink, set.bored, set.peek, set.tail, ...set.purr, ...set.stretchSeq,
+  ...set.jump8, ...set.roll4, ...set.belly, set.potty, set.tug, ...set.sneak, set.sick, set.dizzy, set.visit, set.gulp, set.drink, set.bored, set.peek, set.tail, ...set.purr, ...set.stretchSeq,
   ...(set.chew ? [...set.chew.bone, ...set.chew.slipper] : []),
 ];
 const REST_INDEX = { base: 0, half: 1, closed: 2, ear: 3, right: 4, left: 5 } as const;
@@ -986,7 +991,7 @@ export function App() {
   const checkupRef = useRef<() => void>(() => {});
   /** lo spavento per cui ha già spiegato il cerotto */
   const plasterToldRef = useRef(0);
-  const healthNewsRef = useRef<(news: "hurt" | "hungry" | "ill" | "late" | "soon") => void>(() => {});
+  const healthNewsRef = useRef<(news: "hurt" | "shield" | "hungry" | "ill" | "late" | "soon") => void>(() => {});
   const scheduleMindRef = useRef<() => void>(() => {});
   const handleSessionEventRef = useRef<(id: SessionId, event: SessionEvent, sess: SessionState) => void>(() => {});
   /* vuota quando la chiede, piena quando gliela servi */
@@ -1102,7 +1107,8 @@ export function App() {
   const [chatDraft, setChatDraft] = useState("");
   const [chatError, setChatError] = useState("");
   const [chatPose, setChatPose] = useState<{ pose: ChatPose; nonce: number }>({ pose: "saluto", nonce: 0 });
-  const lastChatActionRef = useRef<ChatAction>("testatina");
+  /** ultimo gesto fatto in chat; null = chat aperta senza dirsi niente */
+  const lastChatActionRef = useRef<ChatAction | null>(null);
   const chatCharacterRef = useRef<CharacterId | null>(null);
   const chatScrollRef = useRef<HTMLDivElement | null>(null);
   const greetedRef = useRef(false);
@@ -1323,7 +1329,6 @@ export function App() {
               sim.current.modeEnd = nowG + 2800;
               sim.current.emotionOverride = "amore";
               sim.current.emotionUntil = nowG + 4000;
-              burstRef.current("heart", line.hearts);
               sayRef.current(line.text, 5200);
             }
           }, 1100);
@@ -1882,7 +1887,27 @@ export function App() {
   }
 
   /* una cura vera di oggi: riempie i tre pallini della scheda */
-  const countCare = () => homeMutate((w) => registerCare(w, Date.now()));
+  const countCare = () => {
+    homeMutate((w) => registerCare(w, Date.now()));
+    window.setTimeout(() => carePrizeRef.current(), 2600); /* prima si legge «Cuore +6», e il server ha già salvato la cura */
+  };
+  /* alla terza cura del giorno i punti arrivano subito, una volta sola */
+  const carePrizeRef = useRef(() => {});
+  const carePrizeBusy = useRef(false);
+  carePrizeRef.current = () => {
+    const w = sim.current.mindMeta.mondo, day = w ? dayNumber(Date.now(), w.primoGiornoMs) : 0;
+    if (!w || carePrizeBusy.current || !carePrizeDue(w, day)) return;
+    const profile = activeProfileIdRef.current;
+    carePrizeBusy.current = true;
+    api.dayCares({}).then((res) => {
+      if (activeProfileIdRef.current !== profile) return;
+      queryClient.setQueryData(["pet"], { state: res.state });
+      homeMutate((x) => carePrizeTaken(x, day));
+      if (!res.gained) return;
+      setGain({ text: `Tre cure oggi: +${res.gained} punti`, id: performance.now() });
+      burst("star", 5);
+    }).catch(() => { /* server non raggiungibile: ci riprova alla prossima cura */ }).finally(() => { carePrizeBusy.current = false; });
+  };
 
   /* chi continua ad accarezzarlo, dopo il premio, gli fa mostrare la pancia */
   const wantsBelly = (s: Sim) => Boolean(s.bellyOpen) && !s.hop && (s.mode === "purr" || s.mode === "askCuddle");
@@ -2732,7 +2757,7 @@ export function App() {
     api.health({ event: "pill" }).then((res) => {
       if (activeProfileIdRef.current !== profile || sim.current.character !== pet) return;
       queryClient.setQueryData(["pet"], { state: res.state });
-      homeMutate((w) => withHealth(w, pet, cured()));
+      homeMutate((w) => withHealth(w, pet, cured(healthOf(w, pet))));
       flushMindRef.current();
       const now = performance.now();
       s.emotionOverride = "felice"; s.emotionUntil = now + 4000;
@@ -2772,11 +2797,11 @@ export function App() {
     if (tool === "cerotto" && s.hurtAt && plasterToldRef.current !== s.hurtAt && now - s.hurtAt > 4500) { plasterToldRef.current = s.hurtAt; say(pickLine("askPlaster"), 4200); }
   }
   function askVisit() {
-    if (tooIll()) return;
+    if (tooIll() || !visitReady(healthOf(sim.current.mindMeta.mondo, sim.current.character), Date.now())) return;
     visitUntilRef.current = performance.now() + 45000;
     sim.current.lastInteract = performance.now();
     syncTool();
-    say("Lo stetoscopio è sul tappeto: vuoi sentirmi il cuore, {nome}?", 3200);
+    say("Lo stetoscopio è sul tappeto: mi ascolti il cuore, {nome}?", 3200);
   }
   function useTool(tool: CareTool) {
     const s = sim.current, now = performance.now();
@@ -2809,6 +2834,8 @@ export function App() {
   }
   checkupRef.current = () => {
     const s = sim.current;
+    homeMutate((w) => withHealth(w, s.character, visited(healthOf(w, s.character), Date.now())));
+    flushMindRef.current();
     say(checkup(healthOf(s.mindMeta.mondo, s.character), s), 5200);
   };
   /* notizie dal motore: ogni torto si salva subito; tempo scaduto = un punto in meno e giochi chiusi */
@@ -2819,6 +2846,7 @@ export function App() {
       if (sim.current.mode === "game") stopInteractivePlayLocal(true);
       return;
     }
+    if (news === "shield") setGain({ text: "Spavento annullato dalla visita", id: performance.now() });
     if (news !== "late") return;
     const profile = activeProfileIdRef.current, pet = sim.current.character;
     api.health({ event: "late" }).then((res) => {
@@ -3896,7 +3924,7 @@ export function App() {
         case "gulp":
           return set.gulp;
         case "care":
-          return set.idle[0] as FrameDef;
+          return s.careTool === "visita" && frameReadySafe(set.visit) ? set.visit : set.idle[0] as FrameDef;
         case "drink":
           return frameReadySafe(set.drink) ? set.drink : set.stalk;
         case "stretch":
@@ -4063,8 +4091,8 @@ const drawPose = (d: FrameDef, alphaVal: number) => {
             if (s.mode === "treat" && d === CHARACTERS[s.character].frames.idle[0]) {
               drawTreatInMouth(ctx, s.character, s.modeTime * 1000, (x, y) => [(x - dm.bx - dm.axOff) * dm.sc, (y - dm.by) * dm.sc - dm.dh], dm.sc, canvasImg, reduced);
             }
-            if (s.mode === "care" && s.careTool && d === CHARACTERS[s.character].frames.idle[0]) {
-              drawCare(ctx, s.character, s.careTool, s.modeTime * 1000, (x, y) => [(x - dm.bx - dm.axOff) * dm.sc, (y - dm.by) * dm.sc - dm.dh], dm.sc, canvasImg, reduced);
+            if (s.mode === "care" && s.careTool === "cerotto" && d === CHARACTERS[s.character].frames.idle[0]) {
+              drawPlaster(ctx, s.character, s.modeTime * 1000, (x, y) => [(x - dm.bx - dm.axOff) * dm.sc, (y - dm.by) * dm.sc - dm.dh], dm.sc, canvasImg, reduced);
             }
           }
         }
@@ -4413,7 +4441,7 @@ if (zzzRef.current) {
       const { idle, smile, wink } = CHARACTERS[s.character].frames;
       const gesture = idle.indexOf(s.curDef) > 0 || s.curDef === smile || s.curDef === wink;
       touchPoseRef.current = { def: (gesture ? idle[0] : s.curDef) || null, until: nowMs + 1200 };
-      if (s.mode === "stalk" || s.mode === "chase") { s.mode = "sit"; s.nextThink = nowMs + 2200; }
+      if (s.mode === "stalk" || s.mode === "chase" || s.mode === "walk") { s.mode = "sit"; s.vx = 0; s.route = null; s.dash = null; s.nextThink = nowMs + 2200; }
       s.grabDX = p.x - s.x;
       s.grabDY = p.y - s.y;
       s.grabMoved = 0;
@@ -4657,7 +4685,7 @@ if (zzzRef.current) {
     if (soundRef.current) playSound(curDef().voiceSound, sim.current.character);
     /* risponde qui nell'app; il pannello offre anche il pulsante per aprire duck.ai (`buildDuckHandoffPrompt`) */
     setChatPose((prev) => ({ pose: "saluto", nonce: prev.nonce + 1 }));
-    lastChatActionRef.current = "testatina";
+    lastChatActionRef.current = null;
     setChatOpen(true);
     /* Quando non c'e' ancora una conversazione lasciamo chatMsgs vuoto: chi apre la chat vede il
        benvenuto amichevole del proprio personaggio con i 4 suggerimenti pronti da toccare, invece di
@@ -4683,6 +4711,7 @@ if (zzzRef.current) {
     if (s.sleeping || s.mode === "held" || s.mode === "air" || isIll(s)) return;
     const now = performance.now();
     const a = lastChatActionRef.current;
+    if (!a) return;
     if (a === "salto") { jumpRef.current(sizeRef.current.w / 2, groundY() - 170, 1); return; }
     const mode: Mode = a === "testatina" ? "headbutt"
       : a === "impastamento" ? "knead"
@@ -5217,7 +5246,8 @@ if (zzzRef.current) {
                 : `${owed.late ? "Castigo, niente giochi. " : ""}Da recuperare: ${pointsWord(owed.left)}${owed.late < MAX_LATE ? ` in ${debtClock(health)}` : ""}`,
               stern: !health.malato && Boolean(owed?.late),
               scares: !health.malato && health.torti ? { n: health.torti, of: WRONGS_TO_ILL, hint: plasterHint(health) } : null,
-              onVisit: health.malato || sleepingUi ? null : askVisit,
+              visit: health.malato ? null : visitHint(health, Date.now()),
+              onVisit: sleepingUi || !visitReady(health, Date.now()) ? null : askVisit,
             }}
             needsCare={!sleepingUi && !health.malato && statsUi.anger > 0 && !!homeView?.world.arrabbiatoBisogni}
             growth={homeView ? { points: Math.round(bondPoints), day: homeView.day, stage: growthStage(homeView.day), ...careCard(homeView.world, homeView.day), temper: temperName(temperOf(state?.traits ?? sim.current.traits).id, characterUi), prize: <NextPrize pet={characterUi} points={bondPoints} best={bestPoints} won={keptGames} full={bondFull} /> } : null}

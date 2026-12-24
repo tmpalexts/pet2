@@ -369,7 +369,7 @@ export function decideNextBehavior(s: SimState, now: number, input: SimInput): v
                 say(pickLine("loaf"), 2400); } },
         { w: 15 + tr.pigra * 0.2, run: () => { s.mode = "groom"; s.modeEnd = now + rand(5500, 8000); } },
         { w: 12 + tr.coccolona * 0.22, run: () => { s.mode = "knead"; s.modeEnd = now + rand(5500, 8000); s.needs.coccole = Math.max(0, s.needs.coccole - 16); } },
-        { w: 5 + tr.coccolona * 0.12, run: () => { s.mode = "headbutt"; s.modeEnd = now + rand(3600, 5000); burstRef.current("heart", 3); s.needs.coccole = Math.max(0, s.needs.coccole - 20); } },
+        { w: 5 + tr.coccolona * 0.12, run: () => { s.mode = "headbutt"; s.modeEnd = now + rand(3600, 5000); s.needs.coccole = Math.max(0, s.needs.coccole - 20); } },
         { w: 20 + tr.curiosa * 0.16, run: () => { s.mode = "watch"; s.modeEnd = now + rand(7000, 11000); } },
         { w: 10, run: () => { s.targetX = rand(64, Math.max(90, W - 64)); s.speed = rand(36, 54) * (reduced ? 0.6 : 1); s.mode = "walk"; } },
         { w: 1.6, run: () => { s.mode = "stalk"; s.modeEnd = now + 1100; s.airTarget = { x: clampN(s.x + rand(-90, 90), 58, W - 58), y: groundY() - rand(70, 120) }; } },

@@ -1,7 +1,7 @@
 // Test puri del mondo della casa (v23): oggetti che cadono, sporco, rabbia da bisogni, crescita.
 import {
   createWorld, parseWorld, bisogniArrabbiato, knockObject, repairObject, addMess, cleanMesses,
-  tickAngerDamage, registerCare, dayNumber, growthStage, goalToday, careCard, ANGER_ENTER_AT, ANGER_EXIT_AT,
+  tickAngerDamage, registerCare, dayNumber, growthStage, goalToday, careCard, carePrizeDue, carePrizeTaken, ANGER_ENTER_AT, ANGER_EXIT_AT,
 } from "../shared/homeWorld";
 import { parseMind, createMind, serializeMind, advanceMind, resetDayMind } from "../shared/animalMind";
 
@@ -63,20 +63,17 @@ const DAY = 24 * 3600 * 1000;
   assert(calm.knocked === null, "calmo: nessun danno");
 }
 
-/* 5. Crescita: giorni, stadi e stelle per gli obiettivi raggiunti */
+/* 5. Crescita: giorni, stadi e cure di oggi */
 {
   assert(dayNumber(NOW, NOW) === 1 && dayNumber(NOW + 3 * DAY + 5, NOW) === 4, "giorni: 1 il primo, poi uno per giorno");
+  const night = new Date(2026, 5, 3, 23, 50).getTime();
+  assert(dayNumber(night + 20 * 60_000, night) === 2 && dayNumber(night - 8 * 3600_000 + DAY, night - 8 * 3600_000 - 60_000) === 2, "il giorno cambia a mezzanotte, non all'ora in cui si è cominciato");
   assert(growthStage(1) === "Cucciolo" && growthStage(3) === "Giovane" && growthStage(10) === "Adulto", "stadi: cucciolo, giovane, adulto");
   let w = createWorld(NOW);
   w = registerCare(w, NOW); w = registerCare(w, NOW + 1000); w = registerCare(w, NOW + 2000);
   assert(goalToday(w).done === 3, "obiettivo: 3 cure oggi");
-  assert(w.stelle === 0, "la stella arriva a giorno chiuso, non subito");
   w = registerCare(w, NOW + DAY + 1000);
-  assert(w.stelle === 1 && w.cureOggi === 1 && w.giornoCorrente === 2, "giorno dopo: una stella e cure azzerate");
-  let lazy = createWorld(NOW);
-  lazy = registerCare(lazy, NOW);
-  lazy = registerCare(lazy, NOW + DAY + 1);
-  assert(lazy.stelle === 0, "meno di 3 cure: nessuna stella");
+  assert(w.cureOggi === 1 && w.giornoCorrente === 2, "giorno dopo: cure azzerate");
 }
 
 /* 6. Persistenza tollerante dentro la mente */
@@ -93,16 +90,17 @@ const DAY = 24 * 3600 * 1000;
   assert(junk.cureOggi === 0, "dati corrotti: valori negativi azzerati");
 }
 
-/* 6 bis. La scheda: il giorno dopo mostra già oggi a zero e la stellina di ieri, senza cambiare quando si salva */
+/* 6 bis. La scheda: alla terza cura i punti sono dovuti, una volta sola; il giorno dopo si riparte da zero */
 {
   let w = createWorld(NOW);
   for (let i = 0; i < 3; i++) w = registerCare(w, NOW + i);
   const same = (a: object, b: object) => JSON.stringify(a) === JSON.stringify(b);
-  assert(same(careCard(w, 1), { done: 3, goal: 3, stars: 0 }), "scheda: stesso giorno, tre cure e stellina ancora da arrivare");
-  assert(same(careCard(w, 2), { done: 0, goal: 3, stars: 1 }), "scheda: il giorno dopo si riparte da zero con la stellina di ieri");
-  const next = registerCare(w, NOW + DAY);
-  assert(next.stelle === 1 && same(careCard(next, 2), { done: 1, goal: 3, stars: 1 }), "scheda: con la prima cura il numero salvato è quello già mostrato");
-  assert(careCard(registerCare(createWorld(NOW), NOW), 2).stars === 0, "scheda: con una cura sola niente stellina");
+  assert(!carePrizeDue(registerCare(createWorld(NOW), NOW), 1), "con una cura sola niente punti");
+  assert(same(careCard(w, 1), { done: 3, goal: 3, paid: false }) && carePrizeDue(w, 1), "tre cure: i punti arrivano oggi stesso");
+  const paid = parseWorld(JSON.parse(JSON.stringify(carePrizeTaken(w, 1))), NOW);
+  assert(same(careCard(paid, 1), { done: 3, goal: 3, paid: true }) && !carePrizeDue(registerCare(paid, NOW + 9), 1), "presi una volta, per oggi basta: anche dopo un salvataggio");
+  assert(same(careCard(paid, 2), { done: 0, goal: 3, paid: false }), "il giorno dopo si riparte da zero");
+  assert(parseWorld({ ...w, premioCure: undefined, stelle: 4 }, NOW).premioCure === 0, "vecchi salvataggi con le stelline: si leggono lo stesso");
 }
 
 /* 7. Regressione: il tempo e il reset giornaliero non devono cancellare la casa */

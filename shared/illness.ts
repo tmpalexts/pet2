@@ -4,8 +4,10 @@
 // - Finché è malato sta sdraiato e non gioca. Guarisce solo con la pastiglia, che costa 1 punto di Legame.
 // - Il punteggio di prima va recuperato in fretta. Se il tempo scade perde un altro punto e i giochi restano chiusi
 //   finché non torna: è il castigo. I premi già aperti non si perdono, e pappa e coccole bastano sempre per rimediare.
+// - La visita con lo stetoscopio, una al giorno, viene prima: il prossimo torto non conta.
 // Tutti i tempi contano solo mentre si sta insieme: lontani dal gioco non ci si ammala e non scade niente.
 // Ogni peluche ha la sua salute (`salute` in `homeWorld.ts`), come ha i suoi punti.
+import { dayKey } from "./today";
 
 /** Sotto questa Pappa la fame è un torto: è poco sopra il punto in cui si ferma da sola mentre si sta insieme (34). */
 export const HUNGER_AT = 35;
@@ -40,12 +42,18 @@ export interface Health {
   ritardo: number;
   /** secondi insieme prima del prossimo cerotto (0 = c'è) */
   cerotto: number;
+  /** fatta la visita: il prossimo torto non conta */
+  scudo: boolean;
+  /** epoch ms dell'ultima visita (0 = mai): una al giorno */
+  visita: number;
 }
 
 /** Il punteggio da recuperare dopo la pastiglia: quanti punti mancano e quante volte è scaduto il tempo. */
 export interface Owed { left: number; late: number }
 
-export const healthy = (): Health => ({ torti: 0, calma: 0, fame: 0, malato: null, ritardo: 0, cerotto: 0 });
+export const healthy = (): Health => ({ torti: 0, calma: 0, fame: 0, malato: null, ritardo: 0, cerotto: 0, scudo: false, visita: 0 });
+/** Tutto dimenticato, ma la visita di oggi resta fatta. */
+const afresh = (h: Health): Health => ({ ...healthy(), scudo: h.scudo, visita: h.visita });
 
 export function parseHealth(raw: unknown): Health {
   const o = raw && typeof raw === "object" ? raw as Record<string, unknown> : {};
@@ -54,14 +62,16 @@ export function parseHealth(raw: unknown): Health {
     torti: Math.floor(num("torti", WRONGS_TO_ILL - 1)), calma: num("calma", FORGET_S), fame: num("fame", HUNGER_S),
     malato: o.malato === "fame" || o.malato === "volo" || o.malato === "rabbia" ? o.malato : null,
     ritardo: num("ritardo", DEBT_S), cerotto: num("cerotto", PLASTER_S),
+    scudo: o.scudo === true, visita: Math.floor(num("visita", 8.64e15)),
   };
 }
 
-/** Un torto: al terzo si ammala. Chi è già malato non può stare peggio. */
+/** Un torto: al terzo si ammala. Chi è già malato non può stare peggio; dopo la visita il primo non conta. */
 export function wrong(h: Health, cause: IllCause): Health {
   if (h.malato) return h;
+  if (h.scudo) return { ...h, scudo: false, calma: 0 };
   const torti = h.torti + 1;
-  return torti >= WRONGS_TO_ILL ? { ...healthy(), malato: cause } : { ...h, torti, calma: 0 };
+  return torti >= WRONGS_TO_ILL ? { ...afresh(h), malato: cause } : { ...h, torti, calma: 0 };
 }
 
 /** Quanto manca alla scadenza quando il peluche lo ricorda. */
@@ -75,7 +85,7 @@ export function tickHealth(h: Health, s: number, now: { satiety: number; owed: b
   if (next.calma >= FORGET_S) { next.torti -= 1; next.calma = 0; }
   next.ritardo = now.owed ? h.ritardo + s : 0;
   next.fame = now.satiety < HUNGER_AT ? h.fame + s : 0;
-  if (next.fame >= HUNGER_S) return { health: { ...healthy(), malato: "fame" }, news: "ill" };
+  if (next.fame >= HUNGER_S) return { health: { ...afresh(next), malato: "fame" }, news: "ill" };
   if (next.ritardo >= DEBT_S) return { health: { ...next, ritardo: 0 }, news: "late" };
   const left = DEBT_S - REMIND_S;
   return { health: next, news: h.fame < HUNGER_S / 2 && next.fame >= HUNGER_S / 2 ? "hungry" : h.ritardo < left && next.ritardo >= left ? "soon" : null };
@@ -86,20 +96,26 @@ export const plasterReady = (h: Health): boolean => !h.malato && h.torti > 0 && 
 /** Messo il cerotto: un torto in meno, e la calma ricomincia per quello che resta. */
 export const plaster = (h: Health): Health => (plasterReady(h) ? { ...h, torti: h.torti - 1, calma: 0, cerotto: PLASTER_S } : h);
 
-/** La visita con lo stetoscopio: com'è adesso, detto da lui. Il gioco mette il nome al posto di {nome}. */
+/** Una visita al giorno, e serve solo se non è già protetto. Il malato ha bisogno della pastiglia. */
+export const visitReady = (h: Health, nowMs: number): boolean => !h.malato && !h.scudo && (!h.visita || dayKey(h.visita) !== dayKey(nowMs));
+export const visited = (h: Health, nowMs: number): Health => (visitReady(h, nowMs) ? { ...h, scudo: true, visita: nowMs } : h);
+/** Nella scheda, accanto al pulsante «Visita»: a che cosa serve, o quando torna. */
+export const visitHint = (h: Health, nowMs: number): string => (h.scudo ? "Visita fatta: il prossimo spavento non conta."
+  : visitReady(h, nowMs) ? "Una visita al giorno: dopo, il prossimo spavento non conta." : "La prossima visita è domani.");
+
+/** Finita la visita: com'è adesso, detto da lui, e che da ora è protetto. Il gioco mette il nome al posto di {nome}. */
 export function checkup(h: Health, now: { satiety: number; energy: number; happiness: number }): string {
   if (h.torti) {
     const min = Math.max(1, Math.ceil((FORGET_S - h.calma) / 60));
-    return `Il cuore batte forte, ma ho ancora ${h.torti === 1 ? "uno spavento" : `${h.torti} spaventi`}. ${plasterReady(h) ? "Un cerotto ne toglie uno, {nome}." : `Con la calma ne passa uno fra ${min} ${min === 1 ? "minuto" : "minuti"}.`}`;
+    return `Ho ancora ${h.torti === 1 ? "uno spavento" : `${h.torti} spaventi`}. ${plasterReady(h) ? "Un cerotto ne toglie uno" : `Con la calma ne passa uno fra ${min} ${min === 1 ? "minuto" : "minuti"}`}, {nome}. Il prossimo non conta.`;
   }
-  if (now.satiety < HUNGER_AT) return "Il cuore batte forte, ma la pancia è vuota: mi serve la pappa, {nome}.";
-  if (now.energy < HUNGER_AT) return "Il cuore batte piano piano: ho sonno, {nome}.";
-  if (now.happiness < HUNGER_AT) return "Il cuore batte, ma gli mancano le coccole, {nome}.";
-  return "Il cuore batte forte e la pancia è contenta: sto bene, {nome}!";
+  const need = now.satiety < HUNGER_AT ? "Il cuore batte forte, ma mi serve la pappa, {nome}." : now.energy < HUNGER_AT ? "Il cuore batte piano piano: ho sonno, {nome}."
+    : now.happiness < HUNGER_AT ? "Il cuore batte, ma gli mancano le coccole, {nome}." : "Il cuore batte forte: sto bene, {nome}!";
+  return `${need} Il prossimo spavento non conta.`;
 }
 
 /** Presa la pastiglia: sta bene e i torti sono dimenticati. */
-export const cured = (): Health => healthy();
+export const cured = (h: Health): Health => afresh(h);
 
 const clock = (secs: number): string => { const s = Math.max(0, Math.ceil(secs)); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`; };
 /** «2:35»: quanto resta per recuperare. */

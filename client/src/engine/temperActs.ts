@@ -90,7 +90,6 @@ export function actByTemper(s: SimState, now: number, input: SimInput, show = fa
   const huff = () => { s.mode = "angry"; s.modeEnd = now + 2600; };
   const love = (mode: Mode, ms: number) => () => {
     s.mode = mode; s.modeEnd = now + ms; s.vx = 0;
-    input.events.push({ type: "burst", kind: "heart", count: 2 });
   };
   /* si mette a pancia in su da solo; quello che vuole lo dice già lui */
   const flop = () => { startBelly(s, now); rt.nextTemperLineAt = Math.max(rt.nextTemperLineAt ?? 0, now + 12000); };

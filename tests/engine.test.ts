@@ -14,7 +14,8 @@ import { SAY, SAY_BUDDY, SAY_COOKIE } from "../client/src/engine/lines";
 import { startSleepStatePure, startWakeStatePure, startWalkToPure } from "../client/src/engine/modes";
 import { groundYFor } from "../client/src/engine/roomLayout";
 import { displayedBodyMotion, MAX_BODY_STRETCH } from "../client/src/engine/bodyMotion";
-import { createWorld, homeObjectBlock, knockObject, type ObjId } from "../shared/homeWorld";
+import { createWorld, healthOf, homeObjectBlock, knockObject, withHealth, type ObjId } from "../shared/homeWorld";
+import { visited } from "../shared/illness";
 import { startSession, type SessionId } from "../client/src/features/play/playSession";
 import { footY, levelOf, roomLevels, seaSeatX } from "../client/src/engine/roomLevels";
 import { angerLevel, FASTIDIO_PRESA, giveTreat, isAngry, isLift, makePeace, MUSO_DA, PACE_SOTTO, provoke, RABBIA_AL_SECONDO, soothe, stepAnger } from "../client/src/engine/anger";
@@ -996,9 +997,49 @@ console.log("✓ Test carattere OK: sette modi di fare diversi su tutti e tre, s
       assert.equal(r.events.filter((e) => e.type === "checkup").length, tool === "visita" ? 1 : 0);
       if (tool === "visita") assert.equal(r.events.filter((e) => e.type === "burst" && e.kind === "heart").length, BEATS.length, `${tag}: un cuoricino a battito`);
     }
+
+    /* dopo la visita il primo volo non conta e lo dice, il secondo sì */
+    for (const [torti, news] of [[0, "shield"], [1, "hurt"]] as const) {
+      if (news === "shield") s.mindMeta.mondo = withHealth(createWorld(0), ch, visited(healthOf(createWorld(0), ch), now));
+      s.level = 0; s.anger = 0; s.sulking = false;
+      fling();
+      r = run(4.5);
+      const h = healthOf(s.mindMeta.mondo, ch);
+      assert.deepEqual([h.torti, h.scudo, r.events.flatMap((e) => (e.type === "health" ? [e.news] : []))], [torti, false, [news]], `${tag}: volo dopo la visita (${news})`);
+      assert.ok(r.seen.includes("dizzy"), `${tag}: la botta si vede lo stesso`);
+    }
   }
 }
-console.log("✓ Test cura OK: stordito dopo un volo, smorfia e acqua, sete da solo, cerotto e visita su tutti e tre.");
+console.log("✓ Test cura OK: stordito dopo un volo, smorfia e acqua, sete da solo, cerotto e visita su tutti e tre, e dopo la visita il primo spavento non conta.");
+
+/* ---------------- Cuori e stelle: solo in risposta a chi gioca ---------------- */
+for (const ch of ["nina", "buddy", "cookie"] as const) for (const mood of [75, 98]) {
+  const s = makeSim(ch), makeInput = makeInputFactory(ch, mood, false, 100, true), seen = new Set<string>(), modes = new Set<string>();
+  s.traits = { ...NEUTRAL_TRAITS, coccolona: 90 }; s.bellyOpen = true;
+  for (let i = 0; i < 30 * 900; i++) {
+    const now = 60000 + i * (1000 / 30), input = makeInput(now);
+    s.satiety = 90; s.happiness = mood; s.energy = 90; s.needs.noia = 10;
+    updateScene(s, 1 / 30, now, input);
+    modes.add(s.mode);
+    for (const e of input.events) if (e.type === "burst") seen.add(e.kind);
+  }
+  assert.ok(modes.has("headbutt") || modes.has("purr") || modes.has("knead"), `${ch}: in un quarto d'ora qualche gesto affettuoso lo fa (${[...modes]})`);
+  assert.deepEqual([...seen].filter((k) => ["heart", "star", "sparkle"].includes(k)), [], `${ch}, Cuore ${mood}: lasciato in pace non escono cuori o stelle`);
+}
+/* un dito fermo su di lui non è una preda: niente «Preso!», niente cuori e niente salti finché non si alza */
+for (const ch of ["nina", "buddy", "cookie"] as const) for (const up of [30, 150]) {
+  const s = makeSim(ch), makeInput = makeInputFactory(ch, 80, false, 100, true);
+  let now = 60000;
+  const run = (sec: number, pending: boolean) => { const out: SimInput["events"] = []; for (let i = 0; i < sec * 60; i++) { now += DT * 1000; const input = makeInput(now); input.grab.pending = pending; updateScene(s, DT, now, input); out.push(...input.events); } return out; };
+  s.mode = "sit"; s.nextThink = now + 1e6;
+  s.finger = { x: s.x + 8, y: s.y - up, down: true, id: 1 };
+  const held = run(2, true);
+  assert.deepEqual([s.mode, held.filter((e) => e.type === "burst")], ["sit", []], `${ch}: dito fermo a ${up} px, resta seduto`);
+  s.finger = { x: s.x + 150, y: s.y - 20, down: true, id: 2 };
+  const caught = run(2, false);
+  assert.ok(caught.some((e) => e.type === "burst" && e.kind === "heart"), `${ch}: se invece lo rincorre e lo prende, il cuore c'è`);
+}
+console.log("✓ Test cuori e stelle OK: da soli non compaiono mai, neanche a Cuore pieno.");
 
 /* ---------------- Noia e corsa dietro al dito ---------------- */
 for (const ch of ["nina", "buddy", "cookie"] as const) {

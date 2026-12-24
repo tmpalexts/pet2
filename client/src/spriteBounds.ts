@@ -62,6 +62,7 @@ import bFurtiva5 from "./assets/buddy/furtiva-5.webp";
 import bFurtiva6 from "./assets/buddy/furtiva-6.webp";
 import bFurtiva7 from "./assets/buddy/furtiva-7.webp";
 import bMalato0 from "./assets/buddy/malato-0.webp";
+import bVisita0 from "./assets/buddy/visita-0.webp";
 import bStordito0 from "./assets/buddy/stordito-0.webp";
 import bNoia0 from "./assets/buddy/noia-0.webp";
 import bNascondi0 from "./assets/buddy/nascondi-0.webp";
@@ -148,6 +149,7 @@ import cFurtiva5 from "./assets/coniglio/furtiva-5.webp";
 import cFurtiva6 from "./assets/coniglio/furtiva-6.webp";
 import cFurtiva7 from "./assets/coniglio/furtiva-7.webp";
 import cMalato0 from "./assets/coniglio/malato-0.webp";
+import cVisita0 from "./assets/coniglio/visita-0.webp";
 import cStordito0 from "./assets/coniglio/stordito-0.webp";
 import cFame0 from "./assets/coniglio/fame-0.webp";
 import cNoia0 from "./assets/coniglio/noia-0.webp";
@@ -259,6 +261,7 @@ import furtiva5 from "./assets/frames2/furtiva-5.webp";
 import furtiva6 from "./assets/frames2/furtiva-6.webp";
 import furtiva7 from "./assets/frames2/furtiva-7.webp";
 import malato0 from "./assets/frames2/malato-0.webp";
+import visita0 from "./assets/frames2/visita-0.webp";
 import stordito0 from "./assets/frames2/stordito-0.webp";
 import noia0 from "./assets/frames2/noia-0.webp";
 import coda0 from "./assets/frames2/coda-0.webp";
@@ -340,6 +343,7 @@ const RAW_BOXES: Array<[string, Box]> = [
   [bFurtiva6, [3, 2, 510, 252]],
   [bFurtiva7, [3, 2, 510, 252]],
   [bMalato0, [2, 2, 456, 384]],
+  [bVisita0, [3, 2, 372, 454]],
   [bStordito0, [2, 2, 379, 447]],
   [bNoia0, [2, 2, 543, 324]],
   [bNascondi0, [2, 2, 377, 457]],
@@ -426,6 +430,7 @@ const RAW_BOXES: Array<[string, Box]> = [
   [cFurtiva6, [11, 2, 466, 237]],
   [cFurtiva7, [48, 2, 429, 237]],
   [cMalato0, [2, 2, 465, 349]],
+  [cVisita0, [2, 3, 229, 471]],
   [cStordito0, [2, 2, 247, 467]],
   [cNoia0, [2, 2, 511, 293]],
   [cFame0, [2, 2, 232, 470]],
@@ -537,6 +542,7 @@ const RAW_BOXES: Array<[string, Box]> = [
   [furtiva6, [2, 2, 489, 248]],
   [furtiva7, [2, 2, 489, 248]],
   [malato0, [2, 2, 447, 399]],
+  [visita0, [3, 2, 364, 456]],
   [stordito0, [2, 3, 367, 459]],
   [noia0, [2, 2, 543, 303]],
   [coda0, [3, 2, 472, 474]],
@@ -618,6 +624,7 @@ const RAW_AX: Array<[string, number]> = [
   [bFurtiva6, 259],
   [bFurtiva7, 259],
   [bMalato0, 228],
+  [bVisita0, 157],
   [bStordito0, 168],
   [bNoia0, 276],
   [bNascondi0, 191],
@@ -704,6 +711,7 @@ const RAW_AX: Array<[string, number]> = [
   [cFurtiva6, 229],
   [cFurtiva7, 192],
   [cMalato0, 234],
+  [cVisita0, 114],
   [cStordito0, 138],
   [cNoia0, 256],
   [cFame0, 116],
@@ -815,6 +823,7 @@ const RAW_AX: Array<[string, number]> = [
   [furtiva6, 248],
   [furtiva7, 248],
   [malato0, 222],
+  [visita0, 217],
   [stordito0, 220],
   [noia0, 277],
   [coda0, 240],

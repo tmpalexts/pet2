@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
-"""Salute: malato con la borsa del ghiaccio, stordito dopo un volo, la smorfia della pastiglia. E gli attrezzi:
+"""Salute: malato con la borsa del ghiaccio, stordito dopo un volo, la smorfia della pastiglia, la visita. E gli attrezzi:
 pastiglia, stetoscopio e cerotto di feltro.
 
-Le immagini in `sprite-src-{malato,stordito,pillola}/` e gli attrezzi in `sprite-src-oggetti/` sono creati con il generatore
+Le immagini in `sprite-src-{malato,stordito,pillola,visita}/` e gli attrezzi in `sprite-src-oggetti/` sono creati con il generatore
 partendo dalle pose vere, su fondale verde.
 
 Serve Python con numpy, scipy e pillow. Uso: python3 scripts/prepara-malato.py.
@@ -25,6 +25,7 @@ POSES = {
     "malato": {"nina": 0.66, "buddy": 0.53, "cookie": 0.60},
     "stordito": {"nina": 0.60, "buddy": 0.58, "cookie": 0.58},
     "pillola": {"nina": 0.65, "buddy": 0.53, "cookie": 0.66},
+    "visita": {"nina": 0.626, "buddy": 0.606, "cookie": 0.632},  # la stessa posa seduta, con lo stetoscopio al collo
 }
 MIRROR = {("malato", "buddy")}  # tutti e tre guardano a destra
 TOOLS = {"pastiglia": 240, "stetoscopio": 220, "cerotto": 220}
@@ -48,6 +49,8 @@ def main():
     for pose, sizes in POSES.items():
         for pet, k in sizes.items():
             f = clean(O.src(f"sprite-src-{pose}", f"{pet}.webp"))
+            if pose == "visita" and pet != "nina":
+                f[..., 1] = np.minimum(f[..., 1], (f[..., 0] + f[..., 2]) * 0.535 + 2)  # il pelo chiaro prende il verde del fondale
             if (pose, pet) in MIRROR:
                 f = f[:, ::-1]
             f = B.trim(f)

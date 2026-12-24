@@ -134,7 +134,7 @@ export function arrivalGreetingLine(args: {
   petName: string;
   hoursAway: number;
   dayTogether: number;
-}): { text: string; hearts: number } | null {
+}): { text: string } | null {
   const { kind, hoursAway, dayTogether } = args;
   const specialDays = new Set([1, 7, 14, 30, 50, 100, 200, 365]);
   if (dayTogether > 1 && specialDays.has(dayTogether)) {
@@ -143,7 +143,7 @@ export function arrivalGreetingLine(args: {
       : kind === "buddy"
         ? `Bau! ${dayTogether} giorni insieme, {nome}! Il mio posto preferito è ancora vicino a te!`
         : `Squittio! ${dayTogether} giorni insieme, {nome}! Guarda come siamo cresciuti in affetto!`;
-    return { text: warm, hearts: 10 };
+    return { text: warm };
   }
   if (hoursAway >= 3) {
     const reunion = kind === "nina"
@@ -151,10 +151,10 @@ export function arrivalGreetingLine(args: {
       : kind === "buddy"
         ? "Bau! {nome}, che felicità vederti! Scodinzolo di gioia!"
         : "Squittio! {nome}, che bello rivederti! Testatina di benvenuto!";
-    return { text: reunion, hearts: 10 };
+    return { text: reunion };
   }
   if (hoursAway >= 0.5) {
-    return { text: COMPANION_PERSONAS[kind].wakeBubble, hearts: 6 };
+    return { text: COMPANION_PERSONAS[kind].wakeBubble };
   }
   return null;
 }

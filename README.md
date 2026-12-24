@@ -32,11 +32,12 @@ Ognuno ha pose, voce e battute sue. Nome e dimensione si cambiano nelle Impostaz
 
 ## Cosa si può fare
 
-- **Vivere nella stanza.** Il peluche passeggia sul tappeto, salta sulle panche, guarda il mare e dorme. Si accarezza, si solleva e si lancia con il dito o con il mouse.
+- **Vivere nella stanza.** Il peluche passeggia sul tappeto, salta sulle panche, guarda il mare e dorme. Si accarezza e si solleva con il dito o con il mouse. Lanciarlo gli fa male.
 - **Giocare.** Nove giochi guidati da te: agguato, pallina, scatola, corda, farfalla, percorsi, riporto, zampe bagnate e capricciosa. Si parte con la pallina e gli altri si conquistano uno alla volta. Ogni giorno se ne può provare uno ancora chiuso, a scelta. Con Buddy, che non fa dispetti, al posto della capricciosa c'è *Rosicchia*: gli scambi la pantofola con il suo osso. Si vince con 5 punti prima di perdere i 3 cuori. La prima volta due figure piccole mostrano il gesto da fare.
 - **Prendersene cura.** Quattro barre mostrano pappa, cuore, energia e rabbia. Tenerlo in aria lo fa arrabbiare, una carezza lo calma e un dolcetto gliela fa passare subito. Se lo si tiene su troppo a lungo può scappargli la pipì: succede di rado, al massimo una volta al giorno, e si pulisce con un tocco. Se vuoi rivederla, in «Gioca» c'è «Falla rifare». Le barre salgono sempre meno verso il massimo: per un Cuore pieno serve un po' di tutto, non venti carezze.
+- **Trattarlo bene.** Tre lanci o arrabbiature ravvicinate, oppure la pappa dimenticata, e si ammala: si sdraia e non gioca. La pastiglia lo guarisce e costa 1 punto. Se il punto non torna entro 3 minuti di gioco se ne perde un altro e i giochi restano chiusi finché non si recupera.
 - **Usare la stanza.** Toccando la tazza, il fiore, la finestra o i cuscini il peluche ci va, e la barra giusta sale. Vale anche rimettere a posto quello che è caduto.
-- **Costruire il Legame.** Pappe, coccole, desideri e giochi vinti danno punti che non si perdono mai, fino a 20 al giorno. A ogni traguardo arriva un premio: un gioco nuovo, un regalo per la stanza (cuscino, giocattolo portafortuna, angolo per riposare) oppure i grattini sulla pancia, con il peluche che si sdraia e scalcia felice. Si vede sempre qual è il prossimo e quanto manca.
+- **Costruire il Legame.** Pappe, coccole, desideri e giochi vinti danno punti, fino a 20 al giorno. A ogni traguardo arriva un premio: un gioco nuovo, un regalo per la stanza (cuscino, giocattolo portafortuna, angolo per riposare) oppure i grattini sulla pancia, con il peluche che si sdraia e scalcia felice. Si vede sempre qual è il prossimo e quanto manca.
 - **Chiacchierare.** Il peluche ricorda ciò che gli racconti, inventa indovinelli e racconta storie ambientate nella stanza. Se gli scrivi «Giochiamo?» propone i suoi giochi con un pulsante che li apre.
 - **Giocare in famiglia.** Ogni persona ha il suo profilo, con ricordi, progressi e chat separati.
 

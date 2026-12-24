@@ -15,7 +15,7 @@ export type ClipName =
   | "idle" | "walk" | "run" | "stalk" | "leap" | "fall" | "held" | "land" | "roll"
   | "eat" | "groom" | "purr" | "knead" | "stretch" | "sleep" | "sleepRitual" | "bat" | "meow" | "yawn" | "wake" | "crouch"
   | "zoomies" | "tail" | "hide" | "headbutt" | "watch"
-  | "angry" | "love" | "scared" | "sad" | "happy" | "bored" | "hungry" | "sleepy" | "calm" | "playbow" | "treat" | "chew" | "belly" | "potty" | "tug";
+  | "angry" | "love" | "scared" | "sad" | "happy" | "bored" | "hungry" | "sleepy" | "calm" | "playbow" | "treat" | "chew" | "belly" | "potty" | "tug" | "sick";
 
 export type Mode =
   | "sit" | "walk" | "crouch" | "groom" | "stretch" | "roll" | "meow"
@@ -27,13 +27,15 @@ export type Mode =
   | "nap"
   /** mangia il dolcetto che calma (engine/treat.ts) */
   | "treat"
+  /** malato: sta sdraiato finché non prende la pastiglia (sick.ts) */
+  | "sick"
   /** a pancia in su per i grattini (engine/belly.ts) */
   | "belly";
 
 /** Meta su un piano della stanza; `then` = cosa fa appena arrivato. */
 export interface Route { level: LevelId; x: number; then?: "watch" | "loaf"; dir?: 1 | -1; /** ci va di corsa */ hurry?: boolean }
 
-export type Emotion = "arrabbiata" | "amore" | "felice" | "triste" | "spaventata" | "annoiata" | "affamata" | "assonnata" | "serena" | "dorme";
+export type Emotion = "arrabbiata" | "amore" | "felice" | "triste" | "spaventata" | "annoiata" | "affamata" | "assonnata" | "serena" | "dorme" | "malata";
 
 export interface FrameDef { src: string; w: number; ar: number; img: HTMLImageElement | null; broken: boolean; retries: number; nextRetry: number }
 
@@ -59,6 +61,8 @@ export interface Sim {
   brim?: { over: number; held: number; warned: boolean };
   /** gli scappa: appena ha le zampe a terra corre sul tappetino */
   leak?: boolean;
+  /** lanciato: lo si scopre quando tocca terra. `hurtAt`: ultimo torto; `boiled`: in questa arrabbiatura è già arrivato al pieno */
+  flung?: boolean; hurtAt?: number; boiled?: boolean;
   bowlUntil: number; bowlX: number;
   lastCatchMsg: number; lastTapCall: number; rollStart: number;
   sleeping: boolean; energy: number; happiness: number; satiety: number; ready: boolean;
@@ -200,6 +204,8 @@ export interface SimInput {
   reduced: boolean;
   /** oggi la pipì può ancora scappargli (una al giorno, shared/bathroom.ts) */
   leakAllowed?: boolean;
+  /** c'è un punteggio da recuperare e il castigo può ancora crescere (shared/illness.ts) */
+  owed?: boolean;
   soundEnabled: boolean;
   mustGiveName: boolean;
   chatOpen: boolean;
@@ -228,6 +234,8 @@ export type SimEvent =
   | { type: "mind"; kind: MindEvent }
   /** regalo usato fino in fondo: il server applica l'effetto */
   | { type: "gift"; id: UsableGift }
+  /** torto, fame, malattia o tempo scaduto (shared/illness.ts) */
+  | { type: "health"; news: "hurt" | "hungry" | "ill" | "late" }
   | { type: "session"; id: SessionState["id"]; event: SessionEvent; sess: SessionState };
 
 export type SimState = Sim;

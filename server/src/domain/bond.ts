@@ -1,6 +1,8 @@
 // Sistema «Legame» (Amicizia) — puro, senza Node/DOM/React, condiviso fra server e client.
 // Regole non negoziabili:
-// - Cresce SOLO: non scende MAI, non scade, niente streak da non perdere, nessun senso di colpa.
+// - Non scade e non cala stando lontani. Scende solo per la pastiglia (1 punto) e, se il punteggio di prima non torna
+//   in tempo, per il castigo: `spendForPill` e `missDeadline`, regole in `shared/illness.ts`.
+// - Un premio aperto resta aperto: vale il punteggio più alto raggiunto (`prizeScore`).
 // - Salvato per personaggio (nina, buddy, cookie) e per profilo (nella colonna dedicata bond_json
 //   di pet_profile_state): clearMemory che azzera brainJson NON tocca mai Legame né regali!
 // - NON salvato in brainJson per quel preciso motivo.
@@ -8,6 +10,7 @@
 import { BELLY_POINTS, GAME_POINTS } from "../../../shared/gameUnlocks";
 import { GIFT_IDS, GIFT_POINTS, type RoomGiftId } from "../../../shared/roomGifts";
 import { dayKey } from "../../../shared/today";
+import { MAX_LATE, PILL_COST, type Owed } from "../../../shared/illness";
 
 export type BondCharacter = "nina" | "buddy" | "cookie";
 export type BondGiftId = RoomGiftId;
@@ -50,6 +53,10 @@ export const DAILY_BOND_MAX = 20;
 
 export interface BondEntryView {
   points: number;
+  /** il punteggio che conta per i premi: non scende con la pastiglia */
+  best: number;
+  /** punti da recuperare dopo la pastiglia, null se è tutto a posto */
+  owed: Owed | null;
   /** per oggi ha dato tutti i punti che poteva: si continua domani */
   dayFull: boolean;
   unlockedIds: BondGiftId[];
@@ -67,6 +74,11 @@ export interface StoredBondData {
   oggi: { giorno: string; punti: Record<BondCharacter, number> };
   /** i punti veri, messi da parte mentre il codice di prova tiene aperti tutti i premi (shared/testCode.ts) */
   veri?: Record<BondCharacter, number>;
+  /** punteggio dei premi già aperti, quando è più alto dei punti; `bestVeri` come `veri` */
+  best?: Partial<Record<BondCharacter, number>>;
+  bestVeri?: Partial<Record<BondCharacter, number>>;
+  /** dopo la pastiglia: il punteggio a cui tornare e quante volte è scaduto il tempo */
+  debiti?: Partial<Record<BondCharacter, { meta: number; ritardi: number }>>;
 }
 
 export interface BondGainResult {
@@ -94,6 +106,10 @@ export function createEmptyStoredBond(): StoredBondData {
   };
 }
 
+const PETS: readonly BondCharacter[] = ["nina", "buddy", "cookie"];
+/** Il punteggio che apre i premi. */
+export const prizeScore = (stored: StoredBondData, ch: BondCharacter): number => Math.max(stored.points[ch], stored.best?.[ch] ?? 0);
+
 const givenToday = (stored: StoredBondData, ch: BondCharacter, nowMs: number): number =>
   stored.oggi.giorno === dayKey(nowMs) ? stored.oggi.punti[ch] : 0;
 
@@ -115,6 +131,16 @@ export function parseStoredBond(json: string | null | undefined): StoredBondData
     }
     const v = raw.veri as Record<string, unknown> | undefined;
     if (v && typeof v === "object") out.veri = { nina: finiteNonNeg(v.nina), buddy: finiteNonNeg(v.buddy), cookie: finiteNonNeg(v.cookie) };
+    for (const k of ["best", "bestVeri"] as const) {
+      const r = raw[k] as Record<string, unknown> | undefined;
+      const kept = Object.fromEntries(PETS.map((c) => [c, finiteNonNeg(r?.[c])]).filter(([, n]) => (n as number) > 0));
+      if (Object.keys(kept).length) out[k] = kept;
+    }
+    const owed = raw.debiti as Record<string, { meta?: unknown; ritardi?: unknown } | undefined> | undefined;
+    for (const c of PETS) {
+      const meta = finiteNonNeg(owed?.[c]?.meta);
+      if (meta > out.points[c]) out.debiti = { ...out.debiti, [c]: { meta, ritardi: Math.min(MAX_LATE, Math.floor(finiteNonNeg(owed?.[c]?.ritardi))) } };
+    }
     if (Array.isArray(raw.recentCuddles)) {
       out.recentCuddles = raw.recentCuddles
         .map((x) => finiteNonNeg(x))
@@ -145,11 +171,43 @@ export function unlockedGifts(points: number): BondGiftId[] {
   return GIFT_IDS.filter((id) => p >= GIFT_POINTS[id]);
 }
 
+export function owedOf(stored: StoredBondData, ch: BondCharacter): Owed | null {
+  const d = stored.debiti?.[ch];
+  return d ? { left: Math.max(1, Math.ceil(d.meta - stored.points[ch])), late: d.ritardi } : null;
+}
+
+/** Toglie punti: i premi restano aperti, e il tetto di oggi si abbassa uguale, così si possono sempre recuperare. */
+function takePoints(prev: StoredBondData, ch: BondCharacter, amount: number): StoredBondData {
+  const lost = Math.min(amount, prev.points[ch]);
+  return {
+    ...prev,
+    points: { ...prev.points, [ch]: Math.round((prev.points[ch] - lost) * 10) / 10 },
+    best: { ...prev.best, [ch]: prizeScore(prev, ch) },
+    oggi: { ...prev.oggi, punti: { ...prev.oggi.punti, [ch]: Math.max(0, prev.oggi.punti[ch] - lost) } },
+  };
+}
+
+/** La pastiglia: costa un punto, e si torna al punteggio di prima. Chi è a zero la riceve lo stesso, e ne deve uno. */
+export function spendForPill(prev: StoredBondData, character: BondCharacter): StoredBondData {
+  const ch = asChar(character), old = prev.debiti?.[ch];
+  const meta = Math.max(old?.meta ?? 0, Math.round(prev.points[ch]), PILL_COST);
+  return { ...takePoints(prev, ch, PILL_COST), debiti: { ...prev.debiti, [ch]: { meta, ritardi: old?.ritardi ?? 0 } } };
+}
+
+/** Il tempo per recuperare è scaduto: un altro punto in meno, fino a `MAX_LATE` volte. Senza debito non succede niente. */
+export function missDeadline(prev: StoredBondData, character: BondCharacter): StoredBondData {
+  const ch = asChar(character), owed = prev.debiti?.[ch];
+  if (!owed || owed.ritardi >= MAX_LATE) return prev;
+  return { ...takePoints(prev, ch, 1), debiti: { ...prev.debiti, [ch]: { ...owed, ritardi: owed.ritardi + 1 } } };
+}
+
 export function bondViewFromStored(stored: StoredBondData, nowMs = 0): BondMapView {
   const make = (ch: BondCharacter): BondEntryView => ({
     points: Math.round(finiteNonNeg(stored.points[ch])),
+    best: Math.round(prizeScore(stored, ch)),
+    owed: owedOf(stored, ch),
     dayFull: givenToday(stored, ch, nowMs) >= DAILY_BOND_MAX,
-    unlockedIds: unlockedGifts(stored.points[ch]),
+    unlockedIds: unlockedGifts(prizeScore(stored, ch)),
   });
   return { nina: make("nina"), buddy: make("buddy"), cookie: make("cookie") };
 }
@@ -169,11 +227,12 @@ export function bondGiftName(gift: BondGiftId): string {
 
 /** Codice di prova: la prima volta apre tutti i premi a tutti e tre, la seconda rimette i punti di prima. */
 export function toggleAllPrizes(prev: StoredBondData): { stored: StoredBondData; open: boolean } {
-  const { veri, ...rest } = prev;
-  if (veri) return { stored: { ...rest, points: { ...veri } }, open: false };
+  const { veri, bestVeri, best, ...all } = prev;
+  const { debiti: _forgiven, ...rest } = all; /* il codice azzera anche i punti da recuperare */
+  if (veri) return { stored: { ...rest, points: { ...veri }, ...(bestVeri ? { best: bestVeri } : {}) }, open: false };
   const top = Math.max(...GAME_POINTS, ...GIFT_IDS.map((id) => GIFT_POINTS[id]), BELLY_POINTS);
   const up = (n: number) => Math.max(n, top);
-  return { stored: { ...rest, veri: { ...prev.points }, points: { nina: up(prev.points.nina), buddy: up(prev.points.buddy), cookie: up(prev.points.cookie) } }, open: true };
+  return { stored: { ...rest, veri: { ...prev.points }, ...(best ? { best, bestVeri: best } : {}), points: { nina: up(prev.points.nina), buddy: up(prev.points.buddy), cookie: up(prev.points.cookie) } }, open: true };
 }
 
 /**
@@ -195,9 +254,12 @@ export function applyBondGainPure(
     lastByReason: { ...prev.lastByReason },
     oggi: prev.oggi,
     ...(prev.veri ? { veri: prev.veri } : {}),
+    ...(prev.best ? { best: prev.best } : {}),
+    ...(prev.bestVeri ? { bestVeri: prev.bestVeri } : {}),
+    ...(prev.debiti ? { debiti: { ...prev.debiti } } : {}),
   };
   const ch = asChar(character);
-  const beforeUnlocked = unlockedGifts(next.points[ch]);
+  const beforeUnlocked = unlockedGifts(prizeScore(next, ch));
   const wanted = Math.max(0, Math.round(finiteNonNeg(amount)));
   const none: BondGainResult = { stored: next, gained: 0, counted: false, unlockedNow: [] };
 
@@ -228,7 +290,8 @@ export function applyBondGainPure(
   next.points[ch] = Math.round((finiteNonNeg(next.points[ch]) + gained) * 10) / 10;
   if (opts.cuddle) next.recentCuddles = [...next.recentCuddles.slice(-15), nowMs];
 
-  const afterUnlocked = unlockedGifts(next.points[ch]);
+  if (next.debiti?.[ch] && next.points[ch] >= next.debiti[ch]!.meta) delete next.debiti[ch]; /* recuperato: il castigo finisce */
+  const afterUnlocked = unlockedGifts(prizeScore(next, ch));
   const unlockedNow = afterUnlocked.filter((g) => !beforeUnlocked.includes(g));
   return { stored: next, gained, counted: true, unlockedNow };
 }

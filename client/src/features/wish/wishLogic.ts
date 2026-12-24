@@ -43,7 +43,7 @@ export interface WishPickContext {
 /** Modalità in cui il peluche sta facendo qualcosa di fisico/gioco: il fumetto non deve disturbare. */
 const BUSY_MODES = new Set([
   "held", "air", "land", "eat", "game", "playtime", "sleep", "sleepRitual", "wake",
-  "zoomies", "mischief", "scared", "angry", "chase", "stalk", "ball", "nap", "treat", "belly",
+  "zoomies", "mischief", "scared", "angry", "chase", "stalk", "ball", "nap", "treat", "belly", "sick",
 ]);
 
 const KIND_LABEL_ARIA: Record<WishKind, string> = {

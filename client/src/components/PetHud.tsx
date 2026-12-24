@@ -7,6 +7,8 @@ export interface PetHudProps extends NeedsBarsProps {
   /** come sta, detto una volta sola */
   mood: string;
   moodColor: string;
+  /** salute: com'è adesso, e che cosa serve (pastiglia o punti da recuperare); `stern` = castigo in corso */
+  health?: { state: string; note: string | null; stern: boolean };
   /** arrabbiato perché trascurato: al posto dell'umore si legge che cosa gli serve */
   needsCare: boolean;
   masc: boolean;
@@ -26,7 +28,7 @@ export interface PetHudProps extends NeedsBarsProps {
 const stageFor = (stage: string, masc: boolean) => (masc ? stage : stage.replace(/o$/, "a"));
 
 /** La scheda in alto: nome, umore e quattro barre. Un tocco apre il resto: giorni insieme, stelline, cure di oggi e il tuo nome. */
-export function PetHud({ petName, mood, moodColor, needsCare, masc, growth, ownerName, onRename, slim, playing, cardRef, gain, ...bars }: PetHudProps) {
+export function PetHud({ health, petName, mood, moodColor, needsCare, masc, growth, ownerName, onRename, slim, playing, cardRef, gain, ...bars }: PetHudProps) {
   const [wanted, setOpen] = useState(false);
   const boxRef = useRef<HTMLDivElement | null>(null);
   const open = wanted && !playing && growth !== null;
@@ -57,6 +59,7 @@ export function PetHud({ petName, mood, moodColor, needsCare, masc, growth, owne
           )}
         </div>
         {!slim && <div className="mt-1"><NeedsBars {...bars} /></div>}
+        {health?.note && !playing && <p data-testid="health-note" className={`mt-1 rounded-lg px-2 py-1 text-[12px] font-extrabold leading-snug ${health.stern ? "bg-[#fde4e8] text-[#9f1239]" : "bg-[#e3f6f8] text-[#0b5563]"}`}>{health.note}</p>}
         {growth && !playing && (
           <button
             type="button" data-testid="pet-hud-toggle" aria-expanded={open} aria-controls="pet-hud-details" onClick={() => setOpen(!open)}
@@ -73,6 +76,7 @@ export function PetHud({ petName, mood, moodColor, needsCare, masc, growth, owne
         <div id="pet-hud-details" data-avoid data-testid="pet-hud-details" className="bubble-pop pointer-events-auto absolute inset-x-0 top-full mt-1.5 rounded-2xl bg-white/97 px-3 py-2.5 text-[13px] font-semibold leading-snug text-[#4b2a3d] shadow-md ring-1 ring-pink-200/70">
           <p><b className="font-extrabold">Giorno {growth.day}</b> insieme · {stageFor(growth.stage, masc)}</p>
           <p className="mt-1">Carattere: <b data-testid="pet-temper" className="font-extrabold">{growth.temper}</b></p>
+          {health && <p data-testid="health-state" className="mt-1">Salute: {health.state}</p>}
           <div className="mt-1.5">{growth.prize}</div>
           <p className="mt-1.5 flex items-center gap-2">
             Cure di oggi

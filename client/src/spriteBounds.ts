@@ -7,8 +7,6 @@
 
 import affamata0 from "./assets/frames3/affamata-0.webp";
 import agguato0 from "./assets/frames2/agguato-0.webp";
-import agguato1 from "./assets/frames2/agguato-1.webp";
-import agguato2 from "./assets/frames2/agguato-2.webp";
 import agguato3 from "./assets/frames2/agguato-3.webp";
 import amore0 from "./assets/frames3/amore-0.webp";
 import arrabbiata0 from "./assets/frames3/arrabbiata-0.webp";
@@ -55,6 +53,15 @@ import bPenzola3 from "./assets/buddy/penzola-3.webp";
 import bRest0 from "./assets/buddy/rest-0.webp";
 import bBagno0 from "./assets/buddy/bagno-0.webp";
 import bTira0 from "./assets/buddy/tira-0.webp";
+import bFurtiva0 from "./assets/buddy/furtiva-0.webp";
+import bFurtiva1 from "./assets/buddy/furtiva-1.webp";
+import bFurtiva2 from "./assets/buddy/furtiva-2.webp";
+import bFurtiva3 from "./assets/buddy/furtiva-3.webp";
+import bFurtiva4 from "./assets/buddy/furtiva-4.webp";
+import bFurtiva5 from "./assets/buddy/furtiva-5.webp";
+import bFurtiva6 from "./assets/buddy/furtiva-6.webp";
+import bFurtiva7 from "./assets/buddy/furtiva-7.webp";
+import bMalato0 from "./assets/buddy/malato-0.webp";
 import bPancia0 from "./assets/buddy/pancia-0.webp";
 import bPancia1 from "./assets/buddy/pancia-1.webp";
 import bPancia2 from "./assets/buddy/pancia-2.webp";
@@ -74,9 +81,7 @@ import bSalto2 from "./assets/buddy/salto-2.webp";
 import bSalto3 from "./assets/buddy/salto-3.webp";
 import bSalto4 from "./assets/buddy/salto-4.webp";
 import bSpaventata0 from "./assets/buddy/spaventata-0.webp";
-import bStalk0 from "./assets/buddy/stalk-0.webp";
 import bStalk1 from "./assets/buddy/stalk-1.webp";
-import bStalk2 from "./assets/buddy/stalk-2.webp";
 import bStretch0 from "./assets/buddy/stretch-0.webp";
 import bStretch1 from "./assets/buddy/stretch-1.webp";
 import bTriste0 from "./assets/buddy/triste-0.webp";
@@ -130,6 +135,15 @@ import cPenzola3 from "./assets/coniglio/penzola-3.webp";
 import cRest0 from "./assets/coniglio/rest-0.webp";
 import cBagno0 from "./assets/coniglio/bagno-0.webp";
 import cTira0 from "./assets/coniglio/tira-0.webp";
+import cFurtiva0 from "./assets/coniglio/furtiva-0.webp";
+import cFurtiva1 from "./assets/coniglio/furtiva-1.webp";
+import cFurtiva2 from "./assets/coniglio/furtiva-2.webp";
+import cFurtiva3 from "./assets/coniglio/furtiva-3.webp";
+import cFurtiva4 from "./assets/coniglio/furtiva-4.webp";
+import cFurtiva5 from "./assets/coniglio/furtiva-5.webp";
+import cFurtiva6 from "./assets/coniglio/furtiva-6.webp";
+import cFurtiva7 from "./assets/coniglio/furtiva-7.webp";
+import cMalato0 from "./assets/coniglio/malato-0.webp";
 import cPancia0 from "./assets/coniglio/pancia-0.webp";
 import cPancia1 from "./assets/coniglio/pancia-1.webp";
 import cPancia2 from "./assets/coniglio/pancia-2.webp";
@@ -147,7 +161,6 @@ import cSalto4 from "./assets/coniglio/salto-4.webp";
 import cSonnolenta0 from "./assets/coniglio/sonnolenta-0.webp";
 import cSpaventata0 from "./assets/coniglio/spaventata-0.webp";
 import cStalk0 from "./assets/coniglio/stalk-0.webp";
-import cStalk1 from "./assets/coniglio/stalk-1.webp";
 import cStalk2 from "./assets/coniglio/stalk-2.webp";
 import cStretch0 from "./assets/coniglio/stretch-0.webp";
 import cStretch1 from "./assets/coniglio/stretch-1.webp";
@@ -229,6 +242,15 @@ import rollB0 from "./assets/frames/roll2-0.webp";
 import rollB1 from "./assets/frames/roll2-1.webp";
 import bagno0 from "./assets/frames2/bagno-0.webp";
 import tira0 from "./assets/frames2/tira-0.webp";
+import furtiva0 from "./assets/frames2/furtiva-0.webp";
+import furtiva1 from "./assets/frames2/furtiva-1.webp";
+import furtiva2 from "./assets/frames2/furtiva-2.webp";
+import furtiva3 from "./assets/frames2/furtiva-3.webp";
+import furtiva4 from "./assets/frames2/furtiva-4.webp";
+import furtiva5 from "./assets/frames2/furtiva-5.webp";
+import furtiva6 from "./assets/frames2/furtiva-6.webp";
+import furtiva7 from "./assets/frames2/furtiva-7.webp";
+import malato0 from "./assets/frames2/malato-0.webp";
 import pancia0 from "./assets/frames2/pancia-0.webp";
 import pancia1 from "./assets/frames2/pancia-1.webp";
 import pancia2 from "./assets/frames2/pancia-2.webp";
@@ -250,8 +272,6 @@ type Box = readonly [number, number, number, number];
 const RAW_BOXES: Array<[string, Box]> = [
   [affamata0, [0, 0, 373, 460]],
   [agguato0, [5, 62, 450, 230]],
-  [agguato1, [13, 5, 434, 286]],
-  [agguato2, [16, 8, 427, 284]],
   [agguato3, [19, 54, 421, 238]],
   [amore0, [0, 0, 379, 460]],
   [arrabbiata0, [0, 0, 507, 460]],
@@ -298,6 +318,15 @@ const RAW_BOXES: Array<[string, Box]> = [
   [bRest0, [3, 118, 453, 218]],
   [bBagno0, [2, 3, 583, 443]],
   [bTira0, [2, 2, 449, 329]],
+  [bFurtiva0, [3, 2, 510, 251]],
+  [bFurtiva1, [3, 2, 510, 251]],
+  [bFurtiva2, [3, 2, 510, 252]],
+  [bFurtiva3, [3, 2, 510, 252]],
+  [bFurtiva4, [3, 2, 510, 252]],
+  [bFurtiva5, [3, 2, 510, 252]],
+  [bFurtiva6, [3, 2, 510, 252]],
+  [bFurtiva7, [3, 2, 510, 252]],
+  [bMalato0, [4, 4, 450, 311]],
   [bPancia0, [2, 2, 759, 295]],
   [bPancia1, [2, 2, 759, 295]],
   [bPancia2, [2, 2, 759, 295]],
@@ -313,13 +342,11 @@ const RAW_BOXES: Array<[string, Box]> = [
   [bSalto3, [54, 2, 350, 314]],
   [bSalto4, [9, 2, 439, 293]],
   [bSpaventata0, [2, 10, 455, 344]],
-  [bStalk0, [33, 2, 393, 294]],
   [bStalk1, [3, 48, 450, 248]],
   [bRosicchiaOsso0, [9, 9, 425, 378]],
   [bRosicchiaOsso1, [9, 9, 425, 378]],
   [bRosicchiaPantofola0, [9, 9, 425, 383]],
   [bRosicchiaPantofola1, [9, 9, 425, 383]],
-  [bStalk2, [7, 2, 443, 293]],
   [bStretch0, [46, 2, 368, 294]],
   [bStretch1, [15, 2, 429, 294]],
   [bTriste0, [4, 38, 393, 417]],
@@ -373,6 +400,15 @@ const RAW_BOXES: Array<[string, Box]> = [
   [cRest0, [6, 66, 449, 268]],
   [cBagno0, [3, 2, 508, 440]],
   [cTira0, [2, 2, 475, 295]],
+  [cFurtiva0, [35, 2, 442, 234]],
+  [cFurtiva1, [21, 2, 456, 234]],
+  [cFurtiva2, [29, 2, 448, 237]],
+  [cFurtiva3, [30, 2, 447, 237]],
+  [cFurtiva4, [16, 2, 461, 237]],
+  [cFurtiva5, [2, 2, 475, 237]],
+  [cFurtiva6, [11, 2, 466, 237]],
+  [cFurtiva7, [48, 2, 429, 237]],
+  [cMalato0, [2, 2, 465, 349]],
   [cPancia0, [2, 2, 684, 286]],
   [cPancia1, [2, 2, 684, 286]],
   [cPancia2, [2, 2, 684, 286]],
@@ -390,7 +426,6 @@ const RAW_BOXES: Array<[string, Box]> = [
   [cSonnolenta0, [11, 24, 378, 449]],
   [cSpaventata0, [11, 3, 438, 371]],
   [cStalk0, [6, 41, 449, 293]],
-  [cStalk1, [23, 4, 414, 330]],
   [cStalk2, [7, 6, 447, 328]],
   [cStretch0, [5, 55, 451, 279]],
   [cStretch1, [5, 124, 451, 210]],
@@ -472,6 +507,15 @@ const RAW_BOXES: Array<[string, Box]> = [
   [rollB1, [29, 84, 438, 271]],
   [bagno0, [2, 3, 497, 436]],
   [tira0, [2, 2, 458, 357]],
+  [furtiva0, [2, 2, 489, 252]],
+  [furtiva1, [2, 2, 489, 252]],
+  [furtiva2, [2, 2, 489, 252]],
+  [furtiva3, [2, 2, 489, 252]],
+  [furtiva4, [2, 2, 489, 252]],
+  [furtiva5, [2, 2, 489, 252]],
+  [furtiva6, [2, 2, 489, 248]],
+  [furtiva7, [2, 2, 489, 248]],
+  [malato0, [3, 2, 443, 399]],
   [pancia0, [2, 2, 685, 338]],
   [pancia1, [2, 2, 685, 338]],
   [pancia2, [2, 2, 685, 338]],
@@ -493,8 +537,6 @@ const BOX_MAP = new Map<string, Box>(RAW_BOXES);
 const RAW_AX: Array<[string, number]> = [
   [affamata0, 220],
   [agguato0, 254],
-  [agguato1, 242],
-  [agguato2, 238],
   [agguato3, 238],
   [amore0, 120],
   [arrabbiata0, 254],
@@ -541,6 +583,15 @@ const RAW_AX: Array<[string, number]> = [
   [bRest0, 220],
   [bBagno0, 310],
   [bTira0, 236],
+  [bFurtiva0, 259],
+  [bFurtiva1, 259],
+  [bFurtiva2, 259],
+  [bFurtiva3, 259],
+  [bFurtiva4, 259],
+  [bFurtiva5, 259],
+  [bFurtiva6, 259],
+  [bFurtiva7, 259],
+  [bMalato0, 228],
   [bPancia0, 380],
   [bPancia1, 380],
   [bPancia2, 380],
@@ -556,13 +607,11 @@ const RAW_AX: Array<[string, number]> = [
   [bSalto3, 167],
   [bSalto4, 232],
   [bSpaventata0, 215],
-  [bStalk0, 204],
   [bStalk1, 261],
   [bRosicchiaOsso0, 228],
   [bRosicchiaOsso1, 228],
   [bRosicchiaPantofola0, 228],
   [bRosicchiaPantofola1, 228],
-  [bStalk2, 230],
   [bStretch0, 175],
   [bStretch1, 215],
   [bTriste0, 157],
@@ -616,6 +665,15 @@ const RAW_AX: Array<[string, number]> = [
   [cRest0, 218],
   [cBagno0, 262],
   [cTira0, 240],
+  [cFurtiva0, 205],
+  [cFurtiva1, 219],
+  [cFurtiva2, 211],
+  [cFurtiva3, 210],
+  [cFurtiva4, 224],
+  [cFurtiva5, 238],
+  [cFurtiva6, 229],
+  [cFurtiva7, 192],
+  [cMalato0, 234],
   [cPancia0, 342],
   [cPancia1, 342],
   [cPancia2, 342],
@@ -633,7 +691,6 @@ const RAW_AX: Array<[string, number]> = [
   [cSonnolenta0, 189],
   [cSpaventata0, 218],
   [cStalk0, 234],
-  [cStalk1, 208],
   [cStalk2, 222],
   [cStretch0, 214],
   [cStretch1, 256],
@@ -715,6 +772,15 @@ const RAW_AX: Array<[string, number]> = [
   [rollB1, 245],
   [bagno0, 285],
   [tira0, 246],
+  [furtiva0, 248],
+  [furtiva1, 248],
+  [furtiva2, 248],
+  [furtiva3, 248],
+  [furtiva4, 248],
+  [furtiva5, 248],
+  [furtiva6, 248],
+  [furtiva7, 248],
+  [malato0, 222],
   [pancia0, 342],
   [pancia1, 342],
   [pancia2, 342],
@@ -734,6 +800,30 @@ const RAW_AX: Array<[string, number]> = [
 const AX_MAP = new Map<string, number>(RAW_AX);
 
 const RAW_SCALE_K: Array<[string, number]> = [
+  [cFurtiva0, 1.08],
+  [cFurtiva1, 1.08],
+  [cFurtiva2, 1.08],
+  [cFurtiva3, 1.08],
+  [cFurtiva4, 1.08],
+  [cFurtiva5, 1.08],
+  [cFurtiva6, 1.08],
+  [cFurtiva7, 1.08],
+  [bFurtiva0, 1.02],
+  [bFurtiva1, 1.02],
+  [bFurtiva2, 1.02],
+  [bFurtiva3, 1.02],
+  [bFurtiva4, 1.02],
+  [bFurtiva5, 1.02],
+  [bFurtiva6, 1.02],
+  [bFurtiva7, 1.02],
+  [furtiva0, 1.05],
+  [furtiva1, 1.05],
+  [furtiva2, 1.05],
+  [furtiva3, 1.05],
+  [furtiva4, 1.05],
+  [furtiva5, 1.05],
+  [furtiva6, 1.05],
+  [furtiva7, 1.05],
   [amore0, 0.95],
   [arrabbiata0, 0.72],
   [bAmore0, 1.24],

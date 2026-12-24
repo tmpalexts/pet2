@@ -50,6 +50,8 @@ export interface OfflineBrainInput {
   energy?: number;
   /** giochi già aperti (assente = tutti) */
   openGames?: readonly GameId[];
+  /** malato o in castigo: niente giochi */
+  health?: "ill" | "punished";
 }
 
 export interface OfflineBrainResult {
@@ -865,10 +867,25 @@ const ASKS_HAPPY = asks("(?:sei|ti senti|non sei) (?:un po )?(?:felice|content[o
 /* pipì e bagno: domande che i bambini fanno volentieri, risposte semplici e senza imbarazzo */
 const ASKS_POTTY = /\b(?:devi|hai|fai|vuoi|sai)\b.{0,14}\b(?:pipi|cacca|pupu)\b|\bti scappa\b|\b(?:vai|devi andare|vuoi andare) in bagno\b/;
 const GOES_POTTY = /^(?:scusa |aspetta |ora |adesso )?(?:devo (?:fare (?:la )?(?:pipi|cacca)|andare in bagno)|mi scappa(?: la (?:pipi|cacca))?)(?: arrivo| torno subito| aspettami)?$/;
+const ASKS_HEALTH = asks("(?:sei|ti senti|non sei) (?:un po )?malat[oa]|(?:stai|ti senti|non stai) (?:male|bene|meglio)|hai (?:la febbre|preso la pastiglia|bisogno della pastiglia)|che (?:cosa )?(?:hai|ti succede)");
+const ASKS_STATE = asks("come (?:stai|ti senti|va)");
 function petSelfAnswer(norm: string, input: OfflineBrainInput, name: string): OfflineBrainResult | null {
   const { kind, masc, petName, species } = input.profile;
   const o = masc ? "o" : "a";
   const wish = chatWish(norm);
+  const lively = wish === "stanco" && (input.energy ?? 0) > LIVELY_ABOVE;
+  if (input.health === "ill" && (wish === "gioco" || lively || ASKS_HEALTH.test(norm) || ASKS_STATE.test(norm) || ASKS_HAPPY.test(norm))) {
+    const reply = wish === "gioco"
+      ? `Mi piacerebbe, ${name}, ma non sto bene: sono sdraiat${o} con la borsa del ghiaccio in testa. La pastiglia è sul tappeto: appena la prendo si gioca!`
+      : `Non tanto bene, ${name}: ho la testa calda e resto sdraiat${o}. Mi serve la pastiglia, è sul tappeto accanto a me. Poi passa tutto!`;
+    return { reply, action: "nessuna", topic: "la pastiglia" };
+  }
+  if (input.health === "punished" && (wish === "gioco" || lively)) {
+    return { reply: `Ancora no, ${name}: i giochi sono chiusi finché non recuperiamo i punti della pastiglia. Con la pappa e le coccole si fa presto!`, action: "testatina", topic: "punti da recuperare" };
+  }
+  if (!input.health && ASKS_HEALTH.test(norm)) {
+    return { reply: `Sto bene, ${name}! Mi ammalo solo se mi lanciano, se mi arrabbio troppo o se resto a pancia vuota. E tu, come stai?`, action: "testatina", topic: "la mia salute" };
+  }
   if (ASKS_WHO.test(norm)) {
     const likes = kind === "buddy"
       ? "Mi piacciono la pallina, gli ossetti e scodinzolare quando arrivi"

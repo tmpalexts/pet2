@@ -79,6 +79,7 @@ export function giveTreat(s: Pick<SimState, "anger" | "angerGoal" | "sulking" | 
 
 /** Quanto lo arrabbia la vita di tutti i giorni (irritazione accumulata, bisogni trascurati), 0 = niente. */
 export function dailyAnger(s: Pick<SimState, "annoyance" | "traits" | "mindMeta" | "mode" | "sulking" | "emotionOverride" | "emotionUntil" | "calmUntil">, now: number): number {
+  if (s.mode === "sick") return 0; /* sta male: non ha la forza di arrabbiarsi */
   const calm = treatWait(s, now) > 0; /* il dolcetto copre i motivi di fondo, non un dispetto nuovo */
   const tense = !calm && s.annoyance > 58 - s.traits.arrabbiata * 0.25 ? 45 + s.annoyance * 0.55 : 0;
   const neglected = !calm && s.mindMeta.mondo?.arrabbiatoBisogni ? 60 : 0;

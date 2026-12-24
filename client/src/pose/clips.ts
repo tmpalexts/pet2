@@ -20,7 +20,8 @@ export function clipsOf(s: FrameSet): Clip[] {
     { id: "sveglia", label: "Si sveglia", steps: [[s.sleepPose, 700], [s.yawn, 1050], [s.drowsy, 850], [base, 1400]] },
     { id: "cammina", label: "Cammina", steps: loop(s.walk, 95) },
     { id: "corre", label: "Corre", steps: loop(s.run, 90) },
-    { id: "agguato", label: "Agguato", steps: [...loop(s.stalk, 280), [s.ready, 900], ...loop(s.jump, 200), [s.landPose, 480]] },
+    { id: "malato", label: "Malato", steps: [[s.sick, 3000]] },
+    { id: "agguato", label: "Agguato", steps: [...loop([...s.sneak, ...s.sneak], 80), [s.stalk, 700], [s.ready, 900], ...loop(s.jump, 200), [s.landPose, 480]] },
     { id: "zampata", label: "Zampata", steps: loop(s.bat, 420) },
     { id: "rotola", label: "Rotola", steps: loop(s.roll4, 270) },
     { id: "stira", label: "Si stira", steps: [[base, 900], [s.stretch, 2500]] },
@@ -39,7 +40,7 @@ export function clipsOf(s: FrameSet): Clip[] {
 }
 
 const USED: Partial<Record<keyof FrameSet, string>> = {
-  idle: "riposo", smile: "sorriso", wink: "occhiolino", walk: "cammina", run: "corre", stalk: "agguato", jump: "salto", bat: "zampata",
+  idle: "riposo", smile: "sorriso", wink: "occhiolino", walk: "cammina", run: "corre", stalk: "agguato", sneak: "agguato", sick: "malato", jump: "salto", bat: "zampata",
   roll: "rotola", roll4: "rotola", eat: "leccarsi", groom: "pulizia", knead: "impasta", stretch: "stiracchiamento", yawn: "sbadiglio",
   voice: "richiamo", held: "in mano", purr: "fusa", angry: "arrabbiato", love: "amore", scared: "spaventato", sad: "triste", happy: "felice",
   drowsy: "assonnato", hungry: "affamato", tail: "coda", loaf: "accucciato", ready: "pronto a scattare", playBow: "invito al gioco",

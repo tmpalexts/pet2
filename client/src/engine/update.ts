@@ -21,11 +21,17 @@ import { mealPetX, mealStep, placeMeal } from "./meal";
 import { TREAT_CHEW_MS, treatBites } from "./treat";
 import { temperPause } from "./temperActs";
 import { BELLY_HALF } from "./belly";
-import { createWorld, bisogniArrabbiato, tickAngerDamage } from "../../../shared/homeWorld";
+import { createWorld, bisogniArrabbiato, healthOf, tickAngerDamage, withHealth } from "../../../shared/homeWorld";
+import { TOGETHER_MS, WRONGS_TO_ILL, tickHealth, type IllCause } from "../../../shared/illness";
+import { hurt, isIll, mustLieDown } from "./sick";
 import { readMind, writeMind } from "./mind";
 
 /** Durata del risveglio in secondi di simulazione (fasi: sleepPose <0.7, yawn 0.7-1.75, drowsy >=1.75). */
 const WAKE_SIM_S = 2.4;
+
+/** Agguato: quanta strada copre un giro completo di zampe (in larghezze del peluche) e quanti giri al secondo al massimo. */
+const STALK_STRIDE = 0.31;
+const STALK_STEPS_S = 1.7;
 
 /** Quello che si fa solo sul tappeto. Riposare, guardare, pulirsi, fare le fusa e dormire vanno bene anche sulle panche. */
 const ON_THE_RUG: ReadonlySet<Mode> = new Set<Mode>(["chase", "stalk", "eat", "ball", "playtime", "roll", "zoomies", "hide", "askFood", "askCuddle", "explore", "mischief", "game", "belly"]);
@@ -110,6 +116,22 @@ export function updateScene(simState: SimState, dt: number, now: number, input: 
 
     s.modeTime += dt;
     s.simElapsed = (s.simElapsed ?? 0) + dt;
+    /* Un torto: si spaventa, dice quanto gli ha fatto male e, al terzo, si ammala. */
+    const wronged = (cause: IllCause) => {
+        const count = hurt(s, cause), ill = count >= WRONGS_TO_ILL;
+        s.hurtAt = now;
+        if (cause === "volo" || ill) { s.emotionOverride = "spaventata"; s.emotionUntil = now + 3200; burstRef.current("sweat", 4); }
+        sayRef.current(pickLine(ill ? "fellIll" : count === 2 ? (cause === "volo" ? "hurtAgain" : "furiousAgain") : cause === "volo" ? "hurt" : "furious"), 3400);
+        events.push({ type: "health", news: ill ? "ill" : "hurt" });
+    };
+    /* malato: si sdraia dov'è e aspetta la pastiglia */
+    if (mustLieDown(s)) {
+        s.mode = "sick"; s.modeTime = 0; s.modeStartWall = now; s.nextThink = now + 9000;
+        s.vx = 0; s.route = null; s.belly = null; s.giftUse = null; s.airTarget = null;
+        if (s.ball) { s.ball = null; setBallOn(false); }
+        makePeace(s);
+    }
+    else if (s.mode === "sick" && !isIll(s)) { s.mode = "sit"; s.modeTime = 0; s.nextThink = now + 2500; }
     /* Pipì: gli è scappata per la troppa rabbia o per lo spavento (`stepBrim`). Corre sul tappetino appena ha le zampe
        a terra e la stanza è in vista: è una cosa da vedere, non da trovare già fatta. */
     if (s.sleeping) s.leak = false;
@@ -169,6 +191,12 @@ export function updateScene(simState: SimState, dt: number, now: number, input: 
         /* Passi legati alla distanza percorsa a ritmo umano/leggibile:
            corsa ~6 pose/s (un cambio gamba ogni ~165ms, niente sfarfallio a 15/s),
            camminata ~4 pose/s. s.phase 0..1 = un ciclo completo di tutte le pose del clip. */
+        if (clip === "stalk") {
+            /* di soppiatto: un giro di zampe copre il passo vero del disegno, ma mai più in fretta di così */
+            s.phase = (s.phase + Math.min(Math.abs(s.vx) / (input.ninaW * STALK_STRIDE), STALK_STEPS_S) * dt) % 1;
+            bob = 0; rot = 0; scaleY = 1; squashX = 1;
+            return;
+        }
         const speed = Math.max(Math.abs(s.vx), 55);
         const run = Math.abs(s.vx) > 118;
         const cookie = s.character === "cookie";
@@ -241,10 +269,15 @@ export function updateScene(simState: SimState, dt: number, now: number, input: 
     if (stepAnger(s, dt, dailyAnger(s, now))) {
         events.push({ type: "mind", kind: "angerPassed" });
         if (s.mode === "angry") { s.mode = "sit"; s.vx = 0; }
-        if (s.mode === "sit") { s.nextThink = now + 2600; sayRef.current(pickLine("calmed"), 2200); }
+        if (s.mode === "sit") { s.nextThink = now + 2600; if (now - (s.hurtAt ?? -1e9) > 4500) sayRef.current(pickLine("calmed"), 2200); }
     }
     else if (isAngry(s) && s.mode === "sit")
         s.nextThink = Math.max(s.nextThink, now + (s.anger / RABBIA_AL_SECONDO) * 1000 + 600); /* il muso si tiene da fermi */
+
+
+    /* barra piena: un torto per arrabbiatura */
+    if (s.anger >= 100 && !s.boiled && !s.sleeping) { s.boiled = true; wronged("rabbia"); }
+    else if (s.anger < 50) s.boiled = false;
 
 
     /* oltre il pieno: prima avvisa, e chi lo mette giù fa in tempo; se no gli scappa */
@@ -280,7 +313,18 @@ export function updateScene(simState: SimState, dt: number, now: number, input: 
                 const r = tickAngerDamage({ ...base, arrabbiatoBisogni: latch }, 5, () => rand(0, 1), !chews);
                 writeMind(s, { ...mm, mondo: r.world });
                 if (chews && r.due && !s.sleeping && !mustGiveNameRef.current && ["sit", "loaf", "watch", "crouch", "angry", "sad"].includes(s.mode)) startMischief(s, now, 0, W, petW0, "slipper");
-                if (latch && !s.sleeping) { s.emotionOverride = "arrabbiata"; s.emotionUntil = now + 6000; }
+                if (latch && !s.sleeping && !isIll(s)) { s.emotionOverride = "arrabbiata"; s.emotionUntil = now + 6000; }
+                /* fame, torti e punteggio da recuperare: contano solo i minuti passati davvero insieme, fuori dai giochi */
+                const world = s.mindMeta.mondo;
+                if (world && present && !s.session && now - s.lastInteract < TOGETHER_MS) {
+                    const { health, news } = tickHealth(healthOf(world, s.character), 5, { satiety: s.satiety, owed: input.owed ?? false });
+                    s.mindMeta.mondo = withHealth(world, s.character, health);
+                    if (news === "hungry" || news === "ill") {
+                        s.emotionOverride = news === "ill" ? "spaventata" : "affamata"; s.emotionUntil = now + 5000;
+                        sayRef.current(pickLine(news === "ill" ? "fellIll" : "starving"), 3600);
+                    }
+                    if (news) events.push({ type: "health", news });
+                }
             }
         }
     }
@@ -365,6 +409,8 @@ export function updateScene(simState: SimState, dt: number, now: number, input: 
         let emo: Emotion = "serena";
         if (s.sleeping)
             emo = "dorme";
+        else if (isIll(s))
+            emo = "malata";
         else if (isAngry(s))
             emo = "arrabbiata";
         else if (s.emotionOverride && now < s.emotionUntil)
@@ -394,7 +440,7 @@ export function updateScene(simState: SimState, dt: number, now: number, input: 
                         : emo === "triste" ? clampN(100 - s.happiness, 0, 100)
                             : emo === "annoiata" ? clampN(s.needs.noia, 0, 100)
                                 : emo === "felice" ? clampN(s.happiness, 0, 100)
-                                    : emo === "spaventata" ? 85
+                                    : emo === "spaventata" || emo === "malata" ? 85
                                         : emo === "dorme" ? 60 : 38;
         s.emotionIntensity += (targetIntensity - s.emotionIntensity) * damp(3.2, dt);
         if (emo !== s.emotion) {
@@ -476,7 +522,7 @@ export function updateScene(simState: SimState, dt: number, now: number, input: 
             if (soundRef.current) playSound("land", s.character);
         }
     }
-    else if (fingerActive && s.finger && s.mode !== "air" && s.mode !== "eat" && s.mode !== "treat" && s.mode !== "purr" && s.mode !== "belly") {
+    else if (fingerActive && s.finger && s.mode !== "air" && s.mode !== "eat" && s.mode !== "treat" && s.mode !== "purr" && s.mode !== "belly" && s.mode !== "sick") {
         const f = s.finger;
         const dx = f.x - s.x;
         const fingerHigh = f.y < gY - 118;
@@ -668,6 +714,8 @@ export function updateScene(simState: SimState, dt: number, now: number, input: 
                     s.y = gY;
                     if (gY === ground) s.level = 0;
                     const impact = s.vy;
+                    /* lanciato, o lasciato cadere da molto in alto: è un torto */
+                    if (s.perch && !s.sleeping && (s.flung || impact > SPAVENTO_IMPATTO)) { s.flung = false; wronged("volo"); }
                     if (input.leakAllowed && impact > SPAVENTO_IMPATTO && s.anger >= 100 && !s.sleeping) s.leak = true; /* pieno di rabbia e pure un volo: che spavento */
                     if (impact > 1580) {
                         s.vy = -impact * 0.34;
@@ -680,16 +728,7 @@ export function updateScene(simState: SimState, dt: number, now: number, input: 
                         s.landImpact = impact;
                         s.mode = "land";
                         s.modeEnd = now + 600;
-                        if (isAngry(s)) { /* arrabbiato: la battuta arriva quando si è sistemato sulle zampe */ }
-                        else if (impact > 1250 && !s.sleeping) {
-                            s.emotionOverride = "felice";
-                            s.emotionUntil = now + 2600;
-                            burstRef.current("sparkle", 5);
-                            if (now - s.lastTapCall > 2200) {
-                                s.lastTapCall = now;
-                                sayRef.current(pickLine("thrown"), 2100);
-                            }
-                        }
+                        if (isAngry(s) || now - (s.hurtAt ?? -1e9) < 2000) { /* arrabbiato: la battuta arriva quando si è sistemato sulle zampe. Fatto male: l'ha già detto */ }
                         else if (impact > 620 && !s.sleeping)
                             if (!rt.temperAct || rand(0, 1) < 0.25) sayRef.current(pickLine("land"), 1900);
                         if (soundRef.current)
@@ -709,7 +748,7 @@ export function updateScene(simState: SimState, dt: number, now: number, input: 
                 else if (now >= s.modeEnd && isAngry(s)) {
                     /* di nuovo a terra: batte la zampa, si scosta un po' e poi tiene il muso */
                     s.mode = "angry"; s.modeEnd = now + Math.min(3000, (s.anger / RABBIA_AL_SECONDO) * 1000); s.lastAngryAt = now;
-                    sayRef.current(pickLine(s.brim?.warned && input.leakAllowed ? "inTime" : "putDown"), 2800);
+                    if (now - (s.hurtAt ?? -1e9) > 3000) sayRef.current(pickLine(s.brim?.warned && input.leakAllowed ? "inTime" : "putDown"), 2800);
                     if (s.brim) s.brim.warned = false;
                 }
                 else if (now >= s.modeEnd) {
@@ -813,6 +852,17 @@ export function updateScene(simState: SimState, dt: number, now: number, input: 
                 if (now >= s.modeEnd) {
                     s.mode = "sit";
                     s.nextThink = now + rand(6000, 9000);
+                }
+                break;
+            }
+            case "sick": {
+                /* sdraiato e tranquillo: respira piano e ogni tanto chiede la pastiglia */
+                clip = "sick";
+                s.vx = 0;
+                scaleY = reduced ? 1 : 1 + Math.sin(now / 620) * 0.011;
+                if (now >= s.nextThink) {
+                    s.nextThink = now + rand(16000, 26000);
+                    if (!chatOpenRef.current && !settingsOpenRef.current && !mustGiveNameRef.current) sayRef.current(pickLine("sick"), 3400);
                 }
                 break;
             }
@@ -956,8 +1006,9 @@ export function updateScene(simState: SimState, dt: number, now: number, input: 
                     const leg = routeStep(levels, s.level ?? 0, s.x, { level: prey.level, x: prey.x + (prey.x < W / 2 ? 1 : -1) * petW0 * 0.62 }, petW0, W);
                     const dd = leg.walkTo - s.x, pace = Math.sign(dd) * Math.min(Math.abs(dd), 1.25 * petW0 * dt);
                     s.x += pace; s.vx = dt > 0 ? pace / dt : 0;
+                    clip = "stalk";
                     if (Math.abs(pace) > 1e-6) { s.dir = pace > 0 ? 1 : -1; gaitPose(); }
-                    s.face = s.dir; clip = "stalk";
+                    s.face = s.dir;
                     s.session = { ...s.session, t: s.session.t + dt };
                     if (leg.hop && Math.abs(leg.walkTo - s.x) < 2) startHop(leg.hop.to, leg.hop.x);
                     break;

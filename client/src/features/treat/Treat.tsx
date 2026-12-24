@@ -2,8 +2,11 @@ import { useRef, useState } from "react";
 import type { CharacterId } from "../../engine/types";
 import { TREAT_FLOOR } from "../../engine/treat";
 import { TREAT_H, TREAT_IMG } from "./treatArt";
+import pastiglia from "../../assets/oggetti/pastiglia.webp";
 
 export interface TreatProps {
+  /** la pastiglia per chi è malato: stesso gesto, ma costa un punto di Legame */
+  pill?: boolean;
   character: CharacterId;
   petName: string;
   /** centro e linea d'appoggio sul tappeto, in pixel della scena */
@@ -20,13 +23,13 @@ export interface TreatProps {
   onDrop: (p: { x: number; y: number } | null) => void;
 }
 
-/** Il biscotto sul tappeto: si trascina fino al peluche, oppure si tocca e viene a prenderselo lui. */
-export function Treat({ character, petName, x, floorY, petW, wait, coming, onGrab, onTap, onDrop }: TreatProps) {
+/** Il biscotto sul tappeto: si trascina fino al peluche, oppure si tocca e viene a prenderselo lui. La pastiglia: si trascina o si tocca. */
+export function Treat({ pill = false, character, petName, x, floorY, petW, wait, coming, onGrab, onTap, onDrop }: TreatProps) {
   const drag = useRef<{ id: number; x0: number; y0: number; moved: boolean; lift: number } | null>(null);
   const skipClick = useRef(false);
   const [off, setOff] = useState<{ x: number; y: number } | null>(null);
-  const w = petW * TREAT_FLOOR;
-  const h = (w * TREAT_H[character]) / 240;
+  const w = petW * (pill ? 0.42 : TREAT_FLOOR);
+  const h = (w * (pill ? 179 : TREAT_H[character])) / 240;
   const boxW = Math.max(68, w + 16);
   const boxH = Math.max(64, h + 34);
 
@@ -46,8 +49,8 @@ export function Treat({ character, petName, x, floorY, petW, wait, coming, onGra
       type="button"
       data-ui
       data-avoid
-      data-testid="treat"
-      aria-label={wait > 0 ? `Dolcetto per ${petName}: il prossimo fra ${wait} secondi` : `Dai il dolcetto a ${petName}: la rabbia passa subito`}
+      data-testid={pill ? "pill" : "treat"}
+      aria-label={pill ? `Dai la pastiglia a ${petName}: guarisce e costa 1 punto di Legame` : wait > 0 ? `Dolcetto per ${petName}: il prossimo fra ${wait} secondi` : `Dai il dolcetto a ${petName}: la rabbia passa subito`}
       onPointerDown={(e) => {
         e.stopPropagation();
         skipClick.current = false;
@@ -79,13 +82,13 @@ export function Treat({ character, petName, x, floorY, petW, wait, coming, onGra
       )}
       {!off && <span aria-hidden="true" className="pointer-events-none absolute left-1/2 rounded-full bg-[radial-gradient(ellipse_at_center,rgba(74,38,28,0.42)_0%,rgba(74,38,28,0)_72%)]" style={{ width: w * 1.05, height: w * 0.2, marginLeft: -w * 0.525, bottom: -w * 0.07 }} />}
       <img
-        src={TREAT_IMG[character][0]} alt="" draggable={false}
+        src={pill ? pastiglia : TREAT_IMG[character][0]} alt="" draggable={false}
         className="pointer-events-none absolute bottom-0 left-1/2 max-w-none"
         style={{ width: w, height: h, marginLeft: -w / 2, transform: off ? "scale(1.14)" : undefined, opacity: wait > 0 ? 0.45 : 1 }}
       />
       {!off && !coming && (
         <span className="pointer-events-none absolute left-1/2 -translate-x-1/2 whitespace-nowrap rounded-full bg-white/92 px-2 py-0.5 font-display text-[10.5px] font-extrabold leading-tight text-[#6b3552] shadow-sm" style={{ bottom: h + 5 }}>
-          {wait > 0 ? `fra ${wait} s` : "Dolcetto"}
+          {pill ? "Pastiglia: 1 punto" : wait > 0 ? `fra ${wait} s` : "Dolcetto"}
         </span>
       )}
     </button>

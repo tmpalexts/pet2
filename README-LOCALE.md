@@ -202,7 +202,26 @@ Per fare pace prima: sotto i 40 punti basta una carezza; sopra deve prima sbolli
 
 La Rabbia va a **zero di colpo** e il muso finisce: è l'unica eccezione ai 10 punti al secondo. Pappa, Cuore, Energia e Legame non cambiano, e non conta come pasto né come cura del giorno. Se ne può dare **uno al minuto** (sul biscotto compare «fra N s»). Per quel minuto fame, stanchezza e malumore non lo fanno arrabbiare; poi, se il bisogno c'è ancora, la rabbia torna. Un dispetto nuovo, come sollevarlo, lo fa arrabbiare anche subito dopo. L'attesa non si salva: ricaricando la pagina il dolcetto è di nuovo pronto. Codice: `client/src/engine/treat.ts`, `client/src/features/treat/`, regole della calma in `client/src/engine/anger.ts`.
 
-### 5.2 bis La stanza su tre piani
+### 5.2 bis Malattia, pastiglia e castigo
+
+Le regole sono in `shared/illness.ts`, uguali per server e gioco. Ogni peluche ha la sua salute, salvata nel mondo della casa (`salute`).
+
+| Che cosa | Regola |
+|---|---|
+| **Torto** | Un lancio (dito che lascia a più di 620 px al secondo, di lato o in su; nella stanza larga di più, vedi `isThrow`), una caduta da molto in alto o la barra Rabbia piena. Al terzo si ammala; ogni 5 minuti tranquilli se ne dimentica uno. |
+| **Fame** | Pappa sotto 35 per 3 minuti insieme. A metà avvisa. |
+| **Malato** | Si sdraia con la borsa del ghiaccio e non gioca. Pappa, Coccole, Nanna e Chat funzionano, ma lo guarisce solo la pastiglia. |
+| **Pastiglia** | È sul tappeto (`data-testid="pill"`): si tocca o si trascina su di lui. Costa 1 punto di Legame. |
+| **Recupero** | Il punteggio di prima va ripreso in 3 minuti insieme. Il conto è nella scheda in alto (`data-testid="health-note"`). |
+| **Castigo** | Scaduto il tempo: un altro punto in meno e giochi chiusi finché il punteggio non torna. Si ripete al massimo tre volte. |
+
+- I tempi contano solo mentre si sta insieme: con la pagina chiusa, o senza toccare niente da due minuti, si fermano.
+- Si rimedia sempre: i punti tolti abbassano anche il conto di oggi, quindi pappa e coccole bastano anche a punti del giorno finiti.
+- I premi già aperti non si richiudono: vale il punteggio più alto raggiunto (`best`).
+- I punti li cambia solo il server, con l'azione `health` (`pill` o `late`). Il motore è in `client/src/engine/sick.ts`; le prove in `tests/illness.test.ts`.
+- Pose `malato-0.webp` e passo dell'agguato `furtiva-0..7.webp`: si rifanno con `python3 scripts/prepara-malato.py` e `python3 scripts/prepara-furtiva.py`.
+
+### 5.2 ter La stanza su tre piani
 
 La stanza ha il **tappeto**, una **panca bassa** e una **panca alta** sotto la finestra. Il peluche ci sale a balzi, un gradino alla volta, e scende con un salto solo.
 
@@ -226,7 +245,7 @@ Il regalo utile in quel momento **luccica**. Se lo usi durante l’attesa il pel
 
 ### 5.4 Premi: un gioco alla volta
 
-Tutti partono con la sola **Pallina**, oltre al giocattolo a mano libera. Gli altri giochi si conquistano con i **punti di Legame**, che si contano sul server per ogni peluche e non scendono mai (`shared/gameUnlocks.ts`):
+Tutti partono con la sola **Pallina**, oltre al giocattolo a mano libera. Gli altri giochi si conquistano con i **punti di Legame**, che si contano sul server per ogni peluche (`shared/gameUnlocks.ts`). Scendono solo per la pastiglia e per il castigo (5.2 bis), e un premio aperto resta aperto:
 
 | Punti | Nina | Buddy | Cookie |
 |---|---|---|---|

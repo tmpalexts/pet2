@@ -26,9 +26,9 @@ export function LockIcon({ className = "h-3.5 w-3.5" }: { className?: string }) 
   );
 }
 
-/** Barra verso il prossimo premio, con le parole accanto: si capisce anche senza il colore. `full`: i punti di oggi sono finiti. */
-export function NextPrize({ pet, points, won, full = false, compact = false }: { pet: PetId; points: number; won: readonly string[]; full?: boolean; compact?: boolean }) {
-  const next = nextPrize(pet, points, won);
+/** Barra verso il prossimo premio, con le parole accanto: si capisce anche senza il colore. `full`: i punti di oggi sono finiti; `best`: punteggio dei premi già aperti. */
+export function NextPrize({ pet, points, best = points, won, full = false, compact = false }: { pet: PetId; points: number; best?: number; won: readonly string[]; full?: boolean; compact?: boolean }) {
+  const next = nextPrize(pet, points, won, best);
   if (!next) return <p data-testid="next-prize" className="text-[12px] font-bold text-[#6b3552]">Avete sbloccato tutti i premi!</p>;
   const { prize, from, missing } = next;
   const share = Math.max(0, Math.min(1, (points - from) / (prize.at - from)));

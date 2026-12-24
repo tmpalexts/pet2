@@ -1,6 +1,6 @@
 // Bisogni del peluche — UNICA formula pura condivisa fra server (SQLite) e simulazione locale del client.
 // Filosofia «Amore senza sensi di colpa»:
-// - Nessuna morte, nessuna malattia, nessun ricatto da assenza.
+// - Nessuna morte e nessun ricatto da assenza. Ci si ammala solo per i maltrattamenti fatti insieme (`shared/illness.ts`).
 // - In assenza vera (`away`: pagina chiusa, scheda lasciata ferma, tempo lungo dall'ultimo contatto) le statistiche
 //   scendono lentissimamente e si fermano ai pavimenti di conforto (COMFORT_FLOORS).
 // - In presenza attiva (`together`: schermata viva e interazioni recenti) i bisogni si muovono in modo dolce ma

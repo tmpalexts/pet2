@@ -4,7 +4,7 @@
 import type { Mode, Sim, SimInput } from "./types";
 
 /** Momenti tranquilli in cui può distrarsi. Pappa, coccole, nanna, bisogni e giochi non vengono mai interrotti. */
-const CALM_MODES: readonly Mode[] = ["sit", "watch", "loaf", "crouch", "tail", "groom"];
+const CALM_MODES: readonly Mode[] = ["sit", "watch", "loaf", "crouch", "tail", "groom", "bored"];
 /** Fra due mosse movimenti più lontani di così sono passaggi diversi. */
 const PASS_GAP_MS = 160;
 const COOLDOWN_MIN_MS = 3200;

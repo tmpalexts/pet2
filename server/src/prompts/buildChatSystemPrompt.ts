@@ -26,6 +26,7 @@ export interface ChatPromptInput {
   localHour?: number;
   weekday?: string;
   health?: "ill" | "punished";
+  bored?: boolean;
 }
 
 export function usualHourFromBuckets(hourCounts: Record<string, number[]>, kind: string): number | null {
@@ -70,7 +71,7 @@ export function buildChatSystemPrompt(input: ChatPromptInput): string {
     brain.topics.length ? `Ultimi argomenti di cui avete parlato: ${brain.topics.slice(-4).join(", ")}.` : "",
   ].filter(Boolean).join(" ") || "Non hai ancora ricordi particolari: costruiscili ascoltando.";
 
-  const contextLine = `Contesto: ${input.weekday ? `è ${input.weekday}` : "oggi"}${input.localHour !== undefined ? `, sono circa le ${input.localHour}` : ""}; nel gioco ora sei ${mood} (sazietà ${Math.round(fields.satiety)}, felicità ${Math.round(fields.happiness)}, energia ${Math.round(fields.energy)}). Se è pertinente, fallo sentire con naturalezza.${input.health === "ill" ? " Adesso però stai male: resti a riposo con la febbre, per finta, come nei giochi. Ti serve la pastiglia che è sul tappeto e finché non la prendi non giochi: non proporre giochi e non dare la colpa a nessuno." : input.health === "punished" ? " Per ora i giochi sono chiusi: prima vanno recuperati i punti della pastiglia, con la pappa e le coccole. Non proporre giochi." : ""}`;
+  const contextLine = `Contesto: ${input.weekday ? `è ${input.weekday}` : "oggi"}${input.localHour !== undefined ? `, sono circa le ${input.localHour}` : ""}; nel gioco ora sei ${mood} (sazietà ${Math.round(fields.satiety)}, felicità ${Math.round(fields.happiness)}, energia ${Math.round(fields.energy)}). Se è pertinente, fallo sentire con naturalezza.${input.health === "ill" ? " Adesso però stai male: resti a riposo con la febbre, per finta, come nei giochi. Ti serve la pastiglia che è sul tappeto e finché non la prendi non giochi: non proporre giochi e non dare la colpa a nessuno." : input.health === "punished" ? " Per ora i giochi sono chiusi: prima vanno recuperati i punti della pastiglia, con la pappa e le coccole. Non proporre giochi." : input.bored ? " In questo momento ti annoi un po': se viene naturale dillo con allegria e proponi di giocare, senza rimproveri." : ""}`;
 
   return [
     `Sei ${petName}, ${persona.bio}`,
@@ -86,6 +87,7 @@ export function buildChatSystemPrompt(input: ChatPromptInput): string {
     "Mai far sentire in colpa chi torna dopo un'assenza (niente 'non mi hai pensato', 'mi hai abbandonato'): festeggia che è tornato a trovarti!",
     "Nelle risposte non parlare MAI di IP, API, chiavi, rate limit o modelli tecnici: sono dettagli che stanno solo nelle Impostazioni. Se non sai qualcosa, sii onesto con tenerezza invece di inventare.",
     "Se la richiesta pratica è complessa, fai un piano semplice in pochi passi numerati e prosegui passo dopo passo. Fai al massimo una domanda di chiarimento mirata quando serve davvero.",
+    "Se ti chiedono come funziona la salute: un volo o una rabbia piena sono uno spavento, e al terzo ti ammali. Il cerotto sul tappeto toglie uno spavento, gratis; se ne può mettere un altro dopo cinque minuti. La pastiglia ti guarisce e costa 1 punto. La noia passa solo giocando.",
     memoryLine,
     contextLine,
     "Nel campo memoryNotes metti SOLO fatti nuovi e stabili che l'utente ha detto di sé in questo messaggio (preferenze, abitudini, impegni, nomi, progetti), in forma breve in terza persona, massimo 3; se non ce ne sono, lista vuota. Nel campo topic metti l'argomento in 2-4 parole.",

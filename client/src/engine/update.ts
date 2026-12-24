@@ -11,11 +11,12 @@ import { clampN, moveToward, damp, GRAV, applyJump } from "./physics";
 import { busyRug, decideNextBehavior, pickLineFor } from "./behavior";
 import { gameContactScale } from "./scale";
 import type { SayKey } from "./lines";
-import { advanceMind } from "../../../shared/animalMind";
+import { BORED_AT, advanceMind } from "../../../shared/animalMind";
 import { startSession, stepSession } from "../features/play/playSession";
 import { bathroomSpot } from "../../../shared/bathroom";
 import { CHEW_CARRY_S, enforceSessionMode, startMischief } from "./modes";
 import { pointerTease } from "./tease";
+import { amuse, CHASE_FUN, GAME_END_FUN, GAME_FUN, isBored, runSpeed, WATCHING_S } from "./boredom";
 import { displayedBodyMotion } from "./bodyMotion";
 import { mealPetX, mealStep, placeMeal } from "./meal";
 import { startDrink } from "./drink";
@@ -36,8 +37,10 @@ const STALK_STEPS_S = 1.7;
 
 /** Mentre lo si cura (o beve, o gli gira la testa) il dito sullo schermo non lo fa correre. */
 const CARED: ReadonlySet<Mode> = new Set<Mode>(["sick", "dizzy", "gulp", "drink", "care"]);
+/** Cose che fa da solo e che ogni tanto racconta. */
+const NARRATED: ReadonlySet<SayKey> = new Set<SayKey>(["walk", "crouch", "groom", "stretch", "roll", "zoomies", "tail", "headbutt", "watch"]);
 /** Quello che si fa solo sul tappeto. Riposare, guardare, pulirsi, fare le fusa e dormire vanno bene anche sulle panche. */
-const ON_THE_RUG: ReadonlySet<Mode> = new Set<Mode>(["chase", "stalk", "eat", "ball", "playtime", "roll", "zoomies", "hide", "askFood", "askCuddle", "explore", "mischief", "game", "belly", "drink"]);
+const ON_THE_RUG: ReadonlySet<Mode> = new Set<Mode>(["chase", "stalk", "eat", "ball", "playtime", "roll", "zoomies", "hide", "askFood", "askCuddle", "explore", "mischief", "game", "belly", "drink", "bored"]);
 
 export function updateScene(simState: SimState, dt: number, now: number, input: SimInput): SimEvent[] {
   const s = simState;
@@ -212,7 +215,9 @@ export function updateScene(simState: SimState, dt: number, now: number, input: 
         const run = Math.abs(s.vx) > 118;
         const cookie = s.character === "cookie";
         const cyclePx = run ? (cookie ? 210 : (s.character === "buddy" ? 350 : 395)) : (cookie ? 165 : (s.character === "buddy" ? 230 : 210));
-        s.phase = (s.phase + (speed * dt) / cyclePx) % 1;
+        /* a tutta velocità le zampe girano più svelte, se no sembra scivolare */
+        const legs = 1 - 0.28 * clampN((speed - 170) / 170, 0, 1);
+        s.phase = (s.phase + (speed * dt) / (cyclePx * legs)) % 1;
         const cyc = s.phase * Math.PI * 2;
         bob = reduced ? 0 : Math.abs(Math.sin(cyc)) * (cookie ? (run ? 6 : 3) : (run ? 3 : 1.3));
         rot = reduced ? 0 : Math.sin(cyc) * (cookie ? 1.4 : 1.0);
@@ -307,6 +312,15 @@ export function updateScene(simState: SimState, dt: number, now: number, input: 
 
     /* Mente animale v22: bisogni e irritazione evolvono nel tempo (presenza, nanna), a passi di ~5 s di
        simulazione con la stessa funzione pura usata dal server. Niente più salti per frame. */
+    /* giocando insieme la noia passa sotto gli occhi; chi guarda e basta non lo diverte */
+    if (s.session && s.session.id !== "bagno" && s.session.lastInput !== undefined && s.session.t - s.session.lastInput < WATCHING_S) amuse(s, GAME_FUN * dt);
+    if (isBored(s)) rt.boredPet = s.character;
+    else if (rt.boredPet === s.character && s.needs.noia < 25 && ["sit", "watch"].includes(s.mode) && s.modeTime > 3 && !s.sleeping && !isAngry(s)) {
+        rt.boredPet = null; /* prima finisce di dire com'è andato il gioco */
+        sayRef.current(pickLine("fun"), 2600);
+    }
+
+
     if (s.ready) {
         s.mindAcc += dt;
         if (s.mindAcc >= 5) {
@@ -347,7 +361,7 @@ export function updateScene(simState: SimState, dt: number, now: number, input: 
            non sta già giocando con te, è senza interazioni da un po' ed è annoiato o bisognoso.
            Frasi brevi (pochi caratteri), comportamento leggibile (si volta verso di te e fa un verso),
            e cooldown lungo variabile fra 56 e 92 secondi: MAI spam continuo! */
-        const calmIdleMode = ["sit", "loaf", "watch", "crouch"].includes(s.mode);
+        const calmIdleMode = ["sit", "loaf", "watch", "crouch", "bored"].includes(s.mode);
         const sincePlay = now - s.lastInteract;
         const wantPlayDrive = s.traits.giocosa * 0.6 + (100 - s.traits.pigra) * 0.3;
         if (!inGame && !nameGate && calmIdleMode && !chatOpenRef.current && !settingsOpenRef.current
@@ -381,8 +395,7 @@ export function updateScene(simState: SimState, dt: number, now: number, input: 
             s.modeEnd = now + 1700;
             s.nextThink = now + 9000;
             s.vx = 0;
-            s.emotionOverride = "annoiata";
-            s.emotionUntil = now + 3800;
+            if (isBored(s)) { s.emotionOverride = "annoiata"; s.emotionUntil = now + 3800; }
             sayRef.current(phrase, 2400);
             s.thought = { icon: wantsCuddles ? "💗" : "🐾", text: wantsCuddles ? "coccole?" : "giochiamo?", until: now + 3400 };
         }
@@ -441,7 +454,7 @@ export function updateScene(simState: SimState, dt: number, now: number, input: 
             emo = "assonnata";
         else if (s.happiness < 32 || s.mode === "sad")
             emo = "triste";
-        else if (s.needs.noia > 60)
+        else if (isBored(s))
             emo = "annoiata";
         else if (s.happiness > 68 && s.energy > 45)
             emo = "felice";
@@ -540,8 +553,11 @@ export function updateScene(simState: SimState, dt: number, now: number, input: 
         const dx = f.x - s.x;
         const fingerHigh = f.y < gY - 118;
         if (Math.abs(dx) > 74 || (s.mode === "chase" && Math.abs(dx) > 56 && !fingerHigh)) {
+            /* lo dice quando corre davvero, e non a ogni passo */
+            if (s.mode !== "chase" && now > (rt.nextChaseLineAt ?? 0)) { rt.nextChaseLineAt = now + rand(6000, 10000); sayRef.current(pickLine("chase"), 1700); }
             s.mode = "chase";
-            steer(f.x, 335, 1650, 3.2);
+            steer(f.x, runSpeed(s, petW0, reduced), 1900, 3.6);
+            amuse(s, CHASE_FUN * dt);
             clip = locomotionClip();
             gaitPose();
         }
@@ -916,6 +932,22 @@ export function updateScene(simState: SimState, dt: number, now: number, input: 
                 }
                 break;
             }
+            case "bored": {
+                /* spalmato a terra: ogni tanto un gran sospiro lo sgonfia. Appena si diverte si rialza */
+                clip = "bored";
+                s.vx = 0;
+                if (s.modeTime < 0.07 && soundRef.current) playSound("bored", s.character);
+                const edge = Math.min(W / 2, petW0 * 0.72 + 6);
+                s.x += (clampN(s.x, edge, W - edge) - s.x) * damp(9, dt);
+                const sigh = s.modeTime % 4.2;
+                scaleY = 1 + (reduced ? 0 : sigh < 1 ? Math.sin(sigh * Math.PI) * 0.03 : -Math.sin(clampN((sigh - 1) / 1.6, 0, 1) * Math.PI) * 0.018);
+                squashX = 2 - scaleY;
+                if (now >= s.modeEnd || s.needs.noia < BORED_AT / 2) {
+                    s.mode = "sit";
+                    s.nextThink = now + rand(5000, 9000);
+                }
+                break;
+            }
             case "game": {
                 // Modalita' gioco interattivo vera (non a tempo fisso!): resta attiva finche' l'umano non preme "Ferma gioco"
                 // o sceglie un'altra azione di cura. Il giocattolo si muove se l'utente lo trascina, altrimenti obbedisce alla fisica.
@@ -929,7 +961,7 @@ export function updateScene(simState: SimState, dt: number, now: number, input: 
                 s.sleeping = false;
                 s.emotionOverride = "felice";
                 s.emotionUntil = now + 3000;
-                // La noia scende RAPIDAMENTE solo giocando davvero col giocattolo (non col bottone e non da seduto fermo).
+                // La noia scende solo giocando davvero col giocattolo (non col bottone e non da seduto fermo).
                 s.lastInteract = now;
                 const gs = gameContactScale(W, H, s.sizeScale);
                 const dxToy = b.x - s.x;
@@ -939,7 +971,7 @@ export function updateScene(simState: SimState, dt: number, now: number, input: 
                 const petLeapingForToy = s.y < gY - 2.5 || Math.abs(s.vy) > 30;
                 const toyPlayedNear = distToy < 105 * gs && (toyDragRef.current.active || Math.hypot(b.vx, b.vy) > 25);
                 if (petRunningToToy || petLeapingForToy || toyPlayedNear) {
-                    s.needs.noia = clampN(s.needs.noia - dt * 34, 0, 100);
+                    amuse(s, CHASE_FUN * dt);
                 }
                 // 1) Decidiamo la velocita' orizzontale verso il giocattolo:
                 //    - lontano (> 62 px): CORSA della specie (run -> COOKIE_SET.run [cRun*] / BUDDY_SET.run [bRun*] / NINA_SET.run)!
@@ -1099,6 +1131,7 @@ export function updateScene(simState: SimState, dt: number, now: number, input: 
                 for (const e of tick.events) events.push({ type: "session", id: tick.sess.id, event: e, sess: tick.sess });
                 if (tick.sess.phase === "done") {
                     if (tick.sess.id === "bagno") s.leak = false;
+                    else if (tick.sess.lastInput !== undefined) amuse(s, GAME_END_FUN);
                     s.session = null; s.mode = "sit"; s.modeTime = 0;
                     s.nextThink = now + rand(8000, 12000);
                 }
@@ -1248,7 +1281,7 @@ export function updateScene(simState: SimState, dt: number, now: number, input: 
                     const leg = routeStep(levels, s.level ?? 0, s.x, s.route, petW0, W);
                     s.targetX = leg.walkTo;
                     if (leg.hop) {
-                        const left = steer(leg.walkTo, Math.max(90, Math.min(s.speed, 128)), 760, 5);
+                        const left = steer(leg.walkTo, s.route.hurry ? 240 : Math.max(90, Math.min(s.speed, 128)), s.route.hurry ? 1500 : 760, 5);
                         clip = locomotionClip();
                         gaitPose();
                         if (Math.abs(left) < 12) startHop(leg.hop.to, leg.hop.x);
@@ -1257,9 +1290,10 @@ export function updateScene(simState: SimState, dt: number, now: number, input: 
                 }
                 const forcedRun = now < (s.forceRunUntil ?? 0);
                 const running = forcedRun || s.speed > 130;
-                // Tap sul pavimento: si avvicina con una camminata allegra ma calma (niente corsa frenetica).
                 const walkMaxSpd = forcedRun ? Math.max(s.speed, 230) : (running ? (s.route?.hurry ? 230 : 145) : Math.min(Math.max(s.speed, 48), 95));
-                const dx = steer(s.targetX, running ? walkMaxSpd : s.speed, running ? 2800 : 560, running ? (forcedRun ? 3.0 : 7.2) : 2.1);
+                const dash = s.dash?.x === s.targetX ? s.dash.v : 0;
+                const dx = dash ? steer(s.targetX, dash, 1900, 4.4) : steer(s.targetX, running ? walkMaxSpd : s.speed, running ? 2800 : 560, running ? (forcedRun ? 3.0 : 7.2) : 2.1);
+                if (dash && Math.abs(s.vx) > 118) amuse(s, CHASE_FUN * dt);
                 clip = locomotionClip();
                 gaitPose();
                 if (forcedRun) {
@@ -1434,10 +1468,14 @@ export function updateScene(simState: SimState, dt: number, now: number, input: 
                 break;
             }
             case "tail": {
+                /* gira su sé stesso a saltelli: un giro, si ferma a guardarla, e via di nuovo dall'altra parte */
                 clip = "tail";
-                rot = Math.sin(s.modeTime * 4.2) * 7;
-                bob = Math.abs(Math.sin(s.modeTime * 4.2)) * 3;
-                s.dir = Math.sin(s.modeTime * 2.1) >= 0 ? 1 : -1;
+                const lap = s.modeTime % 2.1, turn = 0.3;
+                const spin = lap < 1.5 ? Math.floor(lap / turn) : 5;
+                s.dir = (spin + Math.floor(s.modeTime / 2.1)) % 2 ? -1 : 1;
+                const hop = lap < 1.5 && !reduced ? Math.sin(((lap % turn) / turn) * Math.PI) : 0;
+                bob = hop * 9;
+                rot = -hop * 5 * s.dir;
                 if (now >= s.modeEnd) {
                     s.mode = "sit";
                     s.nextThink = now + rand(8000, 12000);
@@ -1629,7 +1667,13 @@ export function updateScene(simState: SimState, dt: number, now: number, input: 
                 bob = reduced ? 0 : Math.sin(now / 1300) * 1.0;
                 rot = Math.sin(now / 2800) * 0.6;
                 if (s.ready && !s.sleeping && now >= s.nextThink) {
+                    const said = events.length;
                     decideNextBehavior(s, now, input);
+                    /* ogni tanto racconta quello che fa, se non ha già detto qualcosa */
+                    if (NARRATED.has(s.mode as SayKey) && now > (rt.nextNarrationAt ?? 0) && !events.slice(said).some((e) => e.type === "say") && rand(0, 1) < 0.4) {
+                        rt.nextNarrationAt = now + rand(25000, 45000);
+                        sayRef.current(pickLine(s.mode as SayKey), 2400);
+                    }
                     s.recentModes = [...s.recentModes.slice(-2), s.mode];
                     if (now >= s.nextThink)
                         s.nextThink = now + rand(8000, 13000);
@@ -1700,7 +1744,7 @@ export function updateScene(simState: SimState, dt: number, now: number, input: 
         && clip !== "walk" && clip !== "run") {
         const emoClip: Partial<Record<Emotion, ClipName>> = {
             arrabbiata: "angry", amore: "love", felice: "happy", triste: "sad",
-            spaventata: "scared", annoiata: "bored", affamata: "hungry",
+            spaventata: "scared", affamata: "hungry",
             assonnata: "sleepy", serena: s.mode === "sit" ? "calm" : undefined,
         };
         const mapped = emoClip[s.emotion];
@@ -1718,10 +1762,6 @@ export function updateScene(simState: SimState, dt: number, now: number, input: 
             else if (mapped === "sleepy") {
                 bob = Math.sin(t * 1.2) * 1.4;
                 rot = Math.sin(t * 1.1) * 1.8;
-            }
-            else if (mapped === "bored") {
-                bob = Math.sin(t * 1.1) * 1.1;
-                rot = Math.sin(t * 0.8) * 0.8;
             }
             else if (mapped === "angry") {
                 rot = Math.sin(t * 2.2) * 1.2;

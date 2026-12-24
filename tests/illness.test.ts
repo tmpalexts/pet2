@@ -1,6 +1,6 @@
 // Malattia, pastiglia e castigo: regole pure, punti sul server, motore di scena e chat.
 import assert from "node:assert/strict";
-import { cured, debtClock, DEBT_S, FORGET_S, healthy, HUNGER_AT, HUNGER_S, MAX_LATE, checkup, parseHealth, REMIND_S, plaster, plasterReady, PLASTER_S, tickHealth, TOGETHER_MS, wrong, WRONGS_TO_ILL, type Health } from "../shared/illness";
+import { cured, debtClock, DEBT_S, FORGET_S, healthy, HUNGER_AT, HUNGER_S, MAX_LATE, checkup, parseHealth, REMIND_S, plaster, plasterHint, plasterReady, PLASTER_S, tickHealth, TOGETHER_MS, wrong, WRONGS_TO_ILL, type Health } from "../shared/illness";
 import { createWorld, healthOf, parseWorld, withHealth, type WorldState } from "../shared/homeWorld";
 import { applyBondGainPure, bondViewFromStored, createEmptyStoredBond, DAILY_BOND_MAX, missDeadline, owedOf, parseStoredBond, prizeScore, serializeStoredBond, spendForPill, toggleAllPrizes, unlockedGifts } from "../server/src/domain/bond";
 import { BASE_NEEDS } from "../server/src/domain/needs";
@@ -41,6 +41,7 @@ const calm = { satiety: 80, owed: false };
   const p = plaster(twice);
   assert.deepEqual([p.torti, p.calma, p.cerotto, plasterReady(p)], [1, 0, PLASTER_S, false]);
   assert.equal(plaster(p), p, "due cerotti di fila non valgono");
+  assert.deepEqual([plasterHint(once), plasterHint(p), plasterHint({ ...p, cerotto: 65 })], ["Il cerotto ne toglie uno", "Cerotto fra 5:00", "Cerotto fra 1:05"], "la scheda dice sempre che cosa fa e quando torna");
   assert.equal(wrong(wrong(p, "volo"), "volo").malato, "volo", "con il cerotto appena messo i torti contano come prima");
   assert.deepEqual([live(p, PLASTER_S - 5, calm).h.cerotto, live(p, PLASTER_S, calm).h.cerotto], [5, 0]);
   assert.deepEqual(parseHealth(JSON.parse(JSON.stringify(p))), p);
@@ -138,6 +139,16 @@ for (const pet of PETS) {
   const talk = (message: string) => run<Talk>("chatNina", { message, history: [] }, activeId);
   const { state } = await run<{ state: S }>("getState", {}, activeId);
   const setHealth = (h: Health) => run("animalSync", { mind: { ...state.mind, mondo: withHealth(state.mind.mondo ?? createWorld(Date.now()), pet, h) } }, activeId);
+  /* noia e cerotto: risponde con com'è adesso e con le regole vere */
+  const setBored = (noia: number) => run("animalSync", { mind: { ...state.mind, noia } }, activeId);
+  await setBored(80);
+  for (const q of ["Come stai?", "Ti annoi?"]) assert.match((await talk(q)).reply, /annoio un po'.*rincorrere/, `${pet}: ${q}`);
+  await setBored(10);
+  assert.match((await talk("Ti stai annoiando?")).reply, /adesso no/);
+  assert.doesNotMatch((await talk("Come stai?")).reply, /annoi/);
+  assert.doesNotMatch((await talk("Mi annoio, che faccio?")).reply, /mi spalmo/, "la noia di chi scrive non è la sua");
+  for (const q of ["A cosa serve il cerotto?", "Cos'è il cerotto?", "Quanti spaventi hai?"]) assert.match((await talk(q)).reply, /al terzo mi ammalo\. Il cerotto ne toglie uno/, `${pet}: ${q}`);
+  assert.match((await talk("Perché devi prendere la pastiglia?")).reply, /costa 1 punto/i);
   await setHealth({ ...healthy(), malato: "volo" });
   for (const q of ["Giochiamo?", "Giochiamo a corda?"]) {
     const t = await talk(q);

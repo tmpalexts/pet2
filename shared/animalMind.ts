@@ -13,7 +13,7 @@ import { parseWorld, type WorldState } from "./homeWorld";
 // in tempo reale) e server (tempo trascorso e persistenza in `pet_profile_state.mind_json`).
 
 export interface AnimalMind {
-  /** 0..100: noia. Cresce quando nessuno gioca con lui, cala giocando. */
+  /** 0..100: noia. Cresce quando nessuno gioca con lui, cala giocando (pappa e coccole non bastano). */
   noia: number;
   /** 0..100: curiosità verso la stanza e le novità. */
   curiosita: number;
@@ -47,6 +47,11 @@ export type MindEvent =
   | "repair"          /* il giocatore ha rimesso a posto: fiducia e calma */
   | "angryEpisodeEnd" /* il momento di rabbia è passato: sfogo, tensione in parte scaricata */;
 
+/** Da qui in su si annoia: si vede, lo dice, e il Cuore scende più in fretta. */
+export const BORED_AT = 60;
+/** Punti di noia al minuto: insieme senza giocare, da solo, mentre dorme (scende). Da solo si ferma a `BORED_ALONE_MAX`. */
+export const BORE_PER_MIN = Object.freeze({ together: 3, away: 0.6, asleep: 1 });
+export const BORED_ALONE_MAX = 80;
 export const ANGER_AT = 60;
 export const GRUMPY_AT = 35;
 /** Punti al minuto con cui sbollisce da solo finché è scontroso: da furioso a tranquillo in circa sei minuti. */
@@ -141,7 +146,7 @@ export function advanceMind(
   if (opts.sleeping) {
     next = {
       ...base,
-      noia: towards(base.noia, 10, 0.8 * min),
+      noia: towards(base.noia, 10, BORE_PER_MIN.asleep * min),
       curiosita: towards(base.curiosita, 30, 0.3 * min),
       coccole: towards(base.coccole, 40, 0.2 * min),
       irritazione: coolDown(base.irritazione, min, 4),
@@ -149,7 +154,7 @@ export function advanceMind(
   } else if (opts.present) {
     next = {
       ...base,
-      noia: clamp100(base.noia + 0.5 * min),
+      noia: clamp100(base.noia + BORE_PER_MIN.together * min),
       curiosita: clamp100(base.curiosita + 0.25 * min),
       coccole: clamp100(base.coccole + 0.35 * min),
       irritazione: coolDown(base.irritazione, min, 0.5),
@@ -158,7 +163,7 @@ export function advanceMind(
   } else {
     // Assenza: non è una punizione. Sente la mancanza (coccole), si annoia con calma, si calma da solo.
     const attesa = opts.hour === undefined ? 0 : attesaOra(base, opts.hour);
-    const growNoia = base.noia < 80 ? Math.min(80, base.noia + 0.45 * min) : base.noia;
+    const growNoia = base.noia < BORED_ALONE_MAX ? Math.min(BORED_ALONE_MAX, base.noia + BORE_PER_MIN.away * min) : base.noia;
     const growCur = base.curiosita < 70 ? Math.min(70, base.curiosita + 0.2 * min) : base.curiosita;
     const growCoc = base.coccole < 85
       ? Math.min(85, base.coccole + (0.4 + 0.3 * attesa) * min)
@@ -254,7 +259,7 @@ export function mindMood(m: Pick<AnimalMind, "irritazione" | "coccole" | "noia">
   if (m.irritazione >= ANGER_AT) return "arrabbiata";
   if (m.irritazione >= GRUMPY_AT) return "scontrosa";
   if (m.coccole >= 75) return "coccole";
-  if (m.noia >= 70) return "annoiata";
+  if (m.noia >= BORED_AT) return "annoiata";
   return "serena";
 }
 

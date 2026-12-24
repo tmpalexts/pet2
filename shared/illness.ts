@@ -101,8 +101,8 @@ export function checkup(h: Health, now: { satiety: number; energy: number; happi
 /** Presa la pastiglia: sta bene e i torti sono dimenticati. */
 export const cured = (): Health => healthy();
 
+const clock = (secs: number): string => { const s = Math.max(0, Math.ceil(secs)); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`; };
 /** «2:35»: quanto resta per recuperare. */
-export function debtClock(h: Pick<Health, "ritardo">): string {
-  const s = Math.max(0, Math.ceil(DEBT_S - h.ritardo));
-  return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
-}
+export const debtClock = (h: Pick<Health, "ritardo">): string => clock(DEBT_S - h.ritardo);
+/** Accanto ai pallini degli spaventi: che cosa fa il cerotto, o quando torna. */
+export const plasterHint = (h: Health): string => (plasterReady(h) ? "Il cerotto ne toglie uno" : `Cerotto fra ${clock(h.cerotto)}`);

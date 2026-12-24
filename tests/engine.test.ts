@@ -9,6 +9,8 @@ import { createSimRuntime, type SimState, type SimInput, type FrameDef, type Cha
 import { SPECIES_SIM_META } from "../client/src/engine/meta";
 import { BEATS, CARE_MS, startCare } from "../client/src/engine/sick";
 import { startDrink } from "../client/src/engine/drink";
+import { amuse, dashTo, runSpeed, startBored } from "../client/src/engine/boredom";
+import { SAY, SAY_BUDDY, SAY_COOKIE } from "../client/src/engine/lines";
 import { startSleepStatePure, startWakeStatePure, startWalkToPure } from "../client/src/engine/modes";
 import { groundYFor } from "../client/src/engine/roomLayout";
 import { displayedBodyMotion, MAX_BODY_STRETCH } from "../client/src/engine/bodyMotion";
@@ -500,9 +502,9 @@ console.log("✓ Test interazione OK: dito che passa davanti, capricciosa con ta
 
 // 6b. Buddy non ribalta e non rompe niente: rosicchia. Da solo, nel gioco e quando ha i bisogni bassi
 {
-  const live = (character: CharacterId, seconds: number, prepare: (s: SimState) => void) => {
+  const live = (character: CharacterId, seconds: number, prepare: (s: SimState) => void, seed = 9) => {
     const s = makeSim(character);
-    const makeInput = makeInputFactory(character, 9);
+    const makeInput = makeInputFactory(character, seed);
     s.mindMeta.mondo = createWorld(0);
     prepare(s);
     let now = 1000, chewing = 0;
@@ -518,9 +520,11 @@ console.log("✓ Test interazione OK: dito che passa davanti, capricciosa con ta
     return { s, chewing, events, items, broken: s.mindMeta.mondo!.objects.filter((o) => o.state !== "up").length };
   };
   const calm = (s: SimState) => { s.satiety = 80; s.happiness = 80; s.energy = 80; s.needs.coccole = 10; s.lastInteract = Infinity; s.traits.dispettosa = 50; };
-  const alone = live("buddy", 600, calm);
-  assert.ok(alone.chewing > 6 && alone.broken === 0, `Buddy tranquillo: ogni tanto rosicchia (${alone.chewing.toFixed(0)} s in 10 minuti)`);
-  assert.ok(alone.chewing < 240, `Buddy tranquillo: non rosicchia sempre (${alone.chewing.toFixed(0)} s)`);
+  /* cinque pomeriggi diversi: in dieci minuti soli può anche non capitare */
+  const alone = [1, 3, 4, 5, 12].map((seed) => live("buddy", 600, calm, seed));
+  const chewed = alone.reduce((sum, r) => sum + r.chewing, 0);
+  assert.ok(chewed > 12 && alone.every((r) => r.broken === 0), `Buddy tranquillo: ogni tanto rosicchia (${chewed.toFixed(0)} s in 50 minuti)`);
+  assert.ok(alone.every((r) => r.chewing < 240), "Buddy tranquillo: non rosicchia sempre");
   for (const other of ["nina", "cookie"] as const) assert.equal(live(other, 200, calm).chewing, 0, `${other}: non rosicchia mai`);
 
   const low = (s: SimState) => { s.satiety = 60; s.happiness = 12; s.energy = 60; };
@@ -767,19 +771,23 @@ console.log("✓ Test dolcetto nel motore OK: morsi, contentezza, un minuto di c
   /* con qualcuno accanto e lasciato solo: usa tutti e tre i piani, senza mai restare a mezz'aria */
   for (const together of [true, false]) {
     const tag = together ? "in compagnia" : "da solo";
-    const makeInput = makeInputFactory("nina", 21, false, PW, true);
-    const s = makeSim("nina"); s.traits.pigra = 20;
     const time = [0, 0, 0];
-    let now = 1000, floating = 0;
-    for (let i = 0; i < 60 * 1200; i++) {
-      now += DT * 1000;
-      s.energy = 80; s.satiety = 80; s.needs.coccole = 20;
-      if (together) { s.lastInteract = now - 5000; s.needs.noia = 20; }
-      const input = makeInput(now); input.ninaW = PW * (s.depth ?? 1);
-      updateScene(s, DT, now, input);
-      time[s.level ?? 0]!++;
-      const off = Math.abs(s.y - footY(levelOf(levels, s.level), s.x, gY));
-      if (!s.hop && !["air", "session", "held"].includes(s.mode) && !s.airTarget && Math.abs(s.vy) < 1 && off > 4) floating++;
+    let floating = 0;
+    /* tre giornate diverse da venti minuti: in una sola può non passare da una panca */
+    for (const seed of [21, 22, 23]) {
+      const makeInput = makeInputFactory("nina", seed, false, PW, true);
+      const s = makeSim("nina"); s.traits.pigra = 20;
+      let now = 1000;
+      for (let i = 0; i < 60 * 1200; i++) {
+        now += DT * 1000;
+        s.energy = 80; s.satiety = 80; s.needs.coccole = 20;
+        if (together) { s.lastInteract = now - 5000; s.needs.noia = 20; }
+        const input = makeInput(now); input.ninaW = PW * (s.depth ?? 1);
+        updateScene(s, DT, now, input);
+        time[s.level ?? 0]!++;
+        const off = Math.abs(s.y - footY(levelOf(levels, s.level), s.x, gY));
+        if (!s.hop && !["air", "session", "held"].includes(s.mode) && !s.airTarget && Math.abs(s.vy) < 1 && off > 4) floating++;
+      }
     }
     assert.ok(time.every((t) => t > 60 * 40), `${tag}: usa tutti i piani: ${time.map((t) => Math.round(t / 60)).join(" / ")} s`);
     assert.ok(floating < 60, `${tag}: mai sospeso a mezz'aria (${floating} fotogrammi)`);
@@ -991,3 +999,55 @@ console.log("✓ Test carattere OK: sette modi di fare diversi su tutti e tre, s
   }
 }
 console.log("✓ Test cura OK: stordito dopo un volo, smorfia e acqua, sete da solo, cerotto e visita su tutti e tre.");
+
+/* ---------------- Noia e corsa dietro al dito ---------------- */
+for (const ch of ["nina", "buddy", "cookie"] as const) {
+  const makeInput = makeInputFactory(ch, 11, false, 100, true), gY = groundYFor(390, 844, false);
+  const s = makeSim(ch); s.traits = { ...NEUTRAL_TRAITS };
+  let now = 60000; const said: string[] = [];
+  const step = () => { now += 1000 / 60; const input = makeInput(now); updateScene(s, 1 / 60, now, input); for (const e of input.events) if (e.type === "say") said.push(e.text); };
+  const lines = ch === "nina" ? SAY : ch === "buddy" ? SAY_BUDDY : SAY_COOKIE;
+
+  /* dito giù sul tappeto: lo rincorre di corsa, lo dice una volta sola e intanto si diverte */
+  for (const pigra of [10, 95]) {
+    s.traits.pigra = pigra; s.x = 60; s.vx = 0; s.mode = "sit"; s.needs.noia = 50; s.nextThink = now + 60000; s.emotionOverride = null; said.length = 0;
+    s.finger = { x: 330, y: gY - 20, down: true, id: 1 };
+    let top = 0, ran = 0, ms = 0;
+    while (Math.abs(s.x - 330) > 74 && ms < 4000) { step(); ms += 1000 / 60; top = Math.max(top, s.vx); if (s.simClip === "run") ran++; }
+    assert.ok(ms < 1300 && top > 250 && ran > 20, `${ch}, pigrizia ${pigra}: corre davvero dietro al dito (${ms.toFixed(0)} ms, ${top.toFixed(0)} px/s, ${ran} fotogrammi di corsa)`);
+    assert.ok(said.filter((l) => lines.chase.includes(l)).length <= 1 && s.needs.noia < 50, `${ch}: rincorrere il dito diverte`);
+    s.finger = null; now += 20000; for (let i = 0; i < 60; i++) step();
+  }
+  /* un tocco lontano: ci arriva di corsa e si ferma lì, anche partendo da una panca */
+  for (const level of [0, 1] as const) {
+    s.traits.pigra = 40; s.level = level; s.hop = null; s.x = level ? 90 : 60; s.y = footY(levelOf(roomLevels(390, 844, false, 100), level), s.x, gY); s.vx = 0;
+    dashTo(s, 320, now, runSpeed(s, 100));
+    let top = 0, ms = 0;
+    while ((s.mode as string) === "walk" && ms < 6000) { step(); ms += 1000 / 60; top = Math.max(top, s.vx); }
+    assert.ok(Math.abs(s.x - 320) < 16 && s.level === 0 && top > 230 && ms < (level ? 3600 : 2200), `${ch}, piano ${level}: arriva di corsa al punto toccato (x ${s.x.toFixed(0)}, ${top.toFixed(0)} px/s, ${ms.toFixed(0)} ms)`);
+  }
+
+  /* annoiato: si vede e lo dice, da solo non gli passa, giocando sì */
+  s.needs.noia = 88; s.mode = "sit"; s.nextThink = now; s.lastLocalActionAt = 0; s.emotionOverride = null; s.satiety = 80; s.happiness = 80; s.energy = 80; s.needs.coccole = 10; said.length = 0;
+  let flat = 0;
+  for (let i = 0; i < 60 * 180; i++) { s.lastInteract = now; s.satiety = 80; s.energy = 80; step(); if (s.simClip === "bored") flat++; }
+  assert.ok(flat > 60 * 8 && s.needs.noia >= 80, `${ch}: annoiato si spalma a terra e da solo non gli passa (${(flat / 60).toFixed(0)} s, noia ${s.needs.noia.toFixed(0)})`);
+  assert.equal(s.emotion, "annoiata", `${ch}: la scheda dice che si annoia`);
+  assert.ok(said.some((l) => lines.bored.includes(l) || lines.boredTrouble.includes(l)), `${ch}: lo dice`);
+  startBored(s, now, 9000); step(); amuse(s, 100); step();
+  assert.equal(s.mode, "sit", `${ch}: appena si diverte si rialza`);
+  for (let i = 0; i < 240; i++) step();
+  assert.ok(said.some((l) => lines.fun.includes(l)), `${ch}: e dice che non si annoia più`);
+}
+{
+  /* un gioco in cui si fa qualcosa toglie la noia; guardare e basta no */
+  const play = (touch: boolean) => {
+    const s = makeSim("nina"), makeInput = makeInputFactory("nina", 5, false, 100, true); let now = 60000;
+    s.needs.noia = 80; s.mode = "session"; s.session = startSession("farfalla", 390, s.x);
+    for (let i = 0; i < 60 * 40 && s.session; i++) { now += 1000 / 60; if (touch && i % 90 === 0) s.session.lastInput = s.session.t; updateScene(s, 1 / 60, now, makeInput(now)); }
+    return s.needs.noia;
+  };
+  const active = play(true), idle = play(false);
+  assert.ok(active < 60 && idle > active + 8, `noia dopo un gioco: ${active.toFixed(0)} giocando, ${idle.toFixed(0)} guardando`);
+}
+console.log("✓ Test noia e corsa OK: rincorre il dito di corsa, si annoia da solo, gli passa giocando.");

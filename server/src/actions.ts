@@ -10,6 +10,7 @@ import { parseBrain } from "./domain/brain";
 import { createPetRepository } from "../pet-repository";
 import { stateSchema, animalMindSchema, type PetState } from "./domain/stateSchema";
 import { advanceMind, parseMind, resetDayMind, serializeMind } from "../../shared/animalMind";
+import { BORED_AT } from "../../shared/animalMind";
 import { advanceNeedsPure, decayModeForRead } from "./domain/needs";
 import { REWARD_BOND_POINTS, REWARD_COOLDOWN_MS, applyBondGainPure, missDeadline, owedOf, parseStoredBond, prizeScore, serializeStoredBond, spendForPill, toggleAllPrizes, unlockedGifts, type BondRewardReason } from "./domain/bond";
 import { GAME_HEART, GAME_REWARDS, sfidaBond } from "../../shared/gameRewards";
@@ -64,13 +65,14 @@ async function loadPet(ctx: Ctx): Promise<{ row: PetRow; now: Date; hoursAway: n
 
   const activeNow = (ctx as unknown as { userActiveNow?: boolean }).userActiveNow !== false;
   const mode = decayModeForRead(elapsedMin, activeNow);
+  const mindNow = parseMind(existing.mindJson, now.getTime());
   const nextStats = advanceNeedsPure(
     { satiety: existing.satiety, happiness: existing.happiness, energy: existing.energy },
     elapsedMin,
-    { sleeping: existing.sleeping, mode, profile: careProfileOf(existing) },
+    { sleeping: existing.sleeping, mode, bored: mindNow.noia >= BORED_AT, profile: careProfileOf(existing) },
   );
   // v22: la mente animale evolve anche a pagina chiusa, con le stesse regole di presenza/assenza dei bisogni.
-  const mindNext = advanceMind(parseMind(existing.mindJson, now.getTime()), elapsedMin, {
+  const mindNext = advanceMind(mindNow, elapsedMin, {
     sleeping: existing.sleeping,
     present: mode === "together",
     hour: now.getHours(),
@@ -224,7 +226,8 @@ export const Actions = {
       const character = row.character;
       const persona = PET_PERSONA_BIOS[character];
       const bond = parseStoredBond(row.bondJson);
-      const ill = Boolean(healthOf(parseMind(row.mindJson, now.getTime()).mondo, character).malato);
+      const mind = parseMind(row.mindJson, now.getTime()), bored = mind.noia >= BORED_AT;
+      const ill = Boolean(healthOf(mind.mondo, character).malato);
       const health = ill ? "ill" as const : owedOf(bond, character)?.late ? "punished" as const : undefined;
       const open = health ? [] : openGames(character, prizeScore(bond, character), args.wonGames);
       const offers = chatOffers(args.message, character, { energy: state.energy, sleeping: state.sleeping, open });
@@ -236,6 +239,7 @@ export const Actions = {
         localHour: args.localHour,
         weekday: args.weekday,
         health,
+        bored,
       }) + offersHint(offers, locked);
       const prevTurns = args.history.slice(-12).map((m) => ({
         role: (m.role === "user" ? "user" : "assistant") as "user" | "assistant",
@@ -252,6 +256,7 @@ export const Actions = {
         carattere: state.carattere,
         openGames: open,
         health,
+        bored,
         ownerName: row.ownerName?.trim() || null,
         facts: brain.facts,
         topics: brain.topics,

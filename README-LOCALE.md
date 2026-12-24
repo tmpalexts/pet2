@@ -159,6 +159,24 @@ Il Cuore è il più lento a riempirsi, e con la Pappa o l’Energia sotto 55 non
   - Mentre il peluche dorme davvero non riceve animazioni contraddittorie di pasto o gioco in piedi: i comandi mostrano una risposta coerente col riposo, mentre il bottone **«Sveglia»** lo risveglia con calma. (Scegliendo **Gioca** parte invece una partita vera, che se serve sveglia dolcemente il compagno iniziando con una palla da inseguire.)
   - Suggerimento pratico per i test automatici: se riusi un profilo su un database di prova, prima di verificare l’apparizione della ciotola (`data-testid="food-bowl"`) o delle fusa controlla che il personaggio non sia addormentato, e in caso contrario tocca prima **«Sveglia»**.
 
+### 4.1 La noia
+
+È la barra **Noia** nella scheda in alto (`shared/animalMind.ts`, `client/src/engine/boredom.ts`). Non è una colpa e non fa ammalare: dice che è ora di giocare.
+
+| Quando | Quanto |
+|---|---|
+| Insieme, senza giocare | +3 al minuto |
+| Lontano | +0,6 al minuto, fino a 80 |
+| Mentre dorme | scende di 1 al minuto |
+| Gioco finito, vinto o perso, se chi gioca ha fatto qualcosa | −25 |
+| Durante un gioco | −1,3 al secondo; si ferma dopo 8 secondi senza toccare niente |
+| Rincorre il dito o il giocattolo | −4 al secondo |
+
+- **Pappa e Coccole non la abbassano.**
+- **Da 60** si annoia: si spalma a terra (`noia-0.webp`), sbuffa, chiede di giocare nel fumetto e in chat, e il Cuore scende un po' più in fretta.
+- **Da 80** ogni tanto combina qualcosa, al massimo una volta ogni 75 secondi.
+- Quando è passata lo dice. Pose nuove (`noia`, `coda`, `nascondi`): `python3 scripts/prepara-noia.py`.
+
 ---
 
 ## 5. Interazioni di tutti i giorni (bottoni, tocco e gioco interattivo)
@@ -188,6 +206,8 @@ Sotto la scena trovi una barra con 5 bottoni grandi e leggibili che entrano senz
 | **Lo sollevi** (dito più in alto di 28 px, o portato in giro per oltre 190 px) | La barra **Rabbia** in alto sale di **10 punti al secondo** finché è in aria: dopo un secondo si vede che è seccato, dopo dieci è al massimo. |
 | **Lo rimetti giù** | La barra scende di **10 punti al secondo**, senza salti. Quando è vuota dice che gli è passata. Non restano strascichi. |
 
+**Dito sul tappeto.** Se lo tieni giù o lo trascini sul pavimento, il peluche lo rincorre di corsa, a circa 380 px al secondo su un telefono; con un tocco solo corre fin lì e si ferma. Arrabbiato cammina e basta, malato resta giù.
+
 Per fare pace prima: sotto i 40 punti basta una carezza; sopra deve prima sbollire. **Pappa**, **Coccole**, **Gioca** e il **cuscino** fanno pace subito (smette di tenere il muso e la barra finisce di scendere con il suo passo). Se dorme non se ne accorge. La stessa barra mostra anche la rabbia dovuta ad altro (un risveglio brusco, bisogni trascurati), sempre con la stessa velocità. **Quella dovuta ad altro passa da sola in pochi minuti**, sveglio o addormentato, anche a pagina chiusa: dal massimo servono circa 8 minuti. **Coccole** lo calma sempre, anche con il Cuore già pieno, e insistere con la Pappa a pancia piena lo infastidisce ma non lo porta mai al massimo. Regole e tempi sono in `client/src/engine/anger.ts`; il server non toglie Legame per un sollevamento.
 
 **Il dolcetto (calma subito).** Finché la barra Rabbia non è vuota, sul tappeto c'è un biscotto: pesciolino per Nina, ossetto per Buddy, carotina per Cookie.
@@ -208,7 +228,7 @@ Le regole sono in `shared/illness.ts`, uguali per server e gioco. Ogni peluche h
 
 | Che cosa | Regola |
 |---|---|
-| **Torto** | Un lancio (dito che lascia a più di 620 px al secondo, di lato o in su; nella stanza larga di più, vedi `isThrow`), una caduta da molto in alto o la barra Rabbia piena. Al terzo si ammala; ogni 5 minuti tranquilli se ne dimentica uno. |
+| **Spavento** | Un lancio (dito che lascia a più di 620 px al secondo, di lato o in su; nella stanza larga di più, vedi `isThrow`), una caduta da molto in alto o la barra Rabbia piena. Al terzo si ammala; ogni 5 minuti tranquilli se ne dimentica uno. |
 | **Fame** | Pappa sotto 35 per 3 minuti insieme. A metà avvisa. |
 | **Malato** | Si sdraia con la borsa del ghiaccio e non gioca. Pappa, Coccole, Nanna e Chat funzionano, ma lo guarisce solo la pastiglia. |
 | **Pastiglia** | È sul tappeto (`data-testid="pill"`): si tocca o si trascina su di lui. Costa 1 punto di Legame. |
@@ -219,7 +239,7 @@ Le regole sono in `shared/illness.ts`, uguali per server e gioco. Ogni peluche h
 
 | Che cosa | Regola |
 |---|---|
-| **Cerotto** | Compare da solo dopo uno spavento (`data-testid="plaster"`). Ne cancella uno subito; per il prossimo servono 5 minuti insieme, così chi lancia di continuo lo fa ammalare lo stesso. |
+| **Cerotto** | Compare da solo sul tappeto dopo uno spavento (`data-testid="plaster"`), con scritto quanti ce ne sono («spaventi 1 su 3»). Toccato o trascinato su di lui ne cancella uno subito, gratis. Per il prossimo servono 5 minuti insieme, così chi lancia di continuo lo fa ammalare lo stesso. A peluche malato non serve: ci vuole la pastiglia. La scheda in alto dice gli spaventi e quando torna il cerotto. |
 | **Visita** | Pulsante nella scheda in alto (`visit`): porta lo stetoscopio (`stethoscope`). Tre battiti, poi dice come sta: spaventi rimasti, fame, sonno o coccole. Non cambia nessun valore. |
 
 - Dopo un volo si vede la botta: per due secondi e mezzo gli gira la testa (`stordito-0.webp`). Presa la pastiglia fa la smorfia (`pillola-0.webp`), poi beve.

@@ -386,6 +386,10 @@ class PetSoundEngine {
         else if (ch === "buddy") this.playOneShot("sleep_buddy", "sleep_buddy", 0.46, 3500);
         else this.playOneShot("cuddle_cookie", "sleep_cookie", 0.34, 3500);
         break;
+      case "bored":
+        // Annoiato: un lamento piano (Buddy sbuffa col suo respiro da sdraiato), e poi basta per un bel po'.
+        this.playOneShot(ch === "nina" ? "hungry" : ch === "buddy" ? "sleep_buddy" : "squeak", `bored_${ch}`, 0.3, 25000);
+        break;
       case "jump":
         this.playOneShot(this.voicePoolFor(ch), `jump_${ch}`, 0.36, 3200);
         break;

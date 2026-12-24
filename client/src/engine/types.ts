@@ -34,6 +34,8 @@ export type Mode =
   | "sick"
   /** stordito dopo un volo, smorfia della pastiglia, beve dalla sua ciotola (drink.ts), cerotto o visita (sick.ts) */
   | "dizzy" | "gulp" | "drink" | "care"
+  /** annoiato: spalmato a terra finché qualcuno non gioca (boredom.ts) */
+  | "bored"
   /** a pancia in su per i grattini (engine/belly.ts) */
   | "belly";
 
@@ -49,6 +51,8 @@ export interface Sim {
   drawW?: number; drawH?: number; forceRunUntil?: number;
   mode: Mode; modeEnd: number; modeTime: number; lastMode: Mode;
   nextThink: number; targetX: number; speed: number;
+  /** ci va di corsa (boredom.ts): vale finché la meta è ancora quella */
+  dash?: { x: number; v: number } | null;
   finger: { x: number; y: number; down: boolean; id: number } | null;
   grabDX: number; grabDY: number; grabMoved: number; grabStart: number;
   samples: { x: number; y: number; t: number }[];
@@ -172,6 +176,11 @@ export interface SimRuntime {
   /** Carattere: l'ultima azione l'ha scelta lui, e quando può dire la prossima frase. */
   temperAct?: boolean;
   nextTemperLineAt?: number;
+  /** quando può di nuovo dire «ti rincorro», e raccontare quello che sta facendo */
+  nextChaseLineAt?: number;
+  nextNarrationAt?: number;
+  /** chi si stava annoiando: quando gli passa lo dice */
+  boredPet?: CharacterId | null;
 }
 
 export function createSimRuntime(): SimRuntime {

@@ -30,11 +30,12 @@ MIRROR = {("malato", "buddy")}  # tutti e tre guardano a destra
 TOOLS = {"pastiglia": 240, "stetoscopio": 220, "cerotto": 220}
 
 
-def clean(p):
+def clean(p, dark=True):
     """Come `prepara-bagno.clean`, ma su fondale verde: l'ombra a terra torna fondale."""
     back = np.median(p[:40].reshape(-1, 3), 0)
     shade = O.excess(p, "verde") / np.maximum(p.max(-1), 1)
-    shade[p.max(-1) < 48] = 0  # il pelo quasi nero di Nina non è ombra
+    if dark:
+        shade[p.max(-1) < 48] = 0  # il pelo quasi nero di Nina non è ombra
     lab, _ = nd.label(shade > 0.34)
     p = np.where((lab == lab[0, 0])[..., None], back, p)
     rgba = O.cutout(p, "verde", rim=5)

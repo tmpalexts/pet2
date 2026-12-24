@@ -52,6 +52,8 @@ export interface OfflineBrainInput {
   openGames?: readonly GameId[];
   /** malato o in castigo: niente giochi */
   health?: "ill" | "punished";
+  /** si sta annoiando */
+  bored?: boolean;
 }
 
 export interface OfflineBrainResult {
@@ -869,6 +871,9 @@ const ASKS_POTTY = /\b(?:devi|hai|fai|vuoi|sai)\b.{0,14}\b(?:pipi|cacca|pupu)\b|
 const GOES_POTTY = /^(?:scusa |aspetta |ora |adesso )?(?:devo (?:fare (?:la )?(?:pipi|cacca)|andare in bagno)|mi scappa(?: la (?:pipi|cacca))?)(?: arrivo| torno subito| aspettami)?$/;
 const ASKS_HEALTH = asks("(?:sei|ti senti|non sei) (?:un po )?malat[oa]|(?:stai|ti senti|non stai) (?:male|bene|meglio)|hai (?:la febbre|preso la pastiglia|bisogno della pastiglia)|che (?:cosa )?(?:hai|ti succede)");
 const ASKS_STATE = asks("come (?:stai|ti senti|va)");
+const ASKS_BORED = asks("(?:ti|non ti) (?:annoi|stai annoiando)|(?:sei|ti senti|non sei) (?:un po )?annoiat[oa]|hai (?:un po di )?noia");
+/* regole della cura: il cerotto si vede solo dopo uno spavento, e non tutti capiscono a che cosa serve */
+const ABOUT_CARE = /\b(?:cos|cosa|serve|servono|funziona|funzionano|perche|quando|come|dove|quanti)\b.*\b(cerott[oi]|spavent[oi]|pastigli[ae])\b|\b(cerott[oi]|spavent[oi]|pastigli[ae])\b.*\b(?:cos|cosa|serve|servono|funziona|funzionano|perche|quando|come|dove)\b/;
 function petSelfAnswer(norm: string, input: OfflineBrainInput, name: string): OfflineBrainResult | null {
   const { kind, masc, petName, species } = input.profile;
   const o = masc ? "o" : "a";
@@ -882,6 +887,24 @@ function petSelfAnswer(norm: string, input: OfflineBrainInput, name: string): Of
   }
   if (input.health === "punished" && (wish === "gioco" || lively)) {
     return { reply: `Ancora no, ${name}: i giochi sono chiusi finché non recuperiamo i punti della pastiglia. Con la pappa e le coccole si fa presto!`, action: "testatina", topic: "punti da recuperare" };
+  }
+  const care = ABOUT_CARE.exec(norm);
+  if (care) {
+    const pill = (care[1] ?? care[2] ?? "").startsWith("past");
+    return {
+      reply: pill
+        ? `La pastiglia mi guarisce quando sono malat${o}, ${name}. Costa 1 punto di Legame: con la pappa o due coccole torna subito.`
+        : `Un volo o una rabbia piena per me sono uno spavento, ${name}: al terzo mi ammalo. Il cerotto ne toglie uno, e non costa niente. Lo trovi sul tappeto dopo uno spavento: toccalo o trascinalo su di me. Per il prossimo servono cinque minuti.`,
+      action: "testatina", topic: pill ? "la pastiglia" : "il cerotto",
+    };
+  }
+  if (ASKS_BORED.test(norm) || (input.bored && ASKS_STATE.test(norm))) {
+    const reply = !input.bored
+      ? `No, ${name}, adesso no! Quando mi annoio mi spalmo sul tappeto e sbuffo: basta un gioco e mi passa.`
+      : input.health
+        ? `Un po' sì, ${name}. I giochi per ora sono chiusi, ma il tuo dito sul tappeto lo rincorro volentieri!`
+        : `Sto bene ma mi annoio un po', ${name}: qui non succede niente! Mi passa solo giocando. Un gioco, oppure il tuo dito da rincorrere sul tappeto?`;
+    return { reply, action: "stiracchiamento", topic: "la noia" };
   }
   if (!input.health && ASKS_HEALTH.test(norm)) {
     return { reply: `Sto bene, ${name}! Mi ammalo solo se mi lanciano, se mi arrabbio troppo o se resto a pancia vuota. E tu, come stai?`, action: "testatina", topic: "la mia salute" };

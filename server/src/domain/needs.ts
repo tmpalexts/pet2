@@ -25,6 +25,8 @@ export interface NeedsAdvanceOptions {
   mode: "together" | "away";
   /** true mentre il bambino sta giocando davvero col giocattolo: consuma un po' più appetito/energia e dà gioia. */
   playing?: boolean;
+  /** si annoia (shared/animalMind.ts, `BORED_AT`): il Cuore scende più in fretta */
+  bored?: boolean;
   /** carattere e regali: quanto in fretta scendono i bisogni (assente = nella media) */
   profile?: Pick<CareProfile, "satietyRate" | "happinessRate" | "energyRate">;
 }
@@ -68,6 +70,9 @@ export const PLAY_MIN_ENERGY = 8;
    sotto questo pavimento per effetto del solo gioco (la rabbia scatta sotto 20). */
 export const PLAY_FLOOR = 30;
 
+/** Punti di Cuore in più al minuto che perde quando si annoia. */
+export const BORED_HEART = 0.8;
+
 /** Un salto temporale > 30 minuti in una singola rilettura è trattato come assenza protetta, anche se mode="together". */
 export const MAX_TOGETHER_JUMP_MINUTES = 30;
 
@@ -84,7 +89,7 @@ function towardFloor(val: number, delta: number, floor: number): number {
 /**
  * Fa avanzare i bisogni di `elapsedMinutes` minuti senza mutare l'oggetto in ingresso.
  * - together: sazietà -1,5/min (in riposo) o -2,4/min (giocando); partendo da 70 scende sotto 48 in ~15 min!
- *   Il Cuore scende di 0,7/min, più in fretta se ha fame o sonno: non può restare pieno a pancia vuota.
+ *   Il Cuore scende di 0,7/min, più in fretta se ha fame o sonno (non può restare pieno a pancia vuota) o se si annoia.
  * - away (v22): tassi orari -4/h sazietà, -3/h felicità, -3/h energia, fermati ai pavimenti di conforto
  *   22 / 32 / 26 (COMFORT_FLOORS): dopo una giornata lontano il bisogno si sente, ma non fa soffrire.
  *   La mente animale (shared/animalMind.ts) evolve in parallelo noia, nostalgia e irritazione.
@@ -128,7 +133,7 @@ export function advanceNeedsPure(
   // Sessione attiva insieme: movimento gentile e visibile in 15–30 minuti, con pavimenti protetti >= 32.
   const satietyRate = (opts.playing ? -2.4 : -1.5) * rate.satietyRate;
   const energyRate = (opts.playing ? -2.4 : -1.1) * rate.energyRate;
-  const uneasy = cur.happiness > heartLimit(cur.satiety, cur.energy) ? 1.2 : 0;
+  const uneasy = (cur.happiness > heartLimit(cur.satiety, cur.energy) ? 1.2 : 0) + (opts.bored ? BORED_HEART : 0);
   return {
     satiety: towardFloor(cur.satiety, satietyRate * minutes, TOGETHER_FLOORS.satiety),
     happiness: opts.playing

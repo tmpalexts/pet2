@@ -873,6 +873,8 @@ const ASKS_HEALTH = asks("(?:sei|ti senti|non sei) (?:un po )?malat[oa]|(?:stai|
 const ASKS_STATE = asks("come (?:stai|ti senti|va)");
 const ASKS_BORED = asks("(?:ti|non ti) (?:annoi|stai annoiando)|(?:sei|ti senti|non sei) (?:un po )?annoiat[oa]|hai (?:un po di )?noia");
 /* regole della cura: il cerotto si vede solo dopo uno spavento, e non tutti capiscono a che cosa serve */
+const ABOUT_VISIT = /\bstetoscopi[oi]\b|\b(?:a )?(?:che )?cosa serve (?:la )?visita\b|\bcome funziona (?:la )?visita\b/;
+const ABOUT_SIGNS = /\b(?:cosa serv\w+|perche (?:compa\w+|esc\w+|vedo|ci sono|appa\w+)|cosa (?:vuol dire|vogliono dire|significa\w*)) (?:(?:il|i|la|le|l|quel|quei|quella|quelle|un|una) )?(?:stell[ae]|stellin[ae]|cuor[ei]|cuoricin[oi])\b/;
 const ABOUT_CARE = /\b(?:cos|cosa|serve|servono|funziona|funzionano|perche|quando|come|dove|quanti)\b.*\b(cerott[oi]|spavent[oi]|pastigli[ae])\b|\b(cerott[oi]|spavent[oi]|pastigli[ae])\b.*\b(?:cos|cosa|serve|servono|funziona|funzionano|perche|quando|come|dove)\b/;
 function petSelfAnswer(norm: string, input: OfflineBrainInput, name: string): OfflineBrainResult | null {
   const { kind, masc, petName, species } = input.profile;
@@ -887,6 +889,15 @@ function petSelfAnswer(norm: string, input: OfflineBrainInput, name: string): Of
   }
   if (input.health === "punished" && (wish === "gioco" || lively)) {
     return { reply: `Ancora no, ${name}: i giochi sono chiusi finché non recuperiamo i punti della pastiglia. Con la pappa e le coccole si fa presto!`, action: "testatina", topic: "punti da recuperare" };
+  }
+  if (ABOUT_VISIT.test(norm)) {
+    return {
+      reply: `Con lo stetoscopio mi ascolti il cuore, ${name}: ti dico come sto, e il prossimo spavento non conta. Si fa una volta al giorno: tocca la scheda in alto e poi «Visita».`,
+      action: "testatina", topic: "la visita",
+    };
+  }
+  if (ABOUT_SIGNS.test(norm)) {
+    return { reply: `I cuori sono il mio grazie per una coccola o una cosa buona, ${name}. Le stelle vogliono dire che hai vinto qualcosa: una presa, un premio, dei punti.`, action: "testatina", topic: "cuori e stelle" };
   }
   const care = ABOUT_CARE.exec(norm);
   if (care) {

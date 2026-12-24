@@ -6,6 +6,7 @@ import { carattereOf, petNamesOf, type PetRow, type CharacterKind } from "./petD
 import { parseBrain, favoriteOf, usualHourOf } from "./brain";
 import { bondViewFromStored, parseStoredBond } from "./bond";
 import { parseMind } from "../../../shared/animalMind";
+import { dayNumber } from "../../../shared/homeWorld";
 import { idleMessageFor, fillNameIn } from "../personas/petMessages";
 import type { PetState } from "./stateSchema";
 
@@ -30,7 +31,7 @@ export function brainSummaryOf(row: Pick<PetRow, "brainJson">): PetState["brain"
 
 export function toStatePure(row: PetRow, now: Date, hoursAway = 0): PetState {
   const mood = moodOf(row);
-  const dayTogether = Math.max(1, Math.floor((now.getTime() - row.createdAt.getTime()) / 86_400_000) + 1);
+  const dayTogether = dayNumber(now.getTime(), row.createdAt.getTime()); /* come nella scheda in alto */
   return {
     satiety: Math.round(row.satiety),
     happiness: Math.round(row.happiness),

@@ -259,7 +259,7 @@ export type SimEvent =
   /** regalo usato fino in fondo: il server applica l'effetto */
   | { type: "gift"; id: UsableGift }
   /** torto, fame, malattia o tempo scaduto (shared/illness.ts) */
-  | { type: "health"; news: "hurt" | "hungry" | "ill" | "late" | "soon" }
+  | { type: "health"; news: "hurt" | "shield" | "hungry" | "ill" | "late" | "soon" }
   | { type: "session"; id: SessionState["id"]; event: SessionEvent; sess: SessionState };
 
 export type SimState = Sim;

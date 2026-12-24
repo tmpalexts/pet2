@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode, type RefObject } from "react";
 import { NeedsBars, type NeedsBarsProps } from "./NeedsBars";
-import { StarIcon } from "../features/play/SessionHud";
+import { CARE_PRIZE } from "../../../shared/homeWorld";
 
 export interface PetHudProps extends NeedsBarsProps {
   petName: string;
@@ -8,12 +8,12 @@ export interface PetHudProps extends NeedsBarsProps {
   mood: string;
   moodColor: string;
   /** salute: com'è adesso, e che cosa serve (pastiglia o punti da recuperare); `stern` = castigo in corso */
-  health?: { state: string; note: string | null; stern: boolean; /** spaventi non ancora passati: quanti, a quanti si ammala, e che cosa fa il cerotto */ scares: { n: number; of: number; hint: string } | null; /** porta lo stetoscopio; null se adesso non si può */ onVisit: (() => void) | null };
+  health?: { state: string; note: string | null; stern: boolean; /** spaventi non ancora passati: quanti, a quanti si ammala, e che cosa fa il cerotto */ scares: { n: number; of: number; hint: string } | null; /** a che cosa serve la visita, o quando torna */ visit: string | null; /** porta lo stetoscopio; null se adesso non si può */ onVisit: (() => void) | null };
   /** arrabbiato perché trascurato: al posto dell'umore si legge che cosa gli serve */
   needsCare: boolean;
   masc: boolean;
   /** null finché non è arrivato lo stato */
-  growth: { /** punti di Legame: comprano la pastiglia e aprono i premi */ points: number; day: number; stage: string; stars: number; done: number; goal: number; temper: string; prize: ReactNode } | null;
+  growth: { /** punti di Legame: comprano la pastiglia e aprono i premi */ points: number; day: number; stage: string; done: number; goal: number; /** i punti delle cure di oggi sono già arrivati */ paid: boolean; temper: string; prize: ReactNode } | null;
   ownerName: string | null;
   onRename: () => void;
   /** gioco in corso con poco spazio in altezza: restano solo nome e umore */
@@ -97,9 +97,10 @@ export function PetHud({ health, petName, mood, moodColor, needsCare, masc, grow
           {health && (
             <div className="mt-1 flex items-center justify-between gap-2">
               <p data-testid="health-state">Salute: {health.state}</p>
-              {health.onVisit && <button type="button" data-testid="visit" onClick={() => { setOpen(false); health.onVisit?.(); }} aria-label={`Visita ${petName}: porta lo stetoscopio e ascolta il cuore`} className="min-h-11 shrink-0 rounded-full bg-[#e3f6f8] px-4 font-display text-[13px] font-extrabold text-[#0b5563] ring-1 ring-[#a9dbe2] transition active:scale-95">Visita</button>}
+              {health.onVisit && <button type="button" data-testid="visit" onClick={() => { setOpen(false); health.onVisit?.(); }} aria-label={`Visita ${petName}: porta lo stetoscopio. ${health.visit ?? ""}`} className="min-h-11 shrink-0 rounded-full bg-[#e3f6f8] px-4 font-display text-[13px] font-extrabold text-[#0b5563] ring-1 ring-[#a9dbe2] transition active:scale-95">Visita</button>}
             </div>
           )}
+          {health?.visit && <p data-testid="visit-hint" className="mt-0.5 text-[12px] leading-snug text-[#0b5563]">{health.visit}</p>}
           {health?.scares && <p className="mt-0.5 text-[12px] leading-snug text-[#6b3552]">Un volo o una rabbia piena sono uno spavento: al terzo si ammala. Il cerotto ne toglie uno subito, e uno passa ogni 5 minuti di calma.</p>}
           <p data-testid="bond-points" className="mt-1 flex items-center gap-1.5"><PointCoin /><span><b className="font-extrabold">{growth.points} {growth.points === 1 ? "punto" : "punti"}</b> di Legame</span></p>
           <div className="mt-0.5">{growth.prize}</div>
@@ -109,7 +110,7 @@ export function PetHud({ health, petName, mood, moodColor, needsCare, masc, grow
               {Array.from({ length: growth.goal }, (_, i) => <span key={i} className={`h-3 w-3 rounded-full ring-1 ${i < growth.done ? "bg-[#ec4899] ring-[#be2f74]" : "bg-[#fbeaf1] ring-[#e5bccd]"}`} />)}
             </span>
           </p>
-          <p className="mt-1.5 flex break-inside-avoid items-start gap-1.5"><StarIcon on={growth.stars > 0} size={17} /><span>{growth.stars > 0 && `${growth.stars} ${growth.stars === 1 ? "stellina" : "stelline"}. `}{growth.done >= growth.goal ? "Quella di oggi arriva domani!" : `Ogni giornata con ${growth.goal} cure vale una stellina.`}</span></p>
+          <p data-testid="care-prize" className="mt-0.5 break-inside-avoid text-[12px] leading-snug text-[#6b3552]">{growth.paid ? `Fatte tutte: hai preso ${CARE_PRIZE} punti. Domani si ricomincia.` : `Pappa, coccole o gioco: alla terza ricevi ${CARE_PRIZE} punti.`}</p>
           {ownerName && (
             <button type="button" onClick={() => { setOpen(false); onRename(); }} aria-label={`${petName} ti chiama ${ownerName}. Tocca per cambiare nome`} className="mt-2 flex min-h-11 w-full items-center justify-between gap-2 rounded-xl bg-[#fff1f6] px-3 text-left text-[#5a2b47] ring-1 ring-pink-200 transition active:scale-[0.98]">
               <span className="min-w-0 truncate">Ti chiama <b className="font-extrabold">{ownerName}</b></span><span className="shrink-0 text-[12px] font-bold text-[#a3195b]">Cambia</span>

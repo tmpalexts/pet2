@@ -38,6 +38,8 @@ const STALK_STEPS_S = 1.7;
 /** Mentre lo si cura (o beve, o gli gira la testa) il dito sullo schermo non lo fa correre. */
 const CARED: ReadonlySet<Mode> = new Set<Mode>(["sick", "dizzy", "gulp", "drink", "care"]);
 /** Cose che fa da solo e che ogni tanto racconta. */
+/** Il segno sopra la testa quando sta male o ha sonno: goccia, sbuffo, zeta. */
+const moodSign = (e: Emotion) => (e === "arrabbiata" ? "anger" : e === "triste" ? "tear" : e === "spaventata" ? "sweat" : e === "assonnata" ? "zzz" : null);
 const NARRATED: ReadonlySet<SayKey> = new Set<SayKey>(["walk", "crouch", "groom", "stretch", "roll", "zoomies", "tail", "headbutt", "watch"]);
 /** Quello che si fa solo sul tappeto. Riposare, guardare, pulirsi, fare le fusa e dormire vanno bene anche sulle panche. */
 const ON_THE_RUG: ReadonlySet<Mode> = new Set<Mode>(["chase", "stalk", "eat", "ball", "playtime", "roll", "zoomies", "hide", "askFood", "askCuddle", "explore", "mischief", "game", "belly", "drink", "bored"]);
@@ -124,12 +126,13 @@ export function updateScene(simState: SimState, dt: number, now: number, input: 
     s.simElapsed = (s.simElapsed ?? 0) + dt;
     /* Un torto: si spaventa, dice quanto gli ha fatto male e, al terzo, si ammala. */
     const wronged = (cause: IllCause) => {
+        const was = healthOf(s.mindMeta.mondo, s.character), shield = was.scudo && !was.malato; /* visitato: questo non conta */
         const count = hurt(s, cause), ill = count >= WRONGS_TO_ILL;
         s.hurtAt = now;
         if (cause === "volo") s.dizzy = true; /* appena è sulle zampe gli gira la testa */
         if (cause === "volo" || ill) { s.emotionOverride = "spaventata"; s.emotionUntil = now + 3200; if (cause !== "volo") burstRef.current("sweat", 4); }
-        sayRef.current(pickLine(ill ? "fellIll" : count === 2 ? (cause === "volo" ? "hurtAgain" : "furiousAgain") : cause === "volo" ? "hurt" : "furious"), 3400);
-        events.push({ type: "health", news: ill ? "ill" : "hurt" });
+        sayRef.current(pickLine(shield ? "shielded" : ill ? "fellIll" : count === 2 ? (cause === "volo" ? "hurtAgain" : "furiousAgain") : cause === "volo" ? "hurt" : "furious"), 3400);
+        events.push({ type: "health", news: shield ? "shield" : ill ? "ill" : "hurt" });
     };
     /* di nuovo sulle zampe dopo una caduta: se è arrabbiato batte la zampa, si scosta un po' e poi tiene il muso */
     const backOnPaws = () => {
@@ -422,7 +425,6 @@ export function updateScene(simState: SimState, dt: number, now: number, input: 
             s.emotionOverride = "felice";
             s.emotionUntil = now + 4000;
             sayRef.current(curDef().masc ? "Energia piena, {nome}! Sono ricaricato!" : "Energia piena, {nome}! Sono ricaricata!", 3000);
-            burstRef.current("star", 7);
             actRef.current.mutate("wake");
         }
     }
@@ -472,23 +474,19 @@ export function updateScene(simState: SimState, dt: number, now: number, input: 
         if (emo !== s.emotion) {
             s.emotion = emo;
             s.emotionSince = now;
-            /* particelle coerenti al cambio di emozione */
+            /* particelle coerenti al cambio di emozione. Cuori e stelle no: rispondono solo a quello che fa chi gioca */
             if (!s.sleeping && s.ready && s.mode !== "held" && !plain && now - s.lastEmotionParticle > 1100) {
-                const kind = emo === "amore" ? "heart" : emo === "arrabbiata" ? "anger"
-                    : emo === "triste" ? "tear" : emo === "spaventata" ? "sweat"
-                        : emo === "felice" ? "sparkle" : emo === "assonnata" ? "zzz" : null;
+                const kind = moodSign(emo);
                 if (kind) {
                     s.lastEmotionParticle = now;
-                    burstRef.current(kind, emo === "amore" || emo === "felice" ? 3 : 2);
+                    burstRef.current(kind, 2);
                 }
             }
         }
         /* emissione continua discreta finche' l'emozione e' intensa */
         if (s.ready && !s.sleeping && s.mode !== "held" && !plain && s.emotionIntensity > 78
             && now - s.lastEmotionParticle > 1900) {
-            const kind = emo === "amore" ? "heart" : emo === "arrabbiata" ? "anger"
-                : emo === "triste" ? "tear" : emo === "spaventata" ? "sweat"
-                    : emo === "felice" ? "sparkle" : emo === "assonnata" ? "zzz" : null;
+            const kind = moodSign(emo);
             if (kind) {
                 s.lastEmotionParticle = now;
                 burstRef.current(kind, 1);
@@ -498,7 +496,8 @@ export function updateScene(simState: SimState, dt: number, now: number, input: 
 
 
     /* --- dito: inseguimento con smoothing ma reattivo --- */
-    const fingerActive = !!(s.finger?.down) && s.mode !== "held" && !s.sleeping && s.mode !== "sleepRitual" && s.mode !== "sleep";
+    /* il dito appoggiato su di lui non è una preda: aspetta fermo. È una presa solo se il dito l'ha rincorso */
+    const fingerActive = !!(s.finger?.down) && !grabRef.current.pending && s.mode !== "held" && !s.sleeping && s.mode !== "sleepRitual" && s.mode !== "sleep";
 
     /* --- dito o mouse che gli passa davanti: prova ad acchiapparlo --- */
     const tease = pointerTease(s, input, now, gY);
@@ -806,15 +805,15 @@ export function updateScene(simState: SimState, dt: number, now: number, input: 
                 s.x = mealPetX(s.character, 1, s.bowlX, s.dir, petW0);
                 if (now >= s.modeEnd) {
                     s.mode = "sit"; s.modeEnd = now + 6000; s.nextThink = now + rand(7000, 11000);
-                    burstRef.current("sparkle", 2);
                 }
                 break;
             }
             case "care": {
-                /* cerotto o visita: seduto di fronte. Con lo stetoscopio un cuoricino a ogni battito, poi l'interfaccia dice come sta */
+                /* cerotto o visita: seduto di fronte. Con lo stetoscopio al collo un cuoricino a ogni battito, poi l'interfaccia dice come sta */
                 clip = "care";
                 s.vx = 0;
                 const ms = s.modeTime * 1000;
+                if (s.careTool === "visita" && !reduced) scaleY = 1 + 0.018 * BEATS.reduce((m, b) => Math.max(m, ms >= b ? 1 - (ms - b) / 260 : 0), 0);
                 if (s.careTool === "visita" && BEATS.some((b) => ms >= b && ms - dt * 1000 < b)) burstRef.current("heart", 1);
                 if (s.careTool === "cerotto" && ms >= 2200 && ms - dt * 1000 < 2200) burstRef.current("heart", 3); /* prima si deve vedere il cerotto */
                 if (now >= s.modeEnd) {

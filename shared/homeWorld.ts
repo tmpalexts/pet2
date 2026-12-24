@@ -24,8 +24,8 @@ export interface WorldState {
   cureOggi: number;
   /** giorno (1-based) a cui si riferiscono cureOggi. */
   giornoCorrente: number;
-  /** giorni con almeno 3 cure: le «stelle» della crescita. */
-  stelle: number;
+  /** ultimo giorno (1-based) in cui le cure hanno già dato i loro punti (0 = mai) */
+  premioCure: number;
   /** oggetti rotti dalla rabbia (per il diario). */
   danniTotali: number;
   /** secondi accumulati dalla rabbia dall'ultimo danno. */
@@ -58,6 +58,8 @@ export function homeObjectBlock(w: WorldState | undefined, id: ObjId, petW: numb
 export const ANGER_ENTER_AT = 20;
 export const ANGER_EXIT_AT = 25;
 export const CARE_GOAL = 3;
+/** Punti di Legame alla terza cura del giorno, in più dei soliti e oltre il tetto di ogni giorno. */
+export const CARE_PRIZE = 3;
 const DAY_MS = 24 * 60 * 60 * 1000;
 /** Chi non pulisce non trova la stanza invasa: ne resta una sola. */
 const MAX_MESSES = 1;
@@ -71,7 +73,7 @@ export function createWorld(nowMs: number): WorldState {
     primoGiornoMs: nowMs,
     cureOggi: 0,
     giornoCorrente: 1,
-    stelle: 0,
+    premioCure: 0,
     danniTotali: 0,
     dannoTimer: 0,
     ultimaPipi: 0,
@@ -121,7 +123,7 @@ export function parseWorld(raw: unknown, nowMs: number): WorldState {
     primoGiornoMs: num("primoGiornoMs", base.primoGiornoMs, 0),
     cureOggi: num("cureOggi", 0, 0, 999),
     giornoCorrente: num("giornoCorrente", 1, 1, 100000),
-    stelle: num("stelle", 0, 0, 100000),
+    premioCure: num("premioCure", 0, 0, 100000),
     danniTotali: num("danniTotali", 0, 0, 100000),
     dannoTimer: num("dannoTimer", 0, 0, 1e6),
     ultimaPipi: num("ultimaPipi", 0),
@@ -181,38 +183,35 @@ export function tickAngerDamage(w: WorldState, dtSeconds: number, rnd: () => num
   return { world: { ...knockObject(w, pick.id, "broken"), dannoTimer: 0 }, knocked: pick.id };
 }
 
+/** I giorni cambiano a mezzanotte, come per tutto quello che capita una volta al giorno (`today.ts`). */
+const calendarDay = (ms: number): number => { const d = new Date(ms); return Math.round(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / DAY_MS); };
 export function dayNumber(nowMs: number, primoMs: number): number {
   if (!primoMs || nowMs < primoMs) return 1;
-  return Math.floor((nowMs - primoMs) / DAY_MS) + 1;
+  return calendarDay(nowMs) - calendarDay(primoMs) + 1;
 }
 
-/** Crescita: giorno per giorno, con le stelle per gli obiettivi raggiunti. */
+/** Crescita: giorno per giorno. */
 export function growthStage(day: number): "Cucciolo" | "Giovane" | "Adulto" {
   if (day >= 10) return "Adulto";
   if (day >= 3) return "Giovane";
   return "Cucciolo";
 }
 
-/** Registra una cura (pappa, coccola, gioco). Cambiando giorno chiude il precedente e lo conta se ha raggiunto l'obiettivo. */
+/** Registra una cura (pappa, coccola, gioco). Il giorno dopo si riparte da zero. */
 export function registerCare(w: WorldState, nowMs: number): WorldState {
   const day = dayNumber(nowMs, w.primoGiornoMs);
-  let next = w;
-  if (day !== w.giornoCorrente) {
-    const closedGoal = w.cureOggi >= CARE_GOAL;
-    next = { ...w, giornoCorrente: day, cureOggi: 0, stelle: w.stelle + (closedGoal ? 1 : 0) };
-  }
-  return { ...next, cureOggi: Math.min(999, next.cureOggi + 1) };
+  return { ...w, giornoCorrente: day, cureOggi: Math.min(999, (day === w.giornoCorrente ? w.cureOggi : 0) + 1) };
 }
 
 export function goalToday(w: WorldState): { done: number; goal: number } {
   return { done: Math.min(w.cureOggi, CARE_GOAL), goal: CARE_GOAL };
 }
 
-/**
- * Cure e stelline da mostrare nel giorno `day`. `registerCare` chiude la giornata alla prima cura del giorno dopo: fino
- * ad allora qui si vede già oggi a zero e la stellina di ieri contata, con gli stessi numeri che verranno salvati.
- */
-export function careCard(w: WorldState, day: number): { done: number; goal: number; stars: number } {
+/** Cure da mostrare nel giorno `day`, e se i loro punti sono già arrivati. Le cure di ieri oggi non si vedono più. */
+export function careCard(w: WorldState, day: number): { done: number; goal: number; paid: boolean } {
   const { done, goal } = goalToday(w);
-  return day === w.giornoCorrente ? { done, goal, stars: w.stelle } : { done: 0, goal, stars: w.stelle + (done >= goal ? 1 : 0) };
+  return { done: day === w.giornoCorrente ? done : 0, goal, paid: w.premioCure === day };
 }
+/** Tre cure fatte e punti ancora da prendere. */
+export const carePrizeDue = (w: WorldState, day: number): boolean => { const c = careCard(w, day); return c.done >= c.goal && !c.paid; };
+export const carePrizeTaken = (w: WorldState, day: number): WorldState => ({ ...w, premioCure: day });

@@ -18,7 +18,7 @@ import { applyGiftUse } from "../../shared/roomGifts";
 import { applyRoomObject, ROOM_OBJECT_IDS } from "../../shared/roomObjects";
 import { changeText, raiseHeart } from "../../shared/petStats";
 import { openGames } from "../../shared/gameUnlocks";
-import { healthOf } from "../../shared/homeWorld";
+import { CARE_PRIZE, healthOf } from "../../shared/homeWorld";
 import { isTestCode } from "../../shared/testCode";
 
 import { toStatePure } from "./domain/petStateView";
@@ -665,6 +665,20 @@ export const Actions = {
       const next: PetRow = { ...row, bondJson: serializeStoredBond(bond), updatedAt: now };
       await savePet(ctx, next);
       return { state: toState(next, now) };
+    },
+  }),
+
+  dayCares: defineAction({
+    description:
+      "Premio per le tre cure di oggi (pappa, coccole o gioco): `CARE_PRIZE` punti di Legame al peluche attivo, una volta al giorno per profilo e oltre il tetto giornaliero. Chiesto di nuovo lo stesso giorno risponde con `gained` 0.",
+    request: z.object({}),
+    response: z.object({ state: stateSchema, gained: z.number() }),
+    async handler(ctx) {
+      const { row, now } = await loadPet(ctx);
+      const next: PetRow = { ...row, updatedAt: now };
+      const { gained } = withBondGain(next, next.character, CARE_PRIZE, { nowMs: now.getTime(), reasonKey: "day_cares", dayPrize: true });
+      await savePet(ctx, next);
+      return { state: toState(next, now), gained };
     },
   }),
 

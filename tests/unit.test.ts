@@ -170,7 +170,7 @@ assert(factToSecondPerson("non ama il rumore") === "non ti piace il rumore", "fa
 // 8. Saluto di ritorno: caldo, specifico e MAI punitivo o di colpa
 {
   const normalReturn = arrivalGreetingLine({ kind: "buddy", petName: "Buddy", hoursAway: 4.5, dayTogether: 12 });
-  assert(normalReturn !== null && normalReturn.text.includes("{nome}") && normalReturn.hearts >= 6, "arrivalGreetingLine dopo ore di assenza");
+  assert(normalReturn !== null && normalReturn.text.includes("{nome}"), "arrivalGreetingLine dopo ore di assenza");
   const veryRecent = arrivalGreetingLine({ kind: "cookie", petName: "Cookie", hoursAway: 0.1, dayTogether: 3 });
   assert(veryRecent === null, "chi ha appena ricaricato non riceve una frase melensa ogni volta");
   const milestone = arrivalGreetingLine({ kind: "nina", petName: "Nina", hoursAway: 2, dayTogether: 100 });

@@ -239,13 +239,14 @@ export function toggleAllPrizes(prev: StoredBondData): { stored: StoredBondData;
  * Aggiunge punti Legame a UN personaggio specifico (mai a tutti insieme!).
  * - `cuddle: true`: rispetta il tetto morbido di coccole premiabili ogni 5 minuti (nessuna sottrazione!).
  * - mai più di `DAILY_BOND_MAX` punti al giorno per peluche: quelli in più non si danno.
+ * - `dayPrize`: il premio per le tre cure di oggi; una volta sola al giorno, e non entra nel tetto.
  * - `reasonKey` + `cooldownMs`: impedisce che lo stesso evento conti due volte a pochi secondi di distanza.
  */
 export function applyBondGainPure(
   prev: StoredBondData,
   character: BondCharacter,
   amount: number,
-  opts: { nowMs?: number; cuddle?: boolean; feed?: boolean; reasonKey?: string; cooldownMs?: number } = {},
+  opts: { nowMs?: number; cuddle?: boolean; feed?: boolean; reasonKey?: string; cooldownMs?: number; /** una volta al giorno, oltre il tetto */ dayPrize?: boolean } = {},
 ): BondGainResult {
   const nowMs = typeof opts.nowMs === "number" && Number.isFinite(opts.nowMs) ? opts.nowMs : 0;
   const next: StoredBondData = {
@@ -273,7 +274,7 @@ export function applyBondGainPure(
   if (opts.reasonKey) {
     const last = next.lastByReason[opts.reasonKey] ?? -1e15;
     const cd = Math.max(0, opts.cooldownMs ?? 0);
-    if (nowMs - last < cd) return none;
+    if (nowMs - last < cd || (opts.dayPrize && dayKey(last) === dayKey(nowMs))) return none;
     next.lastByReason[opts.reasonKey] = nowMs;
   }
 
@@ -284,9 +285,9 @@ export function applyBondGainPure(
   }
 
   const today = givenToday(next, ch, nowMs);
-  const gained = Math.min(wanted, Math.max(0, DAILY_BOND_MAX - today));
+  const gained = opts.dayPrize ? wanted : Math.min(wanted, Math.max(0, DAILY_BOND_MAX - today));
   const giorno = dayKey(nowMs);
-  next.oggi = { giorno, punti: { ...(next.oggi.giorno === giorno ? next.oggi.punti : { nina: 0, buddy: 0, cookie: 0 }), [ch]: today + gained } };
+  next.oggi = { giorno, punti: { ...(next.oggi.giorno === giorno ? next.oggi.punti : { nina: 0, buddy: 0, cookie: 0 }), [ch]: today + (opts.dayPrize ? 0 : gained) } };
   next.points[ch] = Math.round((finiteNonNeg(next.points[ch]) + gained) * 10) / 10;
   if (opts.cuddle) next.recentCuddles = [...next.recentCuddles.slice(-15), nowMs];
 

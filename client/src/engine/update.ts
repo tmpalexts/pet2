@@ -34,6 +34,11 @@ const WAKE_SIM_S = 2.4;
 /** Agguato: quanta strada copre un giro completo di zampe (in larghezze del peluche) e quanti giri al secondo al massimo. */
 const STALK_STRIDE = 0.31;
 const STALK_STEPS_S = 1.7;
+/* Il galoppo ha quattro pose: 1,5 giri/s = sei cambi gamba al secondo.
+   Il limite basso evita lo slittamento a velocità normali; quello alto contiene
+   lo sfarfallio negli scatti più veloci. La camminata non usa questi limiti. */
+const RUN_MIN_CYCLES_S = 1.5;
+const RUN_MAX_CYCLES_S = 1.8;
 
 /** Mentre lo si cura (o beve, o gli gira la testa) il dito sullo schermo non lo fa correre. */
 const CARED: ReadonlySet<Mode> = new Set<Mode>(["sick", "dizzy", "gulp", "drink", "care"]);
@@ -244,7 +249,7 @@ export function updateScene(simState: SimState, dt: number, now: number, input: 
 
     const gaitPose = () => {
         /* Passi legati alla distanza percorsa a ritmo umano/leggibile:
-           corsa ~6 pose/s (un cambio gamba ogni ~165ms, niente sfarfallio a 15/s),
+           la corsa ha una cadenza minima di ~6 pose/s e un massimo di ~7,2;
            camminata ~4 pose/s. s.phase 0..1 = un ciclo completo di tutte le pose del clip. */
         if (clip === "stalk") {
             /* di soppiatto: un giro di zampe copre il passo vero del disegno, ma mai più in fretta di così */
@@ -258,7 +263,9 @@ export function updateScene(simState: SimState, dt: number, now: number, input: 
         const cyclePx = run ? (cookie ? 210 : (s.character === "buddy" ? 350 : 395)) : (cookie ? 165 : (s.character === "buddy" ? 230 : 210));
         /* a tutta velocità le zampe girano più svelte, se no sembra scivolare */
         const legs = 1 - 0.28 * clampN((speed - 170) / 170, 0, 1);
-        s.phase = (s.phase + (speed * dt) / (cyclePx * legs)) % 1;
+        const distanceRate = speed / (cyclePx * legs);
+        const phaseRate = run ? clampN(distanceRate, RUN_MIN_CYCLES_S, RUN_MAX_CYCLES_S) : distanceRate;
+        s.phase = (s.phase + phaseRate * dt) % 1;
         const cyc = s.phase * Math.PI * 2;
         bob = reduced ? 0 : Math.abs(Math.sin(cyc)) * (cookie ? (run ? 6 : 3) : (run ? 3 : 1.3));
         rot = reduced ? 0 : Math.sin(cyc) * (cookie ? 1.4 : 1.0);

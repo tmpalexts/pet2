@@ -100,8 +100,9 @@ Il peluche non sostituisce una persona. Se qualcuno scrive di volersi fare del m
 | `npm run build` | Compila l'app in `client/dist/` |
 | `npm run preview` | Avvia la versione compilata su <http://localhost:4173> |
 | `npm run build:demo` | Ricrea la demo in `docs/` |
+| `python3 scripts/controlla-sprite.py --strict` | Controlla WebP, alpha, ritagli e ancoraggi; serve Pillow |
 
-Per controllare le immagini e le animazioni dei peluche apri `pose.html` ([versione online](https://tmpalexts.github.io/pet2/docs/pose.html)).
+Per controllare le immagini e le animazioni dei peluche apri `pose.html` ([versione online](https://tmpalexts.github.io/pet2/docs/pose.html)). Il comando QA salva report e fogli di contatto in `.cache/sprite-qa/`, senza modificare gli asset.
 
 L'app usa React, TypeScript, Vite, Tailwind CSS, SQLite e Drizzle.
 

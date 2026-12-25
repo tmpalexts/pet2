@@ -1128,3 +1128,51 @@ console.log("✓ Test noia e corsa OK: rincorre il dito di corsa, si annoia da s
   step(end + 2000, 300_000);
   assert.equal(s.sleeping, false, "dopo il recupero una nanna normale può ancora terminare da sola");
 }
+
+/* ---------------- Ritmo della corsa: zampe leggibili, niente slittamento ---------------- */
+for (const character of ["nina", "buddy", "cookie"] as const) {
+  for (const speed of [140, 280, 480]) {
+    const s = makeSim(character);
+    const makeInput = makeInputFactory(character, 41);
+    s.mode = "chase";
+    s.phase = 0;
+    let now = 1000;
+    let previous = 0;
+    let changes = 0;
+    /* Un secondo a velocità costante, senza arrivare al dito: conta i cambi
+       dei quattro fotogrammi di galoppo effettivamente selezionati dal renderer. */
+    for (let i = 0; i < 60; i++) {
+      s.x = 60;
+      s.vx = speed;
+      now += DT * 1000;
+      updateScene(s, DT, now, makeInput(now));
+      const frame = Math.floor(s.phase * 4) % 4;
+      if (frame !== previous) changes++;
+      previous = frame;
+      assert.equal(s.simClip, "run", `${character} ${speed} px/s: resta in corsa`);
+    }
+    assert.ok(changes >= 5 && changes <= 8,
+      `${character} ${speed} px/s: ${changes} cambi posa/s, atteso un galoppo leggibile (5–8)`);
+  }
+}
+/* Con «riduci movimento» le zampe restano leggibili, ma il corpo non oscilla. */
+for (const character of ["nina", "buddy", "cookie"] as const) {
+  const s = makeSim(character);
+  const makeInput = makeInputFactory(character, 41, true);
+  s.mode = "chase";
+  s.phase = 0;
+  let now = 1000;
+  const frames = new Set<number>();
+  for (let i = 0; i < 60; i++) {
+    s.x = 60;
+    s.vx = 280;
+    now += DT * 1000;
+    updateScene(s, DT, now, makeInput(now));
+    frames.add(Math.floor(s.phase * 4) % 4);
+    assert.equal(s.simClip, "run", `${character}: la corsa resta attiva con movimento ridotto`);
+    assert.equal(s.visBob, 0, `${character}: nessun bob con movimento ridotto`);
+    assert.equal(s.visRot, 0, `${character}: nessuna rotazione con movimento ridotto`);
+  }
+  assert.ok(frames.size >= 3, `${character}: con movimento ridotto cambiano ancora le pose di corsa`);
+}
+console.log("✓ Test ritmo corsa OK: Nina, Buddy e Cookie cambiano zampe senza slittare; reduced motion senza oscillazioni.");

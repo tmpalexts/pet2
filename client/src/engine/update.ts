@@ -385,7 +385,10 @@ export function updateScene(simState: SimState, dt: number, now: number, input: 
                 const chews = s.character === "buddy";
                 const r = tickAngerDamage({ ...base, arrabbiatoBisogni: latch }, 5, () => rand(0, 1), !chews);
                 writeMind(s, { ...mm, mondo: r.world });
-                if (chews && r.due && !s.sleeping && !mustGiveNameRef.current && ["sit", "loaf", "watch", "crouch", "angry", "sad"].includes(s.mode)) startMischief(s, now, 0, W, petW0, "slipper");
+                if (chews && r.due && !s.sleeping && !mustGiveNameRef.current && ["sit", "loaf", "watch", "crouch", "angry", "sad"].includes(s.mode)) {
+                    startMischief(s, now, 0, W, petW0, "slipper");
+                    events.push({ type: "autonomy", mode: "mischief", character: s.character });
+                }
                 if (latch && !s.sleeping && !isIll(s)) { s.emotionOverride = "arrabbiata"; s.emotionUntil = now + 6000; }
                 /* fame, torti e punteggio da recuperare: contano solo i minuti passati davvero insieme, fuori dai giochi */
                 const world = s.mindMeta.mondo;

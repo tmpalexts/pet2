@@ -263,7 +263,9 @@ export type SimEvent =
   | { type: "gift"; id: UsableGift }
   /** torto, fame, malattia o tempo scaduto (shared/illness.ts) */
   | { type: "health"; news: "hurt" | "shield" | "hungry" | "ill" | "late" | "soon" }
-  | { type: "session"; id: SessionState["id"]; event: SessionEvent; sess: SessionState };
+  | { type: "session"; id: SessionState["id"]; event: SessionEvent; sess: SessionState }
+  /** comportamento autonomo realmente scelto dal motore: utile per ricordi e obiettivi facoltativi */
+  | { type: "autonomy"; mode: Mode; character: CharacterId };
 
 export type SimState = Sim;
 

@@ -5,6 +5,11 @@
 import { parseLoan, type Loan } from "./gameLoan";
 import { healthy, parseHealth, type Health } from "./illness";
 import type { PetId } from "./gameCatalog";
+import { createMemoryAlbum, parseMemoryAlbum, type MemoryAlbum } from "./memoryAlbum";
+import { parseGameDifficulty, type GameDifficulty } from "./gameDifficulty";
+import { parsePreferences, type PetPreferences } from "./personalPreferences";
+import { isCollectionItem, type CollectionItemId } from "./collection";
+import { parseDailyGoals, type DailyGoal } from "./dailyGoals";
 
 export type ObjState = "up" | "fallen" | "broken";
 export type ObjId = "tazza" | "vaso";
@@ -36,6 +41,12 @@ export interface WorldState {
   prestito: Loan | null;
   /** di ogni peluche: torti, malattia e tempo per recuperare i punti della pastiglia (shared/illness.ts). Assente = sta bene. */
   salute: Partial<Record<PetId, Health>>;
+  /** nuovi campi opzionali: i salvataggi precedenti restano leggibili senza migrazione distruttiva. */
+  difficolta?: Partial<Record<PetId, GameDifficulty>>;
+  album?: MemoryAlbum;
+  preferenze?: Partial<Record<PetId, PetPreferences>>;
+  obiettivi?: DailyGoal[];
+  decorScelti?: Partial<Record<PetId, CollectionItemId[]>>;
 }
 
 /* Dove stanno (panca bassa, panca alta, o ai bordi del tappeto) lo decide `client/src/engine/roomLevels.ts`. */
@@ -79,6 +90,11 @@ export function createWorld(nowMs: number): WorldState {
     ultimaPipi: 0,
     prestito: null,
     salute: {},
+    difficolta: {},
+    album: createMemoryAlbum(),
+    preferenze: {},
+    obiettivi: [],
+    decorScelti: {},
   };
 }
 
@@ -129,7 +145,91 @@ export function parseWorld(raw: unknown, nowMs: number): WorldState {
     ultimaPipi: num("ultimaPipi", 0),
     prestito: parseLoan(obj.prestito),
     salute: parseAllHealth(obj.salute),
+    difficolta: parseDifficulties(obj.difficolta),
+    album: parseMemoryAlbum(obj.album),
+    preferenze: parseAllPreferences(obj.preferenze),
+    obiettivi: parseGoals(obj.obiettivi),
+    decorScelti: parseSelectedDecor(obj.decorScelti),
   };
+}
+
+function parseDifficulties(raw: unknown): WorldState["difficolta"] {
+  const out: NonNullable<WorldState["difficolta"]> = {};
+  if (!raw || typeof raw !== "object") return out;
+  for (const pet of ["nina", "buddy", "cookie"] as const) {
+    const value = (raw as Record<string, unknown>)[pet];
+    if (value !== undefined) out[pet] = parseGameDifficulty(value);
+  }
+  return out;
+}
+
+function parseAllPreferences(raw: unknown): WorldState["preferenze"] {
+  const out: NonNullable<WorldState["preferenze"]> = {};
+  if (!raw || typeof raw !== "object") return out;
+  for (const pet of ["nina", "buddy", "cookie"] as const) {
+    const value = (raw as Record<string, unknown>)[pet];
+    if (value !== undefined) out[pet] = parsePreferences(value, pet);
+  }
+  return out;
+}
+
+function parseGoals(raw: unknown): DailyGoal[] {
+  return parseDailyGoals(raw);
+}
+
+function parseSelectedDecor(raw: unknown): WorldState["decorScelti"] {
+  const out: NonNullable<WorldState["decorScelti"]> = {};
+  if (!raw || typeof raw !== "object") return out;
+  for (const pet of ["nina", "buddy", "cookie"] as const) {
+    const value = (raw as Record<string, unknown>)[pet];
+    if (!Array.isArray(value)) continue;
+    out[pet] = [...new Set(value.filter(isCollectionItem))].slice(-3);
+  }
+  return out;
+}
+
+/**
+ * Merge di una sync fra due versioni della casa. I vecchi client non conoscono i nuovi
+ * campi: i valori mancanti vengono conservati, mentre gli eventi e i progressi si uniscono.
+ * La salute resta gestita separatamente dal merge temporale di `illness.ts`.
+ */
+export function mergeWorldForSync(
+  saved: WorldState | null | undefined,
+  incoming: WorldState | null | undefined,
+  nowMs: number,
+): WorldState {
+  if (!incoming) return saved ? parseWorld(saved, nowMs) : createWorld(nowMs);
+  const next = parseWorld(incoming, nowMs);
+  if (!saved) return next;
+  const previous = parseWorld(saved, nowMs);
+  const pets = ["nina", "buddy", "cookie"] as const;
+
+  const difficolta: NonNullable<WorldState["difficolta"]> = { ...previous.difficolta };
+  const preferenze: NonNullable<WorldState["preferenze"]> = { ...previous.preferenze };
+  const decorScelti: NonNullable<WorldState["decorScelti"]> = { ...previous.decorScelti };
+  for (const pet of pets) {
+    if (next.difficolta?.[pet] !== undefined) difficolta[pet] = next.difficolta[pet];
+    const oldPreference = previous.preferenze?.[pet];
+    const newPreference = next.preferenze?.[pet];
+    if (newPreference && oldPreference) {
+      preferenze[pet] = {
+        ...newPreference,
+        food: newPreference.foodKnown ? newPreference.food : oldPreference.foodKnown ? oldPreference.food : newPreference.food,
+        game: newPreference.gameKnown ? newPreference.game : oldPreference.gameKnown ? oldPreference.game : newPreference.game,
+        foodKnown: newPreference.foodKnown || oldPreference.foodKnown,
+        gameKnown: newPreference.gameKnown || oldPreference.gameKnown,
+      };
+    } else if (newPreference) preferenze[pet] = newPreference;
+    if (next.decorScelti?.[pet] !== undefined) decorScelti[pet] = next.decorScelti[pet];
+  }
+
+  const album = parseMemoryAlbum({ entries: [...(previous.album?.entries ?? []), ...(next.album?.entries ?? [])] });
+  const obiettivi = parseDailyGoals([...(previous.obiettivi ?? []), ...(next.obiettivi ?? [])]);
+  return { ...next, difficolta, preferenze, decorScelti, album, obiettivi };
+}
+
+export function withDifficulty(w: WorldState, pet: PetId, level: GameDifficulty): WorldState {
+  return { ...w, difficolta: { ...w.difficolta, [pet]: level } };
 }
 
 /** Il peluche è arrabbiato per i bisogni? Entra sotto 20, esce solo quando recuperi (sopra 25). */

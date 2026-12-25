@@ -3,6 +3,7 @@
 import assert from "node:assert/strict";
 
 import { updateScene } from "../client/src/engine/update";
+import { decideNextBehavior } from "../client/src/engine/behavior";
 import { createRng } from "../client/src/engine/random";
 import { newRest } from "../client/src/engine/restPose";
 import { createSimRuntime, type SimState, type SimInput, type FrameDef, type CharacterId } from "../client/src/engine/types";
@@ -1176,3 +1177,35 @@ for (const character of ["nina", "buddy", "cookie"] as const) {
   assert.ok(frames.size >= 3, `${character}: con movimento ridotto cambiano ancora le pose di corsa`);
 }
 console.log("✓ Test ritmo corsa OK: Nina, Buddy e Cookie cambiano zampe senza slittare; reduced motion senza oscillazioni.");
+
+/* Autonomia: una scelta del motore emite al massimo un evento di ricordo. */
+{
+  const s = makeSim("nina");
+  s.temperShow = true;
+  const input = makeInputFactory("nina", 123)(100000);
+  decideNextBehavior(s, 100000, input);
+  const events = input.events.filter((event) => event.type === "autonomy");
+  assert.equal(events.length, 1, "il ramo del temperamento non duplica l'evento");
+
+  let genericMemoryEvents = 0;
+  for (let seed = 1; seed <= 80; seed++) {
+    const generic = makeSim("nina");
+    generic.anger = 1; /* forza il ramo generale, senza avviare un temperamento */
+    generic.sulking = false;
+    generic.traits = { ...generic.traits, dispettosa: 70 };
+    generic.needs = { curiosita: 0, noia: 0, coccole: 0 };
+    generic.lastInteract = 100000;
+    generic.lastCall = 100000;
+    generic.lastLocalActionAt = 0;
+    generic.thirsty = false;
+    generic.drankAt = 100000;
+    generic.mode = "sit";
+    const genericInput = makeInputFactory("nina", seed)(100000);
+    decideNextBehavior(generic, 100000, genericInput);
+    const autonomy = genericInput.events.filter((event) => event.type === "autonomy");
+    assert.ok(autonomy.length <= 1, `seed ${seed}: nessun doppio evento autonomo`);
+    genericMemoryEvents += autonomy.length;
+  }
+  assert.ok(genericMemoryEvents > 0, "il ramo generale produce eventi per i momenti autonomi");
+}
+console.log("✓ Test autonomia OK: ogni scelta produce un solo evento di ricordo.");

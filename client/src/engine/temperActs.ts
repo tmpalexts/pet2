@@ -7,6 +7,7 @@ import { seaSeatX } from "./roomLevels";
 import type { Mode, SimInput, SimState } from "./types";
 import { startBelly } from "./belly";
 import { temperLines, temperOf, PATIENCE, type TemperId } from "../../../shared/temperament";
+import { AUTONOMY_MEMORY_MODES, autonomyCooldown, autonomyProfile, autonomyWeight, environmentPhase, isAutonomyMode } from "../../../shared/autonomy";
 
 /** Quanto resta fermo fra una cosa e l'altra (ms). */
 const PAUSE: Record<TemperId, readonly [number, number]> = {
@@ -52,13 +53,15 @@ export function actByTemper(s: SimState, now: number, input: SimInput, show = fa
   if (show ? s.anger > 0 : !inTheMood(s)) return false;
   const rand = input.rng, rt = input.rt, W = input.w, petW = input.frontPetW ?? input.ninaW, reduced = input.reduced;
   const night = input.localHour >= 22 || input.localHour < 6;
+  const phase = environmentPhase(input.localHour);
+  const autonomyPace = autonomyProfile(s.character).pace;
   const quiet = id === "pigra" || id === "coccolona" || id === "arrabbiata";
   /* di notte e con poca energia anche i più vivaci si danno una calmata */
   const share = (even ? 0.55 : 0.62 + 0.34 * strength) * (!quiet && (night || s.energy < 45) ? 0.55 : 1);
   if (!show && rand(0, 1) > share) return false;
 
   const levels = input.levels ?? [], here = s.level ?? 0;
-  const pace = temperPace(s) * (reduced ? 0.7 : 1);
+  const pace = temperPace(s) * autonomyPace * (reduced ? 0.7 : 1);
   const stay = (mode: Mode, min: number, max = min) => () => { s.mode = mode; s.modeEnd = now + rand(min, max); s.vx = 0; };
   const goTo = (x: number, then?: "loaf" | "watch", speed = 74) => {
     s.mode = "walk"; s.targetX = clampN(x, 60, W - 60); s.speed = speed * pace;
@@ -95,8 +98,8 @@ export function actByTemper(s: SimState, now: number, input: SimInput, show = fa
   const flop = () => { startBelly(s, now); rt.nextTemperLineAt = Math.max(rt.nextTemperLineAt ?? 0, now + 12000); };
   const belly = (w: number): Act => ({ w: s.bellyOpen ? w : 0, mode: "belly", run: flop });
   const bench = levels.length > 0;
-  const troubleReady = now - rt.lastMischiefAt > 22000;
-  const zoomReady = !reduced && s.energy > 45 && now - rt.lastZoomiesAt > 16000;
+  const troubleReady = now - rt.lastMischiefAt > autonomyCooldown(s.character, "mischief", phase) / autonomyPace;
+  const zoomReady = !reduced && s.energy > 45 && now - rt.lastZoomiesAt > autonomyCooldown(s.character, "zoomies", phase) / autonomyPace;
 
   /* la prima voce è quella che lo distingue di più */
   const ACTS: Record<TemperId, Act[]> = {
@@ -170,10 +173,15 @@ export function actByTemper(s: SimState, now: number, input: SimInput, show = fa
   };
   /* solo quello che si può fare adesso; una cosa appena fatta capita di rado */
   const acts = ACTS[id].filter((a) => a.w > 0);
-  const weight = (a: Act) => (s.recentModes.includes(a.mode) ? a.w * 0.3 : a.w);
+  const weight = (a: Act) => isAutonomyMode(a.mode)
+    ? a.w * autonomyWeight(s.character, a.mode, phase, s.recentModes)
+    : a.w * (s.recentModes.includes(a.mode) ? 0.3 : 1);
   let left = rand(0, 1) * acts.reduce((n, a) => n + weight(a), 0);
   const chosen = show ? acts[0]! : acts.find((a) => (left -= weight(a)) <= 0) ?? acts[acts.length - 1]!;
   chosen.run();
+  if (isAutonomyMode(chosen.mode) && AUTONOMY_MEMORY_MODES.has(chosen.mode)) {
+    input.events.push({ type: "autonomy", mode: chosen.mode, character: s.character });
+  }
   rt.temperAct = true;
   if (show || (now >= (rt.nextTemperLineAt ?? 0) && rand(0, 1) < 0.4)) {
     const line = pickTemperLine(s, id, "idle", input) ?? (show ? "Un po' di questo, un po' di quello: ecco la mia giornata, {nome}!" : null);

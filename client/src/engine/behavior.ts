@@ -14,6 +14,7 @@ import { amuse, isBored, startBored, TROUBLE_AT } from "./boredom";
 import { objectPlaces, seaSeatX } from "./roomLevels";
 import type { SimState, SimInput, Mode } from "./types";
 import { GRUMPY_AT, sensitivity } from "../../../shared/animalMind";
+import { AUTONOMY_MEMORY_MODES, autonomyWeight, environmentPhase, isAutonomyMode } from "../../../shared/autonomy";
 
 export function pickLineFor(
   character: "nina" | "buddy" | "cookie",
@@ -57,6 +58,11 @@ export function decideNextBehavior(s: SimState, now: number, input: SimInput): v
   const setSleepUi = (v: boolean | null) => input.events.push({ type: "ui", key: "sleeping" as const, value: v });
   const reduced = input.reduced;
   const pickLine = (key: SayKey) => pickLineFor(s.character, key, rt.lastLineByKey, input.pick);
+  const autonomyEvent = (mode: Mode) => {
+    if (isAutonomyMode(mode) && AUTONOMY_MEMORY_MODES.has(mode)) {
+      input.events.push({ type: "autonomy", mode, character: s.character });
+    }
+  };
 
         if (mustGiveNameRef.current || s.mode === "game") {
         s.mode = s.mode === "game" ? "game" : "sit";
@@ -96,6 +102,7 @@ export function decideNextBehavior(s: SimState, now: number, input: SimInput): v
     }
     const W = sizeRef.current.w;
     const hour = input.localHour;
+    const phase = environmentPhase(hour);
     const notte = hour >= 22 || hour < 6;
     const mattina = hour >= 6 && hour < 11;
     const sera = hour >= 18 && hour < 22;
@@ -190,6 +197,7 @@ export function decideNextBehavior(s: SimState, now: number, input: SimInput): v
         if (s.needs.noia >= TROUBLE_AT && now - rt.lastMischiefAt > 75000 && rand(0, 1) < 0.4) {
             rt.lastMischiefAt = now;
             startMischief(s, now, 4200, W, input.frontPetW ?? input.ninaW);
+            autonomyEvent("mischief");
             say(pickLine("boredTrouble"), 2800);
             return;
         }
@@ -228,6 +236,7 @@ export function decideNextBehavior(s: SimState, now: number, input: SimInput): v
     if (tr.dispettosa > 70 && s.energy > 45 && now - rt.lastMischiefAt > 50000 && rand(0, 1) < (tr.dispettosa - 60) / 180) {
         rt.lastMischiefAt = now;
         startMischief(s, now, 4200, input.w, input.frontPetW ?? input.ninaW);
+        autonomyEvent("mischief");
         {
         }
         say(pickLine("mischief"), 2600);
@@ -254,6 +263,7 @@ export function decideNextBehavior(s: SimState, now: number, input: SimInput): v
             s.mode = "zoomies";
             s.zoomLegs = 2;
             s.targetX = s.x < W / 2 ? W - 72 : 72;
+            autonomyEvent("zoomies");
         }
         else if (r < 0.55) {
             s.mode = rand(0, 1) < 0.5 ? "knead" : "groom";
@@ -276,6 +286,7 @@ export function decideNextBehavior(s: SimState, now: number, input: SimInput): v
             s.targetX = s.hideSide < 0 ? 58 : W - 58;
             s.mode = "hide";
             s.modeEnd = now + 6000;
+            autonomyEvent("hide");
             {
             }
             say(pickLine("hide"), 2600);
@@ -285,6 +296,7 @@ export function decideNextBehavior(s: SimState, now: number, input: SimInput): v
             s.speed = rand(34, 50);
             s.mode = "explore";
             s.modeEnd = now + rand(6000, 9000);
+            autonomyEvent("explore");
             {
             }
             if (rand(0, 1) < 0.6)
@@ -315,6 +327,7 @@ export function decideNextBehavior(s: SimState, now: number, input: SimInput): v
         s.targetX = s.hideSide < 0 ? 58 : W - 58;
         s.mode = "hide";
         s.modeEnd = now + 4500;
+        autonomyEvent("hide");
         {
         }
         say(pickLine("weekend"), 3200);
@@ -333,6 +346,7 @@ export function decideNextBehavior(s: SimState, now: number, input: SimInput): v
             s.targetX = s.hideSide < 0 ? 58 : W - 58;
             s.mode = "hide";
             s.modeEnd = now + 5200;
+            autonomyEvent("hide");
         }
         else {
             s.mode = "watch";
@@ -412,12 +426,20 @@ export function decideNextBehavior(s: SimState, now: number, input: SimInput): v
         if (m && s.recentModes.includes(m))
             o.w *= 0.28;
     });
+    /* Il carattere e il momento della giornata modulano le stesse azioni del motore.
+       L'anti-ripetizione già presente resta invariata; qui si aggiungono solo i pesi specifici. */
+    options.forEach((o, i) => {
+        const mode = optionModes[i];
+        if (mode) o.w *= autonomyWeight(s.character, mode, phase);
+    });
     const total = options.reduce((a, o) => a + o.w, 0);
     let roll = rand(0, 1) * total;
-    for (const o of options) {
+    for (let i = 0; i < options.length; i++) {
+        const o = options[i]!;
         roll -= o.w;
         if (roll <= 0) {
             o.run();
+            autonomyEvent(optionModes[i] ?? s.mode);
             return;
         }
     }

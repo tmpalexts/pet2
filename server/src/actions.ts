@@ -18,7 +18,7 @@ import { applyGiftUse } from "../../shared/roomGifts";
 import { applyRoomObject, ROOM_OBJECT_IDS } from "../../shared/roomObjects";
 import { changeText, raiseHeart } from "../../shared/petStats";
 import { openGames } from "../../shared/gameUnlocks";
-import { CARE_PRIZE, healthOf, withHealth } from "../../shared/homeWorld";
+import { CARE_PRIZE, healthOf, mergeWorldForSync, withHealth } from "../../shared/homeWorld";
 import { finishRecovery, mergeHealthForSync, recoveryActive, takePill } from "../../shared/illness";
 import { isTestCode } from "../../shared/testCode";
 
@@ -652,7 +652,9 @@ export const Actions = {
       /* La mente locale trasporta anche la salute. Il merge usa la riga grezza appena letta,
          così una scadenza appena terminata non confonde una sync vecchia con un nuovo ciclo. */
       if (incoming.mondo) {
-        let world = incoming.mondo;
+        /* Non cancellare i nuovi campi se arriva una sync di un client più vecchio:
+           album, preferenze, obiettivi e livelli si fondono con quelli già salvati. */
+        let world = mergeWorldForSync(rawStoredMind.mondo, incoming.mondo, nowMs);
         for (const pet of ["nina", "buddy", "cookie"] as const) {
           const savedHealth = healthOf(rawStoredMind.mondo, pet);
           const incomingHealth = healthOf(world, pet);

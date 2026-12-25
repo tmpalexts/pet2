@@ -1,5 +1,9 @@
 import scintillaImg from "../../assets/effetti/scintilla.webp";
+import lunaImg from "../../assets/effetti/luna.webp";
+import cuoreImg from "../../assets/effetti/cuore.webp";
+import pesciolinoImg from "../../assets/effetti/pesciolino.webp";
 import { useEffect, useState } from "react";
+import type { CollectionItemId } from "../../../../shared/collection";
 import { giftRects } from "./decorSpots";
 import type { UsableGift } from "../../../../shared/roomGifts";
 import { groundYFor } from "../../engine/roomLayout";
@@ -17,6 +21,23 @@ export type DecorCharacter = "nina" | "buddy" | "cookie";
 
 const CUSHION_IMG: Record<DecorCharacter, string> = { nina: cuscinoNina, buddy: cuscinoBuddy, cookie: cuscinoCookie };
 const NOOK_IMG: Record<DecorCharacter, string> = { nina: angoloNina, buddy: angoloBuddy, cookie: angoloCookie };
+
+const COLLECTION_ART: Record<CollectionItemId, string> = {
+  luna: lunaImg,
+  scintilla: scintillaImg,
+  cuore: cuoreImg,
+  pesciolino: pesciolinoImg,
+  adesivi: scintillaImg,
+  guirlanda: scintillaImg,
+};
+const COLLECTION_SPOTS: Record<CollectionItemId, { left: string; top: string; scale: number }> = {
+  luna: { left: "82%", top: "12%", scale: 1 },
+  scintilla: { left: "5%", top: "22%", scale: 0.8 },
+  cuore: { left: "43%", top: "15%", scale: 0.85 },
+  pesciolino: { left: "76%", top: "28%", scale: 0.9 },
+  adesivi: { left: "12%", top: "32%", scale: 0.65 },
+  guirlanda: { left: "25%", top: "8%", scale: 1.8 },
+};
 
 /** Cuscino di velluto del colore del peluche, appoggiato al tappeto con la sua ombra. */
 export function CushionArt({ character }: { character: DecorCharacter }) {
@@ -53,6 +74,8 @@ export interface RoomDecorProps {
   hint?: UsableGift | null;
   /** larghezza del peluche in primo piano: i regali la seguono */
   petW?: number;
+  /** decorazioni estetiche scelte nella collezione; non hanno effetti di gioco */
+  collectionIds?: readonly CollectionItemId[];
 }
 
 /**
@@ -60,7 +83,7 @@ export interface RoomDecorProps {
  * così i cuscini sono davvero sotto i suoi piedini, mai sopra la sua faccia!
  * pointer-events-none: non ruba mai il tocco al peluche o agli oggetti della stanza.
  */
-export function RoomDecor({ character, wide, unlockedIds, hint = null, petW }: RoomDecorProps) {
+export function RoomDecor({ character, wide, unlockedIds, hint = null, petW, collectionIds = [] }: RoomDecorProps) {
   const [size, setSize] = useState(() => ({
     w: typeof window !== "undefined" ? window.innerWidth : 390,
     h: typeof window !== "undefined" ? window.innerHeight : 844,
@@ -74,12 +97,18 @@ export function RoomDecor({ character, wide, unlockedIds, hint = null, petW }: R
 
   const hasCushion = unlockedIds.includes("cushion");
   const hasRest = unlockedIds.includes("rest");
-  if (!hasCushion && !hasRest) return null;
+  const collection = [...new Set(collectionIds)].slice(-3);
+  if (!hasCushion && !hasRest && collection.length === 0) return null;
 
   const rects = giftRects(size.w, size.h, wide, groundYFor(size.w, size.h, wide), petW).filter((r) => (r.gift === "cushion" ? hasCushion : hasRest));
 
   return (
     <div data-testid="room-decor" className="pointer-events-none absolute inset-0 overflow-hidden" aria-hidden="true">
+      {collection.map((id) => {
+        const spot = COLLECTION_SPOTS[id];
+        const size = Math.max(18, Math.min(44, (petW ?? 86) * 0.28)) * spot.scale;
+        return <img key={id} data-testid={`collection-decor-${id}`} src={COLLECTION_ART[id]} alt="" draggable={false} className="absolute max-w-none opacity-75" style={{ left: spot.left, top: spot.top, width: size, height: "auto" }} />;
+      })}
       {rects.map((r) => (
         <div
           key={r.gift}

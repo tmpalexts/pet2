@@ -7,6 +7,7 @@
  * guadagna `punti`, perde `vite`. Chi guarda soltanto non guadagna e non perde niente. */
 
 import { GAME_CATALOG, type GameId, type PetId } from "../../../../shared/gameCatalog";
+import { DEFAULT_GAME_DIFFICULTY, difficultyAnticipation, difficultySpeed, difficultyWindow, parseGameDifficulty, type GameDifficulty } from "../../../../shared/gameDifficulty";
 import { tunnelOpening, TUNNEL_HOLE_IDS, TUNNEL_WIDTH, type TunnelHole } from "./tunnel";
 
 export type SessionId = GameId | "bagno";
@@ -127,6 +128,8 @@ export interface SessionState {
   lastPetX?: number;
   /** istante (t) dell'ultimo balzo sulla farfalla: niente raffiche */
   lastCatch?: number;
+  /** livello scelto per questa partita; assente nei salvataggi vecchi = Normale */
+  difficulty?: GameDifficulty;
 }
 
 export interface SessionTick {
@@ -232,17 +235,18 @@ export function sessionStars(s: Pick<SessionState, "esito" | "vite">): number {
   return s.esito === "vinta" ? clampN(s.vite, 1, VITE_MAX) : 0;
 }
 
-export function startSession(id: SessionId, W: number, petX: number, lucky = false): SessionState {
+export function startSession(id: SessionId, W: number, petX: number, lucky = false, difficulty: GameDifficulty = DEFAULT_GAME_DIFFICULTY): SessionState {
   const left = petX < W / 2;
+  const level = parseGameDifficulty(difficulty);
   const base: SessionState = {
     id, t: 0, phase: "start", timer: 0, carrying: false, score: 0, danni: 0, cycle: 0,
-    punti: 0, vite: VITE_MAX, serie: 0, ...(lucky && id !== "bagno" ? { scudo: true } : {}),
+    punti: 0, vite: VITE_MAX, serie: 0, difficulty: level, ...(lucky && id !== "bagno" ? { scudo: true } : {}),
     prop: { kind: "none", x: W / 2, y: 0 },
   };
   switch (id) {
     case "pallina":
     case "riporto":
-      return { ...base, phase: "throw", timer: THROW_WAIT_S, prop: { kind: "ball", x: left ? W * 0.72 : W * 0.28, y: 0 } };
+      return { ...base, phase: "throw", timer: difficultyWindow(level, THROW_WAIT_S), prop: { kind: "ball", x: left ? W * 0.72 : W * 0.28, y: 0 } };
     case "agguato":
       return { ...base, phase: "stalk", prop: { kind: "lure", x: W * 0.7, y: 0 } };
     case "scatola":
@@ -278,7 +282,12 @@ export function stepSession(
 ): SessionTick {
   const s: SessionState = { ...sess0, prop: { ...sess0.prop } };
   const petW = world.petW ?? DEFAULT_PET_W;
+  const level = parseGameDifficulty(s.difficulty);
+  s.difficulty = level;
   const pace = clampN(petW / DEFAULT_PET_W, 1, 2);
+  const reactionWindow = (seconds: number) => difficultyWindow(level, seconds);
+  const anticipation = (seconds: number) => difficultyAnticipation(level, seconds);
+  const gameSpeed = (speed: number) => difficultySpeed(level, speed);
   /* limiti reali della scena: il motore non lascia il peluche più vicino al bordo */
   const clampX = (x: number) => clampN(x, bounds.min, bounds.max);
   const events: SessionEvent[] = [];
@@ -358,7 +367,7 @@ export function stepSession(
       x0: petX, x1: clampX(petX + clampN(aimX + lead - petX, -reach, reach)),
       /* più su di così non arriva: in alto c'è sempre una via di fuga, anche su uno schermo stretto */
       h: clampN(aimH - petW * 0.5, petW * 0.35, petW * 1.25),
-      t: 0, dur: Math.max(0.42, 0.58 - s.punti * 0.025), hit: false,
+      t: 0, dur: reactionWindow(Math.max(0.42, 0.58 - s.punti * 0.025)), hit: false,
     };
     events.push("pounce");
   };
@@ -439,7 +448,7 @@ export function stepSession(
     if (Math.abs(vx) > petW * 1.4) to = s.prop.x + vx * 0.55 + Math.sign(vx) * petW * 0.8;
     else if (s.t - g.t0 < 0.35 && g.moved < petW) {
       /* solo un tocco: presa dalla bocca resta ai suoi piedi, presa da terra parte */
-      if (g.from === "mouth") { s.grip = null; s.prop.y = 0; enter("throw", THROW_WAIT_S); return null; }
+      if (g.from === "mouth") { s.grip = null; s.prop.y = 0; enter("throw", reactionWindow(THROW_WAIT_S)); return null; }
       to = farSide();
     }
     startToss(to, clampN(vh * 0.22, 0, petW * 1.8));
@@ -462,11 +471,11 @@ export function stepSession(
         if (tap) startToss(tap.x);
         if (s.toss) flyToss();
         s.phase = s.toss ? "fly" : "chase";
-        targetX = s.prop.x; clip = "run"; speed = 310;
+        targetX = s.prop.x; clip = "run"; speed = gameSpeed(310);
         if (!s.toss && near(s.prop.x, 26)) {
           s.carrying = true; events.push("grab");
           s.flee = petX < W / 2 ? 1 : -1;
-          s.life = Math.max(2.8, 4.4 - s.punti * 0.25);
+          s.life = reactionWindow(Math.max(2.8, 4.4 - s.punti * 0.25));
           enter("keep", s.life);
         }
       } else if (s.phase === "keep") {
@@ -476,15 +485,15 @@ export function stepSession(
         else if (moving && inZone(ptr, petX, petW * 1.2, petW * 2) && Math.sign(ptr!.x - petX) === s.flee && s.t - (s.fleeAt ?? -9) > 0.7) {
           s.flee = -(s.flee ?? 1); s.fleeAt = s.t;
         }
-        targetX = (s.flee ?? 1) > 0 ? bounds.max : bounds.min; clip = "run"; speed = 165 + s.punti * 12;
+        targetX = (s.flee ?? 1) > 0 ? bounds.max : bounds.min; clip = "run"; speed = gameSpeed(165 + s.punti * 12);
         holdBall();
-        s.gauge = clampN(s.timer / (s.life ?? 4.4), 0, 1);
+        s.gauge = clampN(s.timer / Math.max(0.05, s.life ?? 4.4), 0, 1);
         const stolen = inZone(tap, petX, petW * 0.75 + 14, petW * 1.7);
         if (stolen || s.timer <= 0) {
           s.carrying = false; s.score += 1; s.cycle += 1; s.prop.y = 0;
           events.push("drop");
           if (stolen) win(); else lose();
-          if (!stolen || !grabBall("mouth")) enter("throw", THROW_WAIT_S);
+          if (!stolen || !grabBall("mouth")) enter("throw", reactionWindow(THROW_WAIT_S));
         }
       }
       break;
@@ -500,24 +509,24 @@ export function stepSession(
         if (tap && onBall() && grabBall("floor")) break;
         if (s.toss) flyToss();
         s.phase = s.toss ? "fly" : "fetch";
-        targetX = s.prop.x; clip = "run"; speed = 330;
+        targetX = s.prop.x; clip = "run"; speed = gameSpeed(330);
         if (!s.toss && near(s.prop.x, 26)) { s.carrying = true; events.push("grab"); enter("bring"); }
       } else if (s.phase === "bring") {
         /* torna dal proprietario, al centro, con la pallina in bocca */
-        targetX = W * 0.5; clip = "run"; speed = 240;
+        targetX = W * 0.5; clip = "run"; speed = gameSpeed(240);
         holdBall();
-        if (near(W * 0.5, 30)) { s.life = Math.max(2.2, 3.6 - s.punti * 0.25); enter("offer", s.life); events.push("alert"); }
+        if (near(W * 0.5, 30)) { s.life = reactionWindow(Math.max(2.2, 3.6 - s.punti * 0.25)); enter("offer", s.life); events.push("alert"); }
       } else if (s.phase === "offer") {
         /* te la offre: se non la prendi in tempo la lascia lì */
         holdBall();
-        s.gauge = clampN(s.timer / (s.life ?? 2.8), 0, 1);
+        s.gauge = clampN(s.timer / Math.max(0.05, s.life ?? 2.8), 0, 1);
         const taken = inZone(tap, petX, petW * 0.8 + 14, petW * 1.8);
         if (taken || s.timer <= 0) {
           s.carrying = false; s.score += 1; s.cycle += 1; s.prop.y = 0;
           events.push("drop");
           /* lancio lungo riportato: vale doppio */
           if (taken) win(s.far ? 2 : 1); else lose();
-          if (!taken || !grabBall("mouth")) enter("throw", THROW_WAIT_S);
+          if (!taken || !grabBall("mouth")) enter("throw", reactionWindow(THROW_WAIT_S));
         }
       }
       break;
@@ -531,8 +540,8 @@ export function stepSession(
       const dist = Math.abs(s.prop.x - petX);
       faceX = s.prop.x;
       if (s.phase === "stalk") {
-        targetX = clampX(s.prop.x - side * petW * 1.05); clip = "stalk"; speed = active ? 120 : 85;
-        if (near(targetX, 20) || dist < petW * 1.25) { enter("crouch", 0.7 + frac(s.cycle + 2) * 0.9); events.push("alert"); }
+        targetX = clampX(s.prop.x - side * petW * 1.05); clip = "stalk"; speed = gameSpeed(active ? 120 : 85);
+        if (near(targetX, 20) || dist < petW * 1.25) { enter("crouch", anticipation(0.7 + frac(s.cycle + 2) * 0.9)); events.push("alert"); }
       } else if (s.phase === "crouch") {
         clip = "crouch";
         if (dist > petW * 3) enter("stalk");
@@ -549,7 +558,7 @@ export function stepSession(
     case "scatola": {
       const box = s.prop.x;
       if (s.phase === "toBox") {
-        targetX = box; clip = "run"; speed = 210;
+        targetX = box; clip = "run"; speed = gameSpeed(210);
         if (near(box, 16)) { enter("inside", 6); events.push("hide"); }
       } else if (s.phase === "inside") {
         clip = "hide"; targetX = box;
@@ -557,7 +566,7 @@ export function stepSession(
         const hidden = 6 - s.timer;
         const front = petW * 1.05;
         const teased = (moving && inZone(ptr, box, front, petW * 2.1)) || inZone(tap, box, front, petW * 2.1);
-        if (teased && hidden > 0.3 + frac(s.cycle + 3) * 0.3) enter("ready", 0.16);
+        if (teased && hidden > 0.3 + frac(s.cycle + 3) * 0.3) enter("ready", anticipation(0.16));
         else if (s.timer <= 0) { s.flag = true; startLeap(petX + (s.cycle % 2 ? -1 : 1) * petW * 1.7, petW * 1.3); enter("lunge"); }
       } else if (s.phase === "ready") {
         /* la scatola trema: è il segnale per scappare */
@@ -578,15 +587,15 @@ export function stepSession(
       if (s.phase === "swing") {
         s.prop.x = follow(s.prop.x, ptr ? ptr.x : W * 0.5 + Math.sin(s.t * 1.1) * W * 0.25, ptr ? 900 : 260);
         s.prop.y = follow(s.prop.y, handH, 900);
-        targetX = s.prop.x; clip = "run"; speed = 230; faceX = s.prop.x;
+        targetX = s.prop.x; clip = "run"; speed = gameSpeed(230); faceX = s.prop.x;
         if (s.timer <= 0 && near(s.prop.x, petW * 0.5)) {
-          s.carrying = true; s.pull = 0; s.life = 3.4;
+          s.carrying = true; s.pull = 0; s.life = reactionWindow(3.4);
           s.side = dir < 0 ? -1 : 1;
           enter("tug", s.life); events.push("bark");
         }
       } else if (s.phase === "tug") {
         /* l'ha morsa: per liberarla devi muovere il dito avanti e indietro */
-        clip = "tug"; speed = 105;
+        clip = "tug"; speed = gameSpeed(105);
         s.pull = (s.pull ?? 0) + travelled;
         const need = petW * (5 + s.punti * 0.6);
         s.gauge = clampN(s.pull / need, 0, 1);
@@ -599,7 +608,7 @@ export function stepSession(
         /* indietreggia finché la corda è tesa; se la porti più lontano di così è lui a farsi trascinare */
         const away = clampX(s.prop.x - side * petW * 1.6), dragged = (away - petX) * side > 0;
         targetX = ptr ? away : petX + Math.sin(s.t * 6) * petW * 0.06;
-        if (dragged) speed = 260;
+        if (dragged) speed = gameSpeed(260);
         if (s.pull >= need) { s.carrying = false; s.cycle += 1; win(); events.push("slip"); enter("rest", 0.9); }
         else if (s.timer <= 0) {
           s.carrying = false; s.cycle += 1; s.score += 1; lose(); events.push("grab");
@@ -608,7 +617,7 @@ export function stepSession(
           enter("proud", 1.3);
         }
       } else if (s.phase === "proud") {
-        targetX = s.flee ?? petX; clip = Math.abs(targetX - petX) > 4 ? "run" : "playbow"; speed = 210;
+        targetX = s.flee ?? petX; clip = Math.abs(targetX - petX) > 4 ? "run" : "playbow"; speed = gameSpeed(210);
         s.prop.x = petX; s.prop.y = handH;
         if (s.timer <= 0) enter("swing", 0.7);
       } else {
@@ -652,8 +661,8 @@ export function stepSession(
       /* Un giro è un nascondino a tre uscite: il peluche resta nascosto e poi
          esce automaticamente da un buco scelto in modo casuale. Il punto vale
          solo se il giocatore tocca il muso durante la breve apparizione. */
-      const tunnelDuration = 8;
-      const peekDuration = () => Math.max(1.6, 2.35 - s.punti * 0.12);
+      const tunnelDuration = reactionWindow(8);
+      const peekDuration = () => reactionWindow(Math.max(1.6, 2.35 - s.punti * 0.12));
       const currentHole = (): TunnelHole => s.tunnelHole ?? tunnelHoleForCycle(s.cycle);
       const opening = () => tunnelOpening(s.prop.x, petW, 0, currentHole());
       const nextRound = () => {
@@ -669,12 +678,12 @@ export function stepSession(
         const at = opening(), h = currentHole();
         const direction = h === "start" ? -1 : h === "end" ? 1 : at.cx < W / 2 ? -1 : 1;
         const out = clampX(at.cx + direction * petW * 2.2);
-        targetX = out; clip = Math.abs(out - petX) > 8 ? "run" : "playbow"; speed = 220; faceX = out;
+        targetX = out; clip = Math.abs(out - petX) > 8 ? "run" : "playbow"; speed = gameSpeed(220); faceX = out;
       };
       s.prop.x = tunnelSafeX(s.prop.x, W, petW);
       if (!s.tunnelHole) s.tunnelHole = currentHole();
       if (s.phase === "toTunnel") {
-        targetX = s.prop.x; clip = "run"; speed = 215; faceX = s.prop.x;
+        targetX = s.prop.x; clip = "run"; speed = gameSpeed(215); faceX = s.prop.x;
         if (near(s.prop.x, petW * 0.42) || s.timer <= 0) {
           /* Il fallback evita una sessione bloccata se il motore non ha raggiunto il bersaglio. */
           enter("hide", 0.65 + frac(s.cycle + 5) * 0.85); events.push("hide");
@@ -691,7 +700,7 @@ export function stepSession(
       }
       if (s.phase === "peek") {
         targetX = s.prop.x; clip = "idle"; faceX = opening().cx;
-        s.gauge = clampN(s.timer / (s.life ?? 2.35), 0, 1);
+        s.gauge = clampN(s.timer / Math.max(0.05, s.life ?? 2.35), 0, 1);
         const at = opening();
         /* Con groundY=0, -cy è l'altezza del muso sopra il tappeto. Il tocco
            deve essere vicino a quel muso, non genericmente al tunnel. */
@@ -736,7 +745,7 @@ export function stepSession(
       } else if (s.phase === "sneak") {
         /* arriva quando scade il tempo, da qualunque distanza parta */
         const gap = Math.abs(petX - water) - petW * 0.5;
-        targetX = water; clip = "stalk"; speed = clampN(gap / Math.max(0.25, s.timer) / pace, 34, 260);
+        targetX = water; clip = "stalk"; speed = gameSpeed(clampN(gap / Math.max(0.25, s.timer) / pace, 34, 260));
         const caught = !!tap && Math.abs(tap.x - petX) <= petW * 0.6 && Math.abs(tap.x - water) > petW * 0.45 && tap.h <= petW * 1.5;
         if (caught) { events.push("shoo"); s.flee = targetX = clampX(petX + from * petW * 1.3); clip = "run"; enter("shooed", 0.75); }
         else if (gap <= 2 || s.timer < -1.5) {
@@ -747,10 +756,10 @@ export function stepSession(
           enter("cross", 2.6);
         }
       } else if (s.phase === "shooed") {
-        targetX = s.flee ?? petX; clip = "run"; speed = 250;
+        targetX = s.flee ?? petX; clip = "run"; speed = gameSpeed(250);
         if (s.timer <= 0) enter("sneak", Math.max(1.5, 2.1 - s.punti * 0.1));
       } else if (s.phase === "cross") {
-        targetX = s.flee ?? petX; clip = "run"; speed = 235; faceX = undefined;
+        targetX = s.flee ?? petX; clip = "run"; speed = gameSpeed(235); faceX = undefined;
         s.wet = Math.max(0, (s.wet ?? 1) - dt * 1.6);
         /* le zampe bagnate lasciano il segno, a passi uguali */
         if (Math.abs(petX - (s.fleeAt ?? petX)) >= petW * PRINT_GAP) {
@@ -793,16 +802,16 @@ export function stepSession(
         enter("plan");
       } else if (s.phase === "sneak") {
         /* si avvicina di soppiatto all'oggetto vero della stanza */
-        targetX = clampX(obj.x + (obj.x < W / 2 ? 1 : -1) * petW * 0.62); clip = "stalk"; speed = 110;
+        targetX = clampX(obj.x + (obj.x < W / 2 ? 1 : -1) * petW * 0.62); clip = "stalk"; speed = gameSpeed(110);
         if (near(targetX, 10)) {
-          s.life = Math.max(0.75, 1.35 - s.punti * 0.12);
+          s.life = reactionWindow(Math.max(0.75, 1.35 - s.punti * 0.12));
           /* se il dito è già lì fermo non sorprende nessuno: bisogna togliersi e ripassare */
           s.flag = inZone(ptr, petX, petW * 1.3, petW * 2.2);
           enter("windup", s.life); events.push("alert");
         }
       } else if (s.phase === "windup") {
         clip = "bat"; faceX = obj.x;
-        s.gauge = clampN(s.timer / (s.life ?? 1.35), 0, 1);
+        s.gauge = clampN(s.timer / Math.max(0.05, s.life ?? 1.35), 0, 1);
         const inFront = inZone(ptr, petX, petW * 1.3, petW * 2.2);
         if (s.flag && !inFront) s.flag = false;
         const distracted = (!s.flag && moving && inFront) || inZone(tap, petX, petW * 1.3, petW * 2.2) || inZone(tap, obj.x, petW * 0.7, petW * 1.6);
@@ -835,11 +844,11 @@ export function stepSession(
         s.prop = { kind: bone ? "bone" : "slipper", x: clampN(clampX(nx), petW * 0.5, W - petW * 0.5), y: 0 };
         enter("trot");
       } else if (s.phase === "trot") {
-        targetX = clampX(p.x + (petX < p.x ? -1 : 1) * petW * CHEW_REACH); clip = "run"; speed = 190; faceX = p.x;
-        if (near(targetX, 8)) { s.life = Math.max(0.95, 1.5 - s.punti * 0.11); enter("sniff", s.life); events.push("alert"); }
+        targetX = clampX(p.x + (petX < p.x ? -1 : 1) * petW * CHEW_REACH); clip = "run"; speed = gameSpeed(190); faceX = p.x;
+        if (near(targetX, 8)) { s.life = reactionWindow(Math.max(0.95, 1.5 - s.punti * 0.11)); enter("sniff", s.life); events.push("alert"); }
       } else if (s.phase === "sniff") {
         clip = "playbow"; faceX = p.x;
-        s.gauge = clampN(s.timer / (s.life ?? 1.5), 0, 1);
+        s.gauge = clampN(s.timer / Math.max(0.05, s.life ?? 1.5), 0, 1);
         if (clean && p.kind === "slipper") { p.kind = "bone"; chew("scambio"); win(); }
         else if (touched && p.kind === "bone") { chew("tirato"); lose(); }
         else if (s.timer <= 0) {

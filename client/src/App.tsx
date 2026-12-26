@@ -570,7 +570,7 @@ function playSound(kind: string, character?: string) {
    Ogni fotogramma e' precaricato e decodificato prima dell'avvio e viene
    disegnato su canvas nel loop rAF: nessun re-render React per frame,
    nessuna lettura di layout, un solo fotogramma opaco per frame. */
-export const BUILD_VERSION = "v22.0.0";
+export const BUILD_VERSION = "v22.0.1";
 
 const F = (src: string, w: number, ar: number): FrameDef => ({ src, w, ar, img: null, broken: false, retries: 0, nextRetry: 0 });
 

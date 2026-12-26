@@ -1179,6 +1179,7 @@ export default function SettingsPanel(props: SettingsPanelProps) {
         <div className="flex-1">
           <h2 className="font-display text-lg font-extrabold leading-none">Impostazioni</h2>
           <p className="mt-0.5 text-[12px] font-medium text-white/90">Persone che giocano, peluche, carattere e ricordi</p>
+          <p className="mt-1 text-[11px] font-bold text-white/90" data-testid="app-version">Versione {version}</p>
         </div>
         <button type="button" onClick={onClose} aria-label="Chiudi le impostazioni" className="flex h-10 w-10 items-center justify-center rounded-full bg-black/25 font-display text-lg font-extrabold active:scale-95">✕</button>
       </header>
@@ -1278,7 +1279,7 @@ export default function SettingsPanel(props: SettingsPanelProps) {
 
                     {settingsNotice && <p role="status" className="mt-6 rounded-2xl bg-emerald-50 px-4 py-2.5 text-[13.5px] font-semibold text-emerald-700">{settingsNotice}</p>}
                     <div className="mt-7 border-t border-pink-100 pt-4 text-center">
-                      <p className="text-[12px] font-bold text-[#8a6a7d]">{petNamesUi.nina}, {petNamesUi.buddy} &amp; {petNamesUi.cookie} · versione {version}</p>
+                      <p className="text-[12px] font-bold text-[#8a6a7d]">{petNamesUi.nina}, {petNamesUi.buddy} &amp; {petNamesUi.cookie}</p>
                       <p data-testid="project-credit" className="mt-1 text-[12px] font-semibold leading-snug text-[#6d4a5e]">
                         Ideato e diretto da <b className="font-extrabold">Clelia</b><br />
                         Realizzato da tmpalexts · © 2026 Clelia<br />

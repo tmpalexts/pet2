@@ -2,7 +2,7 @@
 """Genera client/src/assets/nina-sorgenti.zip (scaricato poi dal bottone
 nelle Impostazioni con il nome tamagotchi-di-nina-buddy-cookie-sorgenti.zip).
 
-Include i sorgenti completi della versione v22.0.0 di Nina, Buddy e Cookie
+Include i sorgenti completi della versione v22.0.1 di Nina, Buddy e Cookie
 insieme a package.json e package-lock.json (cosi' basta `npm ci` per installare),
 README-LOCALE.md, vite.config.ts, backend SQLite locale, motore offline e test,
 escludendo sempre: node_modules, local-data (database e chiavi personali), build

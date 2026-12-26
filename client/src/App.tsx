@@ -307,6 +307,7 @@ import { CHAT_OFFERS, offerLabel, type ChatOffer, type GameId } from "../../shar
 import { GameIcon, type GuideFrames } from "./features/play/GameGuide";
 import { needsGuide, rememberGuide } from "./features/play/guide";
 import { DifficultyPicker, ProgressPanel } from "./features/play/ProgressPanel";
+import { AmbientCycle } from "./features/room/AmbientCycle";
 import { applyResult, clearRecords, loadRecords, saveRecords, EMPTY_RECORDS, type GameRecords } from "./features/play/gameRecords";
 import { MOUTH_BALL, MOUTH_CHEW, RUN_MOUTH, TUG_MOUTH, tunnelOpening } from "./features/play/propLayout";
 import { createRope, drawRope, ROPE_LEN, stepRope, type Pt, type Rope } from "./features/play/ropeSim";
@@ -362,10 +363,8 @@ import { allowAgain, canLeak } from "../../shared/bathroom";
 import { borrow, canBorrow, loanNow } from "../../shared/gameLoan";
 import { createWorld, healthOf, withHealth, withDifficulty, knockObject, repairObject, addMess, relieve, cleanMesses, registerCare, dayNumber, homeObjectBlock, careCard, carePrizeDue, carePrizeTaken, growthStage, type WorldState, type ObjId } from "../../shared/homeWorld";
 import { DEFAULT_GAME_DIFFICULTY, type GameDifficulty } from "../../shared/gameDifficulty";
-import { advanceDailyGoals, goalDefinitions, type GoalEvent } from "../../shared/dailyGoals";
-import { recordMemory, type MemoryInput, type MemoryKind } from "../../shared/memoryAlbum";
-import { discoverFood, discoverGame, preferenceLine } from "../../shared/personalPreferences";
-import { unlockedCollectionItems } from "../../shared/collection";
+import { applyProgressEvent, type ProgressEvent, type ProgressMemory } from "../../shared/progress";
+import { normalizeCollectionSelection, unlockedCollectionItems } from "../../shared/collection";
 import { AUTONOMY_LABEL, AUTONOMY_MEMORY_MODES, isAutonomyMode } from "../../shared/autonomy";
 import { WishBubble } from "./features/wish/WishBubble";
 import {
@@ -410,6 +409,7 @@ import { PetHud } from "./components/PetHud";
 type PetState = ApiResponse<typeof api, "getState">["state"];
 type Reaction = ApiResponse<typeof api, "doAction">["reaction"];
 type ActionKind = "feed" | "cuddle" | "play" | "sleep" | "wake" | "tap";
+type ActionCall = ActionKind | { action: ActionKind; eventId?: string };
 /* Peluche seduto con la pallina in bocca (Riporto, quando te la porge): disegnato sul canvas al posto della posa normale. */
 const BALL_MOUTH_IMG: Record<CharacterId, string> = { nina: ninaPallaImg, buddy: buddyPallaImg, cookie: cookiePallaImg };
 /* immagini disegnate direttamente sul canvas, caricate la prima volta che servono */
@@ -589,7 +589,7 @@ const NANNA_F = [nanna0, nanna1, nanna2, nanna3, nanna4, nanna5, nanna6, nanna7,
 /* clip arricchite v9: salto in 8 fotogrammi, rotolamento in 4, fusa/testate
    e stiracchiamento con pose aggiuntive dai fogli gia' generati */
 const JUMP8_F = [jump0, jump1, jump2, jump4, jump5, jump6, jump7] /* jump3 scartato v10 */.map((s) => F(s, 1.34, 482 / 410));
-const ROLL4_F = [...ROLL_F, F(rollB0, 1.48, 482 / 360), F(rollB1, 1.48, 482 / 360)];
+const ROLL4_F = [...ROLL_F, F(rollB0, 1.48, 531 / 360), F(rollB1, 1.48, 482 / 360)];
 const PURR_F = [F(purr0, 1, 400 / 472), F(purr1, 1, 400 / 472), F(cuddle0, 1, 400 / 466)];
 const STRETCH_SEQ_F = [STRETCH_F]; /* v17: solo stira0 profilo destro (stretchB1 era rivolta a sinistra) */
 /* v12 emozioni: pose dedicate generate dalla foto di Nina e pulite
@@ -1012,7 +1012,7 @@ export function App() {
   const scheduleMindRef = useRef<() => void>(() => {});
   const handleSessionEventRef = useRef<(id: SessionId, event: SessionEvent, sess: SessionState) => void>(() => {});
   const autonomyEventRef = useRef<(mode: string, character: CharacterId) => void>(() => {});
-  const engineCareEventRef = useRef<(action: "feed" | "cuddle" | "play" | "sleep" | "wake" | "tap") => void>(() => {});
+  const engineCareEventRef = useRef<(action: "feed" | "cuddle" | "play" | "sleep" | "wake" | "tap", eventId?: string) => void>(() => {});
   /* vuota quando la chiede, piena quando gliela servi */
   const [bowlOn, setBowlOn] = useState<false | "vuota" | "piena" | "acqua">(false);
   const [confirmReset, setConfirmReset] = useState(false);
@@ -1442,17 +1442,27 @@ export function App() {
   burstRef.current = burst;
 
   const act = useMutation({
-    mutationFn: (action: ActionKind) => api.doAction({ action }),
-    onSuccess: (data) => {
+    mutationFn: (call: ActionCall) => {
+      const action = typeof call === "string" ? call : call.action;
+      const eventId = typeof call === "string" ? undefined : call.eventId;
+      return api.doAction({ action, ...(eventId ? { eventId } : {}) });
+    },
+    onSuccess: (data, call) => {
       queryClient.setQueryData(["pet"], { state: data.state });
       setNotice("");
       if (soundRef.current) playSound(data.reaction.kind, sim.current.character);
-      handleReaction(data.reaction);
+      handleReaction(data.reaction, typeof call === "string" ? undefined : call.eventId);
     },
     onError: () => setNotice(`Ops, ${curDef().name} non ha sentito. Riprova tra un attimo.`),
   });
   const actRef = useRef(act);
   actRef.current = act;
+  const progressEventSequenceRef = useRef(0);
+  const nextProgressEventId = () => {
+    progressEventSequenceRef.current += 1;
+    const uuid = typeof globalThis.crypto?.randomUUID === "function" ? globalThis.crypto.randomUUID() : "";
+    return uuid || `progress:${Date.now()}:${progressEventSequenceRef.current}:${Math.random().toString(36).slice(2, 8)}`;
+  };
 
   const saveName = useMutation({
     mutationFn: (name: string) => api.setName({ name }),
@@ -2064,17 +2074,19 @@ export function App() {
     if (now - scratchHeartRef.current > 420) { scratchHeartRef.current = now; burst("heart", 1); }
     if (first) { say(pickLine("bellyJoy"), 2400); if (soundRef.current) playSound("cuddle", s.character); }
     if (!care || enoughCuddles(now)) return;
+    const eventId = nextProgressEventId();
     recordProgressEvent("cuddle", undefined, {
       kind: "cuddle",
       title: "Coccole insieme",
       text: `${charDef.name} ha accettato le coccole: vicinanza senza fretta.`,
+      eventId,
     });
     if (Math.random() < 0.5) say(pickLine("bellyJoy"), 2400);
     s.needs.coccole = Math.max(0, s.needs.coccole - 15);
     applyMindLocal("gentle");
     countCare();
     showCare("cuddle");
-    act.mutate("cuddle");
+    act.mutate({ action: "cuddle", eventId });
   }
 
   /* carezza col dito o col mouse: la stessa cura del pulsante Coccole, con un gesto più breve */
@@ -2090,10 +2102,12 @@ export function App() {
     s.needs.coccole = Math.max(0, s.needs.coccole - 15);
     applyMindLocal("gentle");
     countCare();
+    const eventId = nextProgressEventId();
     recordProgressEvent("cuddle", undefined, {
       kind: "cuddle",
       title: "Coccole insieme",
       text: `${charDef.name} ha accettato le coccole: vicinanza senza fretta.`,
+      eventId,
     });
     showCare("cuddle");
     if (ill) say(pickLine("sickStroke"), 2800);
@@ -2104,7 +2118,7 @@ export function App() {
       s.emotionOverride = "amore"; s.emotionUntil = now + 3200;
     }
     burst("heart", 6);
-    act.mutate("cuddle");
+    act.mutate({ action: "cuddle", eventId });
   }
 
   /** Il Recovery è reale anche se una risposta del server è ancora in arrivo. */
@@ -2140,21 +2154,24 @@ export function App() {
     if (action === "cuddle" && s.mode === "sick") { strokePet(now); return; }
     if (action === "play" && s.mode !== "game" && !playUi && gamesShut()) return;
     if (action !== "play" && s.mode === "game") stopInteractivePlayLocal(true);
+    const eventId = action === "feed" || action === "cuddle" || action === "sleep" ? nextProgressEventId() : undefined;
+    const actionCall: ActionCall = eventId ? { action, eventId } : action;
     s.lastLocalActionAt = now;
     s.modeStartWall = now;
     s.modeTime = 0;
     /* qualsiasi altra cura interrompe la sessione di gioco in corso */
     if (action !== "play") endSession(s);
     if (action === "sleep") {
-      if (s.sleeping) { act.mutate(action); return; }
+      if (s.sleeping) { act.mutate(actionCall); return; }
       recordProgressEvent("sleep", undefined, {
         kind: "sleep",
         title: "Una nanna insieme",
         text: `${charDef.name} si è ${curDef().masc ? "addormentato" : "addormentata"} dopo averti visto.`,
+        eventId,
       });
       setSleepUi(true);
       startSleepRitual();
-      act.mutate(action);
+      act.mutate(actionCall);
       return;
     }
     if (action === "wake") {
@@ -2173,7 +2190,7 @@ export function App() {
     }
     if (s.sleeping || s.mode === "held" || s.mode === "air") {
       /* azione bloccata (es. sta dormendo): risponde solo il messaggio */
-      act.mutate(action);
+      act.mutate(actionCall);
       return;
     }
     /* Oltre il massimo: il peluche non ha più posto. Il primo tentativo viene rifiutato,
@@ -2192,6 +2209,7 @@ export function App() {
         kind: "feed",
         title: "Una pappa insieme",
         text: `${charDef.name} ha mangiato con calma: una pausa dolce.`,
+        eventId,
       });
       showCare("feed");
       s.emotionOverride = "felice"; s.emotionUntil = now + 4200;
@@ -2207,6 +2225,7 @@ export function App() {
         kind: "cuddle",
         title: "Coccole insieme",
         text: `${charDef.name} ha accettato le coccole: vicinanza senza fretta.`,
+        eventId,
       });
       applyMindLocal("gentle");
       showCare("cuddle");
@@ -2222,7 +2241,7 @@ export function App() {
       setLockedTap(null); setPlayPicker(true);
       return;
     }
-    act.mutate(action);
+    act.mutate(actionCall);
   }
 
   /* v23: avvio/arresto delle sessioni di gioco a modalità */
@@ -2495,9 +2514,10 @@ export function App() {
   const loan = loanNow(homeView?.world.prestito, characterUi, Date.now());
   const loanFree = canBorrow(homeView?.world.prestito, Date.now());
   const collectionUnlocked = unlockedCollectionItems(bestPoints, homeView?.world.obiettivi);
-  const collectionSelected = [...new Set(homeView?.world.decorScelti?.[characterUi] ?? [])]
-    .filter((id) => collectionUnlocked.includes(id))
-    .slice(-3);
+  const collectionSelected = normalizeCollectionSelection(
+    homeView?.world.decorScelti?.[characterUi],
+    collectionUnlocked,
+  );
   const gamesOpen = openGames(characterUi, bestPoints, loan ? [...keptGames, loan] : keptGames);
   sim.current.bellyOpen = bestPoints >= BELLY_POINTS && !prizes.some((p) => p.kind === "belly"); /* prima arriva il cartoncino, poi lo fa */
 
@@ -3663,7 +3683,8 @@ export function App() {
     }
   }
 
-  function handleReaction(r: Reaction) {
+  function handleReaction(r: Reaction, eventId?: string) {
+    const progressEventId = r.eventId ?? eventId;
     const s = sim.current;
     const now = performance.now();
     if (recoveringNow()) { say("Sto ancora dormendo per recuperare: nessuna azione fino alla fine dei 30 minuti.", 3000); return; }
@@ -3680,10 +3701,13 @@ export function App() {
     if (r.kind === "cuddle" && (s.mode === "belly" || s.mode === "sick")) return; /* a pancia in su, o malato, parla già lui */
     if (r.kind === "tap" && now - s.lastCatchMsg < 3500) return; /* ha appena acchiappato il dito: l'ha già detto */
     if (r.kind === "play" && justStartedLocally) return; /* il gioco parla da sé, anche se è già finito («È già tutto per terra!») */
-    if (!justStartedLocally) {
-      if (r.kind === "feed") recordProgressEvent("feed", undefined, { kind: "feed", title: "Una pappa insieme", text: "Un pasto tranquillo, anche quando lo ha chiesto lui." });
-      else if (r.kind === "cuddle") recordProgressEvent("cuddle", undefined, { kind: "cuddle", title: "Coccole insieme", text: "Un momento di vicinanza tranquillo." });
-      else if (r.kind === "sleep") recordProgressEvent("sleep", undefined, { kind: "sleep", title: "Una nanna insieme", text: "Il sonno arriva piano, senza fretta." });
+    /* Con l'ID il reducer scarta la risposta già applicata localmente, anche
+       se arriva dopo sei secondi. Senz'ID vale il vecchio fallback per client legacy. */
+    if (progressEventId || !justStartedLocally) {
+      const identity = progressEventId ? { eventId: progressEventId } : {};
+      if (r.kind === "feed") recordProgressEvent("feed", undefined, { kind: "feed", title: "Una pappa insieme", text: "Un pasto tranquillo, anche quando lo ha chiesto lui.", ...identity });
+      else if (r.kind === "cuddle") recordProgressEvent("cuddle", undefined, { kind: "cuddle", title: "Coccole insieme", text: "Un momento di vicinanza tranquillo.", ...identity });
+      else if (r.kind === "sleep") recordProgressEvent("sleep", undefined, { kind: "sleep", title: "Una nanna insieme", text: "Il sonno arriva piano, senza fretta.", ...identity });
     }
     say(r.kind === "feed" && isIll(s) ? pickLine("sickFeed") : r.message, 3200);
 
@@ -4581,8 +4605,9 @@ if (zzzRef.current) {
           else if (ev.type === "burst") burstRef.current(ev.kind as Particle["kind"], ev.count);
           else if (ev.type === "sound") { if (soundRef.current) playSound(ev.name, ev.character); }
           else if (ev.type === "care") {
-            engineCareEventRef.current(ev.action);
-            actRef.current.mutate(ev.action);
+            const eventId = ev.action === "feed" || ev.action === "cuddle" || ev.action === "sleep" ? nextProgressEventId() : undefined;
+            engineCareEventRef.current(ev.action, eventId);
+            actRef.current.mutate(eventId ? { action: ev.action, eventId } : ev.action);
           }
           else if (ev.type === "mind") applyMindLocalRef.current(ev.kind);
           else if (ev.type === "gift") finishGiftRef.current(ev.id);
@@ -4626,82 +4651,41 @@ if (zzzRef.current) {
     writeMind(s, { ...readMind(s), mondo: fn(cur) });
     scheduleMindSync();
   };
-  type ProgressEvent = GoalEvent | "sleep" | "return";
   const recordProgressEvent = (
     event: ProgressEvent,
     game: GameId | undefined,
-    memory: { kind: MemoryKind; title: string; text?: string; key?: string; game?: GameId },
+    memory: ProgressMemory,
     petOverride?: CharacterId,
   ) => {
     const pet = petOverride ?? sim.current.character;
     const now = Date.now();
-    homeMutate((current) => {
-      const day = dayNumber(now, current.primoGiornoMs);
-      const oldPreferences = current.preferenze?.[pet];
-      const preferences: NonNullable<WorldState["preferenze"]> = { ...current.preferenze };
-      if (event === "feed") preferences[pet] = discoverFood(oldPreferences, pet);
-      if (event === "game_win" && game) preferences[pet] = discoverGame(oldPreferences, pet, game);
-      const nextPreferences = preferences[pet];
-      const memories: MemoryInput[] = [];
-      const addMemory = (input: Omit<MemoryInput, "pet" | "at">) => {
-        /* Le chiavi sono per i traguardi una sola volta. Un pasto, una coccola o
-           una vittoria reale sono momenti distinti anche nello stesso giorno. */
-        memories.push({
-          ...input,
-          pet,
-          at: now,
-          ...(input.key ? { key: input.key } : {}),
-        });
-      };
-      addMemory({ ...memory, ...(game ? { game } : {}) });
-      let next = current;
-      if (event !== "sleep" && event !== "return") {
-        const advanced = advanceDailyGoals(next.obiettivi, pet, day, event, game);
-        next = { ...next, obiettivi: advanced.goals };
-        for (const goal of advanced.completed) {
-          const definition = goalDefinitions(pet, day).find((d) => d.id === goal.id);
-          addMemory({
-            kind: "goal",
-            title: definition?.title ?? "Obiettivo completato",
-            text: definition?.description,
-            key: `goal:${pet}:${day}:${goal.id}`,
-          });
-        }
-      }
-      next = { ...next, preferenze: preferences };
-      if (nextPreferences && !oldPreferences?.foodKnown && nextPreferences.foodKnown) {
-        addMemory({
-          kind: "preference",
-          title: "Il suo preferito",
-          text: preferenceLine(pet, "food", petNamesRef.current[pet] || pet, nextPreferences),
-          key: `preference:food:${pet}`,
-        });
-      }
-      if (nextPreferences && !oldPreferences?.gameKnown && nextPreferences.gameKnown) {
-        addMemory({
-          kind: "preference",
-          title: "Il suo preferito",
-          text: preferenceLine(pet, "game", petNamesRef.current[pet] || pet, nextPreferences),
-          key: `preference:game:${pet}`,
-        });
-      }
-      for (const input of memories) next = { ...next, album: recordMemory(next.album, input) };
-      return next;
-    });
+    homeMutate((current) => applyProgressEvent({
+      world: current,
+      pet,
+      event,
+      game,
+      memory,
+      at: now,
+      petName: petNamesRef.current[pet] || pet,
+    }));
   };
-  engineCareEventRef.current = (action) => {
+  engineCareEventRef.current = (action, eventId) => {
     if (action !== "feed" && action !== "cuddle" && action !== "sleep") return;
     const s = sim.current;
     const now = performance.now();
-    /* Il motore segnala una cura reale anche se il server non risponde. Segna
-       l'azione locale: la successiva risposta non la conterà due volte. */
+    /* Il motore segnala una cura reale anche se il server non risponde. L'ID
+       collega questo evento alla risposta senza confondere cure successive. */
     s.lastLocalActionAt = now;
     const name = petNamesRef.current[s.character] || s.character;
-    recordProgressEvent(action, undefined, action === "feed"
-      ? { kind: "feed", title: "Una pappa insieme", text: `${name} ha mangiato con calma: una pausa dolce.` }
-      : action === "cuddle"
-        ? { kind: "cuddle", title: "Coccole insieme", text: `${name} ha accettato le coccole: vicinanza senza fretta.` }
-        : { kind: "sleep", title: "Una nanna insieme", text: `${name} si è ${CHARACTERS[s.character].masc ? "addormentato" : "addormentata"} dopo averti visto.` });
+    const identity = eventId ? { eventId } : {};
+    recordProgressEvent(action, undefined, {
+      ...(action === "feed"
+        ? { kind: "feed" as const, title: "Una pappa insieme", text: `${name} ha mangiato con calma: una pausa dolce.` }
+        : action === "cuddle"
+          ? { kind: "cuddle" as const, title: "Coccole insieme", text: `${name} ha accettato le coccole: vicinanza senza fretta.` }
+          : { kind: "sleep" as const, title: "Una nanna insieme", text: `${name} si è ${CHARACTERS[s.character].masc ? "addormentato" : "addormentata"} dopo averti visto.` }),
+      ...identity,
+    });
   };
   autonomyEventRef.current = (mode, character) => {
     if (!isAutonomyMode(mode) || !AUTONOMY_MEMORY_MODES.has(mode)) return;
@@ -5407,6 +5391,7 @@ if (zzzRef.current) {
           role="img"
           aria-label={`${charDef.name}, ${charDef.desc.toLowerCase()}`}
         />
+        <AmbientCycle wide={wideRoomUi} sleeping={sleepingUi === true} />
 
         {bowlOn && (
           <div

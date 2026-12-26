@@ -12,7 +12,7 @@
 
 <img src="./docs/immagini/buddy-pc.jpg" alt="Buddy, un cagnolino di peluche, seduto sulla panca davanti alla finestra sul mare" width="860">
 
-Ideato e diretto da **Clelia Vecchiet** · Realizzato da **tmpalexts** · [tmpalexts@gmail.com](mailto:tmpalexts@gmail.com)
+Ideato e diretto da **Clelia** · Realizzato da **tmpalexts** · [tmpalexts@gmail.com](mailto:tmpalexts@gmail.com)
 
 </div>
 
@@ -122,7 +122,7 @@ Prima di proporre una modifica esegui `npm run typecheck`, `npm test` e `npm run
 
 ## Licenza
 
-Ideato e diretto da **Clelia Vecchiet**, realizzato da **tmpalexts**. © 2026 Clelia Vecchiet: tutti i diritti sul progetto sono suoi. Contatto: [tmpalexts@gmail.com](mailto:tmpalexts@gmail.com).
+Ideato e diretto da **Clelia**, realizzato da **tmpalexts**. © 2026 Clelia: tutti i diritti sul progetto sono suoi. Contatto: [tmpalexts@gmail.com](mailto:tmpalexts@gmail.com).
 
 Codice, immagini e testi sono distribuiti con la licenza [PolyForm Noncommercial 1.0.0](./LICENSE).
 

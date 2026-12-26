@@ -22,6 +22,8 @@ EXCLUDED_DIRS = {
     "__pycache__",
     ".cache",
     ".vite",
+    # Preview e audit generati: non sono sorgenti da distribuire.
+    "qa",
 }
 
 

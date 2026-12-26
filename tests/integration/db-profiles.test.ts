@@ -85,7 +85,16 @@ async function runSuite() {
         fs.writeFileSync(aiFile, JSON.stringify({ provider: "offline" }));
         assert.equal(backend.aiManager.loadStored().provider, "offline", "Scelta offline già salvata: va rispettata");
         fs.writeFileSync(aiFile, "{ rovinato");
-        assert.equal(backend.aiManager.loadStored().provider, "offline", "File illeggibile: si resta offline, mai online a sorpresa");
+        const warnings: string[] = [];
+        const originalWarn = console.warn;
+        console.warn = (...args: unknown[]) => { warnings.push(args.map(String).join(" ")); };
+        try {
+          assert.equal(backend.aiManager.loadStored().provider, "offline", "File illeggibile: si resta offline, mai online a sorpresa");
+        } finally {
+          console.warn = originalWarn;
+        }
+        assert.equal(warnings.length, 1, "Il file corrotto deve generare un solo avviso di fallback");
+        assert.match(warnings[0]!, /^\[nina-ai\] Impossibile leggere la scelta del motore AI, uso configurazione sicura predefinita:/);
         fs.writeFileSync(aiFile, JSON.stringify({ provider: "sconosciuto" }));
         assert.equal(backend.aiManager.loadStored().provider, "offline", "Motore sconosciuto: si resta offline");
       } finally {

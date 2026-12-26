@@ -524,6 +524,38 @@ if (process.env.BILANCIO || failed > 0) console.log(rows.join("\n"));
   assert(Object.values(RUN_MOUTH).every((f) => f.length === 4), "pallina in bocca: un punto per ogni fotogramma di corsa");
 }
 
+/* 14. Difficoltà: la tolleranza agisce sul gesto realmente richiesto. */
+{
+  const cordaAt = (difficulty: "tranquillo" | "svelto"): SessionState => {
+    const sess: SessionState = {
+      ...startSession("corda", W, 195, false, difficulty),
+      phase: "tug", timer: 3, side: 1, t: 5, lastInput: 5, carrying: true, pull: 0,
+      ptrX: 180, ptrH: 100,
+    };
+    return stepSession(sess, DT, W, 195, 1, { min: 14, max: W - 14 }, {
+      petW: 86, pointer: { x: 190, h: 100, down: true, age: 0 },
+    }).sess;
+  };
+  const easyCorda = cordaAt("tranquillo");
+  const hardCorda = cordaAt("svelto");
+  assert((easyCorda.gauge ?? 0) > (hardCorda.gauge ?? 0), "corda: lo stesso gesto vale più su Tranquillo che su Svelto");
+
+  const wetAt = (difficulty: "tranquillo" | "svelto"): SessionState => {
+    let sess: SessionState = {
+      ...startSession("acqua", W, 80, false, difficulty),
+      phase: "sneak", timer: 2, t: 5, lastInput: 5, wet: 1, prints: [], ptrX: 250, ptrH: 10,
+      prop: { kind: "puddle", x: 260, y: 0 },
+    };
+    sess = stepSession(sess, DT, W, 80, 1, { min: 14, max: W - 14 }, {
+      petW: 86, pointer: { x: 260, h: 10, down: true, age: 0 },
+    }).sess;
+    return stepSession(sess, DT, W, 80, 1, { min: 14, max: W - 14 }, {
+      petW: 86, pointer: { x: 270, h: 10, down: true, age: 0 },
+    }).sess;
+  };
+  assert((wetAt("tranquillo").wet ?? 1) < (wetAt("svelto").wet ?? 1), "acqua: lo stesso strofinio asciuga di più su Tranquillo");
+}
+
 if (failed > 0) {
   console.error(`Test sessioni di gioco falliti: ${failed} (passati ${passed})`);
   process.exit(1);

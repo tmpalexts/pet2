@@ -7,6 +7,7 @@ import { memoryCardsFor, memoriesFor } from "../../../../shared/memoryAlbum";
 import { preferenceSummary } from "../../../../shared/personalPreferences";
 import {
   COLLECTION_ITEMS,
+  normalizeCollectionSelection,
   toggleCollectionSelection,
   unlockedCollectionItems,
   type CollectionItemId,
@@ -62,9 +63,7 @@ export function ProgressPanel({ world, pet, petName, day, bondBest, onChange, on
   const memories = memoriesFor(world.album, pet).slice(0, 6);
   const preferences = preferenceSummary(world.preferenze?.[pet], pet);
   const unlocked = unlockedCollectionItems(bondBest, world.obiettivi);
-  const selected = [...new Set(world.decorScelti?.[pet] ?? [])]
-    .filter((id) => unlocked.includes(id))
-    .slice(-3);
+  const selected = normalizeCollectionSelection(world.decorScelti?.[pet], unlocked);
 
   const chooseCollection = (id: CollectionItemId) => {
     const next = toggleCollectionSelection(selected, id, unlocked, pet);

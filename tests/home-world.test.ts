@@ -88,6 +88,19 @@ const DAY = 24 * 3600 * 1000;
   assert(junk.objects.every((o) => o.state === "up"), "dati corrotti: stato sconosciuto diventa in piedi");
   assert(junk.messes.length === 1 && junk.messes[0]!.x === 1, "dati corrotti: macchie non valide scartate, posizione limitata");
   assert(junk.cureOggi === 0, "dati corrotti: valori negativi azzerati");
+  const invalidCounters = parseWorld({
+    messes: [{ id: Number.NaN, kind: "pipi", x: 0.2 }, { id: 4.8, kind: "pipi", x: 0.4 }],
+    nextMessId: 1.9,
+    cureOggi: 2.9,
+    giornoCorrente: 3.8,
+    premioCure: 4.7,
+    danniTotali: 5.6,
+  }, NOW);
+  assert(invalidCounters.messes[0]?.id === 4 && Number.isFinite(invalidCounters.messes[0]?.id), "ID della macchia: numeri non finiti scartati");
+  assert(invalidCounters.nextMessId === 5 && invalidCounters.cureOggi === 2 && invalidCounters.giornoCorrente === 3, "contatori e nextMessId diventano interi e coerenti");
+  assert(invalidCounters.premioCure === 4 && invalidCounters.danniTotali === 5, "premio e danni non conservano valori decimali");
+  const nextMess = addMess(invalidCounters, 0.2);
+  assert(nextMess.messes[0]?.id === 5 && nextMess.nextMessId === 6, "una nuova macchia non riusa un ID salvato");
 }
 
 /* 6 bis. La scheda: alla terza cura i punti sono dovuti, una volta sola; il giorno dopo si riparte da zero */

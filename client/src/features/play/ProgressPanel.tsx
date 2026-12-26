@@ -62,7 +62,7 @@ export function ProgressPanel({ world, pet, petName, day, bondBest, availableGam
   const cards = memoryCardsFor(world.album, pet);
   const memories = memoriesFor(world.album, pet).slice(0, 6);
   const preferences = preferenceSummary(world.preferenze?.[pet], pet);
-  const unlocked = unlockedCollectionItems(bondBest, world.obiettivi);
+  const unlocked = unlockedCollectionItems(bondBest, world.obiettivi, pet, world.decorSbloccati?.[pet]);
   const selected = normalizeCollectionSelection(world.decorScelti?.[pet], unlocked);
 
   const chooseCollection = (id: CollectionItemId) => {

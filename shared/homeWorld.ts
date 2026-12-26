@@ -8,7 +8,7 @@ import type { PetId } from "./gameCatalog";
 import { createMemoryAlbum, parseMemoryAlbum, type MemoryAlbum } from "./memoryAlbum";
 import { parseGameDifficulty, type GameDifficulty } from "./gameDifficulty";
 import { parsePreferences, type PetPreferences } from "./personalPreferences";
-import { isCollectionItem, normalizeCollectionSelection, type CollectionItemId } from "./collection";
+import { isCollectionItem, normalizeCollectionSelection, uniqueCollectionItems, unlockedCollectionItems, type CollectionItemId } from "./collection";
 import { parseDailyGoals, type DailyGoal } from "./dailyGoals";
 
 export type ObjState = "up" | "fallen" | "broken";
@@ -47,6 +47,8 @@ export interface WorldState {
   preferenze?: Partial<Record<PetId, PetPreferences>>;
   obiettivi?: DailyGoal[];
   decorScelti?: Partial<Record<PetId, CollectionItemId[]>>;
+  /** ID estetici già sbloccati: non dipendono dalla finestra dei goal salvati. */
+  decorSbloccati?: Partial<Record<PetId, CollectionItemId[]>>;
 }
 
 /* Dove stanno (panca bassa, panca alta, o ai bordi del tappeto) lo decide `client/src/engine/roomLevels.ts`. */
@@ -97,6 +99,7 @@ export function createWorld(nowMs: number): WorldState {
     preferenze: {},
     obiettivi: [],
     decorScelti: {},
+    decorSbloccati: {},
   };
 }
 
@@ -138,6 +141,11 @@ export function parseWorld(raw: unknown, nowMs: number): WorldState {
     return [{ id: Math.min(MAX_MESS_ID, Math.max(1, Math.floor(r.id))), kind: "pipi" as const, x: Math.min(1, Math.max(0, r.x)) }];
   }).slice(-MAX_MESSES);
   const nextMessId = Math.min(MAX_MESS_ID, Math.max(1, count("nextMessId", 1), ...messes.map((mess) => mess.id + 1)));
+  const album = parseMemoryAlbum(obj.album);
+  const obiettivi = parseGoals(obj.obiettivi);
+  /* La migrazione legge anche i goal prima del prune: se un vecchio salvataggio
+     aveva già completato una decorazione, lo sblocco viene conservato. */
+  const rawGoals = Array.isArray(obj.obiettivi) ? obj.obiettivi as DailyGoal[] : [];
   return {
     objects,
     messes,
@@ -153,10 +161,11 @@ export function parseWorld(raw: unknown, nowMs: number): WorldState {
     prestito: parseLoan(obj.prestito),
     salute: parseAllHealth(obj.salute),
     difficolta: parseDifficulties(obj.difficolta),
-    album: parseMemoryAlbum(obj.album),
+    album,
     preferenze: parseAllPreferences(obj.preferenze),
-    obiettivi: parseGoals(obj.obiettivi),
+    obiettivi,
     decorScelti: parseSelectedDecor(obj.decorScelti),
+    decorSbloccati: parseDecorUnlocked(obj.decorSbloccati, [...rawGoals, ...obiettivi]),
   };
 }
 
@@ -195,6 +204,17 @@ function parseSelectedDecor(raw: unknown): WorldState["decorScelti"] {
   return out;
 }
 
+function parseDecorUnlocked(raw: unknown, goals: readonly DailyGoal[]): NonNullable<WorldState["decorSbloccati"]> {
+  const out: NonNullable<WorldState["decorSbloccati"]> = {};
+  const saved = raw && typeof raw === "object" ? raw as Record<string, unknown> : {};
+  for (const pet of ["nina", "buddy", "cookie"] as const) {
+    const value = Array.isArray(saved[pet]) ? saved[pet] : [];
+    const unlocked = unlockedCollectionItems(0, goals, pet, uniqueCollectionItems(value));
+    if (unlocked.length > 0) out[pet] = unlocked;
+  }
+  return out;
+}
+
 /**
  * Merge di una sync fra due versioni della casa. I vecchi client non conoscono i nuovi
  * campi: i valori mancanti vengono conservati, mentre gli eventi e i progressi si uniscono.
@@ -214,6 +234,7 @@ export function mergeWorldForSync(
   const difficolta: NonNullable<WorldState["difficolta"]> = { ...previous.difficolta };
   const preferenze: NonNullable<WorldState["preferenze"]> = { ...previous.preferenze };
   const decorScelti: NonNullable<WorldState["decorScelti"]> = { ...previous.decorScelti };
+  const decorSbloccati: NonNullable<WorldState["decorSbloccati"]> = { ...previous.decorSbloccati };
   for (const pet of pets) {
     if (next.difficolta?.[pet] !== undefined) difficolta[pet] = next.difficolta[pet];
     const oldPreference = previous.preferenze?.[pet];
@@ -240,7 +261,15 @@ export function mergeWorldForSync(
     receipts: [...(previous.album?.receipts ?? []), ...(next.album?.receipts ?? [])],
   });
   const obiettivi = parseDailyGoals([...(previous.obiettivi ?? []), ...(next.obiettivi ?? [])]);
-  return { ...next, difficolta, preferenze, decorScelti, album, obiettivi };
+  for (const pet of pets) {
+    const permanent = uniqueCollectionItems([
+      ...(previous.decorSbloccati?.[pet] ?? []),
+      ...(next.decorSbloccati?.[pet] ?? []),
+    ]);
+    const unlocked = unlockedCollectionItems(0, obiettivi, pet, permanent);
+    if (unlocked.length > 0) decorSbloccati[pet] = unlocked;
+  }
+  return { ...next, difficolta, preferenze, decorScelti, decorSbloccati, album, obiettivi };
 }
 
 export function withDifficulty(w: WorldState, pet: PetId, level: GameDifficulty): WorldState {

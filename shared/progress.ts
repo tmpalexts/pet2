@@ -8,6 +8,7 @@ import { dayNumber, type WorldState } from "./homeWorld";
 import { advanceDailyGoals, goalDefinitionForGoal, type GoalEvent } from "./dailyGoals";
 import { hasMemoryEvent, recordMemory, type MemoryInput, type MemoryKind } from "./memoryAlbum";
 import { discoverFood, discoverGame, preferenceLine } from "./personalPreferences";
+import { unlockedCollectionItems } from "./collection";
 
 export type ProgressEvent = GoalEvent | "sleep" | "return";
 
@@ -111,5 +112,12 @@ export function applyProgressEvent({
     });
   }
   for (const input of memories) next = { ...next, album: recordMemory(next.album, input) };
+  /* Gli sblocchi estetici entrano in un campo permanente: il prune dei vecchi
+     goal non può più richiuderli, e la sync unirà gli ID per personaggio. */
+  const unlocked = unlockedCollectionItems(0, next.obiettivi, pet, next.decorSbloccati?.[pet]);
+  if (unlocked.length > 0) next = {
+    ...next,
+    decorSbloccati: { ...next.decorSbloccati, [pet]: unlocked },
+  };
   return next;
 }

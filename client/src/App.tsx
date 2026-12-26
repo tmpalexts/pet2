@@ -2520,7 +2520,12 @@ export function App() {
   /* il gioco chiuso preso in prestito per oggi: si gioca come gli altri, ma i premi restano quelli dei punti */
   const loan = loanNow(homeView?.world.prestito, characterUi, Date.now());
   const loanFree = canBorrow(homeView?.world.prestito, Date.now());
-  const collectionUnlocked = unlockedCollectionItems(bestPoints, homeView?.world.obiettivi);
+  const collectionUnlocked = unlockedCollectionItems(
+    bestPoints,
+    homeView?.world.obiettivi,
+    characterUi,
+    homeView?.world.decorSbloccati?.[characterUi],
+  );
   const collectionSelected = normalizeCollectionSelection(
     homeView?.world.decorScelti?.[characterUi],
     collectionUnlocked,

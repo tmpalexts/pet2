@@ -1,5 +1,6 @@
 import { unlockedCollectionItems, type CollectionItemId } from "../shared/collection";
-import { parseWorld } from "../shared/homeWorld";
+import { createWorld, mergeWorldForSync, parseWorld } from "../shared/homeWorld";
+import { applyProgressEvent } from "../shared/progress";
 import type { DailyGoal } from "../shared/dailyGoals";
 
 const check = (condition: unknown, message: string): void => {
@@ -35,5 +36,24 @@ check(buddyUnlocked.includes("adesivi") && buddyUnlocked.includes("guirlanda"), 
 /* La selezione resta limitata a tre, ma gli sblocchi permanenti non sono un prune. */
 const selected: CollectionItemId[] = ["adesivi", "guirlanda", "luna"];
 check(selected.length === 3 && permanent.every((id) => typeof id === "string"), "lo stato permanente non confonde sblocchi e selezione");
+
+/* Una sync di un client senza il nuovo campo non cancella gli sblocchi. */
+const oldClient = createWorld(NOW + 1000);
+oldClient.obiettivi = recentPending;
+const merged = mergeWorldForSync(world, oldClient, NOW + 1000);
+check(merged.decorSbloccati?.nina?.includes("guirlanda") === true, "sync conserva gli sblocchi permanenti");
+const forged = parseWorld({ decorSbloccati: { nina: ["luna", "sconosciuto"] } }, NOW);
+check(!forged.decorSbloccati?.nina?.includes("luna"), "un campo corrotto non sblocca un premio del Legame");
+
+/* Il completamento di un evento reale aggiorna lo stato permanente. */
+const progressed = applyProgressEvent({
+  world: createWorld(NOW),
+  pet: "cookie",
+  event: "feed",
+  memory: { kind: "feed", title: "Una pappa insieme" },
+  at: NOW,
+  petName: "Cookie",
+});
+check(progressed.decorSbloccati?.cookie?.includes("adesivi") === true, "il goal completato salva lo sblocco permanente");
 
 console.log("Regressioni decorazioni permanenti OK");

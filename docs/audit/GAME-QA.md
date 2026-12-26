@@ -128,6 +128,19 @@ Nel motore `V3` significa vittoria con 3 cuori, `V2` vittoria con 2 cuori; `D0`/
 - Il pulsante **Ripeti la prova** è stato verificato dopo la vittoria; anche la guida ripetuta dalle Impostazioni si apre correttamente.
 - Per il reset artificiale del browser QA si svuotano sia `localStorage` sia `sessionStorage`: il secondo contiene l’ID della scheda. Svuotare solo `localStorage` lascerebbe un riferimento obsoleto e non è il reset supportato dalla demo.
 
+## Correzione Nascondino — sprite e continuità dei giri
+
+Data: 23 dicembre 2026. Verifica su demo statica con Chromium headless shell e clock virtuale; non è una prova su dispositivi fisici.
+
+- La base opaca del tunnel sta sopra la canvas fuori da `peek`, così i fori non lasciano transparentemente vedere la sprite completa; durante `peek` la base torna dietro e il front layer lascia vedere solo il muso.
+- Durante `toTunnel`, `found` e `retreat` la sprite completa è ritagliata sull’area del tunnel e sul pavimento sottostante: non restano zampe o muso attraverso i fori. La macchina a stati non viene fermata e i giri successivi proseguono.
+- Nina, 390×844: sei giri con tutti e tre i fori, un tocco errato seguito da `retreat` e perdita di un cuore, successivo `toTunnel` e risultato finale; nessun errore JavaScript.
+- Buddy e Cookie, 390×844: `peek` con il muso corretto, tocco → `found` → successivo `toTunnel`; nessun errore JavaScript.
+- Nina, 320×568 e 844×390: `peek` → `found` → successivo `toTunnel`; nessun errore JavaScript. Anche il desktop 1280×900 ha raggiunto il risultato finale.
+- `play-session`: **701838 asserzioni** verdi; suite unitaria e integrazionale completa, typecheck, build production e build demo: exit 0.
+
+La calibrazione manuale su dispositivi reali e su altre panche/scatole resta fuori da questa prova.
+
 ## Lotto 4 — PWA e offline
 
 | Scenario | Risultato |
@@ -157,4 +170,4 @@ npm run build
 npm run build:demo
 ```
 
-Risultati finali: typecheck exit 0; suite unit/integration exit 0; `play-session` **701832 asserzioni**; `lotto3-playability` **1458 controlli**; build e build demo exit 0 (solo avvisi di chunk oltre 500 kB).
+Risultati finali: typecheck exit 0; suite unit/integration exit 0; `play-session` **701838 asserzioni**; `lotto3-playability` **1458 controlli**; build e build demo exit 0 (solo avvisi di chunk oltre 500 kB).

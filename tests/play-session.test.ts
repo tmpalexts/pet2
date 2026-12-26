@@ -7,6 +7,8 @@ import {
   isChewing,
   isHiddenInTunnel,
   isPeekingFromTunnel,
+  isTunnelBaseAbovePet,
+  isTunnelSpriteTransition,
   tunnelHoleForCycle,
   startSession,
   stepSession,
@@ -371,6 +373,12 @@ if (process.env.BILANCIO || process.env.GAME_QA_MATRIX || failed > 0) console.lo
   const found = go(hidden.sess, nose("start"));
   assert(found.sess.punti === 1 && found.sess.phase === "found" && found.events.includes("point"), "nascondino: il muso della prima uscita vale un punto");
   assert(!isPeekingFromTunnel(found.sess) && found.sess.prop.kind === "tunnel", "nascondino: trovato il peluche torna visibile, senza pali");
+  assert(isTunnelBaseAbovePet(found.sess), "nascondino: dopo il muso la base opaca copre la sprite nei fori");
+  assert(isTunnelBaseAbovePet(at("toTunnel", 1)), "nascondino: durante l'avvicinamento la base opaca copre la sprite nei fori");
+  assert(!isTunnelBaseAbovePet(at("peek", 1)), "nascondino: nel muso sbircia la base resta dietro il ritaglio");
+  assert(isTunnelBaseAbovePet(at("retreat", 1)), "nascondino: durante la ritirata la base opaca copre la sprite nei fori");
+  assert(isTunnelSpriteTransition(at("toTunnel", 1)) && isTunnelSpriteTransition(at("found", 1)) && isTunnelSpriteTransition(at("retreat", 1)), "nascondino: la maschera completa segue entrata, uscita e ritirata");
+  assert(!isTunnelSpriteTransition(at("hide", 1)) && !isTunnelSpriteTransition(at("peek", 1)), "nascondino: hide resta nascosto e peek usa solo il ritaglio del muso");
   const next = go({ ...found.sess, timer: 0.01 });
   assert(next.sess.phase === "toTunnel" && next.sess.prop.kind === "tunnel" && next.sess.prop.x !== tunnelX, "nascondino: il prossimo giro cambia tunnel");
   assert(next.sess.tunnelHole === tunnelHoleForCycle(found.sess.cycle), "nascondino: il nuovo giro sceglie automaticamente l'uscita");

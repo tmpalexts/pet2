@@ -296,10 +296,11 @@ import { petSounds } from "./sounds";
 import { spriteBoxFor, spriteScaleK, spriteAnchorOffsetFor } from "./spriteBounds";
 import { computePetWidth, gameContactScale, isWideStage, WIDE_MEDIA_QUERY } from "./engine/scale";
 import { computeRoomHotspotRects, groundYFor, hitTestRoomHotspots, roomObjectPosition } from "./engine/roomLayout";
-import { isBallInMouth, isHiddenInTunnel, isInsideBox, isPeekingFromTunnel, modesFor, sessionStars, startSession, type SessionEvent, type SessionId, type SessionState } from "./features/play/playSession";
+import { isBallInMouth, isHiddenInTunnel, isInsideBox, isPeekingFromTunnel, isTunnelSpriteTransition, modesFor, sessionStars, startSession, type SessionEvent, type SessionId, type SessionState } from "./features/play/playSession";
 import { ContactShadow } from "./features/props/objectArt";
 import { SessionLayer, type SessionLayerHandle } from "./features/play/SessionLayer";
 import { TUNNEL_PEEK_IMG } from "./features/play/tunnelPeek";
+import { TUNNEL_GROUND_OFFSET, TUNNEL_HEIGHT, TUNNEL_WIDTH } from "./features/play/tunnel";
 import { SessionHud, SessionResult, StarIcon, starCountLabel, type SessionResultView } from "./features/play/SessionHud";
 import { sessionEndLine, sessionLine } from "./features/play/sessionLines";
 import { HeartIcon, Icon, MoonIcon } from "./components/icons";
@@ -4389,7 +4390,14 @@ ctx.clearRect(0, 0, W, H);
 const hiddenInBox = isInsideBox(s.session);
 const hiddenInTunnel = isHiddenInTunnel(s.session);
 const tunnelPeek = isPeekingFromTunnel(s.session);
-const hiddenPet = hiddenInBox || hiddenInTunnel;
+const tunnelTransition = isTunnelSpriteTransition(s.session);
+const tunnelPetW = frontPetW();
+const tunnelHalf = TUNNEL_WIDTH * tunnelPetW / 2;
+const tunnelHeight = TUNNEL_HEIGHT * tunnelPetW;
+const tunnelTop = groundY() - tunnelHeight + tunnelHeight * TUNNEL_GROUND_OFFSET;
+const tunnelOverlap = tunnelTransition && s.session != null && s.y >= tunnelTop &&
+  Math.abs(s.x - s.session.prop.x) < tunnelHalf + w / 2;
+const hiddenPet = hiddenInBox || hiddenInTunnel || tunnelOverlap;
 const ballInMouth = isBallInMouth(s.session);
 const levels = levelsNow();
 /* in mano o in caduta l'ombra è sulla panca o sul tappeto dove si poserebbe; in un balzo passa da un piano all'altro */
@@ -4438,6 +4446,15 @@ const drawPose = (d: FrameDef, alphaVal: number) => {
         }
         ctx.globalAlpha = alphaVal;
         ctx.save();
+        if (tunnelTransition && s.session) {
+          /* Durante l'entrata e l'uscita la sprite completa non attraversa
+             l'area del tunnel e il pavimento sotto di essa: niente zampe o muso
+             attraverso i fori. Il ritaglio del muso usa il ramo «peek» sopra. */
+          ctx.beginPath();
+          ctx.rect(0, 0, W, H);
+          ctx.rect(s.session.prop.x - tunnelHalf, tunnelTop, tunnelHalf * 2, Math.max(0, H - tunnelTop));
+          ctx.clip("evenodd");
+        }
         const mp = MEAL_OF.get(d);
         if (mp) {
           /* perno sulla ciotola, che non si muove: solo la parte del corpo sopra il bordo si abbassa a ogni boccone */

@@ -1,0 +1,5064 @@
+{
+  "$schema": "https://cyclonedx.org/schema/bom-1.5.schema.json",
+  "bomFormat": "CycloneDX",
+  "specVersion": "1.5",
+  "serialNumber": "urn:uuid:c8d706f7-959f-4300-9156-f9aa4b502bb5",
+  "version": 1,
+  "metadata": {
+    "timestamp": "2026-12-26T08:12:32.969Z",
+    "tools": [
+      {
+        "vendor": "pet2",
+        "name": "scripts/generate-sbom.mjs"
+      }
+    ],
+    "component": {
+      "bom-ref": "pet2-root",
+      "type": "application",
+      "name": "tamagotchi-di-nina",
+      "version": "22.0.0",
+      "licenses": [
+        {
+          "license": {
+            "id": "PolyForm-Noncommercial-1.0.0"
+          }
+        }
+      ],
+      "description": "Progetto pet2; il SBOM descrive le dipendenze npm, non titolarità di asset o diritti commerciali."
+    }
+  },
+  "components": [
+    {
+      "bom-ref": "pet2-root",
+      "type": "application",
+      "name": "tamagotchi-di-nina",
+      "version": "22.0.0",
+      "licenses": [
+        {
+          "license": {
+            "id": "PolyForm-Noncommercial-1.0.0"
+          }
+        }
+      ],
+      "description": "Progetto pet2; il SBOM descrive le dipendenze npm, non titolarità di asset o diritti commerciali."
+    },
+    {
+      "bom-ref": "node_modules/@babel/code-frame",
+      "type": "library",
+      "name": "@babel/code-frame",
+      "version": "7.29.20",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://registry.npmjs.org/@babel/code-frame/-/code-frame-7.29.20.tgz"
+        }
+      ]
+    },
+    {
+      "bom-ref": "node_modules/@babel/compat-data",
+      "type": "library",
+      "name": "@babel/compat-data",
+      "version": "7.29.17",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://registry.npmjs.org/@babel/compat-data/-/compat-data-7.29.17.tgz"
+        }
+      ]
+    },
+    {
+      "bom-ref": "node_modules/@babel/core",
+      "type": "library",
+      "name": "@babel/core",
+      "version": "7.29.21",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://registry.npmjs.org/@babel/core/-/core-7.29.21.tgz"
+        }
+      ]
+    },
+    {
+      "bom-ref": "node_modules/@babel/generator",
+      "type": "library",
+      "name": "@babel/generator",
+      "version": "7.29.21",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://registry.npmjs.org/@babel/generator/-/generator-7.29.21.tgz"
+        }
+      ]
+    },
+    {
+      "bom-ref": "node_modules/@babel/helper-compilation-targets",
+      "type": "library",
+      "name": "@babel/helper-compilation-targets",
+      "version": "7.29.17",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://registry.npmjs.org/@babel/helper-compilation-targets/-/helper-compilation-targets-7.29.17.tgz"
+        }
+      ]
+    },
+    {
+      "bom-ref": "node_modules/@babel/helper-globals",
+      "type": "library",
+      "name": "@babel/helper-globals",
+      "version": "7.29.17",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://registry.npmjs.org/@babel/helper-globals/-/helper-globals-7.29.17.tgz"
+        }
+      ]
+    },
+    {
+      "bom-ref": "node_modules/@babel/helper-module-imports",
+      "type": "library",
+      "name": "@babel/helper-module-imports",
+      "version": "7.29.17",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://registry.npmjs.org/@babel/helper-module-imports/-/helper-module-imports-7.29.17.tgz"
+        }
+      ]
+    },
+    {
+      "bom-ref": "node_modules/@babel/helper-module-transforms",
+      "type": "library",
+      "name": "@babel/helper-module-transforms",
+      "version": "7.29.20",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://registry.npmjs.org/@babel/helper-module-transforms/-/helper-module-transforms-7.29.20.tgz"
+        }
+      ]
+    },
+    {
+      "bom-ref": "node_modules/@babel/helper-plugin-utils",
+      "type": "library",
+      "name": "@babel/helper-plugin-utils",
+      "version": "7.29.17",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://registry.npmjs.org/@babel/helper-plugin-utils/-/helper-plugin-utils-7.29.17.tgz"
+        }
+      ]
+    },
+    {
+      "bom-ref": "node_modules/@babel/helper-string-parser",
+      "type": "library",
+      "name": "@babel/helper-string-parser",
+      "version": "7.29.20",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://registry.npmjs.org/@babel/helper-string-parser/-/helper-string-parser-7.29.20.tgz"
+        }
+      ]
+    },
+    {
+      "bom-ref": "node_modules/@babel/helper-validator-identifier",
+      "type": "library",
+      "name": "@babel/helper-validator-identifier",
+      "version": "7.29.20",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://registry.npmjs.org/@babel/helper-validator-identifier/-/helper-validator-identifier-7.29.20.tgz"
+        }
+      ]
+    },
+    {
+      "bom-ref": "node_modules/@babel/helper-validator-option",
+      "type": "library",
+      "name": "@babel/helper-validator-option",
+      "version": "7.29.17",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://registry.npmjs.org/@babel/helper-validator-option/-/helper-validator-option-7.29.17.tgz"
+        }
+      ]
+    },
+    {
+      "bom-ref": "node_modules/@babel/helpers",
+      "type": "library",
+      "name": "@babel/helpers",
+      "version": "7.29.20",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://registry.npmjs.org/@babel/helpers/-/helpers-7.29.20.tgz"
+        }
+      ]
+    },
+    {
+      "bom-ref": "node_modules/@babel/parser",
+      "type": "library",
+      "name": "@babel/parser",
+      "version": "7.29.21",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://registry.npmjs.org/@babel/parser/-/parser-7.29.21.tgz"
+        }
+      ]
+    },
+    {
+      "bom-ref": "node_modules/@babel/plugin-transform-react-jsx-self",
+      "type": "library",
+      "name": "@babel/plugin-transform-react-jsx-self",
+      "version": "7.29.7",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://registry.npmjs.org/@babel/plugin-transform-react-jsx-self/-/plugin-transform-react-jsx-self-7.29.7.tgz"
+        }
+      ]
+    },
+    {
+      "bom-ref": "node_modules/@babel/plugin-transform-react-jsx-source",
+      "type": "library",
+      "name": "@babel/plugin-transform-react-jsx-source",
+      "version": "7.29.7",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://registry.npmjs.org/@babel/plugin-transform-react-jsx-source/-/plugin-transform-react-jsx-source-7.29.7.tgz"
+        }
+      ]
+    },
+    {
+      "bom-ref": "node_modules/@babel/template",
+      "type": "library",
+      "name": "@babel/template",
+      "version": "7.29.17",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://registry.npmjs.org/@babel/template/-/template-7.29.17.tgz"
+        }
+      ]
+    },
+    {
+      "bom-ref": "node_modules/@babel/traverse",
+      "type": "library",
+      "name": "@babel/traverse",
+      "version": "7.29.20",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://registry.npmjs.org/@babel/traverse/-/traverse-7.29.20.tgz"
+        }
+      ]
+    },
+    {
+      "bom-ref": "node_modules/@babel/types",
+      "type": "library",
+      "name": "@babel/types",
+      "version": "7.29.20",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://registry.npmjs.org/@babel/types/-/types-7.29.20.tgz"
+        }
+      ]
+    },
+    {
+      "bom-ref": "node_modules/@esbuild/aix-ppc64",
+      "type": "library",
+      "name": "@esbuild/aix-ppc64",
+      "version": "0.25.12",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://registry.npmjs.org/@esbuild/aix-ppc64/-/aix-ppc64-0.25.12.tgz"
+        }
+      ]
+    },
+    {
+      "bom-ref": "node_modules/@esbuild/android-arm",
+      "type": "library",
+      "name": "@esbuild/android-arm",
+      "version": "0.25.12",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://registry.npmjs.org/@esbuild/android-arm/-/android-arm-0.25.12.tgz"
+        }
+      ]
+    },
+    {
+      "bom-ref": "node_modules/@esbuild/android-arm64",
+      "type": "library",
+      "name": "@esbuild/android-arm64",
+      "version": "0.25.12",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://registry.npmjs.org/@esbuild/android-arm64/-/android-arm64-0.25.12.tgz"
+        }
+      ]
+    },
+    {
+      "bom-ref": "node_modules/@esbuild/android-x64",
+      "type": "library",
+      "name": "@esbuild/android-x64",
+      "version": "0.25.12",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://registry.npmjs.org/@esbuild/android-x64/-/android-x64-0.25.12.tgz"
+        }
+      ]
+    },
+    {
+      "bom-ref": "node_modules/@esbuild/darwin-arm64",
+      "type": "library",
+      "name": "@esbuild/darwin-arm64",
+      "version": "0.25.12",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://registry.npmjs.org/@esbuild/darwin-arm64/-/darwin-arm64-0.25.12.tgz"
+        }
+      ]
+    },
+    {
+      "bom-ref": "node_modules/@esbuild/darwin-x64",
+      "type": "library",
+      "name": "@esbuild/darwin-x64",
+      "version": "0.25.12",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://registry.npmjs.org/@esbuild/darwin-x64/-/darwin-x64-0.25.12.tgz"
+        }
+      ]
+    },
+    {
+      "bom-ref": "node_modules/@esbuild/freebsd-arm64",
+      "type": "library",
+      "name": "@esbuild/freebsd-arm64",
+      "version": "0.25.12",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://registry.npmjs.org/@esbuild/freebsd-arm64/-/freebsd-arm64-0.25.12.tgz"
+        }
+      ]
+    },
+    {
+      "bom-ref": "node_modules/@esbuild/freebsd-x64",
+      "type": "library",
+      "name": "@esbuild/freebsd-x64",
+      "version": "0.25.12",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://registry.npmjs.org/@esbuild/freebsd-x64/-/freebsd-x64-0.25.12.tgz"
+        }
+      ]
+    },
+    {
+      "bom-ref": "node_modules/@esbuild/linux-arm",
+      "type": "library",
+      "name": "@esbuild/linux-arm",
+      "version": "0.25.12",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://registry.npmjs.org/@esbuild/linux-arm/-/linux-arm-0.25.12.tgz"
+        }
+      ]
+    },
+    {
+      "bom-ref": "node_modules/@esbuild/linux-arm64",
+      "type": "library",
+      "name": "@esbuild/linux-arm64",
+      "version": "0.25.12",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://registry.npmjs.org/@esbuild/linux-arm64/-/linux-arm64-0.25.12.tgz"
+        }
+      ]
+    },
+    {
+      "bom-ref": "node_modules/@esbuild/linux-ia32",
+      "type": "library",
+      "name": "@esbuild/linux-ia32",
+      "version": "0.25.12",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://registry.npmjs.org/@esbuild/linux-ia32/-/linux-ia32-0.25.12.tgz"
+        }
+      ]
+    },
+    {
+      "bom-ref": "node_modules/@esbuild/linux-loong64",
+      "type": "library",
+      "name": "@esbuild/linux-loong64",
+      "version": "0.25.12",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://registry.npmjs.org/@esbuild/linux-loong64/-/linux-loong64-0.25.12.tgz"
+        }
+      ]
+    },
+    {
+      "bom-ref": "node_modules/@esbuild/linux-mips64el",
+      "type": "library",
+      "name": "@esbuild/linux-mips64el",
+      "version": "0.25.12",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://registry.npmjs.org/@esbuild/linux-mips64el/-/linux-mips64el-0.25.12.tgz"
+        }
+      ]
+    },
+    {
+      "bom-ref": "node_modules/@esbuild/linux-ppc64",
+      "type": "library",
+      "name": "@esbuild/linux-ppc64",
+      "version": "0.25.12",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://registry.npmjs.org/@esbuild/linux-ppc64/-/linux-ppc64-0.25.12.tgz"
+        }
+      ]
+    },
+    {
+      "bom-ref": "node_modules/@esbuild/linux-riscv64",
+      "type": "library",
+      "name": "@esbuild/linux-riscv64",
+      "version": "0.25.12",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://registry.npmjs.org/@esbuild/linux-riscv64/-/linux-riscv64-0.25.12.tgz"
+        }
+      ]
+    },
+    {
+      "bom-ref": "node_modules/@esbuild/linux-s390x",
+      "type": "library",
+      "name": "@esbuild/linux-s390x",
+      "version": "0.25.12",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://registry.npmjs.org/@esbuild/linux-s390x/-/linux-s390x-0.25.12.tgz"
+        }
+      ]
+    },
+    {
+      "bom-ref": "node_modules/@esbuild/linux-x64",
+      "type": "library",
+      "name": "@esbuild/linux-x64",
+      "version": "0.25.12",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://registry.npmjs.org/@esbuild/linux-x64/-/linux-x64-0.25.12.tgz"
+        }
+      ]
+    },
+    {
+      "bom-ref": "node_modules/@esbuild/netbsd-arm64",
+      "type": "library",
+      "name": "@esbuild/netbsd-arm64",
+      "version": "0.25.12",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://registry.npmjs.org/@esbuild/netbsd-arm64/-/netbsd-arm64-0.25.12.tgz"
+        }
+      ]
+    },
+    {
+      "bom-ref": "node_modules/@esbuild/netbsd-x64",
+      "type": "library",
+      "name": "@esbuild/netbsd-x64",
+      "version": "0.25.12",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://registry.npmjs.org/@esbuild/netbsd-x64/-/netbsd-x64-0.25.12.tgz"
+        }
+      ]
+    },
+    {
+      "bom-ref": "node_modules/@esbuild/openbsd-arm64",
+      "type": "library",
+      "name": "@esbuild/openbsd-arm64",
+      "version": "0.25.12",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://registry.npmjs.org/@esbuild/openbsd-arm64/-/openbsd-arm64-0.25.12.tgz"
+        }
+      ]
+    },
+    {
+      "bom-ref": "node_modules/@esbuild/openbsd-x64",
+      "type": "library",
+      "name": "@esbuild/openbsd-x64",
+      "version": "0.25.12",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://registry.npmjs.org/@esbuild/openbsd-x64/-/openbsd-x64-0.25.12.tgz"
+        }
+      ]
+    },
+    {
+      "bom-ref": "node_modules/@esbuild/openharmony-arm64",
+      "type": "library",
+      "name": "@esbuild/openharmony-arm64",
+      "version": "0.25.12",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://registry.npmjs.org/@esbuild/openharmony-arm64/-/openharmony-arm64-0.25.12.tgz"
+        }
+      ]
+    },
+    {
+      "bom-ref": "node_modules/@esbuild/sunos-x64",
+      "type": "library",
+      "name": "@esbuild/sunos-x64",
+      "version": "0.25.12",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://registry.npmjs.org/@esbuild/sunos-x64/-/sunos-x64-0.25.12.tgz"
+        }
+      ]
+    },
+    {
+      "bom-ref": "node_modules/@esbuild/win32-arm64",
+      "type": "library",
+      "name": "@esbuild/win32-arm64",
+      "version": "0.25.12",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://registry.npmjs.org/@esbuild/win32-arm64/-/win32-arm64-0.25.12.tgz"
+        }
+      ]
+    },
+    {
+      "bom-ref": "node_modules/@esbuild/win32-ia32",
+      "type": "library",
+      "name": "@esbuild/win32-ia32",
+      "version": "0.25.12",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://registry.npmjs.org/@esbuild/win32-ia32/-/win32-ia32-0.25.12.tgz"
+        }
+      ]
+    },
+    {
+      "bom-ref": "node_modules/@esbuild/win32-x64",
+      "type": "library",
+      "name": "@esbuild/win32-x64",
+      "version": "0.25.12",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://registry.npmjs.org/@esbuild/win32-x64/-/win32-x64-0.25.12.tgz"
+        }
+      ]
+    },
+    {
+      "bom-ref": "node_modules/@isaacs/fs-minipass",
+      "type": "library",
+      "name": "@isaacs/fs-minipass",
+      "version": "4.0.1",
+      "licenses": [
+        {
+          "license": {
+            "id": "ISC"
+          }
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://registry.npmjs.org/@isaacs/fs-minipass/-/fs-minipass-4.0.1.tgz"
+        }
+      ]
+    },
+    {
+      "bom-ref": "node_modules/@jridgewell/gen-mapping",
+      "type": "library",
+      "name": "@jridgewell/gen-mapping",
+      "version": "0.3.13",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://registry.npmjs.org/@jridgewell/gen-mapping/-/gen-mapping-0.3.13.tgz"
+        }
+      ]
+    },
+    {
+      "bom-ref": "node_modules/@jridgewell/remapping",
+      "type": "library",
+      "name": "@jridgewell/remapping",
+      "version": "2.3.5",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://registry.npmjs.org/@jridgewell/remapping/-/remapping-2.3.5.tgz"
+        }
+      ]
+    },
+    {
+      "bom-ref": "node_modules/@jridgewell/resolve-uri",
+      "type": "library",
+      "name": "@jridgewell/resolve-uri",
+      "version": "3.1.3",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://registry.npmjs.org/@jridgewell/resolve-uri/-/resolve-uri-3.1.3.tgz"
+        }
+      ]
+    },
+    {
+      "bom-ref": "node_modules/@jridgewell/sourcemap-codec",
+      "type": "library",
+      "name": "@jridgewell/sourcemap-codec",
+      "version": "1.6.0",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://registry.npmjs.org/@jridgewell/sourcemap-codec/-/sourcemap-codec-1.6.0.tgz"
+        }
+      ]
+    },
+    {
+      "bom-ref": "node_modules/@jridgewell/trace-mapping",
+      "type": "library",
+      "name": "@jridgewell/trace-mapping",
+      "version": "0.3.31",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://registry.npmjs.org/@jridgewell/trace-mapping/-/trace-mapping-0.3.31.tgz"
+        }
+      ]
+    },
+    {
+      "bom-ref": "node_modules/@rollup/rollup-android-arm-eabi",
+      "type": "library",
+      "name": "@rollup/rollup-android-arm-eabi",
+      "version": "4.71.1",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://registry.npmjs.org/@rollup/rollup-android-arm-eabi/-/rollup-android-arm-eabi-4.71.1.tgz"
+        }
+      ]
+    },
+    {
+      "bom-ref": "node_modules/@rollup/rollup-android-arm64",
+      "type": "library",
+      "name": "@rollup/rollup-android-arm64",
+      "version": "4.71.1",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://registry.npmjs.org/@rollup/rollup-android-arm64/-/rollup-android-arm64-4.71.1.tgz"
+        }
+      ]
+    },
+    {
+      "bom-ref": "node_modules/@rollup/rollup-android-x64",
+      "type": "library",
+      "name": "@rollup/rollup-android-x64",
+      "version": "4.71.1",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://registry.npmjs.org/@rollup/rollup-android-x64/-/rollup-android-x64-4.71.1.tgz"
+        }
+      ]
+    },
+    {
+      "bom-ref": "node_modules/@rollup/rollup-darwin-arm64",
+      "type": "library",
+      "name": "@rollup/rollup-darwin-arm64",
+      "version": "4.71.1",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://registry.npmjs.org/@rollup/rollup-darwin-arm64/-/rollup-darwin-arm64-4.71.1.tgz"
+        }
+      ]
+    },
+    {
+      "bom-ref": "node_modules/@rollup/rollup-darwin-x64",
+      "type": "library",
+      "name": "@rollup/rollup-darwin-x64",
+      "version": "4.71.1",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://registry.npmjs.org/@rollup/rollup-darwin-x64/-/rollup-darwin-x64-4.71.1.tgz"
+        }
+      ]
+    },
+    {
+      "bom-ref": "node_modules/@rollup/rollup-freebsd-arm64",
+      "type": "library",
+      "name": "@rollup/rollup-freebsd-arm64",
+      "version": "4.71.1",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://registry.npmjs.org/@rollup/rollup-freebsd-arm64/-/rollup-freebsd-arm64-4.71.1.tgz"
+        }
+      ]
+    },
+    {
+      "bom-ref": "node_modules/@rollup/rollup-freebsd-x64",
+      "type": "library",
+      "name": "@rollup/rollup-freebsd-x64",
+      "version": "4.71.1",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://registry.npmjs.org/@rollup/rollup-freebsd-x64/-/rollup-freebsd-x64-4.71.1.tgz"
+        }
+      ]
+    },
+    {
+      "bom-ref": "node_modules/@rollup/rollup-linux-arm-gnueabihf",
+      "type": "library",
+      "name": "@rollup/rollup-linux-arm-gnueabihf",
+      "version": "4.71.1",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://registry.npmjs.org/@rollup/rollup-linux-arm-gnueabihf/-/rollup-linux-arm-gnueabihf-4.71.1.tgz"
+        }
+      ]
+    },
+    {
+      "bom-ref": "node_modules/@rollup/rollup-linux-arm-musleabihf",
+      "type": "library",
+      "name": "@rollup/rollup-linux-arm-musleabihf",
+      "version": "4.71.1",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://registry.npmjs.org/@rollup/rollup-linux-arm-musleabihf/-/rollup-linux-arm-musleabihf-4.71.1.tgz"
+        }
+      ]
+    },
+    {
+      "bom-ref": "node_modules/@rollup/rollup-linux-arm64-gnu",
+      "type": "library",
+      "name": "@rollup/rollup-linux-arm64-gnu",
+      "version": "4.71.1",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://registry.npmjs.org/@rollup/rollup-linux-arm64-gnu/-/rollup-linux-arm64-gnu-4.71.1.tgz"
+        }
+      ]
+    },
+    {
+      "bom-ref": "node_modules/@rollup/rollup-linux-arm64-musl",
+      "type": "library",
+      "name": "@rollup/rollup-linux-arm64-musl",
+      "version": "4.71.1",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://registry.npmjs.org/@rollup/rollup-linux-arm64-musl/-/rollup-linux-arm64-musl-4.71.1.tgz"
+        }
+      ]
+    },
+    {
+      "bom-ref": "node_modules/@rollup/rollup-linux-loong64-gnu",
+      "type": "library",
+      "name": "@rollup/rollup-linux-loong64-gnu",
+      "version": "4.71.1",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://registry.npmjs.org/@rollup/rollup-linux-loong64-gnu/-/rollup-linux-loong64-gnu-4.71.1.tgz"
+        }
+      ]
+    },
+    {
+      "bom-ref": "node_modules/@rollup/rollup-linux-loong64-musl",
+      "type": "library",
+      "name": "@rollup/rollup-linux-loong64-musl",
+      "version": "4.71.1",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://registry.npmjs.org/@rollup/rollup-linux-loong64-musl/-/rollup-linux-loong64-musl-4.71.1.tgz"
+        }
+      ]
+    },
+    {
+      "bom-ref": "node_modules/@rollup/rollup-linux-ppc64-gnu",
+      "type": "library",
+      "name": "@rollup/rollup-linux-ppc64-gnu",
+      "version": "4.71.1",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://registry.npmjs.org/@rollup/rollup-linux-ppc64-gnu/-/rollup-linux-ppc64-gnu-4.71.1.tgz"
+        }
+      ]
+    },
+    {
+      "bom-ref": "node_modules/@rollup/rollup-linux-ppc64-musl",
+      "type": "library",
+      "name": "@rollup/rollup-linux-ppc64-musl",
+      "version": "4.71.1",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://registry.npmjs.org/@rollup/rollup-linux-ppc64-musl/-/rollup-linux-ppc64-musl-4.71.1.tgz"
+        }
+      ]
+    },
+    {
+      "bom-ref": "node_modules/@rollup/rollup-linux-riscv64-gnu",
+      "type": "library",
+      "name": "@rollup/rollup-linux-riscv64-gnu",
+      "version": "4.71.1",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://registry.npmjs.org/@rollup/rollup-linux-riscv64-gnu/-/rollup-linux-riscv64-gnu-4.71.1.tgz"
+        }
+      ]
+    },
+    {
+      "bom-ref": "node_modules/@rollup/rollup-linux-riscv64-musl",
+      "type": "library",
+      "name": "@rollup/rollup-linux-riscv64-musl",
+      "version": "4.71.1",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://registry.npmjs.org/@rollup/rollup-linux-riscv64-musl/-/rollup-linux-riscv64-musl-4.71.1.tgz"
+        }
+      ]
+    },
+    {
+      "bom-ref": "node_modules/@rollup/rollup-linux-s390x-gnu",
+      "type": "library",
+      "name": "@rollup/rollup-linux-s390x-gnu",
+      "version": "4.71.1",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://registry.npmjs.org/@rollup/rollup-linux-s390x-gnu/-/rollup-linux-s390x-gnu-4.71.1.tgz"
+        }
+      ]
+    },
+    {
+      "bom-ref": "node_modules/@rollup/rollup-linux-x64-gnu",
+      "type": "library",
+      "name": "@rollup/rollup-linux-x64-gnu",
+      "version": "4.71.1",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://registry.npmjs.org/@rollup/rollup-linux-x64-gnu/-/rollup-linux-x64-gnu-4.71.1.tgz"
+        }
+      ]
+    },
+    {
+      "bom-ref": "node_modules/@rollup/rollup-linux-x64-musl",
+      "type": "library",
+      "name": "@rollup/rollup-linux-x64-musl",
+      "version": "4.71.1",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://registry.npmjs.org/@rollup/rollup-linux-x64-musl/-/rollup-linux-x64-musl-4.71.1.tgz"
+        }
+      ]
+    },
+    {
+      "bom-ref": "node_modules/@rollup/rollup-openbsd-x64",
+      "type": "library",
+      "name": "@rollup/rollup-openbsd-x64",
+      "version": "4.71.1",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://registry.npmjs.org/@rollup/rollup-openbsd-x64/-/rollup-openbsd-x64-4.71.1.tgz"
+        }
+      ]
+    },
+    {
+      "bom-ref": "node_modules/@rollup/rollup-openharmony-arm64",
+      "type": "library",
+      "name": "@rollup/rollup-openharmony-arm64",
+      "version": "4.71.1",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://registry.npmjs.org/@rollup/rollup-openharmony-arm64/-/rollup-openharmony-arm64-4.71.1.tgz"
+        }
+      ]
+    },
+    {
+      "bom-ref": "node_modules/@rollup/rollup-win32-arm64-msvc",
+      "type": "library",
+      "name": "@rollup/rollup-win32-arm64-msvc",
+      "version": "4.71.1",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://registry.npmjs.org/@rollup/rollup-win32-arm64-msvc/-/rollup-win32-arm64-msvc-4.71.1.tgz"
+        }
+      ]
+    },
+    {
+      "bom-ref": "node_modules/@rollup/rollup-win32-ia32-msvc",
+      "type": "library",
+      "name": "@rollup/rollup-win32-ia32-msvc",
+      "version": "4.71.1",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://registry.npmjs.org/@rollup/rollup-win32-ia32-msvc/-/rollup-win32-ia32-msvc-4.71.1.tgz"
+        }
+      ]
+    },
+    {
+      "bom-ref": "node_modules/@rollup/rollup-win32-x64-gnu",
+      "type": "library",
+      "name": "@rollup/rollup-win32-x64-gnu",
+      "version": "4.71.1",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://registry.npmjs.org/@rollup/rollup-win32-x64-gnu/-/rollup-win32-x64-gnu-4.71.1.tgz"
+        }
+      ]
+    },
+    {
+      "bom-ref": "node_modules/@rollup/rollup-win32-x64-msvc",
+      "type": "library",
+      "name": "@rollup/rollup-win32-x64-msvc",
+      "version": "4.71.1",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://registry.npmjs.org/@rollup/rollup-win32-x64-msvc/-/rollup-win32-x64-msvc-4.71.1.tgz"
+        }
+      ]
+    },
+    {
+      "bom-ref": "node_modules/@tailwindcss/node",
+      "type": "library",
+      "name": "@tailwindcss/node",
+      "version": "4.1.13",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://registry.npmjs.org/@tailwindcss/node/-/node-4.1.13.tgz"
+        }
+      ]
+    },
+    {
+      "bom-ref": "node_modules/@tailwindcss/oxide",
+      "type": "library",
+      "name": "@tailwindcss/oxide",
+      "version": "4.1.13",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://registry.npmjs.org/@tailwindcss/oxide/-/oxide-4.1.13.tgz"
+        }
+      ]
+    },
+    {
+      "bom-ref": "node_modules/@tailwindcss/oxide-android-arm64",
+      "type": "library",
+      "name": "@tailwindcss/oxide-android-arm64",
+      "version": "4.1.13",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://registry.npmjs.org/@tailwindcss/oxide-android-arm64/-/oxide-android-arm64-4.1.13.tgz"
+        }
+      ]
+    },
+    {
+      "bom-ref": "node_modules/@tailwindcss/oxide-darwin-arm64",
+      "type": "library",
+      "name": "@tailwindcss/oxide-darwin-arm64",
+      "version": "4.1.13",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://registry.npmjs.org/@tailwindcss/oxide-darwin-arm64/-/oxide-darwin-arm64-4.1.13.tgz"
+        }
+      ]
+    },
+    {
+      "bom-ref": "node_modules/@tailwindcss/oxide-darwin-x64",
+      "type": "library",
+      "name": "@tailwindcss/oxide-darwin-x64",
+      "version": "4.1.13",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://registry.npmjs.org/@tailwindcss/oxide-darwin-x64/-/oxide-darwin-x64-4.1.13.tgz"
+        }
+      ]
+    },
+    {
+      "bom-ref": "node_modules/@tailwindcss/oxide-freebsd-x64",
+      "type": "library",
+      "name": "@tailwindcss/oxide-freebsd-x64",
+      "version": "4.1.13",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://registry.npmjs.org/@tailwindcss/oxide-freebsd-x64/-/oxide-freebsd-x64-4.1.13.tgz"
+        }
+      ]
+    },
+    {
+      "bom-ref": "node_modules/@tailwindcss/oxide-linux-arm-gnueabihf",
+      "type": "library",
+      "name": "@tailwindcss/oxide-linux-arm-gnueabihf",
+      "version": "4.1.13",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://registry.npmjs.org/@tailwindcss/oxide-linux-arm-gnueabihf/-/oxide-linux-arm-gnueabihf-4.1.13.tgz"
+        }
+      ]
+    },
+    {
+      "bom-ref": "node_modules/@tailwindcss/oxide-linux-arm64-gnu",
+      "type": "library",
+      "name": "@tailwindcss/oxide-linux-arm64-gnu",
+      "version": "4.1.13",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://registry.npmjs.org/@tailwindcss/oxide-linux-arm64-gnu/-/oxide-linux-arm64-gnu-4.1.13.tgz"
+        }
+      ]
+    },
+    {
+      "bom-ref": "node_modules/@tailwindcss/oxide-linux-arm64-musl",
+      "type": "library",
+      "name": "@tailwindcss/oxide-linux-arm64-musl",
+      "version": "4.1.13",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://registry.npmjs.org/@tailwindcss/oxide-linux-arm64-musl/-/oxide-linux-arm64-musl-4.1.13.tgz"
+        }
+      ]
+    },
+    {
+      "bom-ref": "node_modules/@tailwindcss/oxide-linux-x64-gnu",
+      "type": "library",
+      "name": "@tailwindcss/oxide-linux-x64-gnu",
+      "version": "4.1.13",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://registry.npmjs.org/@tailwindcss/oxide-linux-x64-gnu/-/oxide-linux-x64-gnu-4.1.13.tgz"
+        }
+      ]
+    },
+    {
+      "bom-ref": "node_modules/@tailwindcss/oxide-linux-x64-musl",
+      "type": "library",
+      "name": "@tailwindcss/oxide-linux-x64-musl",
+      "version": "4.1.13",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://registry.npmjs.org/@tailwindcss/oxide-linux-x64-musl/-/oxide-linux-x64-musl-4.1.13.tgz"
+        }
+      ]
+    },
+    {
+      "bom-ref": "node_modules/@tailwindcss/oxide-wasm32-wasi",
+      "type": "library",
+      "name": "@tailwindcss/oxide-wasm32-wasi",
+      "version": "4.1.13",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://registry.npmjs.org/@tailwindcss/oxide-wasm32-wasi/-/oxide-wasm32-wasi-4.1.13.tgz"
+        }
+      ]
+    },
+    {
+      "bom-ref": "node_modules/@tailwindcss/oxide-wasm32-wasi/node_modules/@emnapi/core",
+      "type": "library",
+      "name": "@emnapi/core",
+      "version": "1.4.5",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ]
+    },
+    {
+      "bom-ref": "node_modules/@tailwindcss/oxide-wasm32-wasi/node_modules/@emnapi/runtime",
+      "type": "library",
+      "name": "@emnapi/runtime",
+      "version": "1.4.5",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ]
+    },
+    {
+      "bom-ref": "node_modules/@tailwindcss/oxide-wasm32-wasi/node_modules/@emnapi/wasi-threads",
+      "type": "library",
+      "name": "@emnapi/wasi-threads",
+      "version": "1.0.4",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ]
+    },
+    {
+      "bom-ref": "node_modules/@tailwindcss/oxide-wasm32-wasi/node_modules/@napi-rs/wasm-runtime",
+      "type": "library",
+      "name": "@napi-rs/wasm-runtime",
+      "version": "0.2.12",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ]
+    },
+    {
+      "bom-ref": "node_modules/@tailwindcss/oxide-wasm32-wasi/node_modules/@tybys/wasm-util",
+      "type": "library",
+      "name": "@tybys/wasm-util",
+      "version": "0.10.0",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ]
+    },
+    {
+      "bom-ref": "node_modules/@tailwindcss/oxide-wasm32-wasi/node_modules/tslib",
+      "type": "library",
+      "name": "tslib",
+      "version": "2.8.0",
+      "licenses": [
+        {
+          "license": {
+            "id": "0BSD"
+          }
+        }
+      ]
+    },
+    {
+      "bom-ref": "node_modules/@tailwindcss/oxide-win32-arm64-msvc",
+      "type": "library",
+      "name": "@tailwindcss/oxide-win32-arm64-msvc",
+      "version": "4.1.13",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://registry.npmjs.org/@tailwindcss/oxide-win32-arm64-msvc/-/oxide-win32-arm64-msvc-4.1.13.tgz"
+        }
+      ]
+    },
+    {
+      "bom-ref": "node_modules/@tailwindcss/oxide-win32-x64-msvc",
+      "type": "library",
+      "name": "@tailwindcss/oxide-win32-x64-msvc",
+      "version": "4.1.13",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://registry.npmjs.org/@tailwindcss/oxide-win32-x64-msvc/-/oxide-win32-x64-msvc-4.1.13.tgz"
+        }
+      ]
+    },
+    {
+      "bom-ref": "node_modules/@tailwindcss/vite",
+      "type": "library",
+      "name": "@tailwindcss/vite",
+      "version": "4.1.13",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://registry.npmjs.org/@tailwindcss/vite/-/vite-4.1.13.tgz"
+        }
+      ]
+    },
+    {
+      "bom-ref": "node_modules/@tanstack/query-core",
+      "type": "library",
+      "name": "@tanstack/query-core",
+      "version": "5.100.10",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://registry.npmjs.org/@tanstack/query-core/-/query-core-5.100.10.tgz"
+        }
+      ]
+    },
+    {
+      "bom-ref": "node_modules/@tanstack/react-query",
+      "type": "library",
+      "name": "@tanstack/react-query",
+      "version": "5.100.10",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://registry.npmjs.org/@tanstack/react-query/-/react-query-5.100.10.tgz"
+        }
+      ]
+    },
+    {
+      "bom-ref": "node_modules/@types/babel__core",
+      "type": "library",
+      "name": "@types/babel__core",
+      "version": "7.20.5",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://registry.npmjs.org/@types/babel__core/-/babel__core-7.20.5.tgz"
+        }
+      ]
+    },
+    {
+      "bom-ref": "node_modules/@types/babel__generator",
+      "type": "library",
+      "name": "@types/babel__generator",
+      "version": "7.27.1",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://registry.npmjs.org/@types/babel__generator/-/babel__generator-7.27.1.tgz"
+        }
+      ]
+    },
+    {
+      "bom-ref": "node_modules/@types/babel__template",
+      "type": "library",
+      "name": "@types/babel__template",
+      "version": "7.4.4",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://registry.npmjs.org/@types/babel__template/-/babel__template-7.4.4.tgz"
+        }
+      ]
+    },
+    {
+      "bom-ref": "node_modules/@types/babel__traverse",
+      "type": "library",
+      "name": "@types/babel__traverse",
+      "version": "7.28.0",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://registry.npmjs.org/@types/babel__traverse/-/babel__traverse-7.28.0.tgz"
+        }
+      ]
+    },
+    {
+      "bom-ref": "node_modules/@types/better-sqlite3",
+      "type": "library",
+      "name": "@types/better-sqlite3",
+      "version": "7.6.13",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://registry.npmjs.org/@types/better-sqlite3/-/better-sqlite3-7.6.13.tgz"
+        }
+      ]
+    },
+    {
+      "bom-ref": "node_modules/@types/estree",
+      "type": "library",
+      "name": "@types/estree",
+      "version": "1.0.11",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://registry.npmjs.org/@types/estree/-/estree-1.0.11.tgz"
+        }
+      ]
+    },
+    {
+      "bom-ref": "node_modules/@types/node",
+      "type": "library",
+      "name": "@types/node",
+      "version": "20.17.30",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://registry.npmjs.org/@types/node/-/node-20.17.30.tgz"
+        }
+      ]
+    },
+    {
+      "bom-ref": "node_modules/@types/react",
+      "type": "library",
+      "name": "@types/react",
+      "version": "19.2.14",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://registry.npmjs.org/@types/react/-/react-19.2.14.tgz"
+        }
+      ]
+    },
+    {
+      "bom-ref": "node_modules/@types/react-dom",
+      "type": "library",
+      "name": "@types/react-dom",
+      "version": "19.2.3",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://registry.npmjs.org/@types/react-dom/-/react-dom-19.2.3.tgz"
+        }
+      ]
+    },
+    {
+      "bom-ref": "node_modules/@vitejs/plugin-react",
+      "type": "library",
+      "name": "@vitejs/plugin-react",
+      "version": "4.4.1",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://registry.npmjs.org/@vitejs/plugin-react/-/plugin-react-4.4.1.tgz"
+        }
+      ]
+    },
+    {
+      "bom-ref": "node_modules/base64-js",
+      "type": "library",
+      "name": "base64-js",
+      "version": "1.5.1",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://registry.npmjs.org/base64-js/-/base64-js-1.5.1.tgz"
+        }
+      ]
+    },
+    {
+      "bom-ref": "node_modules/baseline-browser-mapping",
+      "type": "library",
+      "name": "baseline-browser-mapping",
+      "version": "2.11.46",
+      "licenses": [
+        {
+          "license": {
+            "id": "Apache-2.0"
+          }
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://registry.npmjs.org/baseline-browser-mapping/-/baseline-browser-mapping-2.11.46.tgz"
+        }
+      ]
+    },
+    {
+      "bom-ref": "node_modules/better-sqlite3",
+      "type": "library",
+      "name": "better-sqlite3",
+      "version": "11.10.0",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://registry.npmjs.org/better-sqlite3/-/better-sqlite3-11.10.0.tgz"
+        }
+      ]
+    },
+    {
+      "bom-ref": "node_modules/bindings",
+      "type": "library",
+      "name": "bindings",
+      "version": "1.5.0",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://registry.npmjs.org/bindings/-/bindings-1.5.0.tgz"
+        }
+      ]
+    },
+    {
+      "bom-ref": "node_modules/bl",
+      "type": "library",
+      "name": "bl",
+      "version": "4.1.0",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://registry.npmjs.org/bl/-/bl-4.1.0.tgz"
+        }
+      ]
+    },
+    {
+      "bom-ref": "node_modules/browserslist",
+      "type": "library",
+      "name": "browserslist",
+      "version": "4.30.0",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://registry.npmjs.org/browserslist/-/browserslist-4.30.0.tgz"
+        }
+      ]
+    },
+    {
+      "bom-ref": "node_modules/buffer",
+      "type": "library",
+      "name": "buffer",
+      "version": "5.7.1",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://registry.npmjs.org/buffer/-/buffer-5.7.1.tgz"
+        }
+      ]
+    },
+    {
+      "bom-ref": "node_modules/caniuse-lite",
+      "type": "library",
+      "name": "caniuse-lite",
+      "version": "1.0.30001835",
+      "licenses": [
+        {
+          "license": {
+            "id": "CC-BY-4.0"
+          }
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://registry.npmjs.org/caniuse-lite/-/caniuse-lite-1.0.30001835.tgz"
+        }
+      ]
+    },
+    {
+      "bom-ref": "node_modules/chownr",
+      "type": "library",
+      "name": "chownr",
+      "version": "3.0.0",
+      "licenses": [
+        {
+          "license": {
+            "id": "BlueOak-1.0.0"
+          }
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://registry.npmjs.org/chownr/-/chownr-3.0.0.tgz"
+        }
+      ]
+    },
+    {
+      "bom-ref": "node_modules/convert-source-map",
+      "type": "library",
+      "name": "convert-source-map",
+      "version": "2.0.0",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://registry.npmjs.org/convert-source-map/-/convert-source-map-2.0.0.tgz"
+        }
+      ]
+    },
+    {
+      "bom-ref": "node_modules/csstype",
+      "type": "library",
+      "name": "csstype",
+      "version": "3.2.4",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://registry.npmjs.org/csstype/-/csstype-3.2.4.tgz"
+        }
+      ]
+    },
+    {
+      "bom-ref": "node_modules/debug",
+      "type": "library",
+      "name": "debug",
+      "version": "4.4.3",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://registry.npmjs.org/debug/-/debug-4.4.3.tgz"
+        }
+      ]
+    },
+    {
+      "bom-ref": "node_modules/decompress-response",
+      "type": "library",
+      "name": "decompress-response",
+      "version": "6.0.0",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://registry.npmjs.org/decompress-response/-/decompress-response-6.0.0.tgz"
+        }
+      ]
+    },
+    {
+      "bom-ref": "node_modules/deep-extend",
+      "type": "library",
+      "name": "deep-extend",
+      "version": "0.6.0",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://registry.npmjs.org/deep-extend/-/deep-extend-0.6.0.tgz"
+        }
+      ]
+    },
+    {
+      "bom-ref": "node_modules/detect-libc",
+      "type": "library",
+      "name": "detect-libc",
+      "version": "2.1.2",
+      "licenses": [
+        {
+          "license": {
+            "id": "Apache-2.0"
+          }
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://registry.npmjs.org/detect-libc/-/detect-libc-2.1.2.tgz"
+        }
+      ]
+    },
+    {
+      "bom-ref": "node_modules/drizzle-orm",
+      "type": "library",
+      "name": "drizzle-orm",
+      "version": "0.45.2",
+      "licenses": [
+        {
+          "license": {
+            "id": "Apache-2.0"
+          }
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://registry.npmjs.org/drizzle-orm/-/drizzle-orm-0.45.2.tgz"
+        }
+      ]
+    },
+    {
+      "bom-ref": "node_modules/electron-to-chromium",
+      "type": "library",
+      "name": "electron-to-chromium",
+      "version": "1.5.513",
+      "licenses": [
+        {
+          "license": {
+            "id": "ISC"
+          }
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://registry.npmjs.org/electron-to-chromium/-/electron-to-chromium-1.5.513.tgz"
+        }
+      ]
+    },
+    {
+      "bom-ref": "node_modules/end-of-stream",
+      "type": "library",
+      "name": "end-of-stream",
+      "version": "1.4.5",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://registry.npmjs.org/end-of-stream/-/end-of-stream-1.4.5.tgz"
+        }
+      ]
+    },
+    {
+      "bom-ref": "node_modules/enhanced-resolve",
+      "type": "library",
+      "name": "enhanced-resolve",
+      "version": "5.27.3",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://registry.npmjs.org/enhanced-resolve/-/enhanced-resolve-5.27.3.tgz"
+        }
+      ]
+    },
+    {
+      "bom-ref": "node_modules/esbuild",
+      "type": "library",
+      "name": "esbuild",
+      "version": "0.25.12",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://registry.npmjs.org/esbuild/-/esbuild-0.25.12.tgz"
+        }
+      ]
+    },
+    {
+      "bom-ref": "node_modules/escalade",
+      "type": "library",
+      "name": "escalade",
+      "version": "3.2.0",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://registry.npmjs.org/escalade/-/escalade-3.2.0.tgz"
+        }
+      ]
+    },
+    {
+      "bom-ref": "node_modules/expand-template",
+      "type": "library",
+      "name": "expand-template",
+      "version": "2.0.3",
+      "licenses": [
+        {
+          "license": {
+            "id": "(MIT OR WTFPL)"
+          }
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://registry.npmjs.org/expand-template/-/expand-template-2.0.3.tgz"
+        }
+      ]
+    },
+    {
+      "bom-ref": "node_modules/fdir",
+      "type": "library",
+      "name": "fdir",
+      "version": "6.5.0",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://registry.npmjs.org/fdir/-/fdir-6.5.0.tgz"
+        }
+      ]
+    },
+    {
+      "bom-ref": "node_modules/file-uri-to-path",
+      "type": "library",
+      "name": "file-uri-to-path",
+      "version": "1.0.0",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://registry.npmjs.org/file-uri-to-path/-/file-uri-to-path-1.0.0.tgz"
+        }
+      ]
+    },
+    {
+      "bom-ref": "node_modules/fs-constants",
+      "type": "library",
+      "name": "fs-constants",
+      "version": "1.0.0",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://registry.npmjs.org/fs-constants/-/fs-constants-1.0.0.tgz"
+        }
+      ]
+    },
+    {
+      "bom-ref": "node_modules/fsevents",
+      "type": "library",
+      "name": "fsevents",
+      "version": "2.3.3",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://registry.npmjs.org/fsevents/-/fsevents-2.3.3.tgz"
+        }
+      ]
+    },
+    {
+      "bom-ref": "node_modules/gensync",
+      "type": "library",
+      "name": "gensync",
+      "version": "1.0.0-beta.2",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://registry.npmjs.org/gensync/-/gensync-1.0.0-beta.2.tgz"
+        }
+      ]
+    },
+    {
+      "bom-ref": "node_modules/github-from-package",
+      "type": "library",
+      "name": "github-from-package",
+      "version": "0.0.0",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://registry.npmjs.org/github-from-package/-/github-from-package-0.0.0.tgz"
+        }
+      ]
+    },
+    {
+      "bom-ref": "node_modules/graceful-fs",
+      "type": "library",
+      "name": "graceful-fs",
+      "version": "4.2.12",
+      "licenses": [
+        {
+          "license": {
+            "id": "BlueOak-1.0.0"
+          }
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://registry.npmjs.org/graceful-fs/-/graceful-fs-4.2.12.tgz"
+        }
+      ]
+    },
+    {
+      "bom-ref": "node_modules/ieee754",
+      "type": "library",
+      "name": "ieee754",
+      "version": "1.2.1",
+      "licenses": [
+        {
+          "license": {
+            "id": "BSD-3-Clause"
+          }
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://registry.npmjs.org/ieee754/-/ieee754-1.2.1.tgz"
+        }
+      ]
+    },
+    {
+      "bom-ref": "node_modules/inherits",
+      "type": "library",
+      "name": "inherits",
+      "version": "2.0.4",
+      "licenses": [
+        {
+          "license": {
+            "id": "ISC"
+          }
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://registry.npmjs.org/inherits/-/inherits-2.0.4.tgz"
+        }
+      ]
+    },
+    {
+      "bom-ref": "node_modules/ini",
+      "type": "library",
+      "name": "ini",
+      "version": "1.3.8",
+      "licenses": [
+        {
+          "license": {
+            "id": "ISC"
+          }
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://registry.npmjs.org/ini/-/ini-1.3.8.tgz"
+        }
+      ]
+    },
+    {
+      "bom-ref": "node_modules/jiti",
+      "type": "library",
+      "name": "jiti",
+      "version": "2.7.0",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://registry.npmjs.org/jiti/-/jiti-2.7.0.tgz"
+        }
+      ]
+    },
+    {
+      "bom-ref": "node_modules/js-tokens",
+      "type": "library",
+      "name": "js-tokens",
+      "version": "4.0.0",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://registry.npmjs.org/js-tokens/-/js-tokens-4.0.0.tgz"
+        }
+      ]
+    },
+    {
+      "bom-ref": "node_modules/jsesc",
+      "type": "library",
+      "name": "jsesc",
+      "version": "3.1.0",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://registry.npmjs.org/jsesc/-/jsesc-3.1.0.tgz"
+        }
+      ]
+    },
+    {
+      "bom-ref": "node_modules/json5",
+      "type": "library",
+      "name": "json5",
+      "version": "2.2.3",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://registry.npmjs.org/json5/-/json5-2.2.3.tgz"
+        }
+      ]
+    },
+    {
+      "bom-ref": "node_modules/lightningcss",
+      "type": "library",
+      "name": "lightningcss",
+      "version": "1.30.1",
+      "licenses": [
+        {
+          "license": {
+            "id": "MPL-2.0"
+          }
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://registry.npmjs.org/lightningcss/-/lightningcss-1.30.1.tgz"
+        }
+      ]
+    },
+    {
+      "bom-ref": "node_modules/lightningcss-darwin-arm64",
+      "type": "library",
+      "name": "lightningcss-darwin-arm64",
+      "version": "1.30.1",
+      "licenses": [
+        {
+          "license": {
+            "id": "MPL-2.0"
+          }
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://registry.npmjs.org/lightningcss-darwin-arm64/-/lightningcss-darwin-arm64-1.30.1.tgz"
+        }
+      ]
+    },
+    {
+      "bom-ref": "node_modules/lightningcss-darwin-x64",
+      "type": "library",
+      "name": "lightningcss-darwin-x64",
+      "version": "1.30.1",
+      "licenses": [
+        {
+          "license": {
+            "id": "MPL-2.0"
+          }
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://registry.npmjs.org/lightningcss-darwin-x64/-/lightningcss-darwin-x64-1.30.1.tgz"
+        }
+      ]
+    },
+    {
+      "bom-ref": "node_modules/lightningcss-freebsd-x64",
+      "type": "library",
+      "name": "lightningcss-freebsd-x64",
+      "version": "1.30.1",
+      "licenses": [
+        {
+          "license": {
+            "id": "MPL-2.0"
+          }
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://registry.npmjs.org/lightningcss-freebsd-x64/-/lightningcss-freebsd-x64-1.30.1.tgz"
+        }
+      ]
+    },
+    {
+      "bom-ref": "node_modules/lightningcss-linux-arm-gnueabihf",
+      "type": "library",
+      "name": "lightningcss-linux-arm-gnueabihf",
+      "version": "1.30.1",
+      "licenses": [
+        {
+          "license": {
+            "id": "MPL-2.0"
+          }
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://registry.npmjs.org/lightningcss-linux-arm-gnueabihf/-/lightningcss-linux-arm-gnueabihf-1.30.1.tgz"
+        }
+      ]
+    },
+    {
+      "bom-ref": "node_modules/lightningcss-linux-arm64-gnu",
+      "type": "library",
+      "name": "lightningcss-linux-arm64-gnu",
+      "version": "1.30.1",
+      "licenses": [
+        {
+          "license": {
+            "id": "MPL-2.0"
+          }
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://registry.npmjs.org/lightningcss-linux-arm64-gnu/-/lightningcss-linux-arm64-gnu-1.30.1.tgz"
+        }
+      ]
+    },
+    {
+      "bom-ref": "node_modules/lightningcss-linux-arm64-musl",
+      "type": "library",
+      "name": "lightningcss-linux-arm64-musl",
+      "version": "1.30.1",
+      "licenses": [
+        {
+          "license": {
+            "id": "MPL-2.0"
+          }
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://registry.npmjs.org/lightningcss-linux-arm64-musl/-/lightningcss-linux-arm64-musl-1.30.1.tgz"
+        }
+      ]
+    },
+    {
+      "bom-ref": "node_modules/lightningcss-linux-x64-gnu",
+      "type": "library",
+      "name": "lightningcss-linux-x64-gnu",
+      "version": "1.30.1",
+      "licenses": [
+        {
+          "license": {
+            "id": "MPL-2.0"
+          }
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://registry.npmjs.org/lightningcss-linux-x64-gnu/-/lightningcss-linux-x64-gnu-1.30.1.tgz"
+        }
+      ]
+    },
+    {
+      "bom-ref": "node_modules/lightningcss-linux-x64-musl",
+      "type": "library",
+      "name": "lightningcss-linux-x64-musl",
+      "version": "1.30.1",
+      "licenses": [
+        {
+          "license": {
+            "id": "MPL-2.0"
+          }
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://registry.npmjs.org/lightningcss-linux-x64-musl/-/lightningcss-linux-x64-musl-1.30.1.tgz"
+        }
+      ]
+    },
+    {
+      "bom-ref": "node_modules/lightningcss-win32-arm64-msvc",
+      "type": "library",
+      "name": "lightningcss-win32-arm64-msvc",
+      "version": "1.30.1",
+      "licenses": [
+        {
+          "license": {
+            "id": "MPL-2.0"
+          }
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://registry.npmjs.org/lightningcss-win32-arm64-msvc/-/lightningcss-win32-arm64-msvc-1.30.1.tgz"
+        }
+      ]
+    },
+    {
+      "bom-ref": "node_modules/lightningcss-win32-x64-msvc",
+      "type": "library",
+      "name": "lightningcss-win32-x64-msvc",
+      "version": "1.30.1",
+      "licenses": [
+        {
+          "license": {
+            "id": "MPL-2.0"
+          }
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://registry.npmjs.org/lightningcss-win32-x64-msvc/-/lightningcss-win32-x64-msvc-1.30.1.tgz"
+        }
+      ]
+    },
+    {
+      "bom-ref": "node_modules/lru-cache",
+      "type": "library",
+      "name": "lru-cache",
+      "version": "5.1.1",
+      "licenses": [
+        {
+          "license": {
+            "id": "ISC"
+          }
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://registry.npmjs.org/lru-cache/-/lru-cache-5.1.1.tgz"
+        }
+      ]
+    },
+    {
+      "bom-ref": "node_modules/magic-string",
+      "type": "library",
+      "name": "magic-string",
+      "version": "0.30.21",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://registry.npmjs.org/magic-string/-/magic-string-0.30.21.tgz"
+        }
+      ]
+    },
+    {
+      "bom-ref": "node_modules/mimic-response",
+      "type": "library",
+      "name": "mimic-response",
+      "version": "3.1.0",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://registry.npmjs.org/mimic-response/-/mimic-response-3.1.0.tgz"
+        }
+      ]
+    },
+    {
+      "bom-ref": "node_modules/minimist",
+      "type": "library",
+      "name": "minimist",
+      "version": "1.2.8",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://registry.npmjs.org/minimist/-/minimist-1.2.8.tgz"
+        }
+      ]
+    },
+    {
+      "bom-ref": "node_modules/minipass",
+      "type": "library",
+      "name": "minipass",
+      "version": "7.1.3",
+      "licenses": [
+        {
+          "license": {
+            "id": "BlueOak-1.0.0"
+          }
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://registry.npmjs.org/minipass/-/minipass-7.1.3.tgz"
+        }
+      ]
+    },
+    {
+      "bom-ref": "node_modules/minizlib",
+      "type": "library",
+      "name": "minizlib",
+      "version": "3.1.0",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://registry.npmjs.org/minizlib/-/minizlib-3.1.0.tgz"
+        }
+      ]
+    },
+    {
+      "bom-ref": "node_modules/mkdirp-classic",
+      "type": "library",
+      "name": "mkdirp-classic",
+      "version": "0.5.3",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://registry.npmjs.org/mkdirp-classic/-/mkdirp-classic-0.5.3.tgz"
+        }
+      ]
+    },
+    {
+      "bom-ref": "node_modules/ms",
+      "type": "library",
+      "name": "ms",
+      "version": "2.1.3",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://registry.npmjs.org/ms/-/ms-2.1.3.tgz"
+        }
+      ]
+    },
+    {
+      "bom-ref": "node_modules/nanoid",
+      "type": "library",
+      "name": "nanoid",
+      "version": "3.3.20",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://registry.npmjs.org/nanoid/-/nanoid-3.3.20.tgz"
+        }
+      ]
+    },
+    {
+      "bom-ref": "node_modules/napi-build-utils",
+      "type": "library",
+      "name": "napi-build-utils",
+      "version": "2.0.0",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://registry.npmjs.org/napi-build-utils/-/napi-build-utils-2.0.0.tgz"
+        }
+      ]
+    },
+    {
+      "bom-ref": "node_modules/node-abi",
+      "type": "library",
+      "name": "node-abi",
+      "version": "3.107.0",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://registry.npmjs.org/node-abi/-/node-abi-3.107.0.tgz"
+        }
+      ]
+    },
+    {
+      "bom-ref": "node_modules/node-abi/node_modules/semver",
+      "type": "library",
+      "name": "semver",
+      "version": "7.8.6",
+      "licenses": [
+        {
+          "license": {
+            "id": "ISC"
+          }
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://registry.npmjs.org/semver/-/semver-7.8.6.tgz"
+        }
+      ]
+    },
+    {
+      "bom-ref": "node_modules/node-releases",
+      "type": "library",
+      "name": "node-releases",
+      "version": "2.0.70",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://registry.npmjs.org/node-releases/-/node-releases-2.0.70.tgz"
+        }
+      ]
+    },
+    {
+      "bom-ref": "node_modules/once",
+      "type": "library",
+      "name": "once",
+      "version": "1.4.0",
+      "licenses": [
+        {
+          "license": {
+            "id": "ISC"
+          }
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://registry.npmjs.org/once/-/once-1.4.0.tgz"
+        }
+      ]
+    },
+    {
+      "bom-ref": "node_modules/picocolors",
+      "type": "library",
+      "name": "picocolors",
+      "version": "1.1.1",
+      "licenses": [
+        {
+          "license": {
+            "id": "ISC"
+          }
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://registry.npmjs.org/picocolors/-/picocolors-1.1.1.tgz"
+        }
+      ]
+    },
+    {
+      "bom-ref": "node_modules/picomatch",
+      "type": "library",
+      "name": "picomatch",
+      "version": "4.0.7",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://registry.npmjs.org/picomatch/-/picomatch-4.0.7.tgz"
+        }
+      ]
+    },
+    {
+      "bom-ref": "node_modules/postcss",
+      "type": "library",
+      "name": "postcss",
+      "version": "8.5.35",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://registry.npmjs.org/postcss/-/postcss-8.5.35.tgz"
+        }
+      ]
+    },
+    {
+      "bom-ref": "node_modules/prebuild-install",
+      "type": "library",
+      "name": "prebuild-install",
+      "version": "7.1.3",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://registry.npmjs.org/prebuild-install/-/prebuild-install-7.1.3.tgz"
+        }
+      ],
+      "description": "Pacchetto deprecato; verificare la migrazione"
+    },
+    {
+      "bom-ref": "node_modules/pump",
+      "type": "library",
+      "name": "pump",
+      "version": "3.0.4",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://registry.npmjs.org/pump/-/pump-3.0.4.tgz"
+        }
+      ]
+    },
+    {
+      "bom-ref": "node_modules/rc",
+      "type": "library",
+      "name": "rc",
+      "version": "1.2.8",
+      "licenses": [
+        {
+          "license": {
+            "id": "(BSD-2-Clause OR MIT OR Apache-2.0)"
+          }
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://registry.npmjs.org/rc/-/rc-1.2.8.tgz"
+        }
+      ]
+    },
+    {
+      "bom-ref": "node_modules/react",
+      "type": "library",
+      "name": "react",
+      "version": "19.2.5",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://registry.npmjs.org/react/-/react-19.2.5.tgz"
+        }
+      ]
+    },
+    {
+      "bom-ref": "node_modules/react-dom",
+      "type": "library",
+      "name": "react-dom",
+      "version": "19.2.5",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://registry.npmjs.org/react-dom/-/react-dom-19.2.5.tgz"
+        }
+      ]
+    },
+    {
+      "bom-ref": "node_modules/react-refresh",
+      "type": "library",
+      "name": "react-refresh",
+      "version": "0.17.0",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://registry.npmjs.org/react-refresh/-/react-refresh-0.17.0.tgz"
+        }
+      ]
+    },
+    {
+      "bom-ref": "node_modules/readable-stream",
+      "type": "library",
+      "name": "readable-stream",
+      "version": "3.6.2",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://registry.npmjs.org/readable-stream/-/readable-stream-3.6.2.tgz"
+        }
+      ]
+    },
+    {
+      "bom-ref": "node_modules/rollup",
+      "type": "library",
+      "name": "rollup",
+      "version": "4.71.1",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://registry.npmjs.org/rollup/-/rollup-4.71.1.tgz"
+        }
+      ]
+    },
+    {
+      "bom-ref": "node_modules/safe-buffer",
+      "type": "library",
+      "name": "safe-buffer",
+      "version": "5.2.1",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://registry.npmjs.org/safe-buffer/-/safe-buffer-5.2.1.tgz"
+        }
+      ]
+    },
+    {
+      "bom-ref": "node_modules/scheduler",
+      "type": "library",
+      "name": "scheduler",
+      "version": "0.27.0",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://registry.npmjs.org/scheduler/-/scheduler-0.27.0.tgz"
+        }
+      ]
+    },
+    {
+      "bom-ref": "node_modules/semver",
+      "type": "library",
+      "name": "semver",
+      "version": "6.3.2",
+      "licenses": [
+        {
+          "license": {
+            "id": "ISC"
+          }
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://registry.npmjs.org/semver/-/semver-6.3.2.tgz"
+        }
+      ]
+    },
+    {
+      "bom-ref": "node_modules/simple-concat",
+      "type": "library",
+      "name": "simple-concat",
+      "version": "1.0.1",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://registry.npmjs.org/simple-concat/-/simple-concat-1.0.1.tgz"
+        }
+      ]
+    },
+    {
+      "bom-ref": "node_modules/simple-get",
+      "type": "library",
+      "name": "simple-get",
+      "version": "4.0.1",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://registry.npmjs.org/simple-get/-/simple-get-4.0.1.tgz"
+        }
+      ]
+    },
+    {
+      "bom-ref": "node_modules/source-map-js",
+      "type": "library",
+      "name": "source-map-js",
+      "version": "1.3.0",
+      "licenses": [
+        {
+          "license": {
+            "id": "BSD-3-Clause"
+          }
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://registry.npmjs.org/source-map-js/-/source-map-js-1.3.0.tgz"
+        }
+      ]
+    },
+    {
+      "bom-ref": "node_modules/string_decoder",
+      "type": "library",
+      "name": "string_decoder",
+      "version": "1.4.0",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://registry.npmjs.org/string_decoder/-/string_decoder-1.4.0.tgz"
+        }
+      ]
+    },
+    {
+      "bom-ref": "node_modules/strip-json-comments",
+      "type": "library",
+      "name": "strip-json-comments",
+      "version": "2.0.1",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://registry.npmjs.org/strip-json-comments/-/strip-json-comments-2.0.1.tgz"
+        }
+      ]
+    },
+    {
+      "bom-ref": "node_modules/tailwindcss",
+      "type": "library",
+      "name": "tailwindcss",
+      "version": "4.1.13",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://registry.npmjs.org/tailwindcss/-/tailwindcss-4.1.13.tgz"
+        }
+      ]
+    },
+    {
+      "bom-ref": "node_modules/tailwindcss-safe-area",
+      "type": "library",
+      "name": "tailwindcss-safe-area",
+      "version": "1.3.0",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://registry.npmjs.org/tailwindcss-safe-area/-/tailwindcss-safe-area-1.3.0.tgz"
+        }
+      ]
+    },
+    {
+      "bom-ref": "node_modules/tapable",
+      "type": "library",
+      "name": "tapable",
+      "version": "2.3.6",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://registry.npmjs.org/tapable/-/tapable-2.3.6.tgz"
+        }
+      ]
+    },
+    {
+      "bom-ref": "node_modules/tar",
+      "type": "library",
+      "name": "tar",
+      "version": "7.5.24",
+      "licenses": [
+        {
+          "license": {
+            "id": "BlueOak-1.0.0"
+          }
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://registry.npmjs.org/tar/-/tar-7.5.24.tgz"
+        }
+      ]
+    },
+    {
+      "bom-ref": "node_modules/tar-fs",
+      "type": "library",
+      "name": "tar-fs",
+      "version": "2.1.6",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://registry.npmjs.org/tar-fs/-/tar-fs-2.1.6.tgz"
+        }
+      ]
+    },
+    {
+      "bom-ref": "node_modules/tar-fs/node_modules/chownr",
+      "type": "library",
+      "name": "chownr",
+      "version": "1.1.4",
+      "licenses": [
+        {
+          "license": {
+            "id": "ISC"
+          }
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://registry.npmjs.org/chownr/-/chownr-1.1.4.tgz"
+        }
+      ]
+    },
+    {
+      "bom-ref": "node_modules/tar-stream",
+      "type": "library",
+      "name": "tar-stream",
+      "version": "2.2.0",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://registry.npmjs.org/tar-stream/-/tar-stream-2.2.0.tgz"
+        }
+      ]
+    },
+    {
+      "bom-ref": "node_modules/tar/node_modules/yallist",
+      "type": "library",
+      "name": "yallist",
+      "version": "5.0.0",
+      "licenses": [
+        {
+          "license": {
+            "id": "BlueOak-1.0.0"
+          }
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://registry.npmjs.org/yallist/-/yallist-5.0.0.tgz"
+        }
+      ]
+    },
+    {
+      "bom-ref": "node_modules/tinyglobby",
+      "type": "library",
+      "name": "tinyglobby",
+      "version": "0.2.17",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://registry.npmjs.org/tinyglobby/-/tinyglobby-0.2.17.tgz"
+        }
+      ]
+    },
+    {
+      "bom-ref": "node_modules/tunnel-agent",
+      "type": "library",
+      "name": "tunnel-agent",
+      "version": "0.6.0",
+      "licenses": [
+        {
+          "license": {
+            "id": "Apache-2.0"
+          }
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://registry.npmjs.org/tunnel-agent/-/tunnel-agent-0.6.0.tgz"
+        }
+      ]
+    },
+    {
+      "bom-ref": "node_modules/typescript",
+      "type": "library",
+      "name": "typescript",
+      "version": "5.6.3",
+      "licenses": [
+        {
+          "license": {
+            "id": "Apache-2.0"
+          }
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://registry.npmjs.org/typescript/-/typescript-5.6.3.tgz"
+        }
+      ]
+    },
+    {
+      "bom-ref": "node_modules/undici-types",
+      "type": "library",
+      "name": "undici-types",
+      "version": "6.19.8",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://registry.npmjs.org/undici-types/-/undici-types-6.19.8.tgz"
+        }
+      ]
+    },
+    {
+      "bom-ref": "node_modules/update-browserslist-db",
+      "type": "library",
+      "name": "update-browserslist-db",
+      "version": "1.4.0",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://registry.npmjs.org/update-browserslist-db/-/update-browserslist-db-1.4.0.tgz"
+        }
+      ]
+    },
+    {
+      "bom-ref": "node_modules/util-deprecate",
+      "type": "library",
+      "name": "util-deprecate",
+      "version": "1.0.2",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://registry.npmjs.org/util-deprecate/-/util-deprecate-1.0.2.tgz"
+        }
+      ]
+    },
+    {
+      "bom-ref": "node_modules/vite",
+      "type": "library",
+      "name": "vite",
+      "version": "6.4.6",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://registry.npmjs.org/vite/-/vite-6.4.6.tgz"
+        }
+      ]
+    },
+    {
+      "bom-ref": "node_modules/wrappy",
+      "type": "library",
+      "name": "wrappy",
+      "version": "1.0.2",
+      "licenses": [
+        {
+          "license": {
+            "id": "ISC"
+          }
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://registry.npmjs.org/wrappy/-/wrappy-1.0.2.tgz"
+        }
+      ]
+    },
+    {
+      "bom-ref": "node_modules/yallist",
+      "type": "library",
+      "name": "yallist",
+      "version": "3.1.1",
+      "licenses": [
+        {
+          "license": {
+            "id": "ISC"
+          }
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://registry.npmjs.org/yallist/-/yallist-3.1.1.tgz"
+        }
+      ]
+    },
+    {
+      "bom-ref": "node_modules/zod",
+      "type": "library",
+      "name": "zod",
+      "version": "4.4.3",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://registry.npmjs.org/zod/-/zod-4.4.3.tgz"
+        }
+      ]
+    }
+  ],
+  "dependencies": [
+    {
+      "ref": "pet2-root",
+      "dependsOn": [
+        "node_modules/@tanstack/react-query",
+        "node_modules/better-sqlite3",
+        "node_modules/drizzle-orm",
+        "node_modules/react",
+        "node_modules/react-dom",
+        "node_modules/zod",
+        "node_modules/@tailwindcss/vite",
+        "node_modules/@types/better-sqlite3",
+        "node_modules/@types/node",
+        "node_modules/@types/react",
+        "node_modules/@types/react-dom",
+        "node_modules/@vitejs/plugin-react",
+        "node_modules/tailwindcss",
+        "node_modules/tailwindcss-safe-area",
+        "node_modules/typescript",
+        "node_modules/vite"
+      ]
+    },
+    {
+      "ref": "node_modules/@babel/code-frame",
+      "dependsOn": [
+        "node_modules/@babel/helper-validator-identifier",
+        "node_modules/js-tokens",
+        "node_modules/picocolors"
+      ]
+    },
+    {
+      "ref": "node_modules/@babel/compat-data",
+      "dependsOn": []
+    },
+    {
+      "ref": "node_modules/@babel/core",
+      "dependsOn": [
+        "node_modules/@babel/code-frame",
+        "node_modules/@babel/generator",
+        "node_modules/@babel/helper-compilation-targets",
+        "node_modules/@babel/helper-module-transforms",
+        "node_modules/@babel/helpers",
+        "node_modules/@babel/parser",
+        "node_modules/@babel/template",
+        "node_modules/@babel/traverse",
+        "node_modules/@babel/types",
+        "node_modules/@jridgewell/remapping",
+        "node_modules/convert-source-map",
+        "node_modules/debug",
+        "node_modules/gensync",
+        "node_modules/json5",
+        "node_modules/semver"
+      ]
+    },
+    {
+      "ref": "node_modules/@babel/generator",
+      "dependsOn": [
+        "node_modules/@babel/parser",
+        "node_modules/@babel/types",
+        "node_modules/@jridgewell/gen-mapping",
+        "node_modules/@jridgewell/trace-mapping",
+        "node_modules/jsesc"
+      ]
+    },
+    {
+      "ref": "node_modules/@babel/helper-compilation-targets",
+      "dependsOn": [
+        "node_modules/@babel/compat-data",
+        "node_modules/@babel/helper-validator-option",
+        "node_modules/browserslist",
+        "node_modules/lru-cache",
+        "node_modules/semver"
+      ]
+    },
+    {
+      "ref": "node_modules/@babel/helper-globals",
+      "dependsOn": []
+    },
+    {
+      "ref": "node_modules/@babel/helper-module-imports",
+      "dependsOn": [
+        "node_modules/@babel/traverse",
+        "node_modules/@babel/types"
+      ]
+    },
+    {
+      "ref": "node_modules/@babel/helper-module-transforms",
+      "dependsOn": [
+        "node_modules/@babel/helper-module-imports",
+        "node_modules/@babel/helper-validator-identifier",
+        "node_modules/@babel/traverse"
+      ]
+    },
+    {
+      "ref": "node_modules/@babel/helper-plugin-utils",
+      "dependsOn": []
+    },
+    {
+      "ref": "node_modules/@babel/helper-string-parser",
+      "dependsOn": []
+    },
+    {
+      "ref": "node_modules/@babel/helper-validator-identifier",
+      "dependsOn": []
+    },
+    {
+      "ref": "node_modules/@babel/helper-validator-option",
+      "dependsOn": []
+    },
+    {
+      "ref": "node_modules/@babel/helpers",
+      "dependsOn": [
+        "node_modules/@babel/template",
+        "node_modules/@babel/types"
+      ]
+    },
+    {
+      "ref": "node_modules/@babel/parser",
+      "dependsOn": [
+        "node_modules/@babel/types"
+      ]
+    },
+    {
+      "ref": "node_modules/@babel/plugin-transform-react-jsx-self",
+      "dependsOn": [
+        "node_modules/@babel/helper-plugin-utils"
+      ]
+    },
+    {
+      "ref": "node_modules/@babel/plugin-transform-react-jsx-source",
+      "dependsOn": [
+        "node_modules/@babel/helper-plugin-utils"
+      ]
+    },
+    {
+      "ref": "node_modules/@babel/template",
+      "dependsOn": [
+        "node_modules/@babel/code-frame",
+        "node_modules/@babel/parser",
+        "node_modules/@babel/types"
+      ]
+    },
+    {
+      "ref": "node_modules/@babel/traverse",
+      "dependsOn": [
+        "node_modules/@babel/code-frame",
+        "node_modules/@babel/generator",
+        "node_modules/@babel/helper-globals",
+        "node_modules/@babel/parser",
+        "node_modules/@babel/template",
+        "node_modules/@babel/types",
+        "node_modules/debug"
+      ]
+    },
+    {
+      "ref": "node_modules/@babel/types",
+      "dependsOn": [
+        "node_modules/@babel/helper-string-parser",
+        "node_modules/@babel/helper-validator-identifier"
+      ]
+    },
+    {
+      "ref": "node_modules/@esbuild/aix-ppc64",
+      "dependsOn": []
+    },
+    {
+      "ref": "node_modules/@esbuild/android-arm",
+      "dependsOn": []
+    },
+    {
+      "ref": "node_modules/@esbuild/android-arm64",
+      "dependsOn": []
+    },
+    {
+      "ref": "node_modules/@esbuild/android-x64",
+      "dependsOn": []
+    },
+    {
+      "ref": "node_modules/@esbuild/darwin-arm64",
+      "dependsOn": []
+    },
+    {
+      "ref": "node_modules/@esbuild/darwin-x64",
+      "dependsOn": []
+    },
+    {
+      "ref": "node_modules/@esbuild/freebsd-arm64",
+      "dependsOn": []
+    },
+    {
+      "ref": "node_modules/@esbuild/freebsd-x64",
+      "dependsOn": []
+    },
+    {
+      "ref": "node_modules/@esbuild/linux-arm",
+      "dependsOn": []
+    },
+    {
+      "ref": "node_modules/@esbuild/linux-arm64",
+      "dependsOn": []
+    },
+    {
+      "ref": "node_modules/@esbuild/linux-ia32",
+      "dependsOn": []
+    },
+    {
+      "ref": "node_modules/@esbuild/linux-loong64",
+      "dependsOn": []
+    },
+    {
+      "ref": "node_modules/@esbuild/linux-mips64el",
+      "dependsOn": []
+    },
+    {
+      "ref": "node_modules/@esbuild/linux-ppc64",
+      "dependsOn": []
+    },
+    {
+      "ref": "node_modules/@esbuild/linux-riscv64",
+      "dependsOn": []
+    },
+    {
+      "ref": "node_modules/@esbuild/linux-s390x",
+      "dependsOn": []
+    },
+    {
+      "ref": "node_modules/@esbuild/linux-x64",
+      "dependsOn": []
+    },
+    {
+      "ref": "node_modules/@esbuild/netbsd-arm64",
+      "dependsOn": []
+    },
+    {
+      "ref": "node_modules/@esbuild/netbsd-x64",
+      "dependsOn": []
+    },
+    {
+      "ref": "node_modules/@esbuild/openbsd-arm64",
+      "dependsOn": []
+    },
+    {
+      "ref": "node_modules/@esbuild/openbsd-x64",
+      "dependsOn": []
+    },
+    {
+      "ref": "node_modules/@esbuild/openharmony-arm64",
+      "dependsOn": []
+    },
+    {
+      "ref": "node_modules/@esbuild/sunos-x64",
+      "dependsOn": []
+    },
+    {
+      "ref": "node_modules/@esbuild/win32-arm64",
+      "dependsOn": []
+    },
+    {
+      "ref": "node_modules/@esbuild/win32-ia32",
+      "dependsOn": []
+    },
+    {
+      "ref": "node_modules/@esbuild/win32-x64",
+      "dependsOn": []
+    },
+    {
+      "ref": "node_modules/@isaacs/fs-minipass",
+      "dependsOn": [
+        "node_modules/minipass"
+      ]
+    },
+    {
+      "ref": "node_modules/@jridgewell/gen-mapping",
+      "dependsOn": [
+        "node_modules/@jridgewell/sourcemap-codec",
+        "node_modules/@jridgewell/trace-mapping"
+      ]
+    },
+    {
+      "ref": "node_modules/@jridgewell/remapping",
+      "dependsOn": [
+        "node_modules/@jridgewell/gen-mapping",
+        "node_modules/@jridgewell/trace-mapping"
+      ]
+    },
+    {
+      "ref": "node_modules/@jridgewell/resolve-uri",
+      "dependsOn": []
+    },
+    {
+      "ref": "node_modules/@jridgewell/sourcemap-codec",
+      "dependsOn": []
+    },
+    {
+      "ref": "node_modules/@jridgewell/trace-mapping",
+      "dependsOn": [
+        "node_modules/@jridgewell/resolve-uri",
+        "node_modules/@jridgewell/sourcemap-codec"
+      ]
+    },
+    {
+      "ref": "node_modules/@rollup/rollup-android-arm-eabi",
+      "dependsOn": []
+    },
+    {
+      "ref": "node_modules/@rollup/rollup-android-arm64",
+      "dependsOn": []
+    },
+    {
+      "ref": "node_modules/@rollup/rollup-android-x64",
+      "dependsOn": []
+    },
+    {
+      "ref": "node_modules/@rollup/rollup-darwin-arm64",
+      "dependsOn": []
+    },
+    {
+      "ref": "node_modules/@rollup/rollup-darwin-x64",
+      "dependsOn": []
+    },
+    {
+      "ref": "node_modules/@rollup/rollup-freebsd-arm64",
+      "dependsOn": []
+    },
+    {
+      "ref": "node_modules/@rollup/rollup-freebsd-x64",
+      "dependsOn": []
+    },
+    {
+      "ref": "node_modules/@rollup/rollup-linux-arm-gnueabihf",
+      "dependsOn": []
+    },
+    {
+      "ref": "node_modules/@rollup/rollup-linux-arm-musleabihf",
+      "dependsOn": []
+    },
+    {
+      "ref": "node_modules/@rollup/rollup-linux-arm64-gnu",
+      "dependsOn": []
+    },
+    {
+      "ref": "node_modules/@rollup/rollup-linux-arm64-musl",
+      "dependsOn": []
+    },
+    {
+      "ref": "node_modules/@rollup/rollup-linux-loong64-gnu",
+      "dependsOn": []
+    },
+    {
+      "ref": "node_modules/@rollup/rollup-linux-loong64-musl",
+      "dependsOn": []
+    },
+    {
+      "ref": "node_modules/@rollup/rollup-linux-ppc64-gnu",
+      "dependsOn": []
+    },
+    {
+      "ref": "node_modules/@rollup/rollup-linux-ppc64-musl",
+      "dependsOn": []
+    },
+    {
+      "ref": "node_modules/@rollup/rollup-linux-riscv64-gnu",
+      "dependsOn": []
+    },
+    {
+      "ref": "node_modules/@rollup/rollup-linux-riscv64-musl",
+      "dependsOn": []
+    },
+    {
+      "ref": "node_modules/@rollup/rollup-linux-s390x-gnu",
+      "dependsOn": []
+    },
+    {
+      "ref": "node_modules/@rollup/rollup-linux-x64-gnu",
+      "dependsOn": []
+    },
+    {
+      "ref": "node_modules/@rollup/rollup-linux-x64-musl",
+      "dependsOn": []
+    },
+    {
+      "ref": "node_modules/@rollup/rollup-openbsd-x64",
+      "dependsOn": []
+    },
+    {
+      "ref": "node_modules/@rollup/rollup-openharmony-arm64",
+      "dependsOn": []
+    },
+    {
+      "ref": "node_modules/@rollup/rollup-win32-arm64-msvc",
+      "dependsOn": []
+    },
+    {
+      "ref": "node_modules/@rollup/rollup-win32-ia32-msvc",
+      "dependsOn": []
+    },
+    {
+      "ref": "node_modules/@rollup/rollup-win32-x64-gnu",
+      "dependsOn": []
+    },
+    {
+      "ref": "node_modules/@rollup/rollup-win32-x64-msvc",
+      "dependsOn": []
+    },
+    {
+      "ref": "node_modules/@tailwindcss/node",
+      "dependsOn": [
+        "node_modules/@jridgewell/remapping",
+        "node_modules/enhanced-resolve",
+        "node_modules/jiti",
+        "node_modules/lightningcss",
+        "node_modules/magic-string",
+        "node_modules/source-map-js",
+        "node_modules/tailwindcss"
+      ]
+    },
+    {
+      "ref": "node_modules/@tailwindcss/oxide",
+      "dependsOn": [
+        "node_modules/detect-libc",
+        "node_modules/tar"
+      ]
+    },
+    {
+      "ref": "node_modules/@tailwindcss/oxide-android-arm64",
+      "dependsOn": []
+    },
+    {
+      "ref": "node_modules/@tailwindcss/oxide-darwin-arm64",
+      "dependsOn": []
+    },
+    {
+      "ref": "node_modules/@tailwindcss/oxide-darwin-x64",
+      "dependsOn": []
+    },
+    {
+      "ref": "node_modules/@tailwindcss/oxide-freebsd-x64",
+      "dependsOn": []
+    },
+    {
+      "ref": "node_modules/@tailwindcss/oxide-linux-arm-gnueabihf",
+      "dependsOn": []
+    },
+    {
+      "ref": "node_modules/@tailwindcss/oxide-linux-arm64-gnu",
+      "dependsOn": []
+    },
+    {
+      "ref": "node_modules/@tailwindcss/oxide-linux-arm64-musl",
+      "dependsOn": []
+    },
+    {
+      "ref": "node_modules/@tailwindcss/oxide-linux-x64-gnu",
+      "dependsOn": []
+    },
+    {
+      "ref": "node_modules/@tailwindcss/oxide-linux-x64-musl",
+      "dependsOn": []
+    },
+    {
+      "ref": "node_modules/@tailwindcss/oxide-wasm32-wasi",
+      "dependsOn": [
+        "node_modules/@emnapi/core",
+        "node_modules/@emnapi/runtime",
+        "node_modules/@emnapi/wasi-threads",
+        "node_modules/@napi-rs/wasm-runtime",
+        "node_modules/@tybys/wasm-util",
+        "node_modules/tslib"
+      ]
+    },
+    {
+      "ref": "node_modules/@tailwindcss/oxide-wasm32-wasi/node_modules/@emnapi/core",
+      "dependsOn": [
+        "node_modules/@emnapi/wasi-threads",
+        "node_modules/tslib"
+      ]
+    },
+    {
+      "ref": "node_modules/@tailwindcss/oxide-wasm32-wasi/node_modules/@emnapi/runtime",
+      "dependsOn": [
+        "node_modules/tslib"
+      ]
+    },
+    {
+      "ref": "node_modules/@tailwindcss/oxide-wasm32-wasi/node_modules/@emnapi/wasi-threads",
+      "dependsOn": [
+        "node_modules/tslib"
+      ]
+    },
+    {
+      "ref": "node_modules/@tailwindcss/oxide-wasm32-wasi/node_modules/@napi-rs/wasm-runtime",
+      "dependsOn": [
+        "node_modules/@emnapi/core",
+        "node_modules/@emnapi/runtime",
+        "node_modules/@tybys/wasm-util"
+      ]
+    },
+    {
+      "ref": "node_modules/@tailwindcss/oxide-wasm32-wasi/node_modules/@tybys/wasm-util",
+      "dependsOn": [
+        "node_modules/tslib"
+      ]
+    },
+    {
+      "ref": "node_modules/@tailwindcss/oxide-wasm32-wasi/node_modules/tslib",
+      "dependsOn": []
+    },
+    {
+      "ref": "node_modules/@tailwindcss/oxide-win32-arm64-msvc",
+      "dependsOn": []
+    },
+    {
+      "ref": "node_modules/@tailwindcss/oxide-win32-x64-msvc",
+      "dependsOn": []
+    },
+    {
+      "ref": "node_modules/@tailwindcss/vite",
+      "dependsOn": [
+        "node_modules/@tailwindcss/node",
+        "node_modules/@tailwindcss/oxide",
+        "node_modules/tailwindcss"
+      ]
+    },
+    {
+      "ref": "node_modules/@tanstack/query-core",
+      "dependsOn": []
+    },
+    {
+      "ref": "node_modules/@tanstack/react-query",
+      "dependsOn": [
+        "node_modules/@tanstack/query-core"
+      ]
+    },
+    {
+      "ref": "node_modules/@types/babel__core",
+      "dependsOn": [
+        "node_modules/@babel/parser",
+        "node_modules/@babel/types",
+        "node_modules/@types/babel__generator",
+        "node_modules/@types/babel__template",
+        "node_modules/@types/babel__traverse"
+      ]
+    },
+    {
+      "ref": "node_modules/@types/babel__generator",
+      "dependsOn": [
+        "node_modules/@babel/types"
+      ]
+    },
+    {
+      "ref": "node_modules/@types/babel__template",
+      "dependsOn": [
+        "node_modules/@babel/parser",
+        "node_modules/@babel/types"
+      ]
+    },
+    {
+      "ref": "node_modules/@types/babel__traverse",
+      "dependsOn": [
+        "node_modules/@babel/types"
+      ]
+    },
+    {
+      "ref": "node_modules/@types/better-sqlite3",
+      "dependsOn": [
+        "node_modules/@types/node"
+      ]
+    },
+    {
+      "ref": "node_modules/@types/estree",
+      "dependsOn": []
+    },
+    {
+      "ref": "node_modules/@types/node",
+      "dependsOn": [
+        "node_modules/undici-types"
+      ]
+    },
+    {
+      "ref": "node_modules/@types/react",
+      "dependsOn": [
+        "node_modules/csstype"
+      ]
+    },
+    {
+      "ref": "node_modules/@types/react-dom",
+      "dependsOn": []
+    },
+    {
+      "ref": "node_modules/@vitejs/plugin-react",
+      "dependsOn": [
+        "node_modules/@babel/core",
+        "node_modules/@babel/plugin-transform-react-jsx-self",
+        "node_modules/@babel/plugin-transform-react-jsx-source",
+        "node_modules/@types/babel__core",
+        "node_modules/react-refresh"
+      ]
+    },
+    {
+      "ref": "node_modules/base64-js",
+      "dependsOn": []
+    },
+    {
+      "ref": "node_modules/baseline-browser-mapping",
+      "dependsOn": []
+    },
+    {
+      "ref": "node_modules/better-sqlite3",
+      "dependsOn": [
+        "node_modules/bindings",
+        "node_modules/prebuild-install"
+      ]
+    },
+    {
+      "ref": "node_modules/bindings",
+      "dependsOn": [
+        "node_modules/file-uri-to-path"
+      ]
+    },
+    {
+      "ref": "node_modules/bl",
+      "dependsOn": [
+        "node_modules/buffer",
+        "node_modules/inherits",
+        "node_modules/readable-stream"
+      ]
+    },
+    {
+      "ref": "node_modules/browserslist",
+      "dependsOn": [
+        "node_modules/baseline-browser-mapping",
+        "node_modules/caniuse-lite",
+        "node_modules/electron-to-chromium",
+        "node_modules/node-releases",
+        "node_modules/update-browserslist-db"
+      ]
+    },
+    {
+      "ref": "node_modules/buffer",
+      "dependsOn": [
+        "node_modules/base64-js",
+        "node_modules/ieee754"
+      ]
+    },
+    {
+      "ref": "node_modules/caniuse-lite",
+      "dependsOn": []
+    },
+    {
+      "ref": "node_modules/chownr",
+      "dependsOn": []
+    },
+    {
+      "ref": "node_modules/convert-source-map",
+      "dependsOn": []
+    },
+    {
+      "ref": "node_modules/csstype",
+      "dependsOn": []
+    },
+    {
+      "ref": "node_modules/debug",
+      "dependsOn": [
+        "node_modules/ms"
+      ]
+    },
+    {
+      "ref": "node_modules/decompress-response",
+      "dependsOn": [
+        "node_modules/mimic-response"
+      ]
+    },
+    {
+      "ref": "node_modules/deep-extend",
+      "dependsOn": []
+    },
+    {
+      "ref": "node_modules/detect-libc",
+      "dependsOn": []
+    },
+    {
+      "ref": "node_modules/drizzle-orm",
+      "dependsOn": []
+    },
+    {
+      "ref": "node_modules/electron-to-chromium",
+      "dependsOn": []
+    },
+    {
+      "ref": "node_modules/end-of-stream",
+      "dependsOn": [
+        "node_modules/once"
+      ]
+    },
+    {
+      "ref": "node_modules/enhanced-resolve",
+      "dependsOn": [
+        "node_modules/graceful-fs",
+        "node_modules/tapable"
+      ]
+    },
+    {
+      "ref": "node_modules/esbuild",
+      "dependsOn": []
+    },
+    {
+      "ref": "node_modules/escalade",
+      "dependsOn": []
+    },
+    {
+      "ref": "node_modules/expand-template",
+      "dependsOn": []
+    },
+    {
+      "ref": "node_modules/fdir",
+      "dependsOn": []
+    },
+    {
+      "ref": "node_modules/file-uri-to-path",
+      "dependsOn": []
+    },
+    {
+      "ref": "node_modules/fs-constants",
+      "dependsOn": []
+    },
+    {
+      "ref": "node_modules/fsevents",
+      "dependsOn": []
+    },
+    {
+      "ref": "node_modules/gensync",
+      "dependsOn": []
+    },
+    {
+      "ref": "node_modules/github-from-package",
+      "dependsOn": []
+    },
+    {
+      "ref": "node_modules/graceful-fs",
+      "dependsOn": []
+    },
+    {
+      "ref": "node_modules/ieee754",
+      "dependsOn": []
+    },
+    {
+      "ref": "node_modules/inherits",
+      "dependsOn": []
+    },
+    {
+      "ref": "node_modules/ini",
+      "dependsOn": []
+    },
+    {
+      "ref": "node_modules/jiti",
+      "dependsOn": []
+    },
+    {
+      "ref": "node_modules/js-tokens",
+      "dependsOn": []
+    },
+    {
+      "ref": "node_modules/jsesc",
+      "dependsOn": []
+    },
+    {
+      "ref": "node_modules/json5",
+      "dependsOn": []
+    },
+    {
+      "ref": "node_modules/lightningcss",
+      "dependsOn": [
+        "node_modules/detect-libc"
+      ]
+    },
+    {
+      "ref": "node_modules/lightningcss-darwin-arm64",
+      "dependsOn": []
+    },
+    {
+      "ref": "node_modules/lightningcss-darwin-x64",
+      "dependsOn": []
+    },
+    {
+      "ref": "node_modules/lightningcss-freebsd-x64",
+      "dependsOn": []
+    },
+    {
+      "ref": "node_modules/lightningcss-linux-arm-gnueabihf",
+      "dependsOn": []
+    },
+    {
+      "ref": "node_modules/lightningcss-linux-arm64-gnu",
+      "dependsOn": []
+    },
+    {
+      "ref": "node_modules/lightningcss-linux-arm64-musl",
+      "dependsOn": []
+    },
+    {
+      "ref": "node_modules/lightningcss-linux-x64-gnu",
+      "dependsOn": []
+    },
+    {
+      "ref": "node_modules/lightningcss-linux-x64-musl",
+      "dependsOn": []
+    },
+    {
+      "ref": "node_modules/lightningcss-win32-arm64-msvc",
+      "dependsOn": []
+    },
+    {
+      "ref": "node_modules/lightningcss-win32-x64-msvc",
+      "dependsOn": []
+    },
+    {
+      "ref": "node_modules/lru-cache",
+      "dependsOn": [
+        "node_modules/yallist"
+      ]
+    },
+    {
+      "ref": "node_modules/magic-string",
+      "dependsOn": [
+        "node_modules/@jridgewell/sourcemap-codec"
+      ]
+    },
+    {
+      "ref": "node_modules/mimic-response",
+      "dependsOn": []
+    },
+    {
+      "ref": "node_modules/minimist",
+      "dependsOn": []
+    },
+    {
+      "ref": "node_modules/minipass",
+      "dependsOn": []
+    },
+    {
+      "ref": "node_modules/minizlib",
+      "dependsOn": [
+        "node_modules/minipass"
+      ]
+    },
+    {
+      "ref": "node_modules/mkdirp-classic",
+      "dependsOn": []
+    },
+    {
+      "ref": "node_modules/ms",
+      "dependsOn": []
+    },
+    {
+      "ref": "node_modules/nanoid",
+      "dependsOn": []
+    },
+    {
+      "ref": "node_modules/napi-build-utils",
+      "dependsOn": []
+    },
+    {
+      "ref": "node_modules/node-abi",
+      "dependsOn": [
+        "node_modules/semver"
+      ]
+    },
+    {
+      "ref": "node_modules/node-abi/node_modules/semver",
+      "dependsOn": []
+    },
+    {
+      "ref": "node_modules/node-releases",
+      "dependsOn": []
+    },
+    {
+      "ref": "node_modules/once",
+      "dependsOn": [
+        "node_modules/wrappy"
+      ]
+    },
+    {
+      "ref": "node_modules/picocolors",
+      "dependsOn": []
+    },
+    {
+      "ref": "node_modules/picomatch",
+      "dependsOn": []
+    },
+    {
+      "ref": "node_modules/postcss",
+      "dependsOn": [
+        "node_modules/nanoid",
+        "node_modules/picocolors",
+        "node_modules/source-map-js"
+      ]
+    },
+    {
+      "ref": "node_modules/prebuild-install",
+      "dependsOn": [
+        "node_modules/detect-libc",
+        "node_modules/expand-template",
+        "node_modules/github-from-package",
+        "node_modules/minimist",
+        "node_modules/mkdirp-classic",
+        "node_modules/napi-build-utils",
+        "node_modules/node-abi",
+        "node_modules/pump",
+        "node_modules/rc",
+        "node_modules/simple-get",
+        "node_modules/tar-fs",
+        "node_modules/tunnel-agent"
+      ]
+    },
+    {
+      "ref": "node_modules/pump",
+      "dependsOn": [
+        "node_modules/end-of-stream",
+        "node_modules/once"
+      ]
+    },
+    {
+      "ref": "node_modules/rc",
+      "dependsOn": [
+        "node_modules/deep-extend",
+        "node_modules/ini",
+        "node_modules/minimist",
+        "node_modules/strip-json-comments"
+      ]
+    },
+    {
+      "ref": "node_modules/react",
+      "dependsOn": []
+    },
+    {
+      "ref": "node_modules/react-dom",
+      "dependsOn": [
+        "node_modules/scheduler"
+      ]
+    },
+    {
+      "ref": "node_modules/react-refresh",
+      "dependsOn": []
+    },
+    {
+      "ref": "node_modules/readable-stream",
+      "dependsOn": [
+        "node_modules/inherits",
+        "node_modules/string_decoder",
+        "node_modules/util-deprecate"
+      ]
+    },
+    {
+      "ref": "node_modules/rollup",
+      "dependsOn": [
+        "node_modules/@types/estree"
+      ]
+    },
+    {
+      "ref": "node_modules/safe-buffer",
+      "dependsOn": []
+    },
+    {
+      "ref": "node_modules/scheduler",
+      "dependsOn": []
+    },
+    {
+      "ref": "node_modules/semver",
+      "dependsOn": []
+    },
+    {
+      "ref": "node_modules/simple-concat",
+      "dependsOn": []
+    },
+    {
+      "ref": "node_modules/simple-get",
+      "dependsOn": [
+        "node_modules/decompress-response",
+        "node_modules/once",
+        "node_modules/simple-concat"
+      ]
+    },
+    {
+      "ref": "node_modules/source-map-js",
+      "dependsOn": []
+    },
+    {
+      "ref": "node_modules/string_decoder",
+      "dependsOn": [
+        "node_modules/safe-buffer"
+      ]
+    },
+    {
+      "ref": "node_modules/strip-json-comments",
+      "dependsOn": []
+    },
+    {
+      "ref": "node_modules/tailwindcss",
+      "dependsOn": []
+    },
+    {
+      "ref": "node_modules/tailwindcss-safe-area",
+      "dependsOn": []
+    },
+    {
+      "ref": "node_modules/tapable",
+      "dependsOn": []
+    },
+    {
+      "ref": "node_modules/tar",
+      "dependsOn": [
+        "node_modules/@isaacs/fs-minipass",
+        "node_modules/chownr",
+        "node_modules/minipass",
+        "node_modules/minizlib",
+        "node_modules/yallist"
+      ]
+    },
+    {
+      "ref": "node_modules/tar-fs",
+      "dependsOn": [
+        "node_modules/chownr",
+        "node_modules/mkdirp-classic",
+        "node_modules/pump",
+        "node_modules/tar-stream"
+      ]
+    },
+    {
+      "ref": "node_modules/tar-fs/node_modules/chownr",
+      "dependsOn": []
+    },
+    {
+      "ref": "node_modules/tar-stream",
+      "dependsOn": [
+        "node_modules/bl",
+        "node_modules/end-of-stream",
+        "node_modules/fs-constants",
+        "node_modules/inherits",
+        "node_modules/readable-stream"
+      ]
+    },
+    {
+      "ref": "node_modules/tar/node_modules/yallist",
+      "dependsOn": []
+    },
+    {
+      "ref": "node_modules/tinyglobby",
+      "dependsOn": [
+        "node_modules/fdir",
+        "node_modules/picomatch"
+      ]
+    },
+    {
+      "ref": "node_modules/tunnel-agent",
+      "dependsOn": [
+        "node_modules/safe-buffer"
+      ]
+    },
+    {
+      "ref": "node_modules/typescript",
+      "dependsOn": []
+    },
+    {
+      "ref": "node_modules/undici-types",
+      "dependsOn": []
+    },
+    {
+      "ref": "node_modules/update-browserslist-db",
+      "dependsOn": [
+        "node_modules/escalade",
+        "node_modules/picocolors"
+      ]
+    },
+    {
+      "ref": "node_modules/util-deprecate",
+      "dependsOn": []
+    },
+    {
+      "ref": "node_modules/vite",
+      "dependsOn": [
+        "node_modules/esbuild",
+        "node_modules/fdir",
+        "node_modules/picomatch",
+        "node_modules/postcss",
+        "node_modules/rollup",
+        "node_modules/tinyglobby"
+      ]
+    },
+    {
+      "ref": "node_modules/wrappy",
+      "dependsOn": []
+    },
+    {
+      "ref": "node_modules/yallist",
+      "dependsOn": []
+    },
+    {
+      "ref": "node_modules/zod",
+      "dependsOn": []
+    }
+  ]
+}

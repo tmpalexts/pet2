@@ -56,4 +56,21 @@ const progressed = applyProgressEvent({
 });
 check(progressed.decorSbloccati?.cookie?.includes("adesivi") === true, "il goal completato salva lo sblocco permanente");
 
+/* Un vecchio goal completato su un gioco chiuso viene sostituito, non cancellato
+   dal premio che aveva già meritato. */
+const closedCompleted: DailyGoal = {
+  pet: "nina", day: 1, id: "sfida-personale", target: 1, progress: 1, done: true,
+  personal: true, game: "agguato",
+};
+const migrated = applyProgressEvent({
+  world: { ...createWorld(NOW), obiettivi: [closedCompleted] },
+  pet: "nina",
+  event: "feed",
+  memory: { kind: "feed", title: "Una pappa insieme" },
+  at: NOW,
+  petName: "Nina",
+  availableGames: ["pallina"],
+});
+check(migrated.decorSbloccati?.nina?.includes("adesivi") === true, "la sostituzione di un goal chiuso conserva il premio meritato");
+
 console.log("Regressioni decorazioni permanenti OK");

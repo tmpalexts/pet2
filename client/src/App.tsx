@@ -4677,11 +4677,8 @@ if (zzzRef.current) {
       const bond = stateRef.current?.bond?.[pet];
       const best = bond?.best ?? bond?.points ?? 0;
       const kept = keptGamesRef.current;
-      const currentLoan = loanNow(current.prestito, pet, now);
+      /* Il prestito non entra in `kept`: le sfide ricevono solo giochi aperti. */
       const availableGames = openGames(pet, best, kept);
-      const goalGames = game && game !== currentLoan && !availableGames.includes(game)
-        ? [...availableGames, game]
-        : availableGames;
       return applyProgressEvent({
         world: current,
         pet,
@@ -4690,7 +4687,7 @@ if (zzzRef.current) {
         memory,
         at: now,
         petName: petNamesRef.current[pet] || pet,
-        availableGames: goalGames,
+        availableGames,
       });
     });
   };

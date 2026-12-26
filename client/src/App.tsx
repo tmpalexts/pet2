@@ -4776,10 +4776,12 @@ if (zzzRef.current) {
   const adoptServerMind = (raw: AnimalMind) => {
     const now = Date.now();
     const mind = parseMind(raw, now);
+    /* 0 = mai visitato: la creazione del profilo e il reset non sono ritorni. */
+    const returning = mind.ultimaVisitaMs > 0;
     writeMind(sim.current, applyVisit(mind, now, new Date(now).getHours()));
     sim.current.leak = false; sim.current.brim = undefined;
     mindLoadedRef.current = true;
-    recordProgressEvent("return", undefined, {
+    if (returning) recordProgressEvent("return", undefined, {
       kind: "return",
       title: "Il primo saluto",
       text: "Ci siamo rivisti: un momento bello da ricordare.",

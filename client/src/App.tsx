@@ -309,6 +309,8 @@ import { GameIcon, type GuideFrames } from "./features/play/GameGuide";
 import { needsGuide, rememberGuide } from "./features/play/guide";
 import { DifficultyPicker, ProgressPanel } from "./features/play/ProgressPanel";
 import { AmbientCycle } from "./features/room/AmbientCycle";
+import { ambientStyleAtDate } from "./engine/ambientCycle";
+import { tintedSprite } from "./engine/spriteTint";
 import { applyResult, clearRecords, loadRecords, saveRecords, EMPTY_RECORDS, type GameRecords } from "./features/play/gameRecords";
 import { MOUTH_BALL, MOUTH_CHEW, RUN_MOUTH, TUG_MOUTH, tunnelOpening } from "./features/play/propLayout";
 import { createRope, drawRope, ROPE_LEN, stepRope, type Pt, type Rope } from "./features/play/ropeSim";
@@ -831,7 +833,6 @@ const MEAL_OF = new Map<FrameDef, MealPose>(
   ([["nina", NINA_SET], ["buddy", BUDDY_SET], ["cookie", COOKIE_SET]] as const)
     .flatMap(([ch, set]) => [...set.meal.map((d, i) => [d, MEAL_POSES[ch][i] as MealPose] as const), [set.drink, DRINK_POSE[ch]] as const]),
 );
-const ALL_DEFS: FrameDef[] = [...new Set([...setDefs(NINA_SET), ...setDefs(BUDDY_SET), ...setDefs(COOKIE_SET)])];
 /* v18: insiemi di appartenenza per specie. Un FrameDef può apparire sul canvas SOLO se
    fa parte del FrameSet della specie attiva (niente lastGoodDef o touchPose di altri!). */
 const SPECIES_FRAME_SETS: Record<CharacterId, Set<FrameDef>> = {
@@ -1103,6 +1104,9 @@ export function App() {
   const [energyUi, setEnergyUi] = useState<number | null>(null);
   const [statsUi, setStatsUi] = useState<Stats3 & { anger: number; boredom: number }>({ ...BASE_NEEDS, anger: 0, boredom: 0 });
   const [wideRoomUi, setWideRoomUi] = useState<boolean>(() => typeof window !== "undefined" && typeof window.matchMedia === "function" ? window.matchMedia(WIDE_MEDIA_QUERY).matches : false);
+  const [ambientPhaseUi, setAmbientPhaseUi] = useState(() => ambientStyleAtDate(new Date()).phase);
+  const ambientPhaseRef = useRef(ambientPhaseUi);
+  ambientPhaseRef.current = ambientPhaseUi;
   const wideRoomRef = useRef<boolean>(wideRoomUi);
   const roomImgRef = useRef<HTMLImageElement>(null);
   wideRoomRef.current = wideRoomUi;
@@ -3787,11 +3791,10 @@ export function App() {
       }
     });
     (window as unknown as { __ninaReloadFrame?: (d: FrameDef) => void }).__ninaReloadFrame = (d) => { void loadDef(d); };
-    // Ordine di caricamento: prima TUTTE le pose di TUTTE le specie (pochi MB locali, veloce),
-    // con in cima la specie attiva così ogni transizione ha subito i suoi sprite pronti.
+    // Carica subito solo la specie attiva; gli altri set arrivano quando il
+    // personaggio viene scelto, senza download iniziali non necessari.
     const initialCh = (sim.current.character || "nina") as CharacterId;
     const initialSet = [...SPECIES_FRAME_SETS[initialCh]];
-    const rest = ALL_DEFS.filter((d) => !initialSet.includes(d));
     let preloadDoneCurrent = false;
     const markReady = () => {
       if (!preloadDoneCurrent) {
@@ -3806,10 +3809,7 @@ export function App() {
         await Promise.all(list.slice(i, i + 14).map(loadDef));
       }
     };
-    void Promise.race([loadBatch(initialSet), new Promise<void>((r) => window.setTimeout(r, 1400))]).then(() => {
-      markReady();
-      void loadBatch(rest).then(markReady);
-    });
+    void Promise.race([loadBatch(initialSet), new Promise<void>((r) => window.setTimeout(r, 1400))]).then(markReady);
     // Hook interno chiamato quando si cambia personaggio: precarica subito tutte le pose di quella specie.
     (window as unknown as { __ninaPreloadSpecies?: (ch: CharacterId) => void }).__ninaPreloadSpecies = (ch: CharacterId) => {
       if (!SPECIES_FRAME_SETS[ch]) return;
@@ -3834,8 +3834,9 @@ export function App() {
     const sctx = shadowSprite.getContext("2d");
     if (sctx) {
       const grad = sctx.createRadialGradient(128, 32, 4, 128, 32, 126);
-      grad.addColorStop(0, "rgba(30,10,25,0.55)");
-      grad.addColorStop(0.6, "rgba(30,10,25,0.28)");
+      grad.addColorStop(0, "rgba(30,10,25,0.62)");
+      grad.addColorStop(0.45, "rgba(30,10,25,0.36)");
+      grad.addColorStop(0.9, "rgba(30,10,25,0)");
       grad.addColorStop(1, "rgba(30,10,25,0)");
       sctx.fillStyle = grad;
       sctx.save();
@@ -4372,12 +4373,14 @@ const drawPose = (d: FrameDef, alphaVal: number) => {
         if (hiddenInBox || (hiddenInTunnel && !tunnelPeek)) return;
         const dm = dimsFor(d);
         if (!dm.img || dm.img.naturalWidth <= 0) return;
+        const source = tintedSprite(d.img!, ambientPhaseRef.current);
         if (tunnelPeek && s.session) {
           /* Disegna solo la testa ritagliata dentro l'uscita scelta. Il front
              layer del tunnel copre tutto il resto del corpo. */
           const peek = TUNNEL_PEEK_IMG[s.character];
           const img = canvasImg(peek.src);
           if (!img) return;
+          const peekSource = tintedSprite(img, ambientPhaseRef.current);
           const opening = tunnelOpening(s.session.prop.x, frontPetW(), groundY(), s.session.tunnelHole ?? "middle");
           const scale = Math.max((opening.rx * 2) / img.naturalWidth, (opening.ry * 2) / img.naturalHeight) * 1.12;
           const dw = img.naturalWidth * scale, dh = img.naturalHeight * scale;
@@ -4388,7 +4391,7 @@ const drawPose = (d: FrameDef, alphaVal: number) => {
           ctx.clip();
           ctx.translate(opening.cx, opening.cy);
           ctx.scale(facing, 1);
-          ctx.drawImage(img, -dw / 2, -dh * peek.noseY, dw, dh);
+          ctx.drawImage(peekSource, -dw / 2, -dh * peek.noseY, dw, dh);
           ctx.restore();
           return;
         }
@@ -4401,12 +4404,12 @@ const drawPose = (d: FrameDef, alphaVal: number) => {
           ctx.scale(facing, 1);
           const x0 = -mp.bowlX * dm.sc, cut = (mp.chewY - mp.footY) * dm.sc;
           const top = mp.chewY * dm.sc * mealChew(d === CHARACTERS[s.character].frames.drink ? 1 : CHARACTERS[s.character].frames.meal.indexOf(d) as 0 | 1 | 2, s.modeTime, reduced);
-          ctx.drawImage(dm.img, 0, mp.chewY - 1, mp.w, mp.h - mp.chewY + 1, x0, cut - dm.sc, dm.dw, (mp.h - mp.chewY + 1) * dm.sc);
-          ctx.drawImage(dm.img, 0, 0, mp.w, mp.chewY, x0, cut - top, dm.dw, top);
+          ctx.drawImage(source, 0, mp.chewY - 1, mp.w, mp.h - mp.chewY + 1, x0, cut - dm.sc, dm.dw, (mp.h - mp.chewY + 1) * dm.sc);
+          ctx.drawImage(source, 0, 0, mp.w, mp.chewY, x0, cut - top, dm.dw, top);
         } else if (s.mode === "held") {
           ctx.translate(s.anchor.x, s.anchor.y);
           ctx.rotate(-s.theta);
-          ctx.drawImage(dm.img, dm.bx, dm.by, dm.bw, dm.bh, -dm.dw / 2, -dm.dh * 0.12, dm.dw, dm.dh);
+          ctx.drawImage(source, dm.bx, dm.by, dm.bw, dm.bh, -dm.dw / 2, -dm.dh * 0.12, dm.dw, dm.dh);
         } else {
           ctx.translate(s.x, s.y - drawBob);
           ctx.rotate((s.visRot * Math.PI) / 180);
@@ -4417,9 +4420,9 @@ const drawPose = (d: FrameDef, alphaVal: number) => {
             /* te la porge da seduto: alto quanto la sua posa seduta normale */
             const sh = dimsFor(idleRefDef as FrameDef).dh;
             const sw = (sh * seated.naturalWidth) / seated.naturalHeight;
-            ctx.drawImage(seated, -sw / 2, -sh, sw, sh);
+            ctx.drawImage(tintedSprite(seated, ambientPhaseRef.current), -sw / 2, -sh, sw, sh);
           } else {
-            ctx.drawImage(dm.img, dm.bx, dm.by, dm.bw, dm.bh, -dm.axOff * dm.sc, -dm.dh, dm.dw, dm.dh);
+            ctx.drawImage(source, dm.bx, dm.by, dm.bw, dm.bh, -dm.axOff * dm.sc, -dm.dh, dm.dw, dm.dh);
             const mouth = ballInMouth ? RUN_MOUTH[s.character][CHARACTERS[s.character].frames.run.indexOf(d)] : undefined;
             const ballImg = mouth ? canvasImg(palliniaImg) : null;
             if (mouth && ballImg) {
@@ -5385,7 +5388,7 @@ if (zzzRef.current) {
           role="img"
           aria-label={`${charDef.name}, ${charDef.desc.toLowerCase()}`}
         />
-        <AmbientCycle wide={wideRoomUi} sleeping={sleepingUi === true} />
+        <AmbientCycle wide={wideRoomUi} sleeping={sleepingUi === true} onPhaseChange={setAmbientPhaseUi} />
 
         {bowlOn && (
           <div
@@ -5471,12 +5474,12 @@ if (zzzRef.current) {
           />
         )}
         {playPicker && !progressOpen && (
-          <div data-ui data-testid="play-picker" role="dialog" aria-label="Scegli un gioco" className="absolute left-2 right-2 z-[30] overflow-y-auto rounded-2xl bg-white/95 p-2 shadow-lg ring-1 ring-pink-200" style={{ bottom: 104, maxHeight: "calc(100% - 112px)" }}>
-            <div className="mb-1 flex items-center justify-between px-1">
+          <div data-ui data-testid="play-picker" role="dialog" aria-label="Scegli un gioco" className={`absolute z-[30] overflow-y-auto rounded-2xl bg-white/95 p-2 shadow-lg ring-1 ring-pink-200 ${wideRoomUi ? "left-auto right-4 w-[min(720px,max(320px,38vw))]" : "left-2 right-2"}`} style={wideRoomUi ? { top: 104, bottom: "auto", maxHeight: "calc(100% - 216px)" } : { top: 104, bottom: "auto", maxHeight: "min(42dvh, calc(100% - 220px))" }}>
+            <div className="sticky top-0 z-10 mb-1 flex items-center justify-between gap-2 bg-white/95 px-1 py-1">
               <span className="text-xs font-semibold text-[#5a2b47]">Che gioco facciamo?{gameRecords.serie >= 2 ? ` · ${gameRecords.serie} vittorie di fila` : ""}</span>
               <div className="flex shrink-0 items-center gap-1">
-                <button type="button" data-testid="open-progress" onClick={() => setProgressOpen(true)} className="min-h-9 rounded-full bg-pink-50 px-3 text-[11px] font-bold text-[#6b2f50]">Ricordi e obiettivi</button>
-                <button type="button" aria-label="Chiudi" onClick={() => setPlayPicker(false)} className="rounded-full px-2 text-sm text-[#5a2b47]">×</button>
+                <button type="button" data-testid="open-progress" onClick={() => setProgressOpen(true)} className="min-h-11 rounded-full bg-pink-50 px-3 text-xs font-bold text-[#6b2f50]">Ricordi e obiettivi</button>
+                <button type="button" aria-label="Chiudi" onClick={() => setPlayPicker(false)} className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full px-2 text-xl text-[#5a2b47]">×</button>
               </div>
             </div>
             <div className="mb-1.5 px-1" aria-live="polite">
@@ -5502,7 +5505,7 @@ if (zzzRef.current) {
                 onChange={(difficulty: GameDifficulty) => homeMutate((world) => withDifficulty(world, characterUi, difficulty))}
               />
             </div>
-            <div className="grid grid-cols-3 gap-1.5 landscape:grid-cols-5 portrait:min-[380px]:grid-cols-4">
+            <div className="grid grid-cols-3 gap-1.5">
               <button type="button" data-testid="play-mode-toy" onClick={() => { setPlayPicker(false); startOrStopInteractivePlay(); }} className={PICK}>
                 <span aria-hidden="true" className="block h-8 w-8 shrink-0 origin-[50%_61%] -translate-y-[11%] scale-[1.8]"><ToyPropIllustration character={characterUi} variant={specialToyUi && bondUnlockedForActive.includes("toy") ? "special" : undefined} /></span>
                 <span>{TOY_LABEL[characterUi]}</span>

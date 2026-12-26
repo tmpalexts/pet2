@@ -11,15 +11,21 @@ I pixel con alpha 1–63 sono registrati separatamente: spesso sono residui di c
 
 ## Warning da revisione visiva
 
-- Bordo: ./assets/frames3/affamata-0.webp: il soggetto tocca il bordo del WebP
-- Bordo: ./assets/frames3/amore-0.webp: il soggetto tocca il bordo del WebP
-- Bordo: ./assets/frames3/arrabbiata-0.webp: il soggetto tocca il bordo del WebP
-- Bordo: ./assets/frames-pro/atterra-0.webp: il soggetto tocca il bordo del WebP
-- Bordo: ./assets/coniglio/arrabbiata-1.webp: il soggetto tocca il bordo del WebP
-- Bordo: ./assets/frames-pro/gioco-bow-dx.webp: il soggetto tocca il bordo del WebP
-- Bordo: ./assets/frames-pro/gioco-bow.webp: il soggetto tocca il bordo del WebP
-- Bordo: ./assets/frames3/spaventata-0.webp: il soggetto tocca il bordo del WebP
-- Bordo: ./assets/frames3/triste-0.webp: il soggetto tocca il bordo del WebP
+Revisione del 26 dicembre 2026 sui nove file segnalati. Il controllo automático non trova pixel solidi fuori dai riquadri `RAW_BOXES`: gli avvisi segnalano un contatto con il bordo del WebP originale, non un ritaglio aggiuntivo del canvas. Le fotografie non sono state rigenerate o ritagliate perché non sono disponibili sorgenti ad alta risoluzione per restaurare eventuale anatomia mancante.
+
+| File | Esito della revisione |
+|---|---|
+| `frames3/affamata-0.webp` | Eccezione documentata: orecchie e zampe toccano il bordo originale; riquadro completo, nessun pixel solido oltre il box. |
+| `frames3/amore-0.webp` | Eccezione documentata: coda e bordo inferiore segue la posa originale; nessun ritaglio nel box. |
+| `frames3/arrabbiata-0.webp` | Eccezione documentata: coda e zampa sono a filo del file; il box contiene i pixel solidi. |
+| `frames3/spaventata-0.webp` | Eccezione documentata: coda e orecchie segue il crop fotografico; nessun overflow del box. |
+| `frames3/triste-0.webp` | Eccezione documentata: coda e bordo destro segue la posa; nessun overflow del box. |
+| `frames-pro/atterra-0.webp` | Eccezione documentata: coda e zampe a filo del WebP; il rendering non aggiunge taglio. |
+| `frames-pro/gioco-bow.webp` | Eccezione documentata: coda e zampa anteriore segue la posa di gioco; box completo. |
+| `frames-pro/gioco-bow-dx.webp` | Eccezione documentata: versione speculare con gli stessi limiti del file originale; box completo. |
+| `coniglio/arrabbiata-1.webp` | Eccezione documentata: orecchie, zampe e coda toccano il bordo originale; nessun overflow del box. |
+
+Gli originali restano invariati. `--strict` non viene attivo fino a quando non si dispone di una fonte ad alta risoluzione e di una nuova revisione visiva; il controllo CI continua a segnalare questi nove warning invece di nasconderli.
 
 ## Linea dei piedi dentro le clip
 

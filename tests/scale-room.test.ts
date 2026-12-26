@@ -16,14 +16,17 @@ function assert(cond: unknown, msg: string): asserts cond {
   else { failed += 1; console.error("✗ " + msg); }
 }
 
-// 1) Telefono verticale (320, 390, tablet 834x1112) identico a v21 al pixel!
+// 1) Telefono verticale: peluche al 27% della larghezza, limiti nominali 84..130 px.
+// I contatti seguono la stessa crescita della v21, invece di restare a scala 1.
 for (const [w, h] of [[320, 700], [390, 844], [375, 812], [430, 932], [834, 1112]] as const) {
-  const expectedBase = Math.max(68, Math.min(102, w * 0.22));
-  assert(Math.abs(computeBasePetWidth(w, h) - expectedBase) < 1e-9, `base telefono invariata a ${w}x${h}`);
+  const expectedBase = Math.max(84, Math.min(130, w * 0.27));
+  const legacyBase = Math.max(68, Math.min(102, w * 0.22));
+  assert(Math.abs(computeBasePetWidth(w, h) - expectedBase) < 1e-9, `base telefono 27% con limiti a ${w}x${h}`);
   assert(Math.abs(computePetWidth(w, h, 1.35) - expectedBase * 1.35) < 1e-9, `sizeScale telefono a ${w}x${h}`);
   assert(!isWideStage(w, h), `portrait non e' wide a ${w}x${h}`);
   assert(groundYFor(w, h, false) === h - 140, `groundY portrait invariato a ${w}x${h}`);
-  assert(gameContactScale(w, h, 1) === 1, `gameContactScale portrait = 1 a ${w}x${h}`);
+  assert(Math.abs(gameContactScale(w, h, 1) - expectedBase / legacyBase) < 1e-9, `gameContactScale segue il peluche a ${w}x${h}`);
+  assert(Math.abs(gameContactScale(w, h, 1.35) - expectedBase * 1.35 / legacyBase) < 1e-9, `contatti e sizeScale sono coerenti a ${w}x${h}`);
 }
 
 // 2) Taglia wide obiettivo: 1440x900 intorno a ninaW 144 (~164 px drawH seduta) e crescita vs v21 (>1,35x)

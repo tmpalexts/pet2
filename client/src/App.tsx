@@ -300,7 +300,7 @@ import { isBallInMouth, isHiddenInTunnel, isInsideBox, isPeekingFromTunnel, mode
 import { ContactShadow } from "./features/props/objectArt";
 import { SessionLayer, type SessionLayerHandle } from "./features/play/SessionLayer";
 import { TUNNEL_PEEK_IMG } from "./features/play/tunnelPeek";
-import { SessionHud, SessionResult, StarIcon, type SessionResultView } from "./features/play/SessionHud";
+import { SessionHud, SessionResult, StarIcon, starCountLabel, type SessionResultView } from "./features/play/SessionHud";
 import { sessionEndLine, sessionLine } from "./features/play/sessionLines";
 import { HeartIcon, Icon, MoonIcon } from "./components/icons";
 import { CHAT_OFFERS, offerLabel, type ChatOffer, type GameId } from "../../shared/gameCatalog";
@@ -309,9 +309,11 @@ import { GameIcon, type GuideFrames } from "./features/play/GameGuide";
 import { needsGuide, rememberGuide } from "./features/play/guide";
 import { DifficultyPicker, ProgressPanel } from "./features/play/ProgressPanel";
 import { AmbientCycle } from "./features/room/AmbientCycle";
+import { FirstMinuteGuide } from "./features/onboarding/FirstMinuteGuide";
 import { ambientStyleAtDate } from "./engine/ambientCycle";
 import { tintedSprite } from "./engine/spriteTint";
-import { applyResult, clearRecords, loadRecords, saveRecords, EMPTY_RECORDS, type GameRecords } from "./features/play/gameRecords";
+import { applyResult, clearRecords, loadRecords, recordStars, saveRecords, EMPTY_RECORDS, type GameRecords } from "./features/play/gameRecords";
+import { vibrateFeedback } from "./engine/vibration";
 import { MOUTH_BALL, MOUTH_CHEW, RUN_MOUTH, TUG_MOUTH, tunnelOpening } from "./features/play/propLayout";
 import { createRope, drawRope, ROPE_LEN, stepRope, type Pt, type Rope } from "./features/play/ropeSim";
 import cordaImg from "./assets/oggetti/corda.webp";
@@ -365,7 +367,7 @@ import { BOWL_ONLY, DRINK_POSE, WATER_ONLY, MEAL_MS, MEAL_POSES, mealChew, mealS
 import { allowAgain, canLeak } from "../../shared/bathroom";
 import { borrow, canBorrow, loanNow } from "../../shared/gameLoan";
 import { createWorld, healthOf, withHealth, withDifficulty, knockObject, repairObject, addMess, relieve, cleanMesses, registerCare, dayNumber, homeObjectBlock, careCard, carePrizeDue, carePrizeTaken, growthStage, type WorldState, type ObjId } from "../../shared/homeWorld";
-import { DEFAULT_GAME_DIFFICULTY, type GameDifficulty } from "../../shared/gameDifficulty";
+import { DEFAULT_GAME_DIFFICULTY, DIFFICULTY_LABEL, type GameDifficulty } from "../../shared/gameDifficulty";
 import { applyProgressEvent, type ProgressEvent, type ProgressMemory } from "../../shared/progress";
 import { normalizeCollectionSelection, unlockedCollectionItems } from "../../shared/collection";
 import { AUTONOMY_LABEL, AUTONOMY_MEMORY_MODES, isAutonomyMode } from "../../shared/autonomy";
@@ -991,6 +993,10 @@ export function App() {
   const sessionLayerRef = useRef<SessionLayerHandle | null>(null);
   const [sessionResult, setSessionResult] = useState<null | SessionResultView>(null);
   const [gameRecords, setGameRecords] = useState<GameRecords>(EMPTY_RECORDS);
+  const [firstMinuteOpen, setFirstMinuteOpen] = useState(false);
+  const [firstMinuteStep, setFirstMinuteStep] = useState<"cuddle" | "game" | "done">("cuddle");
+  const [firstMinuteStars, setFirstMinuteStars] = useState(0);
+  const firstMinuteGameRef = useRef(false);
   /* v23: mondo della casa (oggetti, sporco, cure) letto dalla mente ogni 300 ms, solo se cambia */
   const [homeView, setHomeView] = useState<null | { world: WorldState; day: number }>(null);
   const [wallUi, setWallUi] = useState(() => Date.now());
@@ -1146,6 +1152,12 @@ export function App() {
   const [soundOn, setSoundOn] = useState<boolean>(() => {
     try { return window.localStorage.getItem("nina-suoni") === "on"; } catch { return false; }
   });
+  const [vibrationOn, setVibrationOn] = useState<boolean>(() => {
+    try { return window.localStorage.getItem("nina-vibrazione") === "on"; } catch { return false; }
+  });
+  const vibrationRef = useRef(vibrationOn);
+  vibrationRef.current = vibrationOn;
+  const feedback = (event: "grab" | "point" | "cuddle") => { vibrateFeedback(vibrationRef.current, event); };
 
   const stageRef = useRef<HTMLDivElement | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
@@ -1584,6 +1596,7 @@ export function App() {
       burst("heart", 10);
       const pool = FIRST_MEET_SALUTI[sp] || FIRST_MEET_SALUTI.nina;
       say(pool[0], 5600);
+      openFirstMinute();
       sim.current.emotionOverride = "amore";
       sim.current.emotionUntil = performance.now() + 6000;
       if (!sim.current.sleeping) {
@@ -2097,6 +2110,7 @@ export function App() {
     applyMindLocal("gentle");
     countCare();
     showCare("cuddle");
+    feedback("cuddle");
     act.mutate({ action: "cuddle", eventId });
   }
 
@@ -2128,6 +2142,7 @@ export function App() {
       s.nextThink = now + 5200; s.vx = 0;
       s.emotionOverride = "amore"; s.emotionUntil = now + 3200;
     }
+    feedback("cuddle");
     burst("heart", 6);
     act.mutate({ action: "cuddle", eventId });
   }
@@ -2245,6 +2260,7 @@ export function App() {
       s.bowlUntil = 0; setBowlOn(false);
       if (wantsBelly(s)) lieOnBack(now);
       else { s.mode = "purr"; s.modeEnd = now + 4600; s.nextThink = now + 12000; }
+      feedback("cuddle");
       burst("heart", 7);
     } else if (action === "play") {
       /* v23: «Gioca» apre la scelta del gioco; se un gioco è già in corso lo ferma come prima */
@@ -2253,6 +2269,25 @@ export function App() {
       return;
     }
     act.mutate(actionCall);
+  }
+
+  function openFirstMinute() {
+    firstMinuteGameRef.current = false;
+    setFirstMinuteStars(0);
+    setFirstMinuteStep("cuddle");
+    setFirstMinuteOpen(true);
+  }
+  function completeFirstMinute(stars: number) {
+    if (!firstMinuteGameRef.current) return;
+    firstMinuteGameRef.current = false;
+    setFirstMinuteStars(stars);
+    setFirstMinuteStep("done");
+    setFirstMinuteOpen(true);
+  }
+  function skipFirstMinute() {
+    firstMinuteGameRef.current = false;
+    setFirstMinuteOpen(false);
+    setFirstMinuteStep("cuddle");
   }
 
   /* v23: avvio/arresto delle sessioni di gioco a modalità */
@@ -2294,8 +2329,11 @@ export function App() {
   }
   function stopSessionUi() {
     const s = sim.current;
+    const guided = firstMinuteGameRef.current;
+    const sess = s.session;
     endSession(s);
     setSessionView(null);
+    if (guided) completeFirstMinute(sess ? sessionStars(sess) : 0);
   }
   /* eventi della sessione: parole, suoni, punteggio, dispetti (mente), bagno */
   handleSessionEventRef.current = (id, event, sess) => {
@@ -2309,8 +2347,9 @@ export function App() {
     } else if (event === "relief") {
       sim.current.leak = false;
       homeMutate((w) => relieve(w, sess.prop.x / Math.max(1, sizeRef.current.w), Date.now()));
-    } else if (event === "point") burst("star", 3);
-    else if (event === "heart") burst("heart", 4);
+    } else if (event === "grab") feedback("grab");
+    else if (event === "point") { feedback("point"); burst("star", 3); }
+    else if (event === "heart") { feedback("cuddle"); burst("heart", 4); }
     else if (event === "done" && id !== "bagno") { finishSessionUi(id, sess); return; }
     if (soundRef.current) {
       if (event === "pounce" || event === "shoo") playSound("jump", sim.current.character);
@@ -2328,11 +2367,12 @@ export function App() {
     say(sessionEndLine(sess), 2600);
     if (fromChat) setChatMsgs((prev) => [...prev, { role: "nina", text: `${offerLabel(id)}: ${sessionEndLine(sess)}` }]);
     const esito = sess.esito ?? "pari";
+    const stars = sessionStars(sess);
+    completeFirstMinute(stars);
     if (sess.lastInput === undefined) return;
     sim.current.thirsty = true; /* un gioco vero mette sete: appena si è riposato va a bere */
-    const stars = sessionStars(sess);
     const profile = activeProfileIdRef.current;
-    const next = applyResult(loadRecords(profile), id, esito, stars);
+    const next = applyResult(loadRecords(profile), id, esito, stars, sim.current.character, sess.difficulty);
     saveRecords(profile, next);
     setGameRecords(next);
     setSessionResult({ id, esito, stars, serie: next.serie, gained: null, capReached: false });
@@ -2494,7 +2534,7 @@ export function App() {
   const [prizeReady, setPrizeReady] = useState(false);
   const prizeFromRef = useRef(0);
   /* mai sopra un gioco, un menu o la chat: aspetta che siano chiusi */
-  const prizeBlocked = Boolean(sessionView || playUi || playPicker || chatOpen || settingsOpen || editingName);
+  const prizeBlocked = Boolean(sessionView || playUi || playPicker || chatOpen || settingsOpen || editingName || firstMinuteOpen);
   const bondCelebration = !prizeReady || prizeBlocked ? null : prizes[0] ?? null;
   /* uno alla volta: il prossimo aspetta un momento, così un doppio tocco non lo chiude senza averlo visto */
   const closePrize = (restMs = 900) => { setPrizes((q) => q.slice(1)); setPrizeReady(false); prizeFromRef.current = performance.now() + restMs; };
@@ -2537,6 +2577,7 @@ export function App() {
   /* Il prestito permette di giocare, ma non conta come gioco aperto per le sfide. */
   const goalGamesOpen = openGames(characterUi, bestPoints, keptGames);
   const gamesOpen = openGames(characterUi, bestPoints, loan ? [...keptGames, loan] : keptGames);
+  const activeDifficulty = homeView?.world.difficolta?.[characterUi] ?? DEFAULT_GAME_DIFFICULTY;
   sim.current.bellyOpen = bestPoints >= BELLY_POINTS && !prizes.some((p) => p.kind === "belly"); /* prima arriva il cartoncino, poi lo fa */
 
   useEffect(() => {
@@ -4810,7 +4851,13 @@ if (zzzRef.current) {
       void flushMindRef.current();
     };
     const periodic = window.setInterval(save, 30000);
-    const onVisibilityChange = () => { if (document.visibilityState === "hidden") save(); };
+    const onVisibilityChange = () => {
+      if (document.visibilityState !== "hidden") return;
+      /* Una partita non deve continuare in background: la si interrompe senza
+         attribuirle una vittoria, una sconfitta o una penalità. */
+      if (sim.current.session) stopSessionUi();
+      save();
+    };
     /* pagehide può arrivare con la pagina ancora visibile: non deve dipendere da visibilityState. */
     const onPageHide = () => save();
     document.addEventListener("visibilitychange", onVisibilityChange);
@@ -4901,6 +4948,7 @@ if (zzzRef.current) {
          Si entra in "held" SOLO quando il puntatore si sposta davvero (> 15px in onPointerMove). */
       const nowMs = performance.now();
       grabRef.current = { pending: true, downOnPet: true, startX: p.x, startY: p.y, pressStart: nowMs };
+      feedback("grab");
       /* il tocco ferma il gesto di riposo: tenere il fotogramma di un battito lo lascerebbe a occhi chiusi */
       const { idle, smile, wink } = CHARACTERS[s.character].frames;
       const gesture = idle.indexOf(s.curDef) > 0 || s.curDef === smile || s.curDef === wink;
@@ -5344,6 +5392,14 @@ if (zzzRef.current) {
       return next;
     });
   };
+  const toggleVibration = () => {
+    setVibrationOn((prev) => {
+      const next = !prev;
+      try { window.localStorage.setItem("nina-vibrazione", next ? "on" : "off"); } catch { /* sessione */ }
+      return next;
+    });
+    if (!vibrationOn) vibrateFeedback(true, "point");
+  };
 
   const buttons: { action: ActionKind; label: string; icon: ReactNode; bg: string; aria: string }[] = [
     { action: "feed", label: "Pappa", icon: characterUi === "buddy" ? <BoneIcon className="h-6 w-6" /> : characterUi === "cookie" ? <CarrotIcon className="h-6 w-6" /> : <FishIcon className="h-6 w-6" />, bg: "#f59e0b", aria: `Dai la pappa a ${charDef.name}` },
@@ -5418,12 +5474,12 @@ if (zzzRef.current) {
             style={hudPanel(wideRoomUi ? 400 : 440)}
             guide={{
               character: characterUi, frames: guideFramesOf(charDef.frames), wide: wideRoomUi, low: sizeRef.current.h < 480,
-              first: needsGuide(sessionView.id as GameId, gameRecords, activeProfileIdRef.current),
-              onLearned: () => rememberGuide(sessionView.id as GameId, activeProfileIdRef.current),
+              first: needsGuide(sessionView.id as GameId, gameRecords, activeProfileIdRef.current, undefined, characterUi, sim.current.session?.difficulty ?? activeDifficulty),
+              onLearned: () => rememberGuide(sessionView.id as GameId, activeProfileIdRef.current, undefined, characterUi, sim.current.session?.difficulty ?? activeDifficulty),
             }}
           />
         )}
-        {sessionResult && !sessionView && !bondCelebration && (
+        {sessionResult && !sessionView && !bondCelebration && !firstMinuteOpen && (
           <SessionResult
             result={sessionResult} petName={charDef.name}
             prize={<NextPrize pet={characterUi} points={bondPoints} best={bestPoints} won={keptGames} full={bondFull} compact />}
@@ -5501,7 +5557,7 @@ if (zzzRef.current) {
             )}
             <div className="mb-1.5">
               <DifficultyPicker
-                value={homeView?.world.difficolta?.[characterUi] ?? DEFAULT_GAME_DIFFICULTY}
+                value={activeDifficulty}
                 onChange={(difficulty: GameDifficulty) => homeMutate((world) => withDifficulty(world, characterUi, difficulty))}
               />
             </div>
@@ -5524,7 +5580,7 @@ if (zzzRef.current) {
                   <span className="flex flex-col items-center gap-0.5">
                   <span>{m.label}</span>
                   {m.id === loan && <span data-testid="loan-today" className="whitespace-nowrap text-[11px] font-bold text-[#a3195b]">In prova oggi</span>}
-                  <span className="flex" role="img" aria-label={`Record: ${gameRecords.stelle[m.id] ?? 0} stelle su 3`}>{[0, 1, 2].map((i) => <StarIcon key={i} on={i < (gameRecords.stelle[m.id] ?? 0)} size={13} />)}</span>
+                  <span className="flex" role="img" aria-label={`Record ${DIFFICULTY_LABEL[activeDifficulty]}: ${starCountLabel(recordStars(gameRecords, characterUi, activeDifficulty, m.id))} su 3`}>{[0, 1, 2].map((i) => <StarIcon key={i} on={i < recordStars(gameRecords, characterUi, activeDifficulty, m.id)} size={13} />)}</span>
                   </span>
                 </button>
               ))}
@@ -5883,6 +5939,23 @@ if (zzzRef.current) {
           </nav>
         </div>
 
+        <FirstMinuteGuide
+          open={firstMinuteOpen && !mustGiveName}
+          step={firstMinuteStep}
+          stars={firstMinuteStars}
+          petName={charDef.name}
+          onCuddle={() => { if (blockRecovery()) return; applyLocalAction("cuddle", true); setFirstMinuteStep("game"); }}
+          onPlay={() => {
+            if (blockRecovery() || gamesShut()) return;
+            firstMinuteGameRef.current = true;
+            setFirstMinuteOpen(false);
+            startSessionUi("pallina");
+          }}
+          onSkip={skipFirstMinute}
+          onClose={() => { setFirstMinuteOpen(false); setSessionResult(null); }}
+          onRepeat={openFirstMinute}
+        />
+
         <Suspense fallback={null}>
           {settingsOpen && draftTraits && (
             <LazySettingsPanel
@@ -5962,6 +6035,9 @@ if (zzzRef.current) {
               reset={{ ...reset, mutate: () => reset.mutate(asyncProfileContext()) }}
               soundOn={soundOn}
               toggleSound={toggleSound}
+              vibrationOn={vibrationOn}
+              toggleVibration={toggleVibration}
+              onRepeatFirstMinute={() => { closeSettings(); openFirstMinute(); }}
               settingsNotice={settingsNotice}
               version={BUILD_VERSION}
               downloadSources={downloadSourcesZip}

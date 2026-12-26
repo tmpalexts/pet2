@@ -1,7 +1,6 @@
-// Motori AI della demo online: la logica è quella dell'app (`server/ai-settings.ts`), ma le chiamate partono dal browser
-// di chi gioca e la scelta, con l'eventuale chiave, resta nel suo `localStorage`.
-// Come nell'app si parte dall'AI online gratuita, senza domande; se non risponde nessuno c'è il motore integrato.
-import { AI_PRESETS, createAiManager, type AiPresetPublic, type AiProviderId } from "../../../server/ai-settings";
+// Motori AI della demo: il core condiviso non contiene file, path o variabili d'ambiente del server.
+// La scelta e il consenso restano nel localStorage; le chiavi enterprise non sono ammesse in questa build.
+import { AI_PRESETS, createAiManager, type AiPresetPublic, type AiProviderId } from "../../../server/ai-settings-core";
 
 export const DEMO_AI_STORAGE_KEY = "nina-demo-ai-v1";
 
@@ -16,7 +15,7 @@ const TEXTS: Partial<Record<AiProviderId, Partial<AiPresetPublic>>> = {
   },
   free: {
     label: "AI online gratis (usa Internet)",
-    hint: `Nessuna chiave e nessun account. I messaggi della chat, il nome e i ricordi usati per rispondere vanno a OVHcloud (Europa) o a Kilo Gateway, dove i fornitori gratuiti possono registrare i testi e usarli per migliorare i loro modelli. ${FALLBACK}`,
+    hint: `Nessuna chiave e nessun account. Con il consenso di un adulto, solo il messaggio corrente minimizzato e il contesto minimo di gioco vanno a OVHcloud (Europa) o a Kilo Gateway; nome, ID, ricordi e storico restano in questo browser. ${FALLBACK}`,
   },
   gemini: { hint: `Usa i server di Google su Internet: i messaggi scritti nella chat vengono inviati a Google. ${FALLBACK}` },
   groq: { hint: `Risposte molto veloci dai server di Groq: i messaggi della chat vengono inviati su Internet. ${FALLBACK}` },
@@ -27,6 +26,20 @@ const DEMO_AI_PRESETS: AiPresetPublic[] = AI_PRESETS.map((p) => ({ ...p, ...TEXT
 export function createBrowserAi(storage: KeyValue | null, webOrigin: string) {
   /* se il browser blocca il salvataggio, la scelta vale finché la pagina resta aperta */
   let memory: string | null = null;
+  // Rimuove una eventuale chiave legacy da localStorage: la demo non deve conservarla.
+  const scrubLegacyKey = () => {
+    try {
+      const raw = storage?.getItem(DEMO_AI_STORAGE_KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw) as Record<string, unknown>;
+        if (typeof parsed.apiKey === "string" && parsed.apiKey) {
+          delete parsed.apiKey;
+          storage?.setItem(DEMO_AI_STORAGE_KEY, JSON.stringify(parsed));
+        }
+      }
+    } catch { /* storage bloccato o dato legacy non JSON: il manager resta fail-closed */ }
+  };
+  scrubLegacyKey();
   return createAiManager({
     store: {
       read() {
@@ -41,6 +54,7 @@ export function createBrowserAi(storage: KeyValue | null, webOrigin: string) {
       },
     },
     env: {},
+    allowApiKeys: false,
     presets: DEMO_AI_PRESETS,
     webOrigin,
   });

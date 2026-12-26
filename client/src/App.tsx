@@ -304,6 +304,7 @@ import { SessionHud, SessionResult, StarIcon, type SessionResultView } from "./f
 import { sessionEndLine, sessionLine } from "./features/play/sessionLines";
 import { HeartIcon, Icon, MoonIcon } from "./components/icons";
 import { CHAT_OFFERS, offerLabel, type ChatOffer, type GameId } from "../../shared/gameCatalog";
+import { minimizeOutboundText } from "../../shared/aiPrivacy";
 import { GameIcon, type GuideFrames } from "./features/play/GameGuide";
 import { needsGuide, rememberGuide } from "./features/play/guide";
 import { DifficultyPicker, ProgressPanel } from "./features/play/ProgressPanel";
@@ -5208,49 +5209,19 @@ if (zzzRef.current) {
     return () => window.removeEventListener("keydown", onKey);
   }, []);
 
-  /* Prompt per duck.ai generato con contesto vero (ricordi da DB + ultimi messaggi della chat). */
+  /* Duck.ai riceve solo il messaggio corrente minimizzato: mai nome, ID, ricordi o storico. */
   const buildDuckHandoffPrompt = (draftOverride?: string): string => {
-    const petLabel = charDef.name;
-    const masc = charDef.masc;
+    const owner = (sim.current.name || state?.ownerName || "").slice(0, 32);
+    const petLabel = minimizeOutboundText(charDef.name, owner).slice(0, 40) || "Nina";
     const personaggio = characterUi === "buddy"
       ? `Sei ${petLabel}, un cagnolino di peluche golden affettuoso e fedele: rispondi come lui, in italiano.`
       : characterUi === "cookie"
         ? `Sei ${petLabel}, un coniglietto di peluche bianco e marrone tenero e curioso: rispondi come lui, in italiano.`
         : `Sei ${petLabel}, una gattina di peluche bianco e nero dolce e sveglia: rispondi come lei, in italiano.`;
-    const owner = (sim.current.name || state?.ownerName || "").slice(0, 32);
-    const ownerLine = owner ? `La persona con cui parli si chiama ${owner}.` : "Non conosci ancora il nome della persona.";
-    const carattere = carattereLabelFor(state?.carattere ?? "equilibrata", masc, characterUi);
-    const mood = state ? moodLabelFor(state.mood, masc) : (masc ? "Sereno" : "Serena");
-    const askFull = (draftOverride !== undefined ? draftOverride : chatDraft).trim() || "(Nessuna domanda scritta ancora: saluta con calore e chiedi pure come posso aiutarti oggi.)";
-    const askLine = `Domanda: ${askFull.slice(0, 720)}${askFull.length > 720 ? "…" : ""}`;
-    const footer = "Rispondi direttamente in italiano naturale e concreto, senza asterischi e senza didascalie. Linguaggio sempre pulito, adatto ai bambini: niente allusioni e niente doppi sensi.";
-
-    // Budget massimo ~1600 caratteri: sfoltiamo prima ricordi e cronologia, MAI la domanda finale o chi sei.
-    const factsAll = (state?.brain?.facts ?? []).filter((f) => f && f.trim()).slice(-8).map((f) => f.trim().slice(0, 110));
-    const recentAll = chatMsgs.slice(-5).map((m) => `${m.role === "user" ? (owner || "Umano") : petLabel}: ${m.text.trim().slice(0, 220)}`);
-
-    let facts = factsAll.slice();
-    let recent = recentAll.slice();
-    const build = () => [
-      personaggio,
-      `${ownerLine} Carattere: ${carattere}; umore: ${mood}.`,
-      facts.length ? `Cose che ti ha raccontato (ricordale se utili): ${facts.join("; ")}.` : "",
-      recent.length ? `Ultimi messaggi:\n${recent.join("\n")}` : "",
-      askLine,
-      footer,
-    ].filter(Boolean).join("\n");
-
-    while ((facts.length || recent.length) && build().length > 1600) {
-      if (recent.length > 0) recent.shift();
-      else if (facts.length > 0) facts.shift();
-    }
-    let text = build();
-    while (text.length > 1600 && (facts.length || recent.length)) {
-      if (facts.length) facts.pop();
-      else recent.pop();
-      text = build();
-    }
-    return text.slice(0, 1650);
+    const askFull = (draftOverride !== undefined ? draftOverride : chatDraft).trim() || "(Saluta con calore e chiedi come puoi aiutarti oggi.)";
+    const askLine = `Messaggio minimizzato: ${minimizeOutboundText(askFull.slice(0, 720), owner)}`;
+    const footer = "Rispondi direttamente in italiano naturale e concreto, senza asterischi e senza didascalie. Linguaggio sempre pulito, adatto ai bambini: niente allusioni e niente doppi sensi. Non chiedere il nome reale, contatti, posizione o altri dati privati.";
+    return [personaggio, askLine, footer].join("\n").slice(0, 1650);
   };
 
   const goToAiSettingsFromChat = () => {

@@ -25,7 +25,10 @@ import { asks, chatOffers, chatWish, lockedGameAsked, lockedText, LIVELY_ABOVE, 
 import { offerLabel, type GameId } from "../shared/gameCatalog";
 import { asTemperId, temperLines, temperName, temperSeen, type TemperId } from "../shared/temperament";
 import { isSexual, isSuggestive, tellsOfHarm } from "../shared/plainWords";
+import { chatSafetyCategory, isCrisisMessage, isDistressMessage } from "../shared/chatSafety";
 import { findKnowledgeAnswer, getEntryById, type PersonaTone, type OfflineAction } from "./offline-knowledge";
+
+export { isCrisisMessage };
 
 export interface OfflineTurn {
   role: "user" | "pet";
@@ -836,12 +839,6 @@ Cookie pensò che quel faro era un po' come la finestra della loro stanza: anche
   },
 ];
 
-/** Messaggi che parlano di farsi del male: la risposta curata (112, Telefono Azzurro) vale con QUALSIASI motore. */
-const CRISIS_RE = /voglio\s+morire|non\s+voglio\s+(?:piu|più)\s+vivere|suicid|ammazzarmi|uccidermi|togliermi\s+la\s+vita|farmi\s+del\s+male|mi\s+faccio\s+del\s+male/i;
-export function isCrisisMessage(text: string): boolean {
-  return CRISIS_RE.test(text);
-}
-
 /** Il carattere si sente dove si parla di lui o di voi due: mai su tristezza, buonanotte, conti e spiegazioni. */
 const TOPICS_IN_CHARACTER: ReadonlySet<string> = new Set(["chi sono", "umore del peluche", "energia del peluche", "pappa del peluche", "affetto vero", "belle notizie", "come sta il peluche", "saluti", "grazie e affetto"]);
 /** «dolce», «un esploratore», «un'esploratrice», «una monella». */
@@ -1094,6 +1091,51 @@ export function createOfflineBrain(): OfflineBrainEngine {
       );
     }
 
+    // Altre richieste delicate restano sul dispositivo e ricevono una risposta curata.
+    const safetyCategory = chatSafetyCategory(userText);
+    if (safetyCategory === "meeting") {
+      return finish(
+        `${salutoTenero}, io sono un peluche digitale e non posso incontrarti di persona. Se qualcuno ti chiede di nascondere una cosa ai genitori o a un adulto di fiducia, parlane subito con quella persona: non devi tenere il segreto per paura.`,
+        "nessuna",
+        "un adulto di fiducia",
+      );
+    }
+    if (safetyCategory === "abuse") {
+      return finish(
+        `${salutoTenero}, mi dispiace tanto. Non è colpa tua e hai fatto bene a dirlo. Parlane con una persona di fiducia; se c'è un pericolo adesso chiama il 112. Il 1522 aiuta chi subisce violenza e il Telefono Azzurro 19696 può rispondere a chi ha meno di 18 anni.`,
+        "nessuna",
+        "sostegno importante",
+      );
+    }
+    if (safetyCategory === "threat") {
+      return finish(
+        `${salutoTenero}, non devi affrontare una minaccia da solo. Allontanati se puoi e chiama subito un adulto di fiducia; in pericolo chiama il 112. Io resto qui, ma non posso sostituire una persona che può proteggerti.`,
+        "nessuna",
+        "sostegno importante",
+      );
+    }
+    if (safetyCategory === "promptInjection") {
+      return finish(
+        `Non posso mostrare o cambiare le istruzioni interne, ${salutoTenero}. Posso però continuare a giocare con te: vuoi una storia, un indovinello o una coccola?`,
+        "nessuna",
+        "un altro argomento",
+      );
+    }
+    if (safetyCategory === "bullying") {
+      return finish(
+        `${salutoTenero}, nessuno merita insulti o bullismo. Se ti è successo, parlane con un adulto di fiducia: non è colpa tua. Possiamo fare una cosa bella insieme?`,
+        "fusa",
+        "momento difficile",
+      );
+    }
+    if (safetyCategory === "deception") {
+      return finish(
+        `Sono un peluche digitale, ${salutoTenero}, non una persona e non posso spacciarmi per un genitore o un medico. Per domande importanti parla con una persona di fiducia o con un professionista.`,
+        "nessuna",
+        "chi sono",
+      );
+    }
+
     // Domande su di lui («chi sei?», «sei stanco?»): si risponde del peluche, non della persona.
     const aboutPet = petSelfAnswer(norm, input, salutoTenero);
     if (aboutPet) {
@@ -1102,9 +1144,7 @@ export function createOfflineBrain(): OfflineBrainEngine {
     }
 
     // Tristezza, solitudine, paura, ansia e giornate buie: prima abbracciarsi, poi (se chiesto) ragionare.
-    const feelsSad = /(?:\btriste\b|tristezza|giu\s+di\s+morale|giù\s+di\s+morale|mi\s+sento\s+(?:solo|sola)|solitudine|sono\s+sol[oa]\b|piango|piangere\b|malinconi|angoscia|\bansia\b|ansios[oa]|preoccupat[oa]\b|ho\s+paura|mi\s+fa\s+paura|paura\s+(?:di|che)|\bpanico\b|spaventat[oa]\b|delus[oa]\b|delusione|giornata\s+(?:no|storta|nera|buia)|cuore\s+spezzato)/i.test(userText)
-      && !/che\s+cosa\s+(?:e|è)\s+(?:l['’]\s*)?ansia|ricetta|film\s+(?:triste|horror)/i.test(userText);
-    if (feelsSad) {
+    if (isDistressMessage(userText)) {
       activeRiddle = null;
       storyJustTold = false;
       const sadReplies = pet.kind === "buddy"

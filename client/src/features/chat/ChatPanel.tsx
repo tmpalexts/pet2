@@ -6,6 +6,8 @@ import { buildNinaChatUrl } from "./duckUrl";
 import { CHAT_MAX_CHARS, offerLabel, type ChatOffer } from "../../../../shared/gameCatalog";
 import { HeartIcon, MoonIcon } from "../../components/icons";
 import { GameIcon } from "../play/GameGuide";
+import ChatAiConsentBanner from "./ChatAiConsentBanner";
+import { hasActiveExternalConsent, type AiStatusInfo } from "../ai/aiShared";
 
 export type ChatAction = "testatina" | "fusa" | "impastamento" | "miagolio" | "stiracchiamento" | "salto" | "nessuna";
 export type ChatPose = ChatAction | "pensando" | "saluto";
@@ -103,7 +105,7 @@ export interface ChatPanelProps {
 /**
  * Modale Chat di compagnia (Lotto 4B, estratta da App.tsx).
  * Contiene chip `starterPrompts`, lista messaggi e campo invio `name="message"`.
- * Nessun banner tecnico del motore sulla schermata di gioco/chat: lo stato del motore sta solo in Impostazioni.
+ * Il banner di attivazione e revoca resta nella chat; le opzioni advanced sono in Impostazioni.
  */
 export default function ChatPanel({
   petName,
@@ -130,21 +132,31 @@ export default function ChatPanel({
 }: ChatPanelProps) {
   const [showDuckBox, setShowDuckBox] = useState(false);
   const [duckPaste, setDuckPaste] = useState("");
-  /* Quando il motore è online chi scrive deve saperlo, anche senza aprire le Impostazioni. */
-  const [onlineAi, setOnlineAi] = useState(false);
+  /* Il banner e Duck.ai dipendono dal consenso esterno effettivo, non dalla sola preferenza. */
+  const [aiStatus, setAiStatus] = useState<AiStatusInfo | null>(null);
+  const [aiStatusReady, setAiStatusReady] = useState(false);
+  const onlineAi = hasActiveExternalConsent(aiStatus);
   useEffect(() => {
     let alive = true;
     fetch("/api/ai-status")
       .then((r) => (r.ok ? r.json() : null))
-      .then((d: { provider?: string } | null) => {
+      .then((d: AiStatusInfo | null) => {
         if (!alive || !d) return;
-        setOnlineAi(["free", "gemini", "groq"].includes(d.provider ?? ""));
+        setAiStatus(d);
+        setAiStatusReady(true);
       })
-      .catch(() => { /* server locale non raggiungibile: nessuna nota */ });
+      .catch(() => { /* server locale non raggiungibile: nessun invio esterno */ })
+      .finally(() => { if (alive) setAiStatusReady(true); });
     return () => { alive = false; };
   }, []);
 
   const openDuckAiSync = () => {
+    // Non aprire mai duck.ai con dati della chat senza un consenso attivo appena letto.
+    if (!onlineAi) {
+      setShowDuckBox(false);
+      onOpenAiSettings();
+      return;
+    }
     const url = buildNinaChatUrl(buildDuckPrompt(chatDraft));
     // window.open chiamato SUBITO nell'onClick (sincrono): mai filtrato dal popup blocker
     const w = window.open(url, "_blank", "noopener,noreferrer");
@@ -178,13 +190,7 @@ export default function ChatPanel({
         </div>
         <button type="button" onClick={onClose} aria-label={`Chiudi la chat e torna da ${petName}`} className="flex h-10 w-10 items-center justify-center rounded-full bg-black/25 font-display text-lg font-extrabold active:scale-95">✕</button>
       </header>
-      {onlineAi && (
-        <p data-testid="chat-online-note" className="px-3 pt-2 text-[11.5px] font-medium leading-snug text-[#6c4b5f]">
-          Le risposte arrivano da un'AI su Internet: non scrivere dati privati. Puoi cambiare in «Motore AI».
-        </p>
-      )}
-      {/* Nessun banner tecnico del motore sulla schermata di gioco/chat (specie sui cellulari):
-          lo stato del motore sta solo in Impostazioni -> Motore AI. Qui solo piccoli comandi compatti. */}
+      <ChatAiConsentBanner status={aiStatus} onStatusChange={setAiStatus} onOpenSettings={onOpenAiSettings} />
       <div className="flex items-center justify-between gap-2 px-3 pt-2" data-testid="chat-compact-links">
         <button
           type="button"
@@ -211,15 +217,18 @@ export default function ChatPanel({
             <button type="button" onClick={() => setShowDuckBox(false)} aria-label="Chiudi il riquadro duck.ai" className="rounded-full px-2 font-bold text-pink-800">✕</button>
           </div>
           <p className="mt-1 leading-snug">
-            duck.ai non offre un'API pubblica ufficiale e non può essere incorporato in questa app. Il tasto <b>duck.ai ↗</b> apre una scheda normale del tuo browser con un testo già pronto (personalità di {petName}, carattere, tuo nome, i ricordi che ti ha detto in gioco e gli ultimi messaggi della chat).
+            duck.ai non offre un'API pubblica ufficiale e non può essere incorporato in questa app. Con il consenso attivo, il tasto <b>duck.ai ↗</b> apre una scheda normale del browser con solo il personaggio, il messaggio corrente minimizzato e le istruzioni di risposta: niente nome, ID, ricordi o storico.
+            {aiStatusReady && !onlineAi ? " Attualmente non hai un consenso esterno attivo: usa il banner di attivazione qui sopra oppure apri «Motore AI»." : ""}
             Quando hai letto la risposta lì, copiala e incollala qui sotto per aggiungerla alla chat.
           </p>
           <button
             type="button"
+            data-testid="duck-ai-open"
+            disabled={!onlineAi}
             onClick={openDuckAiSync}
-            className="mt-2 rounded-full bg-pink-600 px-4 py-2 font-display text-[12.5px] font-extrabold text-white shadow active:scale-95"
+            className="mt-2 rounded-full bg-pink-600 px-4 py-2 font-display text-[12.5px] font-extrabold text-white shadow active:scale-95 disabled:opacity-50"
           >
-            Apri duck.ai ora con il contesto di {petName} ↗
+            {onlineAi ? `Apri duck.ai ora con il messaggio di ${petName} ↗` : "Consenso esterno necessario"}
           </button>
           <label htmlFor="duck-paste-area" className="mt-2.5 block text-[12px] font-bold text-[#4c2b40]">Incolla qui la risposta copiata da duck.ai</label>
           <textarea

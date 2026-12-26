@@ -1,6 +1,8 @@
 /** Demo online: le azioni vere girano nel browser e si salvano nel localStorage (vedi client/src/demo/browserBackend.ts). */
 import assert from "node:assert/strict";
 import { createBrowserBackend, DEMO_STORAGE_KEY } from "../client/src/demo/browserBackend";
+import { DEMO_AI_STORAGE_KEY } from "../client/src/demo/browserAi";
+import { grantExternalConsent } from "./aiConsent";
 
 const fakeStorage = () => {
   const m = new Map<string, string>();
@@ -48,7 +50,7 @@ assert.ok(chat.reply.trim().length > 2);
 
 /* motori AI: gli stessi dell'app, chiamati dal browser */
 type Call = { url: string; headers: Record<string, string>; body: string };
-type Status = { provider: string; hasKey: boolean; updatedAt: number; lastEngine: { online: boolean; fallback: boolean; label: string } | null; providers: { id: string; label: string; hint: string }[] };
+type Status = { provider: string; hasKey: boolean; externalAuthorized?: boolean; updatedAt: number; lastEngine: { online: boolean; fallback: boolean; label: string } | null; providers: { id: string; label: string; hint: string }[] };
 const aiStore = fakeStorage();
 const ai = createBrowserBackend(aiStore, "https://esempio.github.io");
 const me = (await run<Bundle>(ai, "profileList")).activeId;
@@ -74,6 +76,9 @@ assert.equal(atStart.provider, "free");
 assert.ok(atStart.updatedAt === 0 && !atStart.hasKey);
 assert.equal(atStart.providers.length, 6, "ci sono tutti i motori dell'app");
 for (const p of atStart.providers) assert.ok(!/sul PC|predefinita/.test(`${p.label} ${p.hint}`), `${p.id}: testo dell'app nella demo`);
+await grantExternalConsent(ai.ai);
+const reopenedConsent = await status(createBrowserBackend(aiStore));
+assert.equal(reopenedConsent.externalAuthorized, true, "il consenso attivo sopravvive alla riapertura della demo");
 const firstTalk = await online(() => "Ciao Dora, eccomi!", () => talk("Ciao!"));
 assert.match(firstTalk.out.reply, /eccomi/);
 assert.equal(firstTalk.calls.length, 1);
@@ -84,6 +89,7 @@ assert.equal((await online(() => "no", () => talk("Ciao!"))).calls.length, 0);
 
 /* AI gratuita: se un servizio non accetta richieste dai siti si passa subito all'altro, e poi non lo si riprova */
 assert.equal((await settings({ provider: "free" })).status, 200);
+await grantExternalConsent(ai.ai);
 const kiloOnly = (url: string) => (url.includes("kilo.ai") ? "Che bella giornata per giocare insieme!" : null);
 const freeA = await online(kiloOnly, () => talk("Che facciamo oggi?"));
 assert.match(freeA.out.reply, /bella giornata/);
@@ -102,19 +108,21 @@ const down = await online(() => null, () => talk("Ci sei?"));
 assert.ok(down.out.reply.trim().length > 2);
 assert.ok((await status()).lastEngine!.fallback);
 
-/* chiave personale: resta nel browser, va solo al servizio scelto, non torna mai indietro, sparisce cambiando motore */
+await ai.ai.handleJson("POST", "/api/ai-settings", { provider: "free", privacy: { action: "revoke" } });
+assert.equal((await status(createBrowserBackend(aiStore))).externalAuthorized, false, "anche la revoca è persistita");
+
+/* la demo non accetta né persistenza di chiavi: quelle enterprise stanno solo sul server */
 const KEY = "AIza-prova-1234567890";
 const saved = await settings({ provider: "gemini", apiKey: KEY });
+assert.equal(saved.status, 400);
 assert.ok(!JSON.stringify(saved.body).includes(KEY));
-const reopenedAi = await status(createBrowserBackend(aiStore));
-assert.ok(reopenedAi.provider === "gemini" && reopenedAi.hasKey, "la scelta resta riaprendo la pagina");
-const gem = await online(() => "Eccomi, giochiamo a palla?", () => talk("Giochiamo?"));
-assert.match(gem.out.reply, /palla/);
-assert.ok(gem.calls.length === 1 && gem.calls[0]!.url.startsWith("https://generativelanguage.googleapis.com/"));
-assert.equal(gem.calls[0]!.headers.Authorization, `Bearer ${KEY}`);
-assert.ok(!gem.calls[0]!.body.includes(KEY));
+assert.ok(![...aiStore.raw.values()].some((v) => v.includes(KEY)), "la chiave non entra in localStorage");
+const legacyStore = fakeStorage();
+legacyStore.raw.set(DEMO_AI_STORAGE_KEY, JSON.stringify({ provider: "gemini", apiKey: KEY, model: "x", baseUrl: "https://generativelanguage.googleapis.com/v1beta/openai" }));
+const legacyBackend = createBrowserBackend(legacyStore);
+assert.ok(![...legacyStore.raw.values()].some((v) => v.includes(KEY)), "una chiave legacy viene rimossa all'avvio");
+assert.equal((await status(legacyBackend)).hasKey, false);
 await settings({ provider: "offline" });
-assert.ok(![...aiStore.raw.values()].some((v) => v.includes(KEY)));
 assert.equal((await online(() => "no", () => talk("Ciao di nuovo"))).calls.length, 0);
 assert.ok((await status()).updatedAt > 0, "la scelta è salvata");
 

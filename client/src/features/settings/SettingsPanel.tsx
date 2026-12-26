@@ -1,4 +1,6 @@
 import { GIFT_IDS, GIFT_POINTS, GIFT_PURPOSE } from "../../../../shared/roomGifts";
+import { AI_PRIVACY_INFORMATIVE_VERSION, isLocalAiEndpoint } from "../../../../shared/aiPrivacy";
+import { postAiJson, type AiProviderKey, type AiProviderPresetInfo, type AiStatusInfo } from "../ai/aiShared";
 import { BASE_NEEDS } from "../../../../server/src/domain/needs";
 import { useEffect, useState, type Dispatch, type ReactNode, type SetStateAction } from "react";
 import { useQuery } from "@tanstack/react-query";
@@ -533,42 +535,6 @@ export function TraitsSection({
 }
 
 /* ---------------- AiSection (default: AI gratuita online, con avviso chiaro e ripiego offline) ---------------- */
-type AiProviderKey = "offline" | "ollama" | "free" | "gemini" | "groq" | "custom";
-
-interface AiProviderPresetInfo {
-  id: AiProviderKey;
-  label: string;
-  shortLabel: string;
-  baseUrl: string;
-  defaultModel: string;
-  modelSuggestions: string[];
-  needsKey: boolean;
-  keyHint: string;
-  keyUrl?: string;
-  hint: string;
-}
-
-interface AiStatusInfo {
-  ok?: boolean;
-  provider: AiProviderKey;
-  model: string;
-  baseUrl: string;
-  hasKey: boolean;
-  keyPreview: string;
-  needsKey: boolean;
-  onlineConfigured: boolean;
-  updatedAt?: number;
-  lastEngine: {
-    provider?: AiProviderKey;
-    label?: string;
-    online: boolean;
-    fallback: boolean;
-    reason?: string;
-    at?: number;
-  } | null;
-  providers: AiProviderPresetInfo[];
-}
-
 function providerShortName(p: string): string {
   if (p === "free") return "AI online gratis";
   if (p === "ollama") return "Ollama (sul PC)";
@@ -580,8 +546,11 @@ function providerShortName(p: string): string {
 
 const AI_OFFLINE_TAGLINE = "AI del peluche, funziona subito senza internet";
 const OLLAMA_HONEST_TAGLINE = "AI più avanzata sul tuo computer (Ollama, non invia messaggi su internet)";
-const ONLINE_CONSENT_IDS: readonly AiProviderKey[] = ["free", "gemini", "groq"];
 const AI_PRESET_ORDER: readonly AiProviderKey[] = ["free", "offline", "ollama", "gemini", "groq", "custom"];
+
+function externalConsentRequired(provider: AiProviderKey, baseUrl: string): boolean {
+  return provider !== "offline" && !isLocalAiEndpoint(provider, baseUrl);
+}
 
 /** Preset di riserva (allineati a `AI_PRESETS` del server): prima l'AI gratuita predefinita, poi l'offline. */
 const FALLBACK_AI_PRESETS: AiProviderPresetInfo[] = [
@@ -604,7 +573,7 @@ const FALLBACK_AI_PRESETS: AiProviderPresetInfo[] = [
     baseUrl: "https://oai.endpoints.kepler.ai.cloud.ovh.net/v1", defaultModel: "Rotazione automatica gratuita",
     modelSuggestions: [], needsKey: false,
     keyHint: "Nessuna chiave, nessun account, nessuna carta: ma richiede Internet e i messaggi della chat vengono inviati su Internet.",
-    hint: "La scelta predefinita: nessuna chiave e nessun account. I messaggi della chat, il nome e i ricordi usati per rispondere vanno a servizi AI su Internet: prima OVHcloud (Europa), poi Kilo Gateway, dove i fornitori gratuiti possono registrare i testi e usarli per migliorare i loro modelli. Se non c'è Internet o i servizi sono occupati risponde il cervello offline sul PC.",
+    hint: "La scelta predefinita: nessuna chiave e nessun account. Con il consenso di un adulto, solo il messaggio corrente minimizzato e il contesto minimo di gioco vanno ai servizi gratuiti online: prima OVHcloud (Europa), poi Kilo Gateway. Nome, ID, ricordi e storico restano sul dispositivo. Se non c'è Internet o i servizi sono occupati risponde il cervello offline sul PC.",
   },
   {
     id: "gemini", label: "Google Gemini (usa Internet)", shortLabel: "Gemini",
@@ -629,16 +598,6 @@ const FALLBACK_AI_PRESETS: AiProviderPresetInfo[] = [
     hint: "Per adulti smanettoni: qualsiasi servizio compatibile con OpenAI Chat Completions. Può puntare al computer di casa (es. 127.0.0.1) oppure a un server remoto — controlla sempre dove mandi i messaggi.",
   },
 ];
-
-async function postAiJson(url: string, body: Record<string, unknown>) {
-  const res = await fetch(url, {
-    method: "POST",
-    headers: { "Content-Type": "application/json", "x-nina-client": "1" },
-    body: JSON.stringify(body),
-  });
-  const data = await res.json().catch(() => ({}));
-  return { ok: res.ok, data: data as Record<string, unknown> };
-}
 
 /** Dove finiscono scelta e chiave: un file privato sul PC, oppure il browser nella demo online. */
 const SAVED_WHERE = __NINA_DEMO__ ? "in questo browser" : "sul PC";
@@ -694,32 +653,53 @@ export function AiSection() {
     setAiConsentChecked(false);
   };
 
+  const configuredBaseUrlFor = (provider: AiProviderKey): string => {
+    if (provider === aiProviderDraft && aiBaseUrlDraft.trim()) return aiBaseUrlDraft.trim();
+    return aiStatus?.providers.find((p) => p.id === provider)?.baseUrl ||
+      FALLBACK_AI_PRESETS.find((p) => p.id === provider)?.baseUrl || "";
+  };
+  const consentNeededFor = (provider: AiProviderKey, baseUrl: string): boolean =>
+    externalConsentRequired(provider, baseUrl) &&
+    (provider !== aiStatus?.provider || baseUrl !== aiStatus?.baseUrl || !aiStatus?.externalAuthorized);
+
   const saveAiSettings = async (override?: Record<string, unknown>) => {
     if (aiBusy) return;
-    const targetProvider = override?.provider !== undefined
+    const targetProvider = (override?.provider !== undefined
       ? String(override.provider)
       : override?.clearKey
         ? aiStatus?.provider ?? "free"
-        : aiProviderDraft;
-    if (!override?.clearKey && ONLINE_CONSENT_IDS.includes(targetProvider as AiProviderKey) && targetProvider !== aiStatus?.provider && !aiConsentChecked) {
-      setAiFeedback({ ok: false, text: "Prima leggi il riquadro qui sopra e metti la spunta di consenso per usare questo servizio su Internet." });
+        : aiProviderDraft) as AiProviderKey;
+    const targetBaseUrl = configuredBaseUrlFor(targetProvider);
+    const needsConsent = !override?.clearKey && consentNeededFor(targetProvider, targetBaseUrl);
+    if (needsConsent && !aiConsentChecked) {
+      setAiFeedback({ ok: false, text: "Prima leggi l'informativa, conferma di essere un adulto e dai il consenso per usare questo servizio su Internet." });
       return;
     }
     setAiBusy("save");
     setAiFeedback(null);
     try {
-      const body: Record<string, unknown> = override ?? (
-        aiProviderDraft === "offline"
-          ? { provider: "offline" }
-          : aiProviderDraft === "free"
+      const baseBody: Record<string, unknown> = aiProviderDraft === "offline"
+        ? { provider: "offline" }
+        : aiProviderDraft === "free"
           ? { provider: "free", apiKey: "" }
           : {
               provider: aiProviderDraft,
               model: aiModelDraft.trim(),
               baseUrl: aiBaseUrlDraft.trim(),
               ...(aiKeyDraft.trim() ? { apiKey: aiKeyDraft.trim() } : {}),
-            }
-      );
+            };
+      const body: Record<string, unknown> = override ?? {
+        ...baseBody,
+        ...(needsConsent ? {
+          privacy: {
+            action: "grant",
+            provider: aiProviderDraft,
+            baseUrl: targetBaseUrl,
+            informativeVersion: AI_PRIVACY_INFORMATIVE_VERSION,
+            parentalConfirmation: true,
+          },
+        } : {}),
+      };
       const r = await postAiJson("/api/ai-settings", body);
       if (!r.ok || r.data.ok === false) {
         setAiFeedback({ ok: false, text: String(r.data.message || "Impostazioni AI non salvate. Riprova.") });
@@ -747,6 +727,10 @@ export function AiSection() {
 
   const testAiConnection = async () => {
     if (aiBusy) return;
+    if (consentNeededFor(aiProviderDraft, configuredBaseUrlFor(aiProviderDraft))) {
+      setAiFeedback({ ok: false, text: "Salva prima il consenso nell'area AI: la prova non può inviare dati senza autorizzazione." });
+      return;
+    }
     setAiBusy("test");
     setAiFeedback(null);
     try {
@@ -769,6 +753,10 @@ export function AiSection() {
 
   const fetchAiModels = async () => {
     if (aiBusy) return;
+    if (consentNeededFor(aiProviderDraft, configuredBaseUrlFor(aiProviderDraft))) {
+      setAiFeedback({ ok: false, text: "Salva prima il consenso: l'elenco modelli non può essere richiesto a un servizio non autorizzato." });
+      return;
+    }
     setAiBusy("models");
     setAiFeedback(null);
     try {
@@ -792,6 +780,25 @@ export function AiSection() {
     }
   };
 
+  const revokeAiConsent = async () => {
+    if (aiBusy || !aiStatus) return;
+    setAiBusy("save");
+    setAiFeedback(null);
+    try {
+      const r = await postAiJson("/api/ai-settings", {
+        provider: aiStatus.provider,
+        privacy: { action: "revoke" },
+      });
+      if (!r.ok || r.data.ok === false) throw new Error("revoca non riuscita");
+      setAiFeedback({ ok: true, text: "Consenso revocato. D'ora in poi le richieste successive usano il motore locale." });
+      await aiStatusQuery.refetch();
+    } catch {
+      setAiFeedback({ ok: false, text: "Non riesco a revocare il consenso. Riprova." });
+    } finally {
+      setAiBusy("");
+    }
+  };
+
   // Preset ordinati: prima la predefinita (AI gratuita), subito dopo l'alternativa senza Internet.
   const rawPresets = aiStatus?.providers?.length ? aiStatus.providers : FALLBACK_AI_PRESETS;
   const byId = new Map<AiProviderKey, AiProviderPresetInfo>();
@@ -802,8 +809,8 @@ export function AiSection() {
   }
   const aiPresetsForUi = AI_PRESET_ORDER.map((id) => byId.get(id)!).filter(Boolean);
   const selectedAiPreset = aiPresetsForUi.find((x) => x.id === aiProviderDraft) || aiPresetsForUi[0]!;
-  /* il consenso serve per PASSARE a un servizio online, non per quello già in uso */
-  const isOnlineCloudDraft = ONLINE_CONSENT_IDS.includes(aiProviderDraft) && aiProviderDraft !== aiStatus?.provider;
+  /* Il consenso serve anche al provider già salvato se manca, è revocato o l'endpoint è cambiato. */
+  const isOnlineCloudDraft = consentNeededFor(aiProviderDraft, configuredBaseUrlFor(aiProviderDraft));
   const saveDisabled = Boolean(aiBusy) || (isOnlineCloudDraft && !aiConsentChecked);
 
   return (
@@ -811,8 +818,8 @@ export function AiSection() {
       <div>
         <h3 className="font-display text-[17px] font-extrabold text-[#33202e]">Motore AI della chat</h3>
         <p className="mt-0.5 text-[12.5px] font-medium leading-snug text-[#6c4b5f]">
-          Qui scegli tu chi risponde nella chat. Senza fare niente risponde l'AI gratuita online: i messaggi viaggiano su Internet.
-          Se preferisci che tutto resti {__NINA_DEMO__ ? "in questa pagina" : "sul tuo computer"}, per esempio con bambine e bambini, scegli il motore offline.
+          La scelta predefinita è l'AI gratuita online, ma senza un consenso attivo un adulto la chat usa il motore locale.
+          I messaggi non viaggiano su Internet senza autorizzazione. Per esempio con bambine e bambini puoi scegliere subito il motore offline.
         </p>
       </div>
 
@@ -836,12 +843,16 @@ export function AiSection() {
               {aiStatus.provider === "offline"
                 ? __NINA_DEMO__ ? "Attivo in questa pagina: i messaggi non escono dal browser." : "Attivo sul tuo computer: non è un errore né un ripiego, funziona senza internet."
                 : aiStatus.provider === "free"
-                  ? "Usa Internet (servizi gratuiti senza chiave). Se in quel momento sono occupati, risponde il motore offline."
+                  ? aiStatus.externalAuthorized
+                    ? "Consenso attivo: usa Internet (servizi gratuiti senza chiave). Se sono occupati, risponde il motore offline."
+                    : "Preferenza online salvata, ma il consenso non è attivo: in questa chat risponde il motore locale."
                   : aiStatus.provider === "ollama"
                     ? "Usa Ollama sul tuo computer (non invia messaggi su Internet). Se Ollama non è avviato, risponde il motore offline."
-                    : aiStatus.onlineConfigured
-                      ? aiStatus.needsKey ? `Chiave salvata ${SAVED_WHERE} (••••••••). Usa Internet.` : "Pronto all'uso su Internet (non richiede chiave)."
-                      : "Online configurato ma manca la chiave API: intanto risponde il motore offline."}
+                    : !aiStatus.externalAuthorized
+                      ? "Il consenso o la configurazione non è attivo: intanto risponde il motore locale."
+                      : aiStatus.onlineConfigured
+                        ? aiStatus.needsKey ? `Chiave salvata ${SAVED_WHERE} (••••••••). Usa Internet.` : "Pronto all'uso su Internet (non richiede chiave)."
+                        : "Online configurato ma manca la chiave API: intanto risponde il motore offline."}
             </p>
             {aiStatus.lastEngine && (
               <p className="mt-1 border-t border-pink-200/60 pt-1 text-[11.5px] font-bold text-[#5c3650]" data-testid="last-engine-status">
@@ -859,6 +870,22 @@ export function AiSection() {
         )}
       </div>
 
+      {aiStatus && (
+        <div data-testid="ai-privacy-status" className="mt-3 rounded-2xl border border-slate-200 bg-slate-50 p-3 text-[12px] leading-snug text-slate-700" aria-live="polite">
+          <p className="font-bold">Informativa privacy versione {AI_PRIVACY_INFORMATIVE_VERSION}</p>
+          <p className="mt-1">
+            {aiStatus.externalAuthorized
+              ? "Il consenso attivo autorizza solo il provider e l'endpoint salvati; i messaggi non vengono usati per analytics."
+              : "Nessun trasferimento esterno è autorizzato in questa configurazione: la chat usa il motore locale."}
+          </p>
+          {aiStatus.privacy?.consent && (
+            <button type="button" data-testid="ai-revoke-consent" onClick={() => void revokeAiConsent()} disabled={Boolean(aiBusy)} className="mt-2 rounded-full bg-white px-3 py-2 font-display text-[12px] font-extrabold text-rose-700 ring-1 ring-rose-200 disabled:opacity-50">
+              Revoca consenso e passa al motore locale
+            </button>
+          )}
+        </div>
+      )}
+
       <div role="radiogroup" aria-label="Scegli il motore AI" className="mt-3 grid grid-cols-1 gap-1.5 min-[380px]:grid-cols-2">
         {aiPresetsForUi.map((p) => {
           const active = aiProviderDraft === p.id;
@@ -868,6 +895,7 @@ export function AiSection() {
               type="button"
               role="radio"
               data-testid={`ai-preset-${p.id}`}
+              disabled={__NINA_DEMO__ && p.needsKey}
               aria-checked={active}
               aria-label={`Scegli motore: ${p.shortLabel}`}
               onClick={() => chooseAiProviderPreset(p)}
@@ -900,7 +928,7 @@ export function AiSection() {
           <p className="font-display text-[14px] font-extrabold">Gratis online (senza chiave), ma usa Internet</p>
           <ul className="list-disc space-y-1 pl-4">
             <li>Non serve incollare chiavi né creare un account.</li>
-            <li>I messaggi scritti nella chat (e il nome/ricordi usati nella risposta) vengono inviati a servizi esterni su Internet.</li>
+            <li>Con il consenso attivo viene inviato solo il messaggio corrente minimizzato e il contesto minimo di gioco; nome, ID, ricordi e storico restano sul dispositivo.</li>
             <li>Il secondo servizio della rotazione (Kilo) può registrare i testi e usarli per migliorare i modelli: non scrivere dati privati.</li>
             <li>Se in quel momento i servizi gratuiti sono occupati, risponde il motore offline integrato.</li>
           </ul>
@@ -915,8 +943,9 @@ export function AiSection() {
       {isOnlineCloudDraft && (
         <div data-testid="ai-online-consent" data-provider={aiProviderDraft} role="group" aria-label="Consenso all'invio dei messaggi su Internet" className="mt-3 rounded-2xl border-2 border-amber-300 bg-[#fffbeb] p-3.5 text-[#572d12]">
           <p className="text-[13px] font-bold leading-snug">
-            Questo motore usa un servizio su Internet: i messaggi scritti nella chat e il nome/ricordi usati per rispondere verranno inviati al servizio {selectedAiPreset.shortLabel}. Vuoi continuare?
+            Questo motore usa un servizio su Internet: i messaggi scritti nella chat e il contesto minimo usato per rispondere potranno essere inviati a {selectedAiPreset.shortLabel}. Informativa versione {AI_PRIVACY_INFORMATIVE_VERSION}. Vuoi continuare?
           </p>
+          <p className="mt-1 text-[12px] leading-snug">Non inviare nomi reali, contatti, posizione o altri dati privati. La revoca blocca subito le richieste successive e usa il motore locale.</p>
           <label className="mt-2.5 flex cursor-pointer items-start gap-2.5 rounded-xl bg-white/80 px-3 py-2 text-[12.5px] font-extrabold">
             <input
               type="checkbox"
@@ -925,7 +954,7 @@ export function AiSection() {
               onChange={(e) => setAiConsentChecked(e.target.checked)}
               className="mt-0.5 h-4 w-4 shrink-0 accent-emerald-600"
             />
-            <span>Ho capito e voglio continuare con {selectedAiPreset.shortLabel}</span>
+            <span>Confermo di essere un adulto, ho letto l'informativa e autorizzo {selectedAiPreset.shortLabel}</span>
           </label>
         </div>
       )}
@@ -970,7 +999,12 @@ export function AiSection() {
             />
           </div>
 
-          {(selectedAiPreset.needsKey || aiProviderDraft === "custom") && (
+          {__NINA_DEMO__ && (selectedAiPreset.needsKey || aiProviderDraft === "custom") && (
+            <p className="rounded-2xl bg-slate-50 p-3 text-[12px] font-semibold text-slate-700">
+              Nella demo non salvo né accetto chiavi API. I provider che le richiedono si configurano solo lato server; qui puoi usare l'AI gratuita o un motore locale.
+            </p>
+          )}
+          {!__NINA_DEMO__ && (selectedAiPreset.needsKey || aiProviderDraft === "custom") && (
             <div>
               <label htmlFor="ai-key-input" className="block font-display text-[13.5px] font-extrabold text-[#33202e]">Chiave API</label>
               <p className="text-[11.5px] leading-snug text-[#7c586d]">

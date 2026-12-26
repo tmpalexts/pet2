@@ -7,7 +7,7 @@ import type { Ctx } from "../../../server/src/domain/actionKit";
 import { freshPetProfileFields, sanitizeFields, type PetRow } from "../../../server/src/domain/petDefaults";
 import type { PetRepository } from "../../../server/src/domain/petRepositoryPort";
 import { createBrowserAi } from "./browserAi";
-import { clearOfflineSession, createLocalChatProvider } from "../../../server/local-inference";
+import { clearOfflineSession, createLocalChatProvider } from "../../../server/local-inference-core";
 import { cleanChat, cleanPersonName, type ChatEntry, type ProfilesStore } from "../../../server/profiles";
 import { isRecoveryState } from "../../../server/recovery";
 

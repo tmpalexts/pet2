@@ -315,7 +315,10 @@ export function parseMind(raw: unknown, nowMs: number): AnimalMind {
 }
 
 export function serializeMind(m: AnimalMind): string {
-  return JSON.stringify(parseMind(m, m.ultimaVisitaMs || 0));
+  /* `ultimaVisitaMs=0` indica «mai»: per un mondo nuovo serve ancora un
+     timestamp valido, senza leggere l'orologio nel modulo puro. */
+  const worldTimestamp = m.syncEpoch || m.ultimaVisitaMs || m.mondo?.primoGiornoMs || 0;
+  return JSON.stringify(parseMind(m, worldTimestamp));
 }
 
 /**

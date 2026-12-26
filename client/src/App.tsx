@@ -2530,6 +2530,8 @@ export function App() {
     homeView?.world.decorScelti?.[characterUi],
     collectionUnlocked,
   );
+  /* Il prestito permette di giocare, ma non conta come gioco aperto per le sfide. */
+  const goalGamesOpen = openGames(characterUi, bestPoints, keptGames);
   const gamesOpen = openGames(characterUi, bestPoints, loan ? [...keptGames, loan] : keptGames);
   sim.current.bellyOpen = bestPoints >= BELLY_POINTS && !prizes.some((p) => p.kind === "belly"); /* prima arriva il cartoncino, poi lo fa */
 
@@ -4676,7 +4678,10 @@ if (zzzRef.current) {
       const best = bond?.best ?? bond?.points ?? 0;
       const kept = keptGamesRef.current;
       const currentLoan = loanNow(current.prestito, pet, now);
-      const availableGames = openGames(pet, best, currentLoan ? [...kept, currentLoan] : kept);
+      const availableGames = openGames(pet, best, kept);
+      const goalGames = game && game !== currentLoan && !availableGames.includes(game)
+        ? [...availableGames, game]
+        : availableGames;
       return applyProgressEvent({
         world: current,
         pet,
@@ -4685,7 +4690,7 @@ if (zzzRef.current) {
         memory,
         at: now,
         petName: petNamesRef.current[pet] || pet,
-        availableGames: game && !availableGames.includes(game) ? [...availableGames, game] : availableGames,
+        availableGames: goalGames,
       });
     });
   };
@@ -5533,7 +5538,7 @@ if (zzzRef.current) {
             petName={charDef.name}
             day={homeView.day}
             bondBest={bestPoints}
-            availableGames={gamesOpen}
+            availableGames={goalGamesOpen}
             onChange={homeMutate}
             onClose={() => setProgressOpen(false)}
           />

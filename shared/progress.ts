@@ -6,7 +6,7 @@
 import type { GameId, PetId } from "./gameCatalog";
 import { dayNumber, type WorldState } from "./homeWorld";
 import { advanceDailyGoals, goalDefinitions, type GoalEvent } from "./dailyGoals";
-import { parseMemoryAlbum, recordMemory, type MemoryInput, type MemoryKind } from "./memoryAlbum";
+import { hasMemoryEvent, recordMemory, type MemoryInput, type MemoryKind } from "./memoryAlbum";
 import { discoverFood, discoverGame, preferenceLine } from "./personalPreferences";
 
 export type ProgressEvent = GoalEvent | "sleep" | "return";
@@ -50,7 +50,7 @@ export function applyProgressEvent({
   const eventId = rawEventId?.replace(/\s+/g, " ").trim().slice(0, 100) || undefined;
   /* L'ID appartiene all'azione, non al testo: una risposta ritardata o una
      sync ripetuta non deve avanzare di nuovo obiettivi e preferenze. */
-  if (eventId && parseMemoryAlbum(world.album).entries.some((entry) => entry.pet === pet && entry.eventId === eventId)) return world;
+  if (eventId && hasMemoryEvent(world.album, pet, eventId)) return world;
   const day = dayNumber(eventAt, world.primoGiornoMs);
   const oldPreferences = world.preferenze?.[pet];
   const preferences: NonNullable<WorldState["preferenze"]> = { ...world.preferenze };

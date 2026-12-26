@@ -230,7 +230,15 @@ export function mergeWorldForSync(
     if (next.decorScelti?.[pet] !== undefined) decorScelti[pet] = next.decorScelti[pet];
   }
 
-  const album = parseMemoryAlbum({ entries: [...(previous.album?.entries ?? []), ...(next.album?.entries ?? [])] });
+  /* La finestra ordinaria conserva i momenti più recenti, non l'ordine arbitrario
+     dei due client. Traguardi e ricevute si uniscono senza essere troncati. */
+  const albumEntries = [...(previous.album?.entries ?? []), ...(next.album?.entries ?? [])]
+    .sort((a, b) => a.at - b.at);
+  const album = parseMemoryAlbum({
+    entries: albumEntries,
+    milestones: [...(previous.album?.milestones ?? []), ...(next.album?.milestones ?? [])],
+    receipts: [...(previous.album?.receipts ?? []), ...(next.album?.receipts ?? [])],
+  });
   const obiettivi = parseDailyGoals([...(previous.obiettivi ?? []), ...(next.obiettivi ?? [])]);
   return { ...next, difficolta, preferenze, decorScelti, album, obiettivi };
 }

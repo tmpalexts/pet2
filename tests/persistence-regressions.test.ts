@@ -70,7 +70,11 @@ check(!repeated.album?.entries.some((entry) => entry.title === "Duplica non amme
 
 /* La sync conserva sia i traguardi sia gli ID già elaborati. */
 const saved = createWorld(NOW);
-saved.album = album;
+saved.album = parseMemoryAlbum({
+  entries: [...album.entries, ...floodedAlbum.entries],
+  milestones: [...(album.milestones ?? []), ...(floodedAlbum.milestones ?? [])],
+  receipts: [...(album.receipts ?? []), ...(floodedAlbum.receipts ?? [])],
+});
 const incoming = createWorld(NOW + 1000);
 const merged = mergeWorldForSync(saved, incoming, NOW + 1000);
 check(memoryCardsFor(merged.album, "nina").find((card) => card.id === "prima-nanna")?.unlocked === true, "sync non richiude la cartolina");

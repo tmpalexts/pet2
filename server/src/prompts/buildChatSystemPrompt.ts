@@ -1,7 +1,6 @@
-// Unico costruttore del prompt `system` testuale per i provider LLM ESTERNI (online, o Ollama su PC).
-// Il cervello offline integrato NON legge questa stringa con regex: legge direttamente i campi del `ChatRequestDto`!
-// (Mantiene la sintassi storica `Il tuo carattere è soprattutto ...`, `Il tuo umano si chiama ...:` ecc. perché
-//  è anche il testo che il modello legge come persona e memoria.)
+// Costruttore del prompt locale/legacy che contiene contesto, nome e ricordi del profilo.
+// Il cervello offline legge i campi tipizzati del DTO; i provider online NON ricevono questa stringa,
+// ma un prompt minimizzato separato. La sintassi storica resta per compatibilità con i salvataggi legacy.
 
 import type { CharacterKind, PetProfileFields } from "../domain/petDefaults";
 import { petNameOf, carattereOf } from "../domain/petDefaults";

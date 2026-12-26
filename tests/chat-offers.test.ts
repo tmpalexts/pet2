@@ -4,6 +4,7 @@ import { chatOffers, offersHint } from "../server/chat-offers";
 import { CHAT_MAX_CHARS, CHAT_OFFERS, FAVORITE_GAMES, GAME_CATALOG, gameLabel, plays, type PetId } from "../shared/gameCatalog";
 import { createBrowserBackend } from "../client/src/demo/browserBackend";
 import { modesFor, PLAY_SESSION_MODES } from "../client/src/features/play/playSession";
+import { grantExternalConsent } from "./aiConsent";
 
 const PETS: PetId[] = ["nina", "buddy", "cookie"];
 const awake = { energy: 60 };
@@ -54,7 +55,7 @@ globalThis.fetch = (async (_url: unknown, init: RequestInit) => {
   return new Response(JSON.stringify({ choices: [{ message: { content: JSON.stringify(evil) } }] }), { status: 200 });
 }) as typeof fetch;
 try {
-  await backend.ai.handleJson("POST", "/api/ai-settings", { provider: "free" });
+  await grantExternalConsent(backend.ai);
   const hello = await talk("ciao");
   assert.ok(sent.length === 1 && !sent[0]!.includes("Sotto la tua risposta"));
   assert.deepEqual([hello.action, hello.offers], ["nessuna", []]);

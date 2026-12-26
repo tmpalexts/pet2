@@ -11,6 +11,7 @@ import { isSexual, isSuggestive, tellsOfHarm } from "../shared/plainWords";
 import { createLocalChatProvider } from "../server/local-inference";
 import { createAiManager } from "../server/ai-settings";
 import type { ChatRequestDto } from "../server/src/domain/chatTypes";
+import { grantExternalConsent } from "./aiConsent";
 
 const ts = createRequire(path.join(process.cwd(), "package.json"))("typescript") as typeof TS;
 
@@ -67,6 +68,7 @@ const ask = async (message: string, kind: ChatRequestDto["kind"] = "nina") => {
   calls = 0;
   let saved: string | null = null;
   const manager = createAiManager({ store: { read: () => saved, write: (v) => { saved = v; } }, log: () => {} });
+  await grantExternalConsent(manager);
   const out = await createLocalChatProvider({ aiManager: manager }).complete({ ...base, kind, message });
   const engine = ((await manager.handleJson("GET", "/api/ai-status", {})).body as { lastEngine: { online: boolean; reason?: string } | null }).lastEngine;
   return { ...out, engine };

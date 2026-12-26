@@ -11,6 +11,7 @@ import { createLocalChatProvider } from "../server/local-inference";
 import { createAiManager, DEFAULT_AI_PROVIDER } from "../server/ai-settings";
 import { isCrisisMessage } from "../server/offline-brain";
 import type { ChatRequestDto } from "../server/src/domain/chatTypes";
+import { grantExternalConsent } from "./aiConsent";
 
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "nina-ai-default-"));
 const realFetch = globalThis.fetch;
@@ -41,7 +42,13 @@ const base: ChatRequestDto = {
   assert.equal(calls, 0, "Un messaggio di crisi non deve partire verso i servizi online");
   assert.ok(!isCrisisMessage("mi sono fatto male al ginocchio giocando"), "Un livido non è una crisi");
 
-  // Un messaggio normale prova la rete e, se manca, risponde comunque il motore offline.
+  // Senza consenso documentato anche il provider predefinito resta locale.
+  const blocked = await provider.complete({ ...base, message: "ciao, come stai?" });
+  assert.equal(calls, 0, "Senza consenso nessun dato deve partire verso i provider");
+  assert.ok(blocked.reply.trim().length > 0, "Il fallback locale risponde anche senza consenso");
+
+  // Il caso online del test usa un consenso esplicito e documentato.
+  await grantExternalConsent(aiManager);
   const normal = await provider.complete({ ...base, message: "ciao, come stai?" });
   assert.ok(calls > 0, "Il motore predefinito deve provare la rete");
   assert.ok(normal.reply.trim().length > 0, "Senza rete risponde comunque il motore offline");

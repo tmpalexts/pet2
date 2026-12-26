@@ -307,6 +307,8 @@ export const Actions = {
         speciesNoun: persona.speciesNoun,
         carattere: state.carattere,
         openGames: open,
+        offers,
+        lockedGame: locked,
         health,
         bored,
         ownerName: row.ownerName?.trim() || null,

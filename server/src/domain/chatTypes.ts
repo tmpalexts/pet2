@@ -2,9 +2,9 @@
 // `ChatRequestDto` contiene TUTTI i campi strutturati che servono al motore offline (specie, nome
 // peluche, genere grammaticale, carattere, nome umano, ricordi, argomenti, stats, turni e messaggio):
 // il cervello locale integrato NON ha più bisogno di ricavarli con espressioni regolari dal `system`!
-// `system` resta nel DTO (costruito da `buildChatSystemPrompt.ts`) solo per i provider online esterni.
+// `system` resta nel DTO per compatibilità locale/legacy; i provider online ricevono un prompt minimizzato separato.
 
-import type { GameId } from "../../../shared/gameCatalog";
+import type { ChatOffer, GameId } from "../../../shared/gameCatalog";
 
 export type NinaChatActionKey =
   | "testatina" | "fusa" | "impastamento" | "miagolio" | "stiracchiamento" | "salto" | "nessuna";
@@ -45,6 +45,9 @@ export interface ChatRequestDto {
   timeoutSecs?: number;
   /** giochi già aperti: il peluche propone solo questi (assente = tutti) */
   openGames?: readonly GameId[];
+  /** offerte già validate dall'app: il provider online non deve inventare pulsanti o azioni. */
+  offers?: readonly ChatOffer[];
+  lockedGame?: GameId | null;
   /** malato, in castigo, oppure nel recupero obbligatorio: assente = tutto bene */
   health?: "ill" | "punished" | "resting";
   /** la noia ha passato `BORED_AT` (shared/animalMind.ts) */

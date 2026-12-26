@@ -137,7 +137,7 @@ Nel motore `V3` significa vittoria con 3 cuori, `V2` vittoria con 2 cuori; `D0`/
 | Chat della demo offline | Risposta del motore locale; `privateCache=[]`, errori JS/esteri: nessuno |
 | App production con backend locale | Il guscio statico si apre offline, ma `/actions` fallisce con `net::ERR_INTERNET_DISCONNECTED` e compare l’overlay di errore: **non verde** |
 
-Il service worker mette in cache solo HTML e asset statici con hash; API, chat e dati personali non vengono cachecati. La production app richiede il backend locale: non è stato aggiunto un fallback che nascondesse questo limite.
+Il service worker mette in cache solo HTML, manifest, icone e asset statici; API, chat e dati personali non vengono cachecati. La production app richiede il backend locale: non è stato aggiunto un fallback che nascondesse questo limite.
 
 ## Limiti e lavoro non verificato
 
@@ -145,7 +145,6 @@ Il service worker mette in cache solo HTML e asset statici con hash; API, chat e
 - La vittoria/sconfitta di ogni riga è del motore simulato; non sono state giocate a mano tutte le 81 partite nel browser.
 - La calibrazione visiva manuale di panche, tunnel, scatole e hitbox su ogni dispositivo resta aperta.
 - La production app non è offline completa finché non esiste un backend locale esplicito; non sono stati cachecati API, chat o dati personali.
-- D2 non è stato riapplicato; lo spostamento dello ZIP in una Release (D4) resta aperto.
 
 ## Comandi di validazione
 

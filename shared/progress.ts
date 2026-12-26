@@ -55,6 +55,13 @@ export function applyProgressEvent({
   /* L'ID appartiene all'azione, non al testo: una risposta ritardata o una
      sync ripetuta non deve avanzare di nuovo obiettivi e preferenze. */
   if (eventId && hasMemoryEvent(world.album, pet, eventId)) return world;
+  /* Migra anche i goal già presenti nel mondo prima che ensureDailyGoals
+     li pruni o sostituisca una sfida su un gioco ora chiuso. */
+  const pets = ["nina", "buddy", "cookie"] as const;
+  const permanentBefore = new Map<PetId, ReturnType<typeof unlockedCollectionItems>>();
+  for (const pet of pets) {
+    permanentBefore.set(pet, unlockedCollectionItems(0, world.obiettivi, pet, world.decorSbloccati?.[pet]));
+  }
   const day = dayNumber(eventAt, world.primoGiornoMs);
   const oldPreferences = world.preferenze?.[pet];
   const preferences: NonNullable<WorldState["preferenze"]> = { ...world.preferenze };
@@ -114,10 +121,18 @@ export function applyProgressEvent({
   for (const input of memories) next = { ...next, album: recordMemory(next.album, input) };
   /* Gli sblocchi estetici entrano in un campo permanente: il prune dei vecchi
      goal non può più richiuderli, e la sync unirà gli ID per personaggio. */
-  const unlocked = unlockedCollectionItems(0, next.obiettivi, pet, next.decorSbloccati?.[pet]);
-  if (unlocked.length > 0) next = {
-    ...next,
-    decorSbloccati: { ...next.decorSbloccati, [pet]: unlocked },
-  };
+  const decorSbloccati = { ...next.decorSbloccati };
+  let collectionChanged = false;
+  for (const pet of pets) {
+    const unlocked = unlockedCollectionItems(0, next.obiettivi, pet, [
+      ...(permanentBefore.get(pet) ?? []),
+      ...(next.decorSbloccati?.[pet] ?? []),
+    ]);
+    if (unlocked.length > 0) {
+      decorSbloccati[pet] = unlocked;
+      collectionChanged = true;
+    }
+  }
+  if (collectionChanged) next = { ...next, decorSbloccati };
   return next;
 }

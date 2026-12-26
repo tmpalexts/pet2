@@ -16,6 +16,9 @@ export function StarIcon({ on, size = 16 }: { on: boolean; size?: number }) {
     </svg>
   );
 }
+export function starCountLabel(count: number): string {
+  return `${count} ${count === 1 ? "stella" : "stelle"}`;
+}
 function HeartPip({ on }: { on: boolean }) {
   return (
     <svg width="17" height="17" viewBox="0 0 24 24" aria-hidden="true" className="shrink-0">
@@ -106,7 +109,7 @@ export function SessionResult({ result, petName, prize, style, onAgain, onClose 
     <div data-ui data-avoid data-testid="session-result" data-esito={esito} role="status" onPointerDown={(e) => e.stopPropagation()} className="bubble-pop absolute z-[23] rounded-2xl bg-[#fffdf9]/97 px-4 py-3 text-center shadow-lg ring-1 ring-pink-200" style={style}>
       <p className="font-display text-[16px] font-extrabold text-[#43253a]">{title}</p>
       {esito === "vinta" && (
-        <div className="my-1 flex justify-center gap-1" role="img" aria-label={`${stars} stelle su ${VITE_MAX}`}>
+        <div className="my-1 flex justify-center gap-1" role="img" aria-label={`${starCountLabel(stars)} su ${VITE_MAX}`}>
           {Array.from({ length: VITE_MAX }, (_, i) => <StarIcon key={i} on={i < stars} size={30} />)}
         </div>
       )}

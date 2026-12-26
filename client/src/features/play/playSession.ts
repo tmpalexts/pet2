@@ -220,6 +220,21 @@ export function isPeekingFromTunnel(s: SessionState | null | undefined): boolean
   return !!s && s.id === "nascondino" && s.phase === "peek";
 }
 
+/** Fasi in cui la sprite completa va ritagliata ai bordi del tunnel, senza fermare il giro. */
+export function isTunnelSpriteTransition(s: SessionState | null | undefined): boolean {
+  return !!s && s.id === "nascondino" && s.prop.kind === "tunnel" &&
+    (s.phase === "toTunnel" || s.phase === "found" || s.phase === "retreat");
+}
+
+/**
+ * La base del tunnel ha i fori opachi: fuori dal muso sbircia deve stare sopra
+ * la canvas, così la sprite non si vede attraverso i buchi. Nel «peek» resta
+ * dietro: il front layer ha i fori trasparenti e lascia vedere solo il muso.
+ */
+export function isTunnelBaseAbovePet(s: SessionState | null | undefined): boolean {
+  return !!s && s.id === "nascondino" && s.prop.kind === "tunnel" && !isPeekingFromTunnel(s);
+}
+
 /** Pallina tenuta in bocca (Pallina e Riporto). */
 export function isBallInMouth(s: SessionState | null | undefined): boolean {
   return !!s && s.carrying && (s.id === "pallina" || s.id === "riporto");

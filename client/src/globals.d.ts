@@ -1,3 +1,5 @@
+/// <reference types="vite/client" />
+
 /** true solo nella demo online (`npm run build:demo`): niente server, i dati restano nel browser. */
 declare const __NINA_DEMO__: boolean;
 declare module "*.css";

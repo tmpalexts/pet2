@@ -15,7 +15,7 @@ import tunnelImg from "../../assets/oggetti/tunnel-lato.webp";
 import tunnelFrontImg from "../../assets/oggetti/tunnel-lato-fronte.webp";
 import { BATH_MAT, BathMat, ContactShadow, FeatherArt, PawPrintArt, PuddleArt, SplashArt } from "../props/objectArt";
 import { CLOTH_SIZE, PRINT_SIZE, PROP_SIZE, placeCloth, placePrint, placeProp } from "./propLayout";
-import { isBallInMouth, isChewing, isInsideBox, PRINTS_MAX, type SessionState } from "./playSession";
+import { isBallInMouth, isChewing, isInsideBox, isTunnelBaseAbovePet, PRINTS_MAX, type SessionState } from "./playSession";
 
 type PetId = "nina" | "buddy" | "cookie";
 
@@ -55,6 +55,7 @@ export const SessionLayer = forwardRef<SessionLayerHandle, SessionLayerProps>(fu
     paint({ sess, petX, petW: w, stageW, groundY, tunnelGroundY, pointer, now, reduced }) {
       const prop = propRef.current;
       if (!sess) {
+        if (prop) prop.style.zIndex = "";
         for (const el of [prop, tunnelFrontRef.current, shadowRef.current, boxPetRef.current, matRef.current, splashRef.current, clothRef.current]) if (el) el.style.transform = OFFSTAGE;
         for (const el of printsRef.current?.children ?? []) (el as HTMLElement).style.transform = OFFSTAGE;
         return;
@@ -73,6 +74,10 @@ export const SessionLayer = forwardRef<SessionLayerHandle, SessionLayerProps>(fu
       prop.style.transform = at.transform;
       prop.style.transformOrigin = at.origin;
       prop.style.visibility = hiddenByPet ? "hidden" : "visible";
+      /* Fuori da «peek» il tunnel è opaco anche sopra la canvas: la sprite
+         completa non può apparire attraverso i fori. Nel muso sbircia, invece,
+         la base resta dietro e il front layer lascia vedere solo il ritaglio. */
+      prop.style.zIndex = sess.prop.kind === "tunnel" ? (isTunnelBaseAbovePet(sess) ? "12" : "9") : "";
       const tunnelFront = tunnelFrontRef.current;
       if (tunnelFront) {
         tunnelFront.style.transform = at.transform;

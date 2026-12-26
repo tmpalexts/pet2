@@ -296,11 +296,12 @@ import { petSounds } from "./sounds";
 import { spriteBoxFor, spriteScaleK, spriteAnchorOffsetFor } from "./spriteBounds";
 import { computePetWidth, gameContactScale, isWideStage, WIDE_MEDIA_QUERY } from "./engine/scale";
 import { computeRoomHotspotRects, groundYFor, hitTestRoomHotspots, roomObjectPosition } from "./engine/roomLayout";
-import { isBallInMouth, isHiddenInTunnel, isInsideBox, isPeekingFromTunnel, modesFor, sessionStars, startSession, type SessionEvent, type SessionId, type SessionState } from "./features/play/playSession";
+import { isBallInMouth, isHiddenInTunnel, isInsideBox, isPeekingFromTunnel, isTunnelSpriteTransition, modesFor, sessionStars, startSession, type SessionEvent, type SessionId, type SessionState } from "./features/play/playSession";
 import { ContactShadow } from "./features/props/objectArt";
 import { SessionLayer, type SessionLayerHandle } from "./features/play/SessionLayer";
 import { TUNNEL_PEEK_IMG } from "./features/play/tunnelPeek";
-import { SessionHud, SessionResult, StarIcon, type SessionResultView } from "./features/play/SessionHud";
+import { TUNNEL_GROUND_OFFSET, TUNNEL_HEIGHT, TUNNEL_WIDTH } from "./features/play/tunnel";
+import { SessionHud, SessionResult, StarIcon, starCountLabel, type SessionResultView } from "./features/play/SessionHud";
 import { sessionEndLine, sessionLine } from "./features/play/sessionLines";
 import { HeartIcon, Icon, MoonIcon } from "./components/icons";
 import { CHAT_OFFERS, offerLabel, type ChatOffer, type GameId } from "../../shared/gameCatalog";
@@ -309,7 +310,11 @@ import { GameIcon, type GuideFrames } from "./features/play/GameGuide";
 import { needsGuide, rememberGuide } from "./features/play/guide";
 import { DifficultyPicker, ProgressPanel } from "./features/play/ProgressPanel";
 import { AmbientCycle } from "./features/room/AmbientCycle";
-import { applyResult, clearRecords, loadRecords, saveRecords, EMPTY_RECORDS, type GameRecords } from "./features/play/gameRecords";
+import { FirstMinuteGuide } from "./features/onboarding/FirstMinuteGuide";
+import { ambientStyleAtDate } from "./engine/ambientCycle";
+import { tintedSprite } from "./engine/spriteTint";
+import { applyResult, clearRecords, loadRecords, recordStars, saveRecords, EMPTY_RECORDS, type GameRecords } from "./features/play/gameRecords";
+import { vibrateFeedback } from "./engine/vibration";
 import { MOUTH_BALL, MOUTH_CHEW, RUN_MOUTH, TUG_MOUTH, tunnelOpening } from "./features/play/propLayout";
 import { createRope, drawRope, ROPE_LEN, stepRope, type Pt, type Rope } from "./features/play/ropeSim";
 import cordaImg from "./assets/oggetti/corda.webp";
@@ -363,7 +368,7 @@ import { BOWL_ONLY, DRINK_POSE, WATER_ONLY, MEAL_MS, MEAL_POSES, mealChew, mealS
 import { allowAgain, canLeak } from "../../shared/bathroom";
 import { borrow, canBorrow, loanNow } from "../../shared/gameLoan";
 import { createWorld, healthOf, withHealth, withDifficulty, knockObject, repairObject, addMess, relieve, cleanMesses, registerCare, dayNumber, homeObjectBlock, careCard, carePrizeDue, carePrizeTaken, growthStage, type WorldState, type ObjId } from "../../shared/homeWorld";
-import { DEFAULT_GAME_DIFFICULTY, type GameDifficulty } from "../../shared/gameDifficulty";
+import { DEFAULT_GAME_DIFFICULTY, DIFFICULTY_LABEL, type GameDifficulty } from "../../shared/gameDifficulty";
 import { applyProgressEvent, type ProgressEvent, type ProgressMemory } from "../../shared/progress";
 import { normalizeCollectionSelection, unlockedCollectionItems } from "../../shared/collection";
 import { AUTONOMY_LABEL, AUTONOMY_MEMORY_MODES, isAutonomyMode } from "../../shared/autonomy";
@@ -565,7 +570,7 @@ function playSound(kind: string, character?: string) {
    Ogni fotogramma e' precaricato e decodificato prima dell'avvio e viene
    disegnato su canvas nel loop rAF: nessun re-render React per frame,
    nessuna lettura di layout, un solo fotogramma opaco per frame. */
-export const BUILD_VERSION = "v22.0.0";
+export const BUILD_VERSION = "v22.0.1";
 
 const F = (src: string, w: number, ar: number): FrameDef => ({ src, w, ar, img: null, broken: false, retries: 0, nextRetry: 0 });
 
@@ -831,7 +836,6 @@ const MEAL_OF = new Map<FrameDef, MealPose>(
   ([["nina", NINA_SET], ["buddy", BUDDY_SET], ["cookie", COOKIE_SET]] as const)
     .flatMap(([ch, set]) => [...set.meal.map((d, i) => [d, MEAL_POSES[ch][i] as MealPose] as const), [set.drink, DRINK_POSE[ch]] as const]),
 );
-const ALL_DEFS: FrameDef[] = [...new Set([...setDefs(NINA_SET), ...setDefs(BUDDY_SET), ...setDefs(COOKIE_SET)])];
 /* v18: insiemi di appartenenza per specie. Un FrameDef può apparire sul canvas SOLO se
    fa parte del FrameSet della specie attiva (niente lastGoodDef o touchPose di altri!). */
 const SPECIES_FRAME_SETS: Record<CharacterId, Set<FrameDef>> = {
@@ -990,6 +994,10 @@ export function App() {
   const sessionLayerRef = useRef<SessionLayerHandle | null>(null);
   const [sessionResult, setSessionResult] = useState<null | SessionResultView>(null);
   const [gameRecords, setGameRecords] = useState<GameRecords>(EMPTY_RECORDS);
+  const [firstMinuteOpen, setFirstMinuteOpen] = useState(false);
+  const [firstMinuteStep, setFirstMinuteStep] = useState<"cuddle" | "game" | "done">("cuddle");
+  const [firstMinuteStars, setFirstMinuteStars] = useState(0);
+  const firstMinuteGameRef = useRef(false);
   /* v23: mondo della casa (oggetti, sporco, cure) letto dalla mente ogni 300 ms, solo se cambia */
   const [homeView, setHomeView] = useState<null | { world: WorldState; day: number }>(null);
   const [wallUi, setWallUi] = useState(() => Date.now());
@@ -1035,6 +1043,8 @@ export function App() {
   const mindResetBarrierRef = useRef(0);
   /* giochi vinti prima dei premi: restano aperti */
   const [keptGames, setKeptGames] = useState<GameId[]>([]);
+  const keptGamesRef = useRef<GameId[]>(keptGames);
+  keptGamesRef.current = keptGames;
   const [gain, setGain] = useState<{ text: string; id: number } | null>(null);
   useEffect(() => { if (!gain) return; const t = window.setTimeout(() => setGain(null), 2600); return () => window.clearTimeout(t); }, [gain]);
   const [lockedTap, setLockedTap] = useState<GameId | null>(null);
@@ -1101,6 +1111,9 @@ export function App() {
   const [energyUi, setEnergyUi] = useState<number | null>(null);
   const [statsUi, setStatsUi] = useState<Stats3 & { anger: number; boredom: number }>({ ...BASE_NEEDS, anger: 0, boredom: 0 });
   const [wideRoomUi, setWideRoomUi] = useState<boolean>(() => typeof window !== "undefined" && typeof window.matchMedia === "function" ? window.matchMedia(WIDE_MEDIA_QUERY).matches : false);
+  const [ambientPhaseUi, setAmbientPhaseUi] = useState(() => ambientStyleAtDate(new Date()).phase);
+  const ambientPhaseRef = useRef(ambientPhaseUi);
+  ambientPhaseRef.current = ambientPhaseUi;
   const wideRoomRef = useRef<boolean>(wideRoomUi);
   const roomImgRef = useRef<HTMLImageElement>(null);
   wideRoomRef.current = wideRoomUi;
@@ -1140,6 +1153,12 @@ export function App() {
   const [soundOn, setSoundOn] = useState<boolean>(() => {
     try { return window.localStorage.getItem("nina-suoni") === "on"; } catch { return false; }
   });
+  const [vibrationOn, setVibrationOn] = useState<boolean>(() => {
+    try { return window.localStorage.getItem("nina-vibrazione") === "on"; } catch { return false; }
+  });
+  const vibrationRef = useRef(vibrationOn);
+  vibrationRef.current = vibrationOn;
+  const feedback = (event: "grab" | "point" | "cuddle") => { vibrateFeedback(vibrationRef.current, event); };
 
   const stageRef = useRef<HTMLDivElement | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
@@ -1297,6 +1316,10 @@ export function App() {
 
   const pet = useQuery({ queryKey: ["pet"], queryFn: () => api.getState({}), refetchInterval: 15_000 });
   const state = pet.data?.state;
+  /* Il reducer dei progressi può essere chiamato da un timer o da una risposta
+     asincrona: legge qui lo stato più recente, non il closure della render. */
+  const stateRef = useRef(state);
+  stateRef.current = state;
   const sleeping = state?.sleeping ?? false;
   const recoveryNow = recoveryActive(healthOf(sim.current.mindMeta.mondo, sim.current.character), wallUi);
   /* UI nanna immediata al tocco, senza aspettare il server. Il recupero non si può chiudere con Sveglia. */
@@ -1574,6 +1597,7 @@ export function App() {
       burst("heart", 10);
       const pool = FIRST_MEET_SALUTI[sp] || FIRST_MEET_SALUTI.nina;
       say(pool[0], 5600);
+      openFirstMinute();
       sim.current.emotionOverride = "amore";
       sim.current.emotionUntil = performance.now() + 6000;
       if (!sim.current.sleeping) {
@@ -2087,6 +2111,7 @@ export function App() {
     applyMindLocal("gentle");
     countCare();
     showCare("cuddle");
+    feedback("cuddle");
     act.mutate({ action: "cuddle", eventId });
   }
 
@@ -2118,6 +2143,7 @@ export function App() {
       s.nextThink = now + 5200; s.vx = 0;
       s.emotionOverride = "amore"; s.emotionUntil = now + 3200;
     }
+    feedback("cuddle");
     burst("heart", 6);
     act.mutate({ action: "cuddle", eventId });
   }
@@ -2235,6 +2261,7 @@ export function App() {
       s.bowlUntil = 0; setBowlOn(false);
       if (wantsBelly(s)) lieOnBack(now);
       else { s.mode = "purr"; s.modeEnd = now + 4600; s.nextThink = now + 12000; }
+      feedback("cuddle");
       burst("heart", 7);
     } else if (action === "play") {
       /* v23: «Gioca» apre la scelta del gioco; se un gioco è già in corso lo ferma come prima */
@@ -2243,6 +2270,25 @@ export function App() {
       return;
     }
     act.mutate(actionCall);
+  }
+
+  function openFirstMinute() {
+    firstMinuteGameRef.current = false;
+    setFirstMinuteStars(0);
+    setFirstMinuteStep("cuddle");
+    setFirstMinuteOpen(true);
+  }
+  function completeFirstMinute(stars: number) {
+    if (!firstMinuteGameRef.current) return;
+    firstMinuteGameRef.current = false;
+    setFirstMinuteStars(stars);
+    setFirstMinuteStep("done");
+    setFirstMinuteOpen(true);
+  }
+  function skipFirstMinute() {
+    firstMinuteGameRef.current = false;
+    setFirstMinuteOpen(false);
+    setFirstMinuteStep("cuddle");
   }
 
   /* v23: avvio/arresto delle sessioni di gioco a modalità */
@@ -2284,8 +2330,11 @@ export function App() {
   }
   function stopSessionUi() {
     const s = sim.current;
+    const guided = firstMinuteGameRef.current;
+    const sess = s.session;
     endSession(s);
     setSessionView(null);
+    if (guided) completeFirstMinute(sess ? sessionStars(sess) : 0);
   }
   /* eventi della sessione: parole, suoni, punteggio, dispetti (mente), bagno */
   handleSessionEventRef.current = (id, event, sess) => {
@@ -2299,8 +2348,9 @@ export function App() {
     } else if (event === "relief") {
       sim.current.leak = false;
       homeMutate((w) => relieve(w, sess.prop.x / Math.max(1, sizeRef.current.w), Date.now()));
-    } else if (event === "point") burst("star", 3);
-    else if (event === "heart") burst("heart", 4);
+    } else if (event === "grab") feedback("grab");
+    else if (event === "point") { feedback("point"); burst("star", 3); }
+    else if (event === "heart") { feedback("cuddle"); burst("heart", 4); }
     else if (event === "done" && id !== "bagno") { finishSessionUi(id, sess); return; }
     if (soundRef.current) {
       if (event === "pounce" || event === "shoo") playSound("jump", sim.current.character);
@@ -2318,11 +2368,12 @@ export function App() {
     say(sessionEndLine(sess), 2600);
     if (fromChat) setChatMsgs((prev) => [...prev, { role: "nina", text: `${offerLabel(id)}: ${sessionEndLine(sess)}` }]);
     const esito = sess.esito ?? "pari";
+    const stars = sessionStars(sess);
+    completeFirstMinute(stars);
     if (sess.lastInput === undefined) return;
     sim.current.thirsty = true; /* un gioco vero mette sete: appena si è riposato va a bere */
-    const stars = sessionStars(sess);
     const profile = activeProfileIdRef.current;
-    const next = applyResult(loadRecords(profile), id, esito, stars);
+    const next = applyResult(loadRecords(profile), id, esito, stars, sim.current.character, sess.difficulty);
     saveRecords(profile, next);
     setGameRecords(next);
     setSessionResult({ id, esito, stars, serie: next.serie, gained: null, capReached: false });
@@ -2484,7 +2535,7 @@ export function App() {
   const [prizeReady, setPrizeReady] = useState(false);
   const prizeFromRef = useRef(0);
   /* mai sopra un gioco, un menu o la chat: aspetta che siano chiusi */
-  const prizeBlocked = Boolean(sessionView || playUi || playPicker || chatOpen || settingsOpen || editingName);
+  const prizeBlocked = Boolean(sessionView || playUi || playPicker || chatOpen || settingsOpen || editingName || firstMinuteOpen);
   const bondCelebration = !prizeReady || prizeBlocked ? null : prizes[0] ?? null;
   /* uno alla volta: il prossimo aspetta un momento, così un doppio tocco non lo chiude senza averlo visto */
   const closePrize = (restMs = 900) => { setPrizes((q) => q.slice(1)); setPrizeReady(false); prizeFromRef.current = performance.now() + restMs; };
@@ -2514,12 +2565,20 @@ export function App() {
   /* il gioco chiuso preso in prestito per oggi: si gioca come gli altri, ma i premi restano quelli dei punti */
   const loan = loanNow(homeView?.world.prestito, characterUi, Date.now());
   const loanFree = canBorrow(homeView?.world.prestito, Date.now());
-  const collectionUnlocked = unlockedCollectionItems(bestPoints, homeView?.world.obiettivi);
+  const collectionUnlocked = unlockedCollectionItems(
+    bestPoints,
+    homeView?.world.obiettivi,
+    characterUi,
+    homeView?.world.decorSbloccati?.[characterUi],
+  );
   const collectionSelected = normalizeCollectionSelection(
     homeView?.world.decorScelti?.[characterUi],
     collectionUnlocked,
   );
+  /* Il prestito permette di giocare, ma non conta come gioco aperto per le sfide. */
+  const goalGamesOpen = openGames(characterUi, bestPoints, keptGames);
   const gamesOpen = openGames(characterUi, bestPoints, loan ? [...keptGames, loan] : keptGames);
+  const activeDifficulty = homeView?.world.difficolta?.[characterUi] ?? DEFAULT_GAME_DIFFICULTY;
   sim.current.bellyOpen = bestPoints >= BELLY_POINTS && !prizes.some((p) => p.kind === "belly"); /* prima arriva il cartoncino, poi lo fa */
 
   useEffect(() => {
@@ -3774,11 +3833,10 @@ export function App() {
       }
     });
     (window as unknown as { __ninaReloadFrame?: (d: FrameDef) => void }).__ninaReloadFrame = (d) => { void loadDef(d); };
-    // Ordine di caricamento: prima TUTTE le pose di TUTTE le specie (pochi MB locali, veloce),
-    // con in cima la specie attiva così ogni transizione ha subito i suoi sprite pronti.
+    // Carica subito solo la specie attiva; gli altri set arrivano quando il
+    // personaggio viene scelto, senza download iniziali non necessari.
     const initialCh = (sim.current.character || "nina") as CharacterId;
     const initialSet = [...SPECIES_FRAME_SETS[initialCh]];
-    const rest = ALL_DEFS.filter((d) => !initialSet.includes(d));
     let preloadDoneCurrent = false;
     const markReady = () => {
       if (!preloadDoneCurrent) {
@@ -3793,10 +3851,7 @@ export function App() {
         await Promise.all(list.slice(i, i + 14).map(loadDef));
       }
     };
-    void Promise.race([loadBatch(initialSet), new Promise<void>((r) => window.setTimeout(r, 1400))]).then(() => {
-      markReady();
-      void loadBatch(rest).then(markReady);
-    });
+    void Promise.race([loadBatch(initialSet), new Promise<void>((r) => window.setTimeout(r, 1400))]).then(markReady);
     // Hook interno chiamato quando si cambia personaggio: precarica subito tutte le pose di quella specie.
     (window as unknown as { __ninaPreloadSpecies?: (ch: CharacterId) => void }).__ninaPreloadSpecies = (ch: CharacterId) => {
       if (!SPECIES_FRAME_SETS[ch]) return;
@@ -3821,8 +3876,9 @@ export function App() {
     const sctx = shadowSprite.getContext("2d");
     if (sctx) {
       const grad = sctx.createRadialGradient(128, 32, 4, 128, 32, 126);
-      grad.addColorStop(0, "rgba(30,10,25,0.55)");
-      grad.addColorStop(0.6, "rgba(30,10,25,0.28)");
+      grad.addColorStop(0, "rgba(30,10,25,0.62)");
+      grad.addColorStop(0.45, "rgba(30,10,25,0.36)");
+      grad.addColorStop(0.9, "rgba(30,10,25,0)");
       grad.addColorStop(1, "rgba(30,10,25,0)");
       sctx.fillStyle = grad;
       sctx.save();
@@ -4334,7 +4390,14 @@ ctx.clearRect(0, 0, W, H);
 const hiddenInBox = isInsideBox(s.session);
 const hiddenInTunnel = isHiddenInTunnel(s.session);
 const tunnelPeek = isPeekingFromTunnel(s.session);
-const hiddenPet = hiddenInBox || hiddenInTunnel;
+const tunnelTransition = isTunnelSpriteTransition(s.session);
+const tunnelPetW = frontPetW();
+const tunnelHalf = TUNNEL_WIDTH * tunnelPetW / 2;
+const tunnelHeight = TUNNEL_HEIGHT * tunnelPetW;
+const tunnelTop = groundY() - tunnelHeight + tunnelHeight * TUNNEL_GROUND_OFFSET;
+const tunnelOverlap = tunnelTransition && s.session != null && s.y >= tunnelTop &&
+  Math.abs(s.x - s.session.prop.x) < tunnelHalf + w / 2;
+const hiddenPet = hiddenInBox || hiddenInTunnel || tunnelOverlap;
 const ballInMouth = isBallInMouth(s.session);
 const levels = levelsNow();
 /* in mano o in caduta l'ombra è sulla panca o sul tappeto dove si poserebbe; in un balzo passa da un piano all'altro */
@@ -4359,12 +4422,14 @@ const drawPose = (d: FrameDef, alphaVal: number) => {
         if (hiddenInBox || (hiddenInTunnel && !tunnelPeek)) return;
         const dm = dimsFor(d);
         if (!dm.img || dm.img.naturalWidth <= 0) return;
+        const source = tintedSprite(d.img!, ambientPhaseRef.current);
         if (tunnelPeek && s.session) {
           /* Disegna solo la testa ritagliata dentro l'uscita scelta. Il front
              layer del tunnel copre tutto il resto del corpo. */
           const peek = TUNNEL_PEEK_IMG[s.character];
           const img = canvasImg(peek.src);
           if (!img) return;
+          const peekSource = tintedSprite(img, ambientPhaseRef.current);
           const opening = tunnelOpening(s.session.prop.x, frontPetW(), groundY(), s.session.tunnelHole ?? "middle");
           const scale = Math.max((opening.rx * 2) / img.naturalWidth, (opening.ry * 2) / img.naturalHeight) * 1.12;
           const dw = img.naturalWidth * scale, dh = img.naturalHeight * scale;
@@ -4375,12 +4440,21 @@ const drawPose = (d: FrameDef, alphaVal: number) => {
           ctx.clip();
           ctx.translate(opening.cx, opening.cy);
           ctx.scale(facing, 1);
-          ctx.drawImage(img, -dw / 2, -dh * peek.noseY, dw, dh);
+          ctx.drawImage(peekSource, -dw / 2, -dh * peek.noseY, dw, dh);
           ctx.restore();
           return;
         }
         ctx.globalAlpha = alphaVal;
         ctx.save();
+        if (tunnelTransition && s.session) {
+          /* Durante l'entrata e l'uscita la sprite completa non attraversa
+             l'area del tunnel e il pavimento sotto di essa: niente zampe o muso
+             attraverso i fori. Il ritaglio del muso usa il ramo «peek» sopra. */
+          ctx.beginPath();
+          ctx.rect(0, 0, W, H);
+          ctx.rect(s.session.prop.x - tunnelHalf, tunnelTop, tunnelHalf * 2, Math.max(0, H - tunnelTop));
+          ctx.clip("evenodd");
+        }
         const mp = MEAL_OF.get(d);
         if (mp) {
           /* perno sulla ciotola, che non si muove: solo la parte del corpo sopra il bordo si abbassa a ogni boccone */
@@ -4388,12 +4462,12 @@ const drawPose = (d: FrameDef, alphaVal: number) => {
           ctx.scale(facing, 1);
           const x0 = -mp.bowlX * dm.sc, cut = (mp.chewY - mp.footY) * dm.sc;
           const top = mp.chewY * dm.sc * mealChew(d === CHARACTERS[s.character].frames.drink ? 1 : CHARACTERS[s.character].frames.meal.indexOf(d) as 0 | 1 | 2, s.modeTime, reduced);
-          ctx.drawImage(dm.img, 0, mp.chewY - 1, mp.w, mp.h - mp.chewY + 1, x0, cut - dm.sc, dm.dw, (mp.h - mp.chewY + 1) * dm.sc);
-          ctx.drawImage(dm.img, 0, 0, mp.w, mp.chewY, x0, cut - top, dm.dw, top);
+          ctx.drawImage(source, 0, mp.chewY - 1, mp.w, mp.h - mp.chewY + 1, x0, cut - dm.sc, dm.dw, (mp.h - mp.chewY + 1) * dm.sc);
+          ctx.drawImage(source, 0, 0, mp.w, mp.chewY, x0, cut - top, dm.dw, top);
         } else if (s.mode === "held") {
           ctx.translate(s.anchor.x, s.anchor.y);
           ctx.rotate(-s.theta);
-          ctx.drawImage(dm.img, dm.bx, dm.by, dm.bw, dm.bh, -dm.dw / 2, -dm.dh * 0.12, dm.dw, dm.dh);
+          ctx.drawImage(source, dm.bx, dm.by, dm.bw, dm.bh, -dm.dw / 2, -dm.dh * 0.12, dm.dw, dm.dh);
         } else {
           ctx.translate(s.x, s.y - drawBob);
           ctx.rotate((s.visRot * Math.PI) / 180);
@@ -4404,9 +4478,9 @@ const drawPose = (d: FrameDef, alphaVal: number) => {
             /* te la porge da seduto: alto quanto la sua posa seduta normale */
             const sh = dimsFor(idleRefDef as FrameDef).dh;
             const sw = (sh * seated.naturalWidth) / seated.naturalHeight;
-            ctx.drawImage(seated, -sw / 2, -sh, sw, sh);
+            ctx.drawImage(tintedSprite(seated, ambientPhaseRef.current), -sw / 2, -sh, sw, sh);
           } else {
-            ctx.drawImage(dm.img, dm.bx, dm.by, dm.bw, dm.bh, -dm.axOff * dm.sc, -dm.dh, dm.dw, dm.dh);
+            ctx.drawImage(source, dm.bx, dm.by, dm.bw, dm.bh, -dm.axOff * dm.sc, -dm.dh, dm.dw, dm.dh);
             const mouth = ballInMouth ? RUN_MOUTH[s.character][CHARACTERS[s.character].frames.run.indexOf(d)] : undefined;
             const ballImg = mouth ? canvasImg(palliniaImg) : null;
             if (mouth && ballImg) {
@@ -4660,15 +4734,23 @@ if (zzzRef.current) {
   ) => {
     const pet = petOverride ?? sim.current.character;
     const now = Date.now();
-    homeMutate((current) => applyProgressEvent({
-      world: current,
-      pet,
-      event,
-      game,
-      memory,
-      at: now,
-      petName: petNamesRef.current[pet] || pet,
-    }));
+    homeMutate((current) => {
+      const bond = stateRef.current?.bond?.[pet];
+      const best = bond?.best ?? bond?.points ?? 0;
+      const kept = keptGamesRef.current;
+      /* Il prestito non entra in `kept`: le sfide ricevono solo giochi aperti. */
+      const availableGames = openGames(pet, best, kept);
+      return applyProgressEvent({
+        world: current,
+        pet,
+        event,
+        game,
+        memory,
+        at: now,
+        petName: petNamesRef.current[pet] || pet,
+        availableGames,
+      });
+    });
   };
   engineCareEventRef.current = (action, eventId) => {
     if (action !== "feed" && action !== "cuddle" && action !== "sleep") return;
@@ -4762,10 +4844,12 @@ if (zzzRef.current) {
   const adoptServerMind = (raw: AnimalMind) => {
     const now = Date.now();
     const mind = parseMind(raw, now);
+    /* 0 = mai visitato: la creazione del profilo e il reset non sono ritorni. */
+    const returning = mind.ultimaVisitaMs > 0;
     writeMind(sim.current, applyVisit(mind, now, new Date(now).getHours()));
     sim.current.leak = false; sim.current.brim = undefined;
     mindLoadedRef.current = true;
-    recordProgressEvent("return", undefined, {
+    if (returning) recordProgressEvent("return", undefined, {
       kind: "return",
       title: "Il primo saluto",
       text: "Ci siamo rivisti: un momento bello da ricordare.",
@@ -4784,7 +4868,13 @@ if (zzzRef.current) {
       void flushMindRef.current();
     };
     const periodic = window.setInterval(save, 30000);
-    const onVisibilityChange = () => { if (document.visibilityState === "hidden") save(); };
+    const onVisibilityChange = () => {
+      if (document.visibilityState !== "hidden") return;
+      /* Una partita non deve continuare in background: la si interrompe senza
+         attribuirle una vittoria, una sconfitta o una penalità. */
+      if (sim.current.session) stopSessionUi();
+      save();
+    };
     /* pagehide può arrivare con la pagina ancora visibile: non deve dipendere da visibilityState. */
     const onPageHide = () => save();
     document.addEventListener("visibilitychange", onVisibilityChange);
@@ -4875,6 +4965,7 @@ if (zzzRef.current) {
          Si entra in "held" SOLO quando il puntatore si sposta davvero (> 15px in onPointerMove). */
       const nowMs = performance.now();
       grabRef.current = { pending: true, downOnPet: true, startX: p.x, startY: p.y, pressStart: nowMs };
+      feedback("grab");
       /* il tocco ferma il gesto di riposo: tenere il fotogramma di un battito lo lascerebbe a occhi chiusi */
       const { idle, smile, wink } = CHARACTERS[s.character].frames;
       const gesture = idle.indexOf(s.curDef) > 0 || s.curDef === smile || s.curDef === wink;
@@ -5318,6 +5409,14 @@ if (zzzRef.current) {
       return next;
     });
   };
+  const toggleVibration = () => {
+    setVibrationOn((prev) => {
+      const next = !prev;
+      try { window.localStorage.setItem("nina-vibrazione", next ? "on" : "off"); } catch { /* sessione */ }
+      return next;
+    });
+    if (!vibrationOn) vibrateFeedback(true, "point");
+  };
 
   const buttons: { action: ActionKind; label: string; icon: ReactNode; bg: string; aria: string }[] = [
     { action: "feed", label: "Pappa", icon: characterUi === "buddy" ? <BoneIcon className="h-6 w-6" /> : characterUi === "cookie" ? <CarrotIcon className="h-6 w-6" /> : <FishIcon className="h-6 w-6" />, bg: "#f59e0b", aria: `Dai la pappa a ${charDef.name}` },
@@ -5362,7 +5461,7 @@ if (zzzRef.current) {
           role="img"
           aria-label={`${charDef.name}, ${charDef.desc.toLowerCase()}`}
         />
-        <AmbientCycle wide={wideRoomUi} sleeping={sleepingUi === true} />
+        <AmbientCycle wide={wideRoomUi} sleeping={sleepingUi === true} onPhaseChange={setAmbientPhaseUi} />
 
         {bowlOn && (
           <div
@@ -5392,12 +5491,12 @@ if (zzzRef.current) {
             style={hudPanel(wideRoomUi ? 400 : 440)}
             guide={{
               character: characterUi, frames: guideFramesOf(charDef.frames), wide: wideRoomUi, low: sizeRef.current.h < 480,
-              first: needsGuide(sessionView.id as GameId, gameRecords, activeProfileIdRef.current),
-              onLearned: () => rememberGuide(sessionView.id as GameId, activeProfileIdRef.current),
+              first: needsGuide(sessionView.id as GameId, gameRecords, activeProfileIdRef.current, undefined, characterUi, sim.current.session?.difficulty ?? activeDifficulty),
+              onLearned: () => rememberGuide(sessionView.id as GameId, activeProfileIdRef.current, undefined, characterUi, sim.current.session?.difficulty ?? activeDifficulty),
             }}
           />
         )}
-        {sessionResult && !sessionView && !bondCelebration && (
+        {sessionResult && !sessionView && !bondCelebration && !firstMinuteOpen && (
           <SessionResult
             result={sessionResult} petName={charDef.name}
             prize={<NextPrize pet={characterUi} points={bondPoints} best={bestPoints} won={keptGames} full={bondFull} compact />}
@@ -5448,12 +5547,12 @@ if (zzzRef.current) {
           />
         )}
         {playPicker && !progressOpen && (
-          <div data-ui data-testid="play-picker" role="dialog" aria-label="Scegli un gioco" className="absolute left-2 right-2 z-[30] overflow-y-auto rounded-2xl bg-white/95 p-2 shadow-lg ring-1 ring-pink-200" style={{ bottom: 104, maxHeight: "calc(100% - 112px)" }}>
-            <div className="mb-1 flex items-center justify-between px-1">
+          <div data-ui data-testid="play-picker" role="dialog" aria-label="Scegli un gioco" className={`absolute z-[30] overflow-y-auto rounded-2xl bg-white/95 p-2 shadow-lg ring-1 ring-pink-200 ${wideRoomUi ? "left-auto right-4 w-[min(720px,max(320px,38vw))]" : "left-2 right-2"}`} style={wideRoomUi ? { top: 104, bottom: "auto", maxHeight: "calc(100% - 216px)" } : { top: 104, bottom: "auto", maxHeight: "min(42dvh, calc(100% - 220px))" }}>
+            <div className="sticky top-0 z-10 mb-1 flex items-center justify-between gap-2 bg-white/95 px-1 py-1">
               <span className="text-xs font-semibold text-[#5a2b47]">Che gioco facciamo?{gameRecords.serie >= 2 ? ` · ${gameRecords.serie} vittorie di fila` : ""}</span>
               <div className="flex shrink-0 items-center gap-1">
-                <button type="button" data-testid="open-progress" onClick={() => setProgressOpen(true)} className="min-h-9 rounded-full bg-pink-50 px-3 text-[11px] font-bold text-[#6b2f50]">Ricordi e obiettivi</button>
-                <button type="button" aria-label="Chiudi" onClick={() => setPlayPicker(false)} className="rounded-full px-2 text-sm text-[#5a2b47]">×</button>
+                <button type="button" data-testid="open-progress" onClick={() => setProgressOpen(true)} className="min-h-11 rounded-full bg-pink-50 px-3 text-xs font-bold text-[#6b2f50]">Ricordi e obiettivi</button>
+                <button type="button" aria-label="Chiudi" onClick={() => setPlayPicker(false)} className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full px-2 text-xl text-[#5a2b47]">×</button>
               </div>
             </div>
             <div className="mb-1.5 px-1" aria-live="polite">
@@ -5475,11 +5574,11 @@ if (zzzRef.current) {
             )}
             <div className="mb-1.5">
               <DifficultyPicker
-                value={homeView?.world.difficolta?.[characterUi] ?? DEFAULT_GAME_DIFFICULTY}
+                value={activeDifficulty}
                 onChange={(difficulty: GameDifficulty) => homeMutate((world) => withDifficulty(world, characterUi, difficulty))}
               />
             </div>
-            <div className="grid grid-cols-3 gap-1.5 landscape:grid-cols-5 portrait:min-[380px]:grid-cols-4">
+            <div className="grid grid-cols-3 gap-1.5">
               <button type="button" data-testid="play-mode-toy" onClick={() => { setPlayPicker(false); startOrStopInteractivePlay(); }} className={PICK}>
                 <span aria-hidden="true" className="block h-8 w-8 shrink-0 origin-[50%_61%] -translate-y-[11%] scale-[1.8]"><ToyPropIllustration character={characterUi} variant={specialToyUi && bondUnlockedForActive.includes("toy") ? "special" : undefined} /></span>
                 <span>{TOY_LABEL[characterUi]}</span>
@@ -5498,7 +5597,7 @@ if (zzzRef.current) {
                   <span className="flex flex-col items-center gap-0.5">
                   <span>{m.label}</span>
                   {m.id === loan && <span data-testid="loan-today" className="whitespace-nowrap text-[11px] font-bold text-[#a3195b]">In prova oggi</span>}
-                  <span className="flex" role="img" aria-label={`Record: ${gameRecords.stelle[m.id] ?? 0} stelle su 3`}>{[0, 1, 2].map((i) => <StarIcon key={i} on={i < (gameRecords.stelle[m.id] ?? 0)} size={13} />)}</span>
+                  <span className="flex" role="img" aria-label={`Record ${DIFFICULTY_LABEL[activeDifficulty]}: ${starCountLabel(recordStars(gameRecords, characterUi, activeDifficulty, m.id))} su 3`}>{[0, 1, 2].map((i) => <StarIcon key={i} on={i < recordStars(gameRecords, characterUi, activeDifficulty, m.id)} size={13} />)}</span>
                   </span>
                 </button>
               ))}
@@ -5512,6 +5611,7 @@ if (zzzRef.current) {
             petName={charDef.name}
             day={homeView.day}
             bondBest={bestPoints}
+            availableGames={goalGamesOpen}
             onChange={homeMutate}
             onClose={() => setProgressOpen(false)}
           />
@@ -5856,6 +5956,23 @@ if (zzzRef.current) {
           </nav>
         </div>
 
+        <FirstMinuteGuide
+          open={firstMinuteOpen && !mustGiveName}
+          step={firstMinuteStep}
+          stars={firstMinuteStars}
+          petName={charDef.name}
+          onCuddle={() => { if (blockRecovery()) return; applyLocalAction("cuddle", true); setFirstMinuteStep("game"); }}
+          onPlay={() => {
+            if (blockRecovery() || gamesShut()) return;
+            firstMinuteGameRef.current = true;
+            setFirstMinuteOpen(false);
+            startSessionUi("pallina");
+          }}
+          onSkip={skipFirstMinute}
+          onClose={() => { setFirstMinuteOpen(false); setSessionResult(null); }}
+          onRepeat={openFirstMinute}
+        />
+
         <Suspense fallback={null}>
           {settingsOpen && draftTraits && (
             <LazySettingsPanel
@@ -5935,6 +6052,9 @@ if (zzzRef.current) {
               reset={{ ...reset, mutate: () => reset.mutate(asyncProfileContext()) }}
               soundOn={soundOn}
               toggleSound={toggleSound}
+              vibrationOn={vibrationOn}
+              toggleVibration={toggleVibration}
+              onRepeatFirstMinute={() => { closeSettings(); openFirstMinute(); }}
               settingsNotice={settingsNotice}
               version={BUILD_VERSION}
               downloadSources={downloadSourcesZip}

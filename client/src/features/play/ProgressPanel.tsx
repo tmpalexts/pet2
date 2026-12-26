@@ -1,8 +1,8 @@
 import type { GameDifficulty } from "../../../../shared/gameDifficulty";
 import { DIFFICULTY_HINT, DIFFICULTY_LABEL, GAME_DIFFICULTIES } from "../../../../shared/gameDifficulty";
-import { gameLabel, type PetId } from "../../../../shared/gameCatalog";
+import { gameLabel, type GameId, type PetId } from "../../../../shared/gameCatalog";
 import type { WorldState } from "../../../../shared/homeWorld";
-import { goalDefinitions, goalsForPet } from "../../../../shared/dailyGoals";
+import { goalDefinitionForGoal, goalsForPet } from "../../../../shared/dailyGoals";
 import { memoryCardsFor, memoriesFor } from "../../../../shared/memoryAlbum";
 import { preferenceSummary } from "../../../../shared/personalPreferences";
 import {
@@ -51,14 +51,14 @@ interface ProgressPanelProps {
   petName: string;
   day: number;
   bondBest: number;
+  availableGames: readonly GameId[];
   onChange: (fn: (world: WorldState) => WorldState) => void;
   onClose: () => void;
 }
 
 /** Album, preferenze e piccoli obiettivi sono qui, dentro il menu già esistente. */
-export function ProgressPanel({ world, pet, petName, day, bondBest, onChange, onClose }: ProgressPanelProps) {
-  const goals = goalsForPet(world.obiettivi, pet, day);
-  const definitions = goalDefinitions(pet, day);
+export function ProgressPanel({ world, pet, petName, day, bondBest, availableGames, onChange, onClose }: ProgressPanelProps) {
+  const goals = goalsForPet(world.obiettivi, pet, day, availableGames);
   const cards = memoryCardsFor(world.album, pet);
   const memories = memoriesFor(world.album, pet).slice(0, 6);
   const preferences = preferenceSummary(world.preferenze?.[pet], pet);
@@ -96,7 +96,7 @@ export function ProgressPanel({ world, pet, petName, day, bondBest, onChange, on
         <p className="mb-2 text-[10px] leading-snug text-[#7a5b6d]">Puoi ignorarli: saltare un giorno non costa niente.</p>
         <ul className="space-y-1.5">
           {goals.map((goal) => {
-            const definition = definitions.find((d) => d.id === goal.id);
+            const definition = goalDefinitionForGoal(pet, day, goal, availableGames);
             return (
               <li key={goal.id} data-testid={`goal-${goal.id}`} className="rounded-lg bg-white p-2 ring-1 ring-pink-100">
                 <div className="flex items-center justify-between gap-2">

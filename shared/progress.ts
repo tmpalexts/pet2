@@ -5,7 +5,7 @@
 
 import type { GameId, PetId } from "./gameCatalog";
 import { dayNumber, type WorldState } from "./homeWorld";
-import { advanceDailyGoals, goalDefinitions, type GoalEvent } from "./dailyGoals";
+import { advanceDailyGoals, goalDefinitionForGoal, type GoalEvent } from "./dailyGoals";
 import { hasMemoryEvent, recordMemory, type MemoryInput, type MemoryKind } from "./memoryAlbum";
 import { discoverFood, discoverGame, preferenceLine } from "./personalPreferences";
 
@@ -32,6 +32,8 @@ export interface ApplyProgressEventInput {
   at: number;
   /** nome visualizzato usato nelle preferenze e nei testi */
   petName: string;
+  /** giochi realmente aperti per questo personaggio e questo profilo */
+  availableGames?: readonly GameId[];
 }
 
 /** Applica un solo evento reale al mondo, senza inventare attività o penalità. */
@@ -43,6 +45,7 @@ export function applyProgressEvent({
   memory,
   at,
   petName,
+  availableGames,
 }: ApplyProgressEventInput): WorldState {
   const eventAt = Number.isFinite(at) && at > 0 ? Math.floor(at) : 0;
   if (!eventAt) return world;
@@ -77,10 +80,10 @@ export function applyProgressEvent({
   });
   let next = world;
   if (event !== "sleep" && event !== "return") {
-    const advanced = advanceDailyGoals(next.obiettivi, pet, day, event, game);
+    const advanced = advanceDailyGoals(next.obiettivi, pet, day, event, game, availableGames);
     next = { ...next, obiettivi: advanced.goals };
     for (const goal of advanced.completed) {
-      const definition = goalDefinitions(pet, day).find((d) => d.id === goal.id);
+      const definition = goalDefinitionForGoal(pet, day, goal, availableGames);
       addMemory({
         kind: "goal",
         title: definition?.title ?? "Obiettivo completato",

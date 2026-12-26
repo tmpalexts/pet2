@@ -1,4 +1,4 @@
-import { ensureDailyGoals, goalDefinitions, advanceDailyGoals } from "../shared/dailyGoals";
+import { ensureDailyGoals, goalDefinitions, advanceDailyGoals, goalDefinitionForGoal } from "../shared/dailyGoals";
 import { gameLabel, type PetId } from "../shared/gameCatalog";
 import { openGames } from "../shared/gameUnlocks";
 
@@ -40,5 +40,21 @@ const wrong = advanceDailyGoals(stable, "nina", 4, "game_win", "farfalla", ["pal
 check(wrong.goals.find((goal) => goal.personal)?.progress === 0, "una vittoria di altro gioco non avanza la sfida salvata");
 const right = advanceDailyGoals(wrong.goals, "nina", 4, "game_win", "pallina", ["pallina", "farfalla"]);
 check(right.goals.find((goal) => goal.personal)?.progress === 1, "la vittoria del gioco salvato avanza la sfida");
+
+/* Un gioco diverso dal preferito resta valido se è aperto: non va ricalcolato. */
+const allOpenForNina = openGames("nina", 150);
+const chosen = goalDefinitions("nina", 4, allOpenForNina).find((definition) => definition.personal)!;
+const alternate = allOpenForNina.find((game) => game !== chosen.game)!;
+let savedAlternate = ensureDailyGoals(undefined, "nina", 4, allOpenForNina).map((goal) => goal.personal
+  ? { ...goal, game: alternate }
+  : goal);
+savedAlternate = ensureDailyGoals(savedAlternate, "nina", 4, allOpenForNina);
+const savedGoal = savedAlternate.find((goal) => goal.personal)!;
+check(savedGoal.game === alternate, "una sfida salvata e ancora aperta conserva il proprio gioco");
+check(goalDefinitionForGoal("nina", 4, savedGoal, allOpenForNina)?.title.includes(gameLabel(alternate)), "il pannello mostra il gioco salvato");
+const wrongForSaved = advanceDailyGoals(savedAlternate, "nina", 4, "game_win", chosen.game, allOpenForNina);
+check(wrongForSaved.goals.find((goal) => goal.personal)?.progress === 0, "il preferito ricalcolato non avanza una sfida diversa");
+const rightForSaved = advanceDailyGoals(wrongForSaved.goals, "nina", 4, "game_win", alternate, allOpenForNina);
+check(rightForSaved.goals.find((goal) => goal.personal)?.progress === 1, "il gioco salvato avanza la propria sfida");
 
 console.log("Regressioni obiettivi facoltativi OK");

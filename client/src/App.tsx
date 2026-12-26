@@ -1035,6 +1035,8 @@ export function App() {
   const mindResetBarrierRef = useRef(0);
   /* giochi vinti prima dei premi: restano aperti */
   const [keptGames, setKeptGames] = useState<GameId[]>([]);
+  const keptGamesRef = useRef<GameId[]>(keptGames);
+  keptGamesRef.current = keptGames;
   const [gain, setGain] = useState<{ text: string; id: number } | null>(null);
   useEffect(() => { if (!gain) return; const t = window.setTimeout(() => setGain(null), 2600); return () => window.clearTimeout(t); }, [gain]);
   const [lockedTap, setLockedTap] = useState<GameId | null>(null);
@@ -1297,6 +1299,10 @@ export function App() {
 
   const pet = useQuery({ queryKey: ["pet"], queryFn: () => api.getState({}), refetchInterval: 15_000 });
   const state = pet.data?.state;
+  /* Il reducer dei progressi può essere chiamato da un timer o da una risposta
+     asincrona: legge qui lo stato più recente, non il closure della render. */
+  const stateRef = useRef(state);
+  stateRef.current = state;
   const sleeping = state?.sleeping ?? false;
   const recoveryNow = recoveryActive(healthOf(sim.current.mindMeta.mondo, sim.current.character), wallUi);
   /* UI nanna immediata al tocco, senza aspettare il server. Il recupero non si può chiudere con Sveglia. */
@@ -4660,15 +4666,23 @@ if (zzzRef.current) {
   ) => {
     const pet = petOverride ?? sim.current.character;
     const now = Date.now();
-    homeMutate((current) => applyProgressEvent({
-      world: current,
-      pet,
-      event,
-      game,
-      memory,
-      at: now,
-      petName: petNamesRef.current[pet] || pet,
-    }));
+    homeMutate((current) => {
+      const bond = stateRef.current?.bond?.[pet];
+      const best = bond?.best ?? bond?.points ?? 0;
+      const kept = keptGamesRef.current;
+      const currentLoan = loanNow(current.prestito, pet, now);
+      const availableGames = openGames(pet, best, currentLoan ? [...kept, currentLoan] : kept);
+      return applyProgressEvent({
+        world: current,
+        pet,
+        event,
+        game,
+        memory,
+        at: now,
+        petName: petNamesRef.current[pet] || pet,
+        availableGames: game && !availableGames.includes(game) ? [...availableGames, game] : availableGames,
+      });
+    });
   };
   engineCareEventRef.current = (action, eventId) => {
     if (action !== "feed" && action !== "cuddle" && action !== "sleep") return;
@@ -5512,6 +5526,7 @@ if (zzzRef.current) {
             petName={charDef.name}
             day={homeView.day}
             bondBest={bestPoints}
+            availableGames={gamesOpen}
             onChange={homeMutate}
             onClose={() => setProgressOpen(false)}
           />

@@ -12,6 +12,8 @@ export interface MemoryEntry {
   id: string;
   /** chiave di deduplica facoltativa per un traguardo una sola volta */
   key?: string;
+  /** ID dell'azione reale, distinto dalle chiavi dei traguardi */
+  eventId?: string;
   pet: PetId;
   kind: MemoryKind;
   game?: GameId;
@@ -54,7 +56,9 @@ function albumObject(raw: unknown): Record<string, unknown> {
 export function parseMemoryAlbum(raw: unknown): MemoryAlbum {
   const obj = albumObject(raw);
   const entries: MemoryEntry[] = [];
-  const seen = new Set<string>();
+  const seenKeys = new Set<string>();
+  const seenEvents = new Set<string>();
+  const seenFallback = new Set<string>();
   const ids = new Set<string>();
   for (const value of Array.isArray(obj.entries) ? obj.entries : []) {
     if (!value || typeof value !== "object") continue;
@@ -66,13 +70,23 @@ export function parseMemoryAlbum(raw: unknown): MemoryAlbum {
     const title = cleanText(r.title, 80) || "Un momento insieme";
     const text = cleanText(r.text, 180) || title;
     const key = cleanText(r.key, 100) || undefined;
-    const identity = key ? `${pet}:${key}` : `${pet}:${kind}:${at}:${title}`;
-    if (seen.has(identity)) continue;
-    seen.add(identity);
-    let id = cleanText(r.id, 100) || identity;
-    if (ids.has(id)) id = `${id}-${entries.length + 1}`;
+    const eventId = cleanText(r.eventId, 100) || undefined;
+    const keyIdentity = key ? `${pet}:key:${key}` : "";
+    const eventIdentity = eventId ? `${pet}:event:${eventId}` : "";
+    const fallbackIdentity = `${pet}:${kind}:${at}:${title}`;
+    /* key e eventId sono namespace distinti: lo stesso testo può identificare
+       un traguardo e un'azione reale senza cancellare l'uno o l'altro. */
+    if ((keyIdentity && seenKeys.has(keyIdentity)) || (eventIdentity && seenEvents.has(eventIdentity)) || (!key && !eventId && seenFallback.has(fallbackIdentity))) continue;
+    if (keyIdentity) seenKeys.add(keyIdentity);
+    if (eventIdentity) seenEvents.add(eventIdentity);
+    if (!key && !eventId) seenFallback.add(fallbackIdentity);
+    const identity = eventIdentity || (key ? `${pet}:${key}` : fallbackIdentity);
+    const baseId = cleanText(r.id, 100) || identity;
+    let id = baseId;
+    let suffix = 2;
+    while (ids.has(id)) id = `${baseId}-${suffix++}`;
     ids.add(id);
-    const entry: MemoryEntry = { id, pet, kind, title, text, at, ...(key ? { key } : {}) };
+    const entry: MemoryEntry = { id, pet, kind, title, text, at, ...(key ? { key } : {}), ...(eventId ? { eventId } : {}) };
     const game = canonicalGameId(r.game);
     if (game) entry.game = game;
     entries.push(entry);
@@ -93,6 +107,8 @@ export interface MemoryInput {
   game?: GameId;
   /** se presente, lo stesso traguardo non viene registrato due volte */
   key?: string;
+  /** se presente, la stessa azione reale non viene applicata due volte */
+  eventId?: string;
 }
 
 /** Aggiunge un solo evento reale, con un tetto piccolo per non far crescere il salvataggio. */
@@ -100,11 +116,14 @@ export function recordMemory(album: MemoryAlbum | null | undefined, input: Memor
   const current = parseMemoryAlbum(album);
   if (!validPet(input.pet) || !validKind(input.kind)) return current;
   const key = cleanText(input.key, 100) || undefined;
+  const eventId = cleanText(input.eventId, 100) || undefined;
   if (key && current.entries.some((e) => e.key === key && e.pet === input.pet)) return current;
+  if (eventId && current.entries.some((e) => e.pet === input.pet && e.eventId === eventId)) return current;
   const at = Number.isFinite(input.at) && input.at > 0 ? Math.floor(input.at) : 0;
   if (!at) return current;
   const title = cleanText(input.title, 80) || "Un momento insieme";
-  const baseId = key ? `${input.pet}:${key}` : `${input.pet}:${input.kind}:${at}:${current.entries.length}`;
+  const identity = key ?? eventId;
+  const baseId = identity ? `${input.pet}:${identity}` : `${input.pet}:${input.kind}:${at}:${current.entries.length}`;
   let id = baseId;
   let suffix = 2;
   while (current.entries.some((e) => e.id === id)) id = `${baseId}-${suffix++}`;
@@ -117,6 +136,7 @@ export function recordMemory(album: MemoryAlbum | null | undefined, input: Memor
     text: cleanText(input.text, 180) || title,
     at,
     ...(key ? { key } : {}),
+    ...(eventId ? { eventId } : {}),
     ...(game ? { game } : {}),
   };
   return { entries: [...current.entries, entry].slice(-MAX_MEMORY_ENTRIES) };

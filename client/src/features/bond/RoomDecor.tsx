@@ -3,7 +3,7 @@ import lunaImg from "../../assets/effetti/luna.webp";
 import cuoreImg from "../../assets/effetti/cuore.webp";
 import pesciolinoImg from "../../assets/effetti/pesciolino.webp";
 import { useEffect, useState } from "react";
-import type { CollectionItemId } from "../../../../shared/collection";
+import { normalizeCollectionSelection, type CollectionItemId } from "../../../../shared/collection";
 import { giftRects } from "./decorSpots";
 import type { UsableGift } from "../../../../shared/roomGifts";
 import { groundYFor } from "../../engine/roomLayout";
@@ -97,7 +97,7 @@ export function RoomDecor({ character, wide, unlockedIds, hint = null, petW, col
 
   const hasCushion = unlockedIds.includes("cushion");
   const hasRest = unlockedIds.includes("rest");
-  const collection = [...new Set(collectionIds)].slice(-3);
+  const collection = normalizeCollectionSelection(collectionIds);
   if (!hasCushion && !hasRest && collection.length === 0) return null;
 
   const rects = giftRects(size.w, size.h, wide, groundYFor(size.w, size.h, wide), petW).filter((r) => (r.gift === "cushion" ? hasCushion : hasRest));

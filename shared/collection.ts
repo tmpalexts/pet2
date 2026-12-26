@@ -29,6 +29,17 @@ export function isCollectionItem(value: unknown): value is CollectionItemId {
   return COLLECTION_ITEM_IDS.includes(value as CollectionItemId);
 }
 
+/** Unica normalizzazione per pannello, salvataggio e rendering: validi, sbloccati, unici, max tre. */
+export function normalizeCollectionSelection(
+  selected: readonly CollectionItemId[] | undefined,
+  unlocked: readonly CollectionItemId[] = COLLECTION_ITEM_IDS,
+): CollectionItemId[] {
+  const allowed = new Set(unlocked);
+  return [...new Set((selected ?? []).filter(isCollectionItem))]
+    .filter((id) => allowed.has(id))
+    .slice(-3);
+}
+
 export function unlockedCollectionItems(bondBest: number, goals: readonly DailyGoal[] | undefined): CollectionItemId[] {
   const done = completedGoalCount(goals);
   const bond = Number.isFinite(bondBest) ? Math.max(0, bondBest) : 0;
@@ -43,7 +54,7 @@ export function toggleCollectionSelection(
   unlocked: readonly CollectionItemId[],
   _pet: PetId,
 ): CollectionItemId[] {
-  const current = (selected ?? []).filter(isCollectionItem).filter((x) => unlocked.includes(x));
+  const current = normalizeCollectionSelection(selected, unlocked);
   if (!unlocked.includes(id)) return current.slice(-3);
   const next = current.includes(id) ? current.filter((x) => x !== id) : [...current, id];
   /* massimo tre oggetti per non coprire la stanza o gli hotspot */

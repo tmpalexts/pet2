@@ -87,6 +87,8 @@ const START = 1_800_000_000_000;
     assert.equal(result.reaction.kind, "blocked", `backend: ${action} è bloccato`);
     assert.equal(result.state.sleeping, true, `backend: ${action} non lo sveglia`);
   }
+  const identifiedAction = await run<{ reaction: { eventId?: string } }>("doAction", { action: "feed", eventId: "care-test-1" }, activeId);
+  assert.equal(identifiedAction.reaction.eventId, "care-test-1", "backend: l'ID collega la risposta all'azione locale");
   const anotherPill = (await run<{ state: State }>("health", { event: "pill" }, activeId)).state;
   assert.equal(anotherPill.bond.nina!.points, points, "backend: un'altra pastiglia non costa durante il riposo");
 

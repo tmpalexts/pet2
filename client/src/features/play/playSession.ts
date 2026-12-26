@@ -7,7 +7,7 @@
  * guadagna `punti`, perde `vite`. Chi guarda soltanto non guadagna e non perde niente. */
 
 import { GAME_CATALOG, type GameId, type PetId } from "../../../../shared/gameCatalog";
-import { DEFAULT_GAME_DIFFICULTY, difficultyAnticipation, difficultySpeed, difficultyWindow, parseGameDifficulty, type GameDifficulty } from "../../../../shared/gameDifficulty";
+import { DEFAULT_GAME_DIFFICULTY, difficultyAnticipation, difficultySpeed, difficultyTolerance, difficultyWindow, parseGameDifficulty, type GameDifficulty } from "../../../../shared/gameDifficulty";
 import { tunnelOpening, TUNNEL_HOLE_IDS, TUNNEL_WIDTH, type TunnelHole } from "./tunnel";
 
 export type SessionId = GameId | "bagno";
@@ -288,6 +288,7 @@ export function stepSession(
   const reactionWindow = (seconds: number) => difficultyWindow(level, seconds);
   const anticipation = (seconds: number) => difficultyAnticipation(level, seconds);
   const gameSpeed = (speed: number) => difficultySpeed(level, speed);
+  const gestureTolerance = difficultyTolerance(level, 1);
   /* limiti reali della scena: il motore non lascia il peluche più vicino al bordo */
   const clampX = (x: number) => clampN(x, bounds.min, bounds.max);
   const events: SessionEvent[] = [];
@@ -597,7 +598,7 @@ export function stepSession(
         /* l'ha morsa: per liberarla devi muovere il dito avanti e indietro */
         clip = "tug"; speed = gameSpeed(105);
         s.pull = (s.pull ?? 0) + travelled;
-        const need = petW * (5 + s.punti * 0.6);
+        const need = petW * (5 + s.punti * 0.6) * gestureTolerance;
         s.gauge = clampN(s.pull / need, 0, 1);
         /* si gira solo quando la corda è passata davvero dall'altra parte */
         let side = s.side ?? 1;
@@ -732,7 +733,7 @@ export function stepSession(
       const water = s.prop.x;
       const from: 1 | -1 = petX < water ? -1 : 1;
       const open = s.phase === "wait" || s.phase === "sneak" || s.phase === "shooed";
-      if (open && inZone(ptr, water, petW * 1.1, petW * 0.9)) s.wet = Math.max(0, (s.wet ?? 1) - travelled / (petW * (RUB_NEED + s.punti * 1.2)));
+      if (open && inZone(ptr, water, petW * 1.1, petW * 0.9)) s.wet = Math.max(0, (s.wet ?? 1) - travelled / (petW * (RUB_NEED + s.punti * 1.2) * gestureTolerance));
       s.gauge = 1 - (s.wet ?? 1);
       faceX = water;
       /* anche le impronte si puliscono strofinando */

@@ -197,19 +197,27 @@ export const Actions = {
   doAction: defineAction({
     description:
       "Fa compiere un'azione di cura al peluche: feed (pappa), cuddle (coccole), play (gioca), sleep (nanna), wake (sveglia) o tap (toccala). Usa la logica pura `applyActionPure` in `domain/applyActionPure.ts` (che usa `applyCareEffectPure` condiviso col client).",
-    request: z.object({ action: actionKind }),
+    request: z.object({
+      action: actionKind,
+      /** ID facoltativo dell'azione reale, per non duplicare il progresso locale. */
+      eventId: z.string().trim().min(1).max(100).optional(),
+    }),
     response: z.object({
       state: stateSchema,
       reaction: z.object({
         kind: z.enum(["feed", "cuddle", "play", "sleep", "wake", "tap", "blocked"]),
         message: z.string(),
+        eventId: z.string().trim().min(1).max(100).optional(),
       }),
     }),
     async handler(ctx, args) {
       const { row, now } = await loadPet(ctx);
       const res = applyActionPure(row, args.action, now, isResting(row, now));
       await savePet(ctx, res.next);
-      return { state: toState(res.next, now), reaction: { kind: res.kind, message: res.message } };
+      return {
+        state: toState(res.next, now),
+        reaction: { kind: res.kind, message: res.message, ...(args.eventId ? { eventId: args.eventId } : {}) },
+      };
     },
   }),
 

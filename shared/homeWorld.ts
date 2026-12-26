@@ -8,7 +8,7 @@ import type { PetId } from "./gameCatalog";
 import { createMemoryAlbum, parseMemoryAlbum, type MemoryAlbum } from "./memoryAlbum";
 import { parseGameDifficulty, type GameDifficulty } from "./gameDifficulty";
 import { parsePreferences, type PetPreferences } from "./personalPreferences";
-import { isCollectionItem, type CollectionItemId } from "./collection";
+import { isCollectionItem, normalizeCollectionSelection, type CollectionItemId } from "./collection";
 import { parseDailyGoals, type DailyGoal } from "./dailyGoals";
 
 export type ObjState = "up" | "fallen" | "broken";
@@ -74,6 +74,8 @@ export const CARE_PRIZE = 3;
 const DAY_MS = 24 * 60 * 60 * 1000;
 /** Chi non pulisce non trova la stanza invasa: ne resta una sola. */
 const MAX_MESSES = 1;
+/** ID salvabili senza perdere precisione anche da input estremi. */
+const MAX_MESS_ID = Number.MAX_SAFE_INTEGER - 1;
 
 export function createWorld(nowMs: number): WorldState {
   return {
@@ -118,6 +120,10 @@ export function parseWorld(raw: unknown, nowMs: number): WorldState {
     const v = obj[k];
     return typeof v === "number" && Number.isFinite(v) ? Math.min(max, Math.max(min, v)) : fb;
   };
+  const count = (k: string, fb: number, min = 0, max = Number.MAX_SAFE_INTEGER) => {
+    const v = obj[k];
+    return typeof v === "number" && Number.isFinite(v) ? Math.min(max, Math.max(min, Math.floor(v))) : fb;
+  };
   const objectsRaw = Array.isArray(obj.objects) ? obj.objects : [];
   const objects = WORLD_OBJECTS.map((def) => {
     const found = objectsRaw.find((o) => o && typeof o === "object" && (o as { id?: unknown }).id === def.id) as { state?: unknown } | undefined;
@@ -128,19 +134,20 @@ export function parseWorld(raw: unknown, nowMs: number): WorldState {
   const messes: Mess[] = messesRaw.flatMap((m) => {
     if (!m || typeof m !== "object") return [];
     const r = m as { id?: unknown; kind?: unknown; x?: unknown };
-    if (typeof r.id !== "number" || r.kind !== "pipi" || typeof r.x !== "number" || !Number.isFinite(r.x)) return [];
-    return [{ id: Math.max(1, Math.floor(r.id)), kind: "pipi" as const, x: Math.min(1, Math.max(0, r.x)) }];
+    if (typeof r.id !== "number" || !Number.isFinite(r.id) || r.kind !== "pipi" || typeof r.x !== "number" || !Number.isFinite(r.x)) return [];
+    return [{ id: Math.min(MAX_MESS_ID, Math.max(1, Math.floor(r.id))), kind: "pipi" as const, x: Math.min(1, Math.max(0, r.x)) }];
   }).slice(-MAX_MESSES);
+  const nextMessId = Math.min(MAX_MESS_ID, Math.max(1, count("nextMessId", 1), ...messes.map((mess) => mess.id + 1)));
   return {
     objects,
     messes,
     arrabbiatoBisogni: obj.arrabbiatoBisogni === true,
-    nextMessId: Math.max(1, num("nextMessId", 1)),
-    primoGiornoMs: num("primoGiornoMs", base.primoGiornoMs, 0),
-    cureOggi: num("cureOggi", 0, 0, 999),
-    giornoCorrente: num("giornoCorrente", 1, 1, 100000),
-    premioCure: num("premioCure", 0, 0, 100000),
-    danniTotali: num("danniTotali", 0, 0, 100000),
+    nextMessId,
+    primoGiornoMs: Math.floor(num("primoGiornoMs", base.primoGiornoMs, 0)),
+    cureOggi: count("cureOggi", 0, 0, 999),
+    giornoCorrente: count("giornoCorrente", 1, 1, 100000),
+    premioCure: count("premioCure", 0, 0, 100000),
+    danniTotali: count("danniTotali", 0, 0, 100000),
     dannoTimer: num("dannoTimer", 0, 0, 1e6),
     ultimaPipi: num("ultimaPipi", 0),
     prestito: parseLoan(obj.prestito),
@@ -183,7 +190,7 @@ function parseSelectedDecor(raw: unknown): WorldState["decorScelti"] {
   for (const pet of ["nina", "buddy", "cookie"] as const) {
     const value = (raw as Record<string, unknown>)[pet];
     if (!Array.isArray(value)) continue;
-    out[pet] = [...new Set(value.filter(isCollectionItem))].slice(-3);
+    out[pet] = normalizeCollectionSelection(value.filter(isCollectionItem));
   }
   return out;
 }
@@ -256,8 +263,11 @@ export function repairObject(w: WorldState, id: ObjId): WorldState {
 }
 
 export function addMess(w: WorldState, x: number): WorldState {
-  const messes = [...w.messes, { id: w.nextMessId, kind: "pipi" as const, x: Math.min(1, Math.max(0, x)) }].slice(-MAX_MESSES);
-  return { ...w, messes, nextMessId: w.nextMessId + 1 };
+  const savedNext = Number.isFinite(w.nextMessId) ? Math.max(1, Math.floor(w.nextMessId)) : 1;
+  const nextMessId = Math.min(MAX_MESS_ID, Math.max(savedNext, ...w.messes.map((mess) => Number.isFinite(mess.id) ? mess.id + 1 : 1), 1));
+  const px = Number.isFinite(x) ? Math.min(1, Math.max(0, x)) : 0;
+  const messes = [...w.messes, { id: nextMessId, kind: "pipi" as const, x: px }].slice(-MAX_MESSES);
+  return { ...w, messes, nextMessId: Math.min(MAX_MESS_ID, nextMessId + 1) };
 }
 
 /** Gli è scappata: la lascia sul tappetino, e per oggi basta. */

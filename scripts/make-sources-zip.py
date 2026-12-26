@@ -42,6 +42,12 @@ def should_skip(path: Path) -> bool:
     # Demo online gia' compilata (npm run build:demo): si ricrea dai sorgenti
     if rel.parts[:2] == ("docs", "assets") or rel.as_posix() == "docs/index.html":
         return True
+    # Contact sheet e screenshot QA non sono sorgenti da distribuire: restano
+    # nel repository e nella demo, ma non appesantiscono l'archivio scaricabile.
+    if rel.parts[:3] == ("docs", "graphics", "contact-sheets"):
+        return True
+    if rel.parts[:2] == ("docs", "audit") and path.suffix.lower() in {".png", ".jpg", ".jpeg"}:
+        return True
     name = path.name
     if name == "ai-settings.json" or name.startswith(".env"):
         return True

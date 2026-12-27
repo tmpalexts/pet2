@@ -1,0 +1,30 @@
+import assert from "node:assert/strict";
+import { BACKUP_KEYS, readBrowserBackup, parseBrowserBackup, restoreBrowserBackup } from "../client/src/features/backup/browserBackup";
+function storage(initial: Record<string, string> = {}) {
+  const map = new Map(Object.entries(initial));
+  return { map, getItem: (k: string) => map.get(k) ?? null, setItem: (k: string, v: string) => { map.set(k, v); }, removeItem: (k: string) => { map.delete(k); } };
+}
+const profile = JSON.stringify({ active: "p1", people: [{ id: "p1", name: "A", chat: [] }], pets: { p1: {} } });
+const source = storage({ "nina-demo-v1": profile, "nina-giochi-v1": '{"p1":{}}', "nina-demo-ai-v1": '{"apiKey":"secret"}' });
+const backup = readBrowserBackup(source, new Date("2026-01-01T00:00:00Z"));
+const json = JSON.stringify(backup);
+assert.ok(!json.includes("secret"));
+assert.ok(!json.includes("nina-demo-ai-v1"));
+assert.equal(parseBrowserBackup(json).profiles, 1);
+const target = storage({ "nina-demo-ai-v1": "consent", "nina-giochi-aperti-v2": "{}" });
+restoreBrowserBackup(target, backup);
+assert.equal(target.getItem("nina-demo-v1"), profile);
+assert.equal(target.getItem("nina-demo-ai-v1"), "consent");
+assert.equal(target.getItem("nina-giochi-aperti-v2"), null);
+assert.throws(() => parseBrowserBackup("{"));
+assert.throws(() => parseBrowserBackup(JSON.stringify({ ...backup, version: 2 })));
+assert.throws(() => parseBrowserBackup(JSON.stringify({ ...backup, values: { ...backup.values, "nina-demo-ai-v1": "{}" } })));
+assert.throws(() => parseBrowserBackup(JSON.stringify({ ...backup, values: { ...backup.values, "nina-demo-v1": '{}' } })));
+assert.throws(() => parseBrowserBackup("x".repeat(11 * 1024 * 1024)));
+const original = storage({ "nina-demo-v1": profile, "nina-giochi-v1": '{"old":true}' });
+const before = [...original.map];
+let failOnce = true;
+const broken = { ...original, setItem(k: string, v: string) { if (k === BACKUP_KEYS[1] && failOnce) { failOnce = false; throw new Error("quota"); } original.setItem(k, v); } };
+assert.throws(() => restoreBrowserBackup(broken, backup));
+assert.deepEqual([...original.map], before);
+console.log("✓ Backup browser: roundtrip, validazione, esclusione AI e rollback");

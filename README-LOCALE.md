@@ -38,7 +38,7 @@ Scrive in `docs/` una versione che funziona **senza server**, adatta a GitHub Pa
 
 - Regole, giochi, regali e chat integrata sono gli stessi dell'app (`client/src/demo/browserBackend.ts` esegue le azioni di `server/src/actions.ts` nel browser).
 - Profili, ricordi e progressi restano nel `localStorage` di chi gioca: non passano da un dispositivo all'altro e non toccano il database locale.
-- In chat si parte dall'AI online gratuita, come nell'app; ci sono anche tutti gli altri motori (`client/src/demo/browserAi.ts` usa la stessa logica di `server/ai-settings.ts`). Le chiamate partono dal browser, quindi funzionano solo i servizi che accettano richieste da un sito (CORS): se uno non le accetta si passa al successivo e poi al motore integrato.
+- In chat l'AI online gratuita è il motore predefinito, come nell'app; prima di inviare dati serve il consenso esplicito di un adulto, altrimenti risponde il motore locale. Ci sono anche tutti gli altri motori (`client/src/demo/browserAi.ts` usa la stessa logica di `server/ai-settings.ts`). Le chiamate partono dal browser, quindi funzionano solo i servizi che accettano richieste da un sito (CORS): se uno non le accetta si passa al successivo e poi al motore integrato.
 - La scelta e l'eventuale chiave stanno nel `localStorage` di chi gioca e la chiave va solo al servizio scelto. Nella build non c'è nessuna chiave.
 - Per usare Ollama dalla demo va avviato con `OLLAMA_ORIGINS=https://tmpalexts.github.io`.
 
@@ -224,7 +224,7 @@ Per fare pace prima: sotto i 40 punti basta una carezza; sopra deve prima sbolli
 
 La Rabbia va a **zero di colpo** e il muso finisce: è l'unica eccezione ai 10 punti al secondo. Pappa, Cuore, Energia e Legame non cambiano, e non conta come pasto né come cura del giorno. Se ne può dare **uno al minuto** (sul biscotto compare «fra N s»). Per quel minuto fame, stanchezza e malumore non lo fanno arrabbiare; poi, se il bisogno c'è ancora, la rabbia torna. Un dispetto nuovo, come sollevarlo, lo fa arrabbiare anche subito dopo. L'attesa non si salva: ricaricando la pagina il dolcetto è di nuovo pronto. Codice: `client/src/engine/treat.ts`, `client/src/features/treat/`, regole della calma in `client/src/engine/anger.ts`.
 
-### 5.2 bis Malattia, pastiglia e castigo
+### 5.2 bis Malattia e cure
 
 Le regole sono in `shared/illness.ts`, uguali per server e gioco. Ogni peluche ha la sua salute, salvata nel mondo della casa (`salute`).
 
@@ -233,9 +233,8 @@ Le regole sono in `shared/illness.ts`, uguali per server e gioco. Ogni peluche h
 | **Spavento** | Un lancio (dito che lascia a più di 620 px al secondo, di lato o in su; nella stanza larga di più, vedi `isThrow`), una caduta da molto in alto o la barra Rabbia piena. Al terzo si ammala; ogni 5 minuti tranquilli se ne dimentica uno. |
 | **Fame** | Pappa sotto 35 per 3 minuti insieme. A metà avvisa. |
 | **Malato** | Si sdraia con la borsa del ghiaccio e non gioca. Pappa, Coccole, Nanna e Chat funzionano, ma lo guarisce solo la pastiglia. |
-| **Pastiglia** | È sul tappeto (`data-testid="pill"`): si tocca o si trascina su di lui. Costa 1 punto di Legame. |
-| **Recupero** | Il punteggio di prima va ripreso in 3 minuti insieme. Il conto è nella scheda in alto (`data-testid="health-note"`) e un minuto prima lo ricorda lui. |
-| **Castigo** | Scaduto il tempo: un altro punto in meno e giochi chiusi finché il punteggio non torna. Si ripete al massimo tre volte. |
+| **Pastiglia** | È sul tappeto (`data-testid="pill"`): si tocca o si trascina su di lui. È gratuita e non toglie punti di Legame. |
+| **Riposo** | La nanna è facoltativa; i vecchi blocchi di 30 minuti vengono rimossi al caricamento. |
 
 **Curarlo prima che si ammali** (stesso gesto della pastiglia: si tocca o si trascina su di lui)
 
@@ -247,9 +246,9 @@ Le regole sono in `shared/illness.ts`, uguali per server e gioco. Ogni peluche h
 - Dopo un volo si vede la botta: per due secondi e mezzo gli gira la testa (`stordito-0.webp`). Presa la pastiglia fa la smorfia (`pillola-0.webp`), poi beve.
 - **Beve da solo** (`client/src/engine/drink.ts`, `pasto/*-beve.webp`): dopo la pappa, un gioco o la pastiglia, e comunque ogni sette minuti circa. La ciotola non finisce sulle macchie se c'è posto pulito. È solo da guardare: non cambia le barre.
 - I tempi contano solo mentre si sta insieme: con la pagina chiusa, o senza toccare niente da due minuti, si fermano.
-- Si rimedia sempre: i punti tolti abbassano anche il conto di oggi, quindi pappa e coccole bastano anche a punti del giorno finiti.
+- Le vecchie penalità pendenti sono annullate: i punti vengono ripristinati fino al massimo documentato nel salvataggio.
 - I premi già aperti non si richiudono: vale il punteggio più alto raggiunto (`best`).
-- I punti li cambia solo il server, con l'azione `health` (`pill` o `late`). Il motore è in `client/src/engine/sick.ts`; le prove in `tests/illness.test.ts`.
+- L’azione `health` cura senza togliere punti; `late` resta accettata per compatibilità e non applica penalità. Il motore è in `client/src/engine/sick.ts`; le prove in `tests/illness.test.ts`.
 - Pose `malato-0.webp`, `stordito-0.webp`, `pillola-0.webp` e attrezzi: `python3 scripts/prepara-malato.py`. Pose «beve»: `python3 scripts/prepara-beve.py`. Passo dell'agguato `furtiva-0..7.webp`: `python3 scripts/prepara-furtiva.py`.
 
 ### 5.2 ter La stanza su tre piani
@@ -276,7 +275,7 @@ Il regalo utile in quel momento **luccica**. Se lo usi durante l’attesa il pel
 
 ### 5.4 Premi: un gioco alla volta
 
-Tutti partono con la sola **Pallina**, oltre al giocattolo a mano libera. Gli altri giochi si conquistano con i **punti di Legame**, che si contano sul server per ogni peluche (`shared/gameUnlocks.ts`). Scendono solo per la pastiglia e per il castigo (5.2 bis), e un premio aperto resta aperto:
+Tutti partono con la sola **Pallina**, oltre al giocattolo a mano libera. Gli altri giochi si conquistano con i **punti di Legame**, che si contano sul server per ogni peluche (`shared/gameUnlocks.ts`). Non scendono per le cure, e un premio aperto resta aperto:
 
 | Punti | Nina | Buddy | Cookie |
 |---|---|---|---|

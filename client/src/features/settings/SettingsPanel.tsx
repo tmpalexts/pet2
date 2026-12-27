@@ -1,3 +1,4 @@
+import { BrowserBackupPanel } from "../backup/BrowserBackupPanel";
 import { GIFT_IDS, GIFT_POINTS, GIFT_PURPOSE } from "../../../../shared/roomGifts";
 import { AI_PRIVACY_INFORMATIVE_VERSION, isLocalAiEndpoint } from "../../../../shared/aiPrivacy";
 import { postAiJson, type AiProviderKey, type AiProviderPresetInfo, type AiStatusInfo } from "../ai/aiShared";
@@ -311,7 +312,7 @@ export function CharacterSection({
       <span className="ml-2 text-[12.5px] font-bold text-[#7c4a63]">{pts} punti di Legame</span>
       </div>
       <div className="mt-2"><NextPrize pet={characterUi} points={bEntry.points || 0} best={bEntry.best} won={keptGames} full={bEntry.dayFull} /></div>
-      <p className="mt-1.5 text-[12px] font-medium leading-snug text-[#8a6a7d]">I punti arrivano giocando, con la pappa, le coccole e i desideri. Restano anche se cancelli la memoria. Se {petLabel} si ammala, la pastiglia costa 1 punto: va recuperato in 3 minuti, se no se ne perde un altro e i giochi si chiudono. I premi già aperti restano tuoi. Ogni giorno se ne possono fare fino a {DAILY_BOND_MAX}.</p>
+      <p className="mt-1.5 text-[12px] font-medium leading-snug text-[#8a6a7d]">I punti arrivano giocando, con la pappa, le coccole e i desideri. Restano anche se cancelli la memoria. Se {petLabel} si ammala, la pastiglia è gratuita e non toglie punti. I premi già aperti restano tuoi. Ogni giorno se ne possono fare fino a {DAILY_BOND_MAX}.</p>
       <h5 className="mt-3 font-display text-[13px] font-extrabold text-[#5c3650]">Giochi</h5>
       <p className="mt-0.5 text-[12px] font-medium leading-snug text-[#8a6a7d]">Si parte con la pallina. Ogni giorno puoi provare un gioco chiuso, a scelta: tocca «Gioca» e poi il suo lucchetto.</p>
       <GamePrizes pet={characterUi} points={bEntry.best} won={keptGames} loan={loanGame} />
@@ -609,6 +610,7 @@ function DemoSection() {
       <p className="mt-0.5 text-[12.5px] font-medium leading-snug text-[#6c4b5f]">
         Nomi, ricordi e progressi restano salvati solo in questo browser, e si perdono se cancelli i dati del sito.
       </p>
+      <BrowserBackupPanel />
     </section>
   );
 }
@@ -1173,8 +1175,8 @@ export default function SettingsPanel(props: SettingsPanelProps) {
     nameDraft, setNameDraft, setNameError, nameError, submitName, saveName,
   } = traitsProps;
   return (
-    <section data-ui aria-label={`Impostazioni di ${charDef.name}`} className="absolute inset-0 z-30 flex flex-col bg-[#fff7fb]">
-      <header className="flex items-center gap-2 bg-[var(--shell)] px-4 pb-3 pt-[max(0.75rem,env(safe-area-inset-top))] text-white">
+    <section data-ui aria-label={`Impostazioni di ${charDef.name}`} className="pet-full-panel pet-settings-panel absolute inset-0 z-30 flex flex-col bg-[#fff7fb]">
+      <header className="pet-panel-header flex items-center gap-2 bg-[var(--shell)] px-4 pb-3 pt-[max(0.75rem,env(safe-area-inset-top))] text-white">
         <GearIcon className="h-6 w-6" />
         <div className="flex-1">
           <h2 className="font-display text-lg font-extrabold leading-none">Impostazioni</h2>

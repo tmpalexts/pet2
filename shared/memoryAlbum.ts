@@ -43,6 +43,9 @@ export interface MemoryReceipt {
   eventId?: string;
 }
 
+/** Segnaposto privo di testo per impedire che vecchie sync ripristinino un ricordo cancellato. */
+export interface MemoryTombstone { pet: PetId; identity: string }
+export interface MemoryEdit { pet: PetId; identity: string; title: string; text: string; at: number }
 export interface MemoryAlbum {
   /** Finestra degli ultimi momenti mostrati nella UI. */
   entries: MemoryEntry[];
@@ -50,6 +53,8 @@ export interface MemoryAlbum {
   milestones?: MemoryMilestone[];
   /** Registro durevole delle deduplicazioni, distinto dalle voci evicted. */
   receipts?: MemoryReceipt[];
+  deleted?: MemoryTombstone[];
+  edits?: MemoryEdit[];
 }
 
 export const MAX_MEMORY_ENTRIES = 48;
@@ -187,19 +192,69 @@ function receiptFromEntry(entry: MemoryEntry): MemoryReceipt | null {
   };
 }
 
+function memoryIdentity(entry: MemoryEntry): string {
+  return entry.eventId ? `event:${entry.eventId}` : entry.key ? `key:${entry.key}` : `id:${entry.id}`;
+}
+function deletionKey(pet: PetId, identity: string): string { return JSON.stringify([pet, identity]); }
+
+/** Elimina contenuto ordinario e copie dei traguardi; il segnaposto non contiene testo. */
+export function deleteMemory(album: MemoryAlbum | undefined, pet: PetId, id: string): MemoryAlbum {
+  const current = parseMemoryAlbum(album);
+  const entry = current.entries.find((item) => item.pet === pet && item.id === id)
+    ?? current.milestones?.find((item) => item.pet === pet && item.entry.id === id)?.entry;
+  if (!entry) return current;
+  return parseMemoryAlbum({ ...current, deleted: [...(current.deleted ?? []), { pet, identity: memoryIdentity(entry) }] });
+}
+
+/** Cambia soltanto le parole visibili: evento, data e identità restano invariati. */
+export function editMemory(album: MemoryAlbum | undefined, pet: PetId, id: string, title: string, text: string, at: number): MemoryAlbum {
+  const current = parseMemoryAlbum(album);
+  const entry = current.entries.find((item) => item.pet === pet && item.id === id)
+    ?? current.milestones?.find((item) => item.pet === pet && item.entry.id === id)?.entry;
+  const cleanTitle = cleanText(title, 80), cleanBody = cleanText(text, 180);
+  if (!entry || !cleanTitle || !cleanBody || !validAt(at)) return current;
+  const old = current.edits?.find((item) => item.pet === pet && item.identity === memoryIdentity(entry));
+  const stamp = Math.max(Math.floor(at), (old?.at ?? 0) + 1);
+  return parseMemoryAlbum({ ...current, edits: [...(current.edits ?? []), { pet, identity: memoryIdentity(entry), title: cleanTitle, text: cleanBody, at: stamp }] });
+}
+
 /** Lettura tollerante: JSON rotto o campi mancanti non cancellano i dati permanenti. */
 export function parseMemoryAlbum(raw: unknown): MemoryAlbum {
   const obj = albumObject(raw);
+  const deleted = new Map<string, MemoryTombstone>();
+  for (const raw of Array.isArray(obj.deleted) ? obj.deleted : []) {
+    if (!raw || typeof raw !== "object") continue;
+    const item = raw as Record<string, unknown>;
+    const pet = validPet(item.pet) ? item.pet : null;
+    const identity = cleanText(item.identity, 220);
+    if (pet && /^(event|key|id):.+/.test(identity)) deleted.set(deletionKey(pet, identity), { pet, identity });
+  }
+  const isDeleted = (entry: MemoryEntry) => deleted.has(deletionKey(entry.pet, memoryIdentity(entry)));
+  const edits = new Map<string, MemoryEdit>();
+  for (const raw of Array.isArray(obj.edits) ? obj.edits : []) {
+    if (!raw || typeof raw !== "object") continue;
+    const item = raw as Record<string, unknown>;
+    const pet = validPet(item.pet) ? item.pet : null;
+    const identity = cleanText(item.identity, 220), title = cleanText(item.title, 80), text = cleanText(item.text, 180);
+    const at = validAt(item.at) ? Math.floor(item.at) : 0;
+    if (!pet || !/^(event|key|id):.+/.test(identity) || !title || !text || !at || deleted.has(deletionKey(pet, identity))) continue;
+    const key = deletionKey(pet, identity), previous = edits.get(key), edit = { pet, identity, title, text, at };
+    if (!previous || at > previous.at || (at === previous.at && JSON.stringify(edit) > JSON.stringify(previous))) edits.set(key, edit);
+  }
+  const applyEdit = (entry: MemoryEntry): MemoryEntry => {
+    const edit = edits.get(deletionKey(entry.pet, memoryIdentity(entry)));
+    return edit ? { ...entry, title: edit.title, text: edit.text } : entry;
+  };
   const allEntries: MemoryEntry[] = [];
   for (const value of Array.isArray(obj.entries) ? obj.entries : []) {
     const entry = cleanEntry(value);
-    if (entry) allEntries.push(entry);
+    if (entry && !isDeleted(entry)) allEntries.push(applyEdit(entry));
   }
 
   const milestones = new Map<string, MemoryMilestone>();
   for (const value of Array.isArray(obj.milestones) ? obj.milestones : []) {
     const milestone = cleanMilestone(value);
-    if (milestone) addMilestone(milestones, milestone);
+    if (milestone && !isDeleted(milestone.entry)) addMilestone(milestones, { ...milestone, entry: applyEdit(milestone.entry) });
   }
   const receipts = new Map<string, MemoryReceipt>();
   for (const value of Array.isArray(obj.receipts) ? obj.receipts : []) {
@@ -243,6 +298,8 @@ export function parseMemoryAlbum(raw: unknown): MemoryAlbum {
   const result: MemoryAlbum = { entries: entries.slice(-MAX_MEMORY_ENTRIES) };
   if (milestones.size > 0) result.milestones = [...milestones.values()];
   if (receipts.size > 0) result.receipts = [...receipts.values()];
+  if (deleted.size > 0) result.deleted = [...deleted.values()];
+  if (edits.size > 0) result.edits = [...edits.values()];
   return result;
 }
 
@@ -306,6 +363,8 @@ export function recordMemory(album: MemoryAlbum | null | undefined, input: Memor
     entries: [...current.entries, entry],
     milestones: current.milestones ?? [],
     receipts: [...(current.receipts ?? []), ...(receipt ? [receipt] : [])],
+    deleted: current.deleted ?? [],
+    edits: current.edits ?? [],
   });
 }
 

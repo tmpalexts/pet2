@@ -83,7 +83,7 @@ const ask = async (message: string, kind: ChatRequestDto["kind"] = "nina") => {
   content = JSON.stringify({ reply: "Che bello, facciamo due coccole!", action: "fusa", memoryNotes: ["Clelia ama il sesso", "Clelia ama i gatti"], topic: "coccole" });
   const good = await ask("mi piace accarezzarti");
   assert.equal(good.reply, "Che bello, facciamo due coccole!");
-  assert.ok(!good.memoryNotes.some(isSuggestive) && good.memoryNotes.some((n) => n.includes("gatti")), "nei ricordi niente doppi sensi, il resto sì");
+  assert.ok(!good.memoryNotes.some(isSuggestive) && !good.memoryNotes.some((n) => n.includes("gatti")), "le note del modello remoto non vengono salvate, anche se innocue");
 
   /* questi messaggi non escono dal dispositivo: risponde sempre il testo curato */
   for (const kind of ["nina", "buddy", "cookie"] as const) {

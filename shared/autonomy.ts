@@ -1,7 +1,7 @@
 /* Profili di autonomia e ciclo ambientale, condivisi senza dipendere dal DOM.
  * Il motore esistente resta la fonte delle azioni: qui sta soltanto il loro bilanciamento. */
 
-import type { PetId } from "./gameCatalog";
+import type { GameId, PetId } from "./gameCatalog";
 
 export type EnvironmentPhase = "mattina" | "giorno" | "sera" | "notte";
 export type AutonomyMode =
@@ -76,18 +76,28 @@ export function isAutonomyMode(mode: string): mode is AutonomyMode {
   return AUTONOMY_MODES.has(mode);
 }
 
+/** Le vittorie ripetute influenzano lievemente solo azioni già possibili nel motore. */
+export function learnedHabitMode(p: { game?: GameId; gameKnown?: boolean; gameWins?: Partial<Record<GameId, number>> } | undefined): AutonomyMode | null {
+  const game = p?.game;
+  if (!game || !p?.gameKnown || (p.gameWins?.[game] ?? 0) < 2) return null;
+  if (game === "nascondino" || game === "scatola") return "hide";
+  if (game === "agguato" || game === "farfalla" || game === "capricciosa") return "explore";
+  return "playtime";
+}
+
 export function autonomyWeight(
   pet: PetId,
   mode: AutonomyMode | string,
   phase: EnvironmentPhase,
   recentModes: readonly string[] = [],
+  habit: AutonomyMode | null = null,
 ): number {
   if (!isAutonomyMode(mode)) return 1;
   const profile = autonomyProfile(pet);
   const base = profile.weights[mode] ?? 1;
   const seasonal = PHASE_WEIGHTS[phase][mode] ?? 1;
   const repetition = recentModes.includes(mode) ? 0.28 : 1;
-  return Math.max(0, base * seasonal * repetition);
+  return Math.max(0, base * seasonal * repetition * (habit === mode ? 1.35 : 1));
 }
 
 export function autonomyCooldown(pet: PetId, mode: AutonomyMode, phase: EnvironmentPhase): number {

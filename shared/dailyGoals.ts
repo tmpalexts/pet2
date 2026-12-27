@@ -7,7 +7,7 @@
 
 import { canonicalGameId, FAVORITE_GAMES, gameLabel, plays, type GameId, type PetId } from "./gameCatalog";
 
-export type GoalEvent = "feed" | "cuddle" | "game_win" | "repair" | "autonomy";
+export type GoalEvent = "feed" | "cuddle" | "game_win" | "repair" | "room_visit" | "autonomy";
 export type GoalId = "pappa" | "coccole" | "gioco" | "ordine" | "sfida-personale";
 
 export interface DailyGoal {
@@ -72,7 +72,7 @@ export function goalDefinitions(pet: PetId, day: number, availableGames?: readon
       : { id: "pappa", title: "Una carotina buona", description: "Offri una pappa.", target: 1, event: "feed" };
   return [
     care,
-    { id: "ordine", title: "Casa in ordine", description: "Rimetti a posto un oggetto o pulisci una macchia.", target: 1, event: "repair" },
+    { id: "ordine", title: "Un momento nella stanza", description: "Tocca la tazza o il fiore e aspetta che arrivi; oppure rimetti a posto o pulisci se serve.", target: 1, event: "repair" },
     {
       id: "sfida-personale",
       title: `Sfida personale: ${label}`,
@@ -199,7 +199,7 @@ export function advanceDailyGoals(
   for (const goal of goals) {
     if (goal.pet !== pet || goal.day !== day || goal.done) continue;
     const def = definitions.find((d) => d.id === goal.id);
-    if (!def || def.event !== event) continue;
+    if (!def || (def.event !== event && !(goal.id === "ordine" && event === "room_visit"))) continue;
     /* Il gioco salvato conta, non quello ricalcolato per un nuovo giorno o sync. */
     const goalGame = goal.game ?? def.game;
     if (goalGame && game !== goalGame) continue;

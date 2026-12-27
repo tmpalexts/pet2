@@ -7,7 +7,7 @@ import { healthy, parseHealth, type Health } from "./illness";
 import type { PetId } from "./gameCatalog";
 import { createMemoryAlbum, parseMemoryAlbum, type MemoryAlbum } from "./memoryAlbum";
 import { parseGameDifficulty, type GameDifficulty } from "./gameDifficulty";
-import { parsePreferences, type PetPreferences } from "./personalPreferences";
+import { mergePreferences, parsePreferences, type PetPreferences } from "./personalPreferences";
 import { isCollectionItem, normalizeCollectionSelection, uniqueCollectionItems, unlockedCollectionItems, type CollectionItemId } from "./collection";
 import { parseDailyGoals, type DailyGoal } from "./dailyGoals";
 
@@ -240,13 +240,7 @@ export function mergeWorldForSync(
     const oldPreference = previous.preferenze?.[pet];
     const newPreference = next.preferenze?.[pet];
     if (newPreference && oldPreference) {
-      preferenze[pet] = {
-        ...newPreference,
-        food: newPreference.foodKnown ? newPreference.food : oldPreference.foodKnown ? oldPreference.food : newPreference.food,
-        game: newPreference.gameKnown ? newPreference.game : oldPreference.gameKnown ? oldPreference.game : newPreference.game,
-        foodKnown: newPreference.foodKnown || oldPreference.foodKnown,
-        gameKnown: newPreference.gameKnown || oldPreference.gameKnown,
-      };
+      preferenze[pet] = mergePreferences(oldPreference, newPreference, pet);
     } else if (newPreference) preferenze[pet] = newPreference;
     if (next.decorScelti?.[pet] !== undefined) decorScelti[pet] = next.decorScelti[pet];
   }
@@ -259,6 +253,8 @@ export function mergeWorldForSync(
     entries: albumEntries,
     milestones: [...(previous.album?.milestones ?? []), ...(next.album?.milestones ?? [])],
     receipts: [...(previous.album?.receipts ?? []), ...(next.album?.receipts ?? [])],
+    deleted: [...(previous.album?.deleted ?? []), ...(next.album?.deleted ?? [])],
+    edits: [...(previous.album?.edits ?? []), ...(next.album?.edits ?? [])],
   });
   const obiettivi = parseDailyGoals([...(previous.obiettivi ?? []), ...(next.obiettivi ?? [])]);
   for (const pet of pets) {

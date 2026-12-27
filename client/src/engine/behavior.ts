@@ -14,7 +14,7 @@ import { amuse, isBored, startBored, TROUBLE_AT } from "./boredom";
 import { objectPlaces, seaSeatX } from "./roomLevels";
 import type { SimState, SimInput, Mode } from "./types";
 import { GRUMPY_AT, sensitivity } from "../../../shared/animalMind";
-import { AUTONOMY_MEMORY_MODES, autonomyWeight, environmentPhase, isAutonomyMode } from "../../../shared/autonomy";
+import { AUTONOMY_MEMORY_MODES, autonomyWeight, learnedHabitMode, environmentPhase, isAutonomyMode } from "../../../shared/autonomy";
 
 export function pickLineFor(
   character: "nina" | "buddy" | "cookie",
@@ -430,7 +430,7 @@ export function decideNextBehavior(s: SimState, now: number, input: SimInput): v
        L'anti-ripetizione già presente resta invariata; qui si aggiungono solo i pesi specifici. */
     options.forEach((o, i) => {
         const mode = optionModes[i];
-        if (mode) o.w *= autonomyWeight(s.character, mode, phase);
+        if (mode) o.w *= autonomyWeight(s.character, mode, phase, [], learnedHabitMode(s.mindMeta.mondo?.preferenze?.[s.character]));
     });
     const total = options.reduce((a, o) => a + o.w, 0);
     let roll = rand(0, 1) * total;

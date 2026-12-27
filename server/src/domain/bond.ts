@@ -1,7 +1,6 @@
 // Sistema «Legame» (Amicizia) — puro, senza Node/DOM/React, condiviso fra server e client.
 // Regole non negoziabili:
-// - Non scade e non cala stando lontani. Scende solo per la pastiglia (1 punto) e, se il punteggio di prima non torna
-//   in tempo, per il castigo: `spendForPill` e `missDeadline`, regole in `shared/illness.ts`.
+// - Non scade e non cala stando lontani. Le cure sono gratuite; i debiti legacy vengono migrati.
 // - Un premio aperto resta aperto: vale il punteggio più alto raggiunto (`prizeScore`).
 // - Salvato per personaggio (nina, buddy, cookie) e per profilo (nella colonna dedicata bond_json
 //   di pet_profile_state): clearMemory che azzera brainJson NON tocca mai Legame né regali!
@@ -10,7 +9,7 @@
 import { BELLY_POINTS, GAME_POINTS } from "../../../shared/gameUnlocks";
 import { GIFT_IDS, GIFT_POINTS, type RoomGiftId } from "../../../shared/roomGifts";
 import { dayKey } from "../../../shared/today";
-import { MAX_LATE, PILL_COST, type Owed } from "../../../shared/illness";
+import { type Owed } from "../../../shared/illness";
 
 export type BondCharacter = "nina" | "buddy" | "cookie";
 export type BondGiftId = RoomGiftId;
@@ -136,10 +135,12 @@ export function parseStoredBond(json: string | null | undefined): StoredBondData
       const kept = Object.fromEntries(PETS.map((c) => [c, finiteNonNeg(r?.[c])]).filter(([, n]) => (n as number) > 0));
       if (Object.keys(kept).length) out[k] = kept;
     }
-    const owed = raw.debiti as Record<string, { meta?: unknown; ritardi?: unknown } | undefined> | undefined;
+    /* Migrazione legacy: azzera i debiti e ripristina fino al punteggio già
+       documentato da best. A zero, il vecchio debito virtuale non crea punti. */
+    const owed = raw.debiti as Record<string, { meta?: unknown } | undefined> | undefined;
     for (const c of PETS) {
       const meta = finiteNonNeg(owed?.[c]?.meta);
-      if (meta > out.points[c]) out.debiti = { ...out.debiti, [c]: { meta, ritardi: Math.min(MAX_LATE, Math.floor(finiteNonNeg(owed?.[c]?.ritardi))) } };
+      if (meta > out.points[c]) out.points[c] = Math.max(out.points[c], Math.min(meta, out.best?.[c] ?? out.points[c]));
     }
     if (Array.isArray(raw.recentCuddles)) {
       out.recentCuddles = raw.recentCuddles
@@ -171,35 +172,12 @@ export function unlockedGifts(points: number): BondGiftId[] {
   return GIFT_IDS.filter((id) => p >= GIFT_POINTS[id]);
 }
 
-export function owedOf(stored: StoredBondData, ch: BondCharacter): Owed | null {
-  const d = stored.debiti?.[ch];
-  return d ? { left: Math.max(1, Math.ceil(d.meta - stored.points[ch])), late: d.ritardi } : null;
-}
+/** Il campo della risposta resta per compatibilità con vecchi client: nessun debito attivo. */
+export function owedOf(_stored: StoredBondData, _ch: BondCharacter): Owed | null { return null; }
 
-/** Toglie punti: i premi restano aperti, e il tetto di oggi si abbassa uguale, così si possono sempre recuperare. */
-function takePoints(prev: StoredBondData, ch: BondCharacter, amount: number): StoredBondData {
-  const lost = Math.min(amount, prev.points[ch]);
-  return {
-    ...prev,
-    points: { ...prev.points, [ch]: Math.round((prev.points[ch] - lost) * 10) / 10 },
-    best: { ...prev.best, [ch]: prizeScore(prev, ch) },
-    oggi: { ...prev.oggi, punti: { ...prev.oggi.punti, [ch]: Math.max(0, prev.oggi.punti[ch] - lost) } },
-  };
-}
-
-/** La pastiglia: costa un punto, e si torna al punteggio di prima. Chi è a zero la riceve lo stesso, e ne deve uno. */
-export function spendForPill(prev: StoredBondData, character: BondCharacter): StoredBondData {
-  const ch = asChar(character), old = prev.debiti?.[ch];
-  const meta = Math.max(old?.meta ?? 0, Math.round(prev.points[ch]), PILL_COST);
-  return { ...takePoints(prev, ch, PILL_COST), debiti: { ...prev.debiti, [ch]: { meta, ritardi: old?.ritardi ?? 0 } } };
-}
-
-/** Il tempo per recuperare è scaduto: un altro punto in meno, fino a `MAX_LATE` volte. Senza debito non succede niente. */
-export function missDeadline(prev: StoredBondData, character: BondCharacter): StoredBondData {
-  const ch = asChar(character), owed = prev.debiti?.[ch];
-  if (!owed || owed.ritardi >= MAX_LATE) return prev;
-  return { ...takePoints(prev, ch, 1), debiti: { ...prev.debiti, [ch]: { ...owed, ritardi: owed.ritardi + 1 } } };
-}
+/** Compatibilità con client precedenti: cure gratuite e nessuna scadenza. */
+export function spendForPill(prev: StoredBondData, _character: BondCharacter): StoredBondData { return prev; }
+export function missDeadline(prev: StoredBondData, _character: BondCharacter): StoredBondData { return prev; }
 
 export function bondViewFromStored(stored: StoredBondData, nowMs = 0): BondMapView {
   const make = (ch: BondCharacter): BondEntryView => ({

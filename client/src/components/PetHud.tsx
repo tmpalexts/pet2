@@ -13,7 +13,7 @@ export interface PetHudProps extends NeedsBarsProps {
   needsCare: boolean;
   masc: boolean;
   /** null finché non è arrivato lo stato */
-  growth: { /** punti di Legame: comprano la pastiglia e aprono i premi */ points: number; day: number; stage: string; done: number; goal: number; /** i punti delle cure di oggi sono già arrivati */ paid: boolean; temper: string; prize: ReactNode } | null;
+  growth: { /** punti di Legame: aprono i premi */ points: number; day: number; stage: string; done: number; goal: number; /** i punti delle cure di oggi sono già arrivati */ paid: boolean; temper: string; prize: ReactNode } | null;
   ownerName: string | null;
   onRename: () => void;
   /** gioco in corso con poco spazio in altezza: restano solo nome e umore */
@@ -53,7 +53,7 @@ export function PetHud({ health, petName, mood, moodColor, needsCare, masc, grow
 
   return (
     <div ref={boxRef} className={`relative min-w-0 ${slim ? "max-w-[190px]" : "w-[304px]"}`}>
-      <div ref={cardRef} data-avoid data-testid="pet-hud" className="relative rounded-2xl bg-white/93 px-2.5 py-1.5 text-[#33202e] shadow-sm ring-1 ring-pink-200/60 backdrop-blur-sm">
+      <div ref={cardRef} data-avoid data-testid="pet-hud" className="pet-hud relative rounded-2xl bg-white/93 px-2.5 py-1.5 text-[#33202e] shadow-sm ring-1 ring-pink-200/60 backdrop-blur-sm">
         <div className="flex items-center gap-2">
           <h1 className="min-w-0 truncate font-display text-[18px] font-extrabold leading-[1.15]">{petName}</h1>
           <p data-testid="pet-mood" className={`flex min-w-0 flex-1 items-center gap-1 text-[12px] font-bold leading-tight ${needsCare ? "text-red-800" : "text-[#6b3552]"}`}>
@@ -101,6 +101,13 @@ export function PetHud({ health, petName, mood, moodColor, needsCare, masc, grow
             </div>
           )}
           {health?.visit && <p data-testid="visit-hint" className="mt-0.5 text-[12px] leading-snug text-[#0b5563]">{health.visit}</p>}
+          {health && <details className="mt-2 rounded-xl bg-white/70 px-3 py-2 text-[12px] leading-snug text-[#573a50]">
+            <summary className="cursor-pointer font-extrabold">Come funzionano salute e cure</summary>
+            <p className="mt-1">Nel gioco, tre spaventi fanno ammalare il peluche. Con calma, uno passa ogni 5 minuti.</p>
+            <p className="mt-1"><b>Cerotto:</b> quando compare sul tappeto, toccalo o trascinalo sul peluche: toglie uno spavento.</p>
+            <p className="mt-1"><b>Visita:</b> quando disponibile, premi Visita e poi usa lo stetoscopio sul tappeto: protegge dal prossimo spavento.</p>
+            <p className="mt-1"><b>Pastiglia:</b> appare quando sta male e lo guarisce gratuitamente. Non impone un riposo obbligatorio.</p>
+          </details>}
           {health?.scares && <p className="mt-0.5 text-[12px] leading-snug text-[#6b3552]">Un volo o una rabbia piena sono uno spavento: al terzo si ammala. Il cerotto ne toglie uno subito, e uno passa ogni 5 minuti di calma.</p>}
           <p data-testid="bond-points" className="mt-1 flex items-center gap-1.5"><PointCoin /><span><b className="font-extrabold">{growth.points} {growth.points === 1 ? "punto" : "punti"}</b> di Legame</span></p>
           <div className="mt-0.5">{growth.prize}</div>

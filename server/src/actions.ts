@@ -53,8 +53,7 @@ export function toState(row: PetRow, now: Date, hoursAway = 0): PetState {
   return toStatePure(row, now, hoursAway);
 }
 
-/** Il sonno dopo la terza pastiglia è un timestamp reale, non una nanna che si sveglia da sola.
- *  Al suo termine azzera il ciclo e riattiva il peluche; durante il riposo la riga resta dormiente. */
+/** Migra i vecchi riposi obbligatori senza interrompere una nanna volontaria. */
 function syncRecovery(row: PetRow, now: Date): { row: PetRow; changed: boolean } {
   const nowMs = now.getTime();
   const mind = parseMind(row.mindJson, nowMs);
@@ -795,7 +794,7 @@ export const Actions = {
 
   health: defineAction({
     description:
-      "Salute del peluche attivo (`shared/illness.ts`). «pill» dà la pastiglia: costa 1 punto di Legame, da recuperare in fretta. «late» registra il tempo scaduto: un altro punto in meno, fino al limite; senza punti da recuperare non cambia niente. I premi aperti non si perdono.",
+      "Salute del peluche attivo: la pastiglia cura gratuitamente. La vecchia azione late resta compatibile ma non applica penalità.",
     request: z.object({ event: z.enum(["pill", "late"]) }),
     response: z.object({ state: stateSchema }),
     async handler(ctx, args) {

@@ -7,7 +7,7 @@ import { seaSeatX } from "./roomLevels";
 import type { Mode, SimInput, SimState } from "./types";
 import { startBelly } from "./belly";
 import { temperLines, temperOf, PATIENCE, type TemperId } from "../../../shared/temperament";
-import { AUTONOMY_MEMORY_MODES, autonomyCooldown, autonomyProfile, autonomyWeight, environmentPhase, isAutonomyMode } from "../../../shared/autonomy";
+import { AUTONOMY_MEMORY_MODES, autonomyCooldown, autonomyProfile, autonomyWeight, learnedHabitMode, environmentPhase, isAutonomyMode } from "../../../shared/autonomy";
 
 /** Quanto resta fermo fra una cosa e l'altra (ms). */
 const PAUSE: Record<TemperId, readonly [number, number]> = {
@@ -174,7 +174,7 @@ export function actByTemper(s: SimState, now: number, input: SimInput, show = fa
   /* solo quello che si può fare adesso; una cosa appena fatta capita di rado */
   const acts = ACTS[id].filter((a) => a.w > 0);
   const weight = (a: Act) => isAutonomyMode(a.mode)
-    ? a.w * autonomyWeight(s.character, a.mode, phase, s.recentModes)
+    ? a.w * autonomyWeight(s.character, a.mode, phase, s.recentModes, learnedHabitMode(s.mindMeta.mondo?.preferenze?.[s.character]))
     : a.w * (s.recentModes.includes(a.mode) ? 0.3 : 1);
   let left = rand(0, 1) * acts.reduce((n, a) => n + weight(a), 0);
   const chosen = show ? acts[0]! : acts.find((a) => (left -= weight(a)) <= 0) ?? acts[acts.length - 1]!;

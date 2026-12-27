@@ -7,7 +7,7 @@ import { CEROTTO, STETOSCOPIO } from "./careArt";
 
 /** Attrezzi della cura: stesso gesto del biscotto. `k` = larghezza in multipli del peluche, `ratio` = altezza su larghezza. */
 const TOOLS = {
-  pastiglia: { id: "pill", img: pastiglia, k: 0.42, ratio: 179 / 240, tag: "Pastiglia: 1 punto", aria: (n: string) => `Dai la pastiglia a ${n}: guarisce e costa 1 punto di Legame` },
+  pastiglia: { id: "pill", img: pastiglia, k: 0.42, ratio: 179 / 240, tag: "Pastiglia gratuita", aria: (n: string) => `Dai la pastiglia a ${n}: guarisce gratuitamente` },
   cerotto: { id: "plaster", img: CEROTTO, k: 0.5, ratio: 84 / 220, tag: "Cerotto: via 1 spavento", aria: (n: string) => `Metti il cerotto a ${n}: toglie uno spavento, e con tre si ammala` },
   visita: { id: "stethoscope", img: STETOSCOPIO, k: 0.74, ratio: 178 / 220, tag: "Visita di oggi", aria: (n: string) => `Ascolta il cuore di ${n} con lo stetoscopio: ti dice come sta, e il prossimo spavento non conta` },
 } as const;

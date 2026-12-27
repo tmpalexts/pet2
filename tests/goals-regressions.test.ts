@@ -58,3 +58,9 @@ const rightForSaved = advanceDailyGoals(wrongForSaved.goals, "nina", 4, "game_wi
 check(rightForSaved.goals.find((goal) => goal.personal)?.progress === 1, "il gioco salvato avanza la propria sfida");
 
 console.log("Regressioni obiettivi facoltativi OK");
+
+const roomGoals = ensureDailyGoals(undefined, "buddy", 1, ["pallina"]);
+const visited = advanceDailyGoals(roomGoals, "buddy", 1, "room_visit", undefined, ["pallina"]);
+check(visited.goals.find((goal) => goal.id === "ordine")?.done === true, "la visita effettiva alla stanza completa l'obiettivo anche senza disordine");
+const repairedRoom = advanceDailyGoals(roomGoals, "buddy", 1, "repair", undefined, ["pallina"]);
+check(repairedRoom.goals.find((goal) => goal.id === "ordine")?.done === true, "riparare continua a completare l'obiettivo salvato");

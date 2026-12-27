@@ -1,13 +1,7 @@
-// Malattia, pastiglia e castigo. Regole pure, uguali per il server e per il gioco.
-// - Si ammala se viene trattato male: tre torti ravvicinati (un volo o una rabbia piena), oppure la fame lasciata lì.
-// - Dopo un torto accanto a lui c'è un cerotto: metterglielo ne cancella uno subito, ma poi per un po' non ce n'è un altro.
-// - Finché è malato sta sdraiato e non gioca. Guarisce solo con la pastiglia, che costa 1 punto di Legame.
-// - Il punteggio di prima va recuperato in fretta. Se il tempo scade perde un altro punto e i giochi restano chiusi
-//   finché non torna: è il castigo. I premi già aperti non si perdono, e pappa e coccole bastano sempre per rimediare.
-// - La visita con lo stetoscopio, una al giorno, viene prima: il prossimo torto non conta.
-// Malattia, fame e castigo contano solo mentre si sta insieme; il recupero dopo la terza pastiglia,
-// invece, usa l'orologio reale e continua anche a pagina chiusa.
-// Ogni peluche ha la sua salute (`salute` in `homeWorld.ts`), come ha i suoi punti.
+// Salute del peluche: spaventi, cure e riposo. Regole pure condivise.
+// La pastiglia è gratuita e non genera debiti; i campi di debito legacy restano leggibili.
+// I vecchi riposi obbligatori vengono chiusi alla prima lettura.
+
 import { dayKey } from "./today";
 
 /** Sotto questa Pappa la fame è un torto: è poco sopra il punto in cui si ferma da sola mentre si sta insieme (34). */
@@ -105,12 +99,10 @@ export function tickHealth(h: Health, s: number, now: { satiety: number; owed: b
   if (h.malato || resting || s <= 0) return { health: h, news: null };
   const next = { ...h, calma: h.torti ? h.calma + s : 0, cerotto: Math.max(0, h.cerotto - s) };
   if (next.calma >= FORGET_S) { next.torti -= 1; next.calma = 0; }
-  next.ritardo = now.owed ? h.ritardo + s : 0;
+  next.ritardo = 0; /* i vecchi timer non producono più penalità */
   next.fame = now.satiety < HUNGER_AT ? h.fame + s : 0;
   if (next.fame >= HUNGER_S) return { health: { ...afresh(next), malato: "fame" }, news: "ill" };
-  if (next.ritardo >= DEBT_S) return { health: { ...next, ritardo: 0 }, news: "late" };
-  const left = DEBT_S - REMIND_S;
-  return { health: next, news: h.fame < HUNGER_S / 2 && next.fame >= HUNGER_S / 2 ? "hungry" : h.ritardo < left && next.ritardo >= left ? "soon" : null };
+  return { health: next, news: h.fame < HUNGER_S / 2 && next.fame >= HUNGER_S / 2 ? "hungry" : null };
 }
 
 /** Il cerotto serve solo a chi ha un torto addosso e non è già malato. */
@@ -160,61 +152,25 @@ export function anyRecoveryActive(
 ): boolean {
   return (["nina", "buddy", "cookie"] as const).some((pet) => recoveryActive(world?.salute?.[pet] ?? healthy(), nowMs));
 }
-/** Alla fine dei 30 minuti il conto riparte da zero per il prossimo ciclo di cure. */
-export function finishRecovery(h: Health, nowMs: number): Health {
-  return h.riposo && h.riposo <= nowMs ? { ...h, riposo: 0, pills: 0 } : h;
+/** Migra anche i vecchi riposi ancora attivi: non sono più obbligatori. */
+export function finishRecovery(h: Health, _nowMs: number): Health {
+  return h.riposo ? { ...h, riposo: 0, pills: 0 } : h;
 }
-/** Una pastiglia vera: la terza avvia il sonno obbligatorio di 30 minuti. */
+/** Una cura gratuita guarisce senza imporre un sonno a tempo. */
 export function takePill(h: Health, nowMs: number): Health {
   const base = finishRecovery(h, nowMs);
-  if (!base.malato || recoveryActive(base, nowMs)) return base;
-  const pills = Math.min(PILL_REST_COUNT, base.pills + 1);
-  /* La prima pastiglia apre un ciclo; dopo la scadenza ne servirà uno nuovo.
-     I salvataggi senza `ciclo` continuano a funzionare e ricevono questo marcatore. */
-  const ciclo = base.pills === 0 || !base.ciclo ? nowMs : base.ciclo;
-  const next = { ...cured(base), pills, ...(ciclo > 0 ? { ciclo } : {}) };
-  return pills >= PILL_REST_COUNT ? { ...next, riposo: nowMs + PILL_REST_MS } : next;
+  if (!base.malato) return base;
+  const ciclo = Math.max(Number.isFinite(nowMs) ? Math.floor(nowMs) : 0, (base.ciclo ?? 0) + 1);
+  return { ...cured(base), pills: 0, riposo: 0, ...(ciclo > 0 ? { ciclo } : {}) };
 }
-/**
- * Unisce la salute letta dal server con quella della mente locale durante `animalSync`.
- * `saved` può ancora contenere una scadenza già passata: è importante, così una copia
- * vecchia non può resuscitare il recupero o cancellare il conto delle pastiglie.
- * La salute degli altri campi della mente resta quella della scheda; qui si decide solo
- * quale versione della salute di ciascun peluche vale.
- */
+/** Una copia precedente non può riattivare il riposo legacy o annullare una cura più recente. */
 export function mergeHealthForSync(saved: Health, incoming: Health, nowMs: number): Health {
-  const savedActive = recoveryActive(saved, nowMs);
-  const incomingActive = recoveryActive(incoming, nowMs);
-  if (savedActive || incomingActive) {
-    /* Due recovery sovrapposti non si cancellano a vicenda: vale la scadenza più lontana.
-       Il massimo del contatore vale solo dentro lo stesso ciclo, mai tra due cicli. */
-    const chosen = incoming.riposo > saved.riposo ? incoming : saved;
-    const sameCycle = (saved.ciclo ?? 0) === (incoming.ciclo ?? 0);
-    return cured(sameCycle ? { ...chosen, pills: Math.max(chosen.pills, saved.pills, incoming.pills) } : chosen);
-  }
-
-  const savedCycle = saved.ciclo ?? 0, incomingCycle = incoming.ciclo ?? 0;
-  if (savedCycle !== incomingCycle) {
-    /* Un ciclo con marcatore più recente è quello autentico; zero è il formato precedente. */
-    return finishRecovery(savedCycle > incomingCycle ? saved : incoming, nowMs);
-  }
-
-  const savedExpired = saved.riposo > 0, incomingExpired = incoming.riposo > 0;
-  if (savedExpired || incomingExpired) {
-    const savedDone = finishRecovery(saved, nowMs), incomingDone = finishRecovery(incoming, nowMs);
-    if (savedExpired !== incomingExpired) {
-      /* A parità di ciclo una copia senza recovery non può riaprire il ciclo appena chiuso:
-         un nuovo ciclo avrebbe già un `ciclo` diverso. */
-      return savedExpired ? savedDone : incomingDone;
-    }
-    return saved.riposo >= incoming.riposo ? savedDone : incomingDone;
-  }
-
-  /* Lo stesso ciclo è già finito: una pastiglia che riappare è una sync vecchia.
-     Altrimenti il contatore è monotono e non può scendere per una copia precedente. */
-  if (savedCycle > 0 && saved.pills === 0 && incoming.pills > 0) return saved;
-  if (saved.pills > incoming.pills) return saved;
-  return { ...incoming, pills: Math.max(saved.pills, incoming.pills) };
+  const oldRest = saved.riposo > 0, incomingRest = incoming.riposo > 0;
+  const current = finishRecovery(saved, nowMs), next = finishRecovery(incoming, nowMs);
+  const previousCycle = current.ciclo ?? 0, incomingCycle = next.ciclo ?? 0;
+  if (previousCycle !== incomingCycle) return previousCycle > incomingCycle ? current : next;
+  if (incomingRest && !oldRest) return current;
+  return next;
 }
 
 /** Tempo rimanente in ms; utile alla scheda e ai test. */

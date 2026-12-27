@@ -1095,39 +1095,17 @@ for (const ch of ["nina", "buddy", "cookie"] as const) {
 }
 console.log("✓ Test noia e corsa OK: rincorre il dito di corsa, si annoia da solo, gli passa giocando.");
 
-/* ---------------- Recupero dopo la terza pastiglia ---------------- */
+/* ---------------- Migrazione del vecchio riposo obbligatorio ---------------- */
 {
   const s = makeSim("nina"), makeInput = makeInputFactory("nina", 99);
   const start = 1_800_000_000_000;
-  const rest = takePill({ ...healthy(), malato: "volo", pills: 2 }, start);
-  s.mindMeta.mondo = withHealth(createWorld(start), "nina", rest);
-  s.sleeping = true; s.mode = "session"; s.sleepSince = 1000;
-  s.session = startSession("nascondino", 390, s.x);
-  s.ball = { x: 200, y: 600, vx: 0, vy: 0, until: 9999999 };
-  const step = (wallMs: number, now: number) => {
-    const input = makeInput(now);
-    input.wallMs = wallMs;
-    updateScene(s, 1 / 60, now, input);
-    return input.events;
-  };
-  step(start + 1000, 1000);
-  assert.equal(s.sleeping, true, "il terzo sorso mette il motore a dormire");
-  assert.equal(s.session, null, "il gioco già avviato si interrompe");
-  assert.equal(s.ball, null, "il giocattolo non continua durante il recupero");
-  assert.ok(["sleep", "sleepRitual"].includes(s.mode), "il motore resta nel sonno");
-
-  s.energy = 100; s.sleepSince = 1000; s.mode = "sleep";
-  step(start + 100_000, 100_000);
-  assert.equal(s.sleeping, true, "l'energia piena non sveglia durante i 30 minuti");
-
-  const end = start + PILL_REST_MS;
-  step(end + 1, 200_000);
-  assert.equal(s.sleeping, false, "alla scadenza reale il motore si sveglia");
-  assert.deepEqual([healthOf(s.mindMeta.mondo, "nina").pills, healthOf(s.mindMeta.mondo, "nina").riposo], [0, 0], "il ciclo delle pastiglie riparte");
-
-  s.sleeping = true; s.mode = "sleep"; s.sleepSince = 200_000; s.energy = 100;
-  step(end + 2000, 300_000);
-  assert.equal(s.sleeping, false, "dopo il recupero una nanna normale può ancora terminare da sola");
+  const legacy = { ...healthy(), pills: 3, riposo: start + PILL_REST_MS, ciclo: start - 1000 };
+  s.mindMeta.mondo = withHealth(createWorld(start), "nina", legacy);
+  s.sleeping = true; s.mode = "sleep"; s.sleepSince = 1000;
+  const input = makeInput(1000); input.wallMs = start;
+  updateScene(s, 1 / 60, 1000, input);
+  assert.equal(s.sleeping, false, "il vecchio riposo obbligatorio si chiude subito");
+  assert.equal(healthOf(s.mindMeta.mondo, "nina").riposo, 0, "il vecchio timestamp non resta attivo");
 }
 
 /* ---------------- Ritmo della corsa: zampe leggibili, niente slittamento ---------------- */

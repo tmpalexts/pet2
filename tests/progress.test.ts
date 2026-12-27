@@ -77,7 +77,9 @@ check(!unknown.foodKnown && !unknown.gameKnown, "preferenze inizialmente sconosc
 const fed = discoverFood(unknown, "nina");
 check(fed.foodKnown && preferenceSummary(fed, "nina").food !== "ancora da scoprire", "cibo scoperto dopo pappa");
 const played = discoverGame(fed, "nina", "farfalla");
-check(played.gameKnown && played.game === "farfalla", "gioco preferito scoperto dopo vittoria");
+check(!played.gameKnown, "una sola vittoria non basta a stabilire un’abitudine");
+const playedTwice = discoverGame(played, "nina", "farfalla");
+check(playedTwice.gameKnown && playedTwice.game === "farfalla", "due vittorie registrano un’abitudine reale");
 check(!discoverGame(undefined, "buddy", "capricciosa").gameKnown, "gioco non compatibile non viene inventato");
 
 /* Obiettivi: gli altri personaggi e i giorni restano, i giochi specifici contano. */
@@ -262,3 +264,15 @@ check(JSON.stringify(decorated.decorScelti?.nina) === JSON.stringify(["cuore", "
 }
 
 console.log("progress, ricordi, obiettivi e persistenza OK");
+
+/* Vittorie ripetute, parità stabile e sync che non somma copie della stessa storia. */
+{
+  let p = discoverGame(undefined, "nina", "farfalla");
+  p = discoverGame(p, "nina", "pallina");
+  check(!p.gameKnown, "giochi diversi una volta non inventano un preferito");
+  p = discoverGame(p, "nina", "farfalla");
+  check(p.gameKnown && p.game === "farfalla" && p.gameWins?.farfalla === 2, "due vittorie dello stesso gioco svelano l'abitudine");
+  let world = { ...createWorld(NOW), preferenze: { nina: p } };
+  const merged = mergeWorldForSync(world, world, NOW + 1);
+  check(merged.preferenze?.nina?.gameWins?.farfalla === 2, "una sync non raddoppia i conteggi");
+}

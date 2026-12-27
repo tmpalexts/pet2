@@ -56,8 +56,16 @@ export function SessionHud({ id, punti, vite, serie, gauge, scudo, toy, style, o
         <span className="font-display text-[14px] font-extrabold leading-tight text-[#43253a]">{mode?.label ?? "In bagno"}</span>
         <span className="flex items-center gap-1.5">
         {mode && (
-          <button type="button" data-ui data-testid="session-guide" onClick={() => { learned(); setOpen((v) => !v); }} aria-expanded={open} aria-label={open ? "Nascondi le figure e torna alla regola" : `Come si gioca a ${mode.label}`} className={`pointer-events-auto ${compact ? "h-8 w-8" : "h-9 w-9"} rounded-full font-display text-[15px] font-extrabold ring-1 ring-pink-200 ${open ? "bg-[#be185d] text-white" : "bg-[#fff1f6] text-[#5a2b47]"}`}>
-            ?
+          <button
+            type="button"
+            data-ui
+            data-testid={open ? "session-guide-close" : "session-guide"}
+            onClick={() => { learned(); setOpen((v) => !v); }}
+            aria-expanded={open}
+            aria-label={open ? `Chiudi la guida e torna alla partita di ${mode.label}` : `Come si gioca a ${mode.label}`}
+            className={`pointer-events-auto ${open ? "min-h-11 rounded-full px-3 text-xs" : compact ? "h-8 w-8" : "h-9 w-9"} rounded-full font-display text-[15px] font-extrabold ring-1 ring-pink-200 ${open ? "bg-[#be185d] text-white" : "bg-[#fff1f6] text-[#5a2b47]"}`}
+          >
+            {open ? "Chiudi ×" : "?"}
           </button>
         )}
         <button type="button" data-ui data-testid="session-stop" onClick={onStop} aria-label={`Ferma ${mode?.label ?? "gioco"}`} className={`pointer-events-auto ${compact ? "min-h-8" : "min-h-9"} rounded-full bg-[#fff1f6] px-3 text-xs font-bold text-[#5a2b47] ring-1 ring-pink-200`}>

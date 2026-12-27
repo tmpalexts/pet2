@@ -16,7 +16,8 @@ import tunnelImg from "../../assets/oggetti/tunnel-3-uscite.webp";
 import tunnelFrontImg from "../../assets/oggetti/tunnel-3-uscite-fronte.webp";
 import { BATH_MAT, BathMat, ContactShadow, FeatherArt, PawPrintArt, PuddleArt, SplashArt } from "../props/objectArt";
 import { CLOTH_SIZE, PRINT_SIZE, PROP_SIZE, placeCloth, placePrint, placeProp } from "./propLayout";
-import { isCarriedInMouth, isChewing, isInsideBox, isTunnelBaseAbovePet, PRINTS_MAX, type SessionState } from "./playSession";
+import { isCarriedInMouth, isChewing, isInsideBox, isPeekingFromTunnel, isTunnelBaseAbovePet, PRINTS_MAX, type SessionState } from "./playSession";
+import { TUNNEL_PEEK_IMG } from "./tunnelPeek";
 
 type PetId = "nina" | "buddy" | "cookie";
 
@@ -44,6 +45,7 @@ interface SessionLayerProps { character: PetId; kind: string; bathroom: boolean;
 
 export const SessionLayer = forwardRef<SessionLayerHandle, SessionLayerProps>(function SessionLayer({ character, kind, bathroom, petW }, ref) {
   const propRef = useRef<HTMLDivElement>(null);
+  const propImgRef = useRef<HTMLImageElement>(null);
   const tunnelFrontRef = useRef<HTMLDivElement>(null);
   const shadowRef = useRef<HTMLDivElement>(null);
   const boxPetRef = useRef<HTMLDivElement>(null);
@@ -75,17 +77,27 @@ export const SessionLayer = forwardRef<SessionLayerHandle, SessionLayerProps>(fu
       prop.style.transform = at.transform;
       prop.style.transformOrigin = at.origin;
       prop.style.visibility = hiddenByPet ? "hidden" : "visible";
-      /* Fuori da «peek» il tunnel è opaco anche sopra la canvas: la sprite
-         completa non può apparire attraverso i fori. Nel muso sbircia, invece,
-         la base resta dietro e il front layer lascia vedere solo il ritaglio. */
+      if (propImgRef.current) {
+        /* Le nove immagini contengono già tunnel e muso. Durante peek
+           sostituiamo soltanto il loro src: nessuna sprite completa passa
+           sulla canvas e il tunnel mantiene la stessa posizione. Gli altri
+           oggetti mantengono il proprio asset anche dopo una ripetizione. */
+        const kind = sess.prop.kind;
+        const hole = sess.tunnelHole ?? "middle";
+        const src = kind === "tunnel"
+          ? isPeekingFromTunnel(sess) ? TUNNEL_PEEK_IMG[character][hole] : tunnelImg
+          : kind === "box" ? scatolaImg : PROP_IMG[kind];
+        if (src && propImgRef.current.getAttribute("src") !== src) propImgRef.current.src = src;
+      }
+      /* Il tunnel e la sua variante complete restano sopra la canvas. */
       prop.style.zIndex = sess.prop.kind === "tunnel" ? (isTunnelBaseAbovePet(sess) ? "12" : "9") : "";
       const tunnelFront = tunnelFrontRef.current;
       if (tunnelFront) {
         tunnelFront.style.transform = at.transform;
         tunnelFront.style.transformOrigin = at.origin;
-        /* Il front layer resta sopra il peluche anche durante l'uscita: i fori
-           transparenti lasciano vedere solo la testa dentro l'apertura scelta. */
-        tunnelFront.style.visibility = sess.prop.kind === "tunnel" ? "visible" : "hidden";
+        /* Durante peek la variante completa include già il muso: il front
+           layer non va sovrapposto, altrimenti coprirebbe il foro. */
+        tunnelFront.style.visibility = sess.prop.kind === "tunnel" && !isPeekingFromTunnel(sess) ? "visible" : "hidden";
       }
       const sh = shadowRef.current;
       if (sh) {
@@ -115,7 +127,7 @@ export const SessionLayer = forwardRef<SessionLayerHandle, SessionLayerProps>(fu
         (marks[i] as HTMLElement).style.transform = p ? placePrint(p, w, groundY) : OFFSTAGE;
       }
     },
-  }), []);
+  }), [character]);
 
   const [rw, rh] = PROP_SIZE[kind] ?? [0, 0];
   const size = { width: rw * petW, height: rh * petW, transform: OFFSTAGE };
@@ -143,7 +155,7 @@ export const SessionLayer = forwardRef<SessionLayerHandle, SessionLayerProps>(fu
             style={{ ...size, filter: kind === "tunnel" ? "drop-shadow(0 2px 1.5px rgba(70,35,20,.38))" : undefined }}
           >
             {kind === "puddle" ? <PuddleArt /> : kind === "lure" ? <FeatherArt />
-              : <img src={kind === "box" ? scatolaImg : PROP_IMG[kind]} alt="" draggable={false} className={`block h-full w-full object-contain object-bottom ${kind === "box" ? "box-empty" : ""}`} />}
+              : <img ref={propImgRef} src={kind === "box" ? scatolaImg : PROP_IMG[kind]} alt="" draggable={false} className={`block h-full w-full object-contain object-bottom ${kind === "box" ? "box-empty" : ""}`} />}
           </div>
           {kind === "tunnel" && (
             <div

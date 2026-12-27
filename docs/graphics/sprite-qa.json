@@ -13152,225 +13152,225 @@
       "character": "nina",
       "clip": "nascondino",
       "size": [
-        210,
-        290
+        1200,
+        505
       ],
       "mode": "RGBA",
       "alphaBBoxAny": [
-        0,
-        0,
-        210,
-        290
+        20,
+        6,
+        1160,
+        484
       ],
       "alphaBBoxSolid": [
-        0,
-        0,
-        210,
-        290
+        23,
+        8,
+        1155,
+        481
       ],
-      "solidPixels": 46988,
+      "solidPixels": 487991,
       "empty": false,
-      "sha256": "576a6f313eada44aa80d1754a583a5a6aac66e587b3e251f376bc68967dff97f"
+      "sha256": "ab9a85ecbd503aa04075861c636aaba4524fb138611580dfd88187efd107d8ec"
     },
     {
       "path": "client/src/assets/nascondino/nina-middle.webp",
       "character": "nina",
       "clip": "nascondino",
       "size": [
-        220,
-        170
+        1200,
+        505
       ],
       "mode": "RGBA",
       "alphaBBoxAny": [
-        0,
-        0,
-        220,
-        170
+        20,
+        6,
+        1160,
+        484
       ],
       "alphaBBoxSolid": [
-        0,
-        0,
-        220,
-        170
+        23,
+        8,
+        1155,
+        481
       ],
-      "solidPixels": 28736,
+      "solidPixels": 487991,
       "empty": false,
-      "sha256": "74ea52362600c8a4eb88dcabd6ee97dd0a960988d2e90a355dbcafc0ba92f5b9"
+      "sha256": "004869d3f19cf20050458ec2fe0ab2128c55e0538b162c7481e11d33a08e8ede"
     },
     {
       "path": "client/src/assets/nascondino/nina-end.webp",
       "character": "nina",
       "clip": "nascondino",
       "size": [
-        210,
-        290
+        1200,
+        505
       ],
       "mode": "RGBA",
       "alphaBBoxAny": [
-        0,
-        0,
-        210,
-        290
+        20,
+        6,
+        1160,
+        484
       ],
       "alphaBBoxSolid": [
-        0,
-        0,
-        210,
-        290
+        23,
+        8,
+        1155,
+        481
       ],
-      "solidPixels": 46988,
+      "solidPixels": 487991,
       "empty": false,
-      "sha256": "6771a32c2801d362c48df3032ebbdd946b7839783226f47a6baf17a1d70c22aa"
+      "sha256": "156e716c9d63a5b532981e2cf722f268f3447ff0b30fc938e978b979acb5d13a"
     },
     {
       "path": "client/src/assets/nascondino/buddy-start.webp",
       "character": "buddy",
       "clip": "nascondino",
       "size": [
-        210,
-        290
+        1200,
+        505
       ],
       "mode": "RGBA",
       "alphaBBoxAny": [
-        0,
-        0,
-        210,
-        290
+        20,
+        6,
+        1160,
+        484
       ],
       "alphaBBoxSolid": [
-        0,
-        0,
-        210,
-        290
+        23,
+        8,
+        1155,
+        481
       ],
-      "solidPixels": 46988,
+      "solidPixels": 487991,
       "empty": false,
-      "sha256": "ce1e1c4d93d60a0855dfb53b1f32be530096ba15ad93e03e5ea39477444b703c"
+      "sha256": "52c08febcecd1bb90fbde4279928794d730e17eb783fc58018d3ef0070d8831a"
     },
     {
       "path": "client/src/assets/nascondino/buddy-middle.webp",
       "character": "buddy",
       "clip": "nascondino",
       "size": [
-        220,
-        170
+        1200,
+        505
       ],
       "mode": "RGBA",
       "alphaBBoxAny": [
-        0,
-        0,
-        220,
-        170
+        20,
+        6,
+        1160,
+        484
       ],
       "alphaBBoxSolid": [
-        0,
-        0,
-        220,
-        170
+        23,
+        8,
+        1155,
+        481
       ],
-      "solidPixels": 28736,
+      "solidPixels": 487991,
       "empty": false,
-      "sha256": "66e637e23624df054c143b3872c6350db2f78803ba52808e2265cf22302626d3"
+      "sha256": "27519357bae4f02863b3c98d7842428b5e344ba1f731bbbdecf9cd65c996e49e"
     },
     {
       "path": "client/src/assets/nascondino/buddy-end.webp",
       "character": "buddy",
       "clip": "nascondino",
       "size": [
-        210,
-        290
+        1200,
+        505
       ],
       "mode": "RGBA",
       "alphaBBoxAny": [
-        0,
-        0,
-        210,
-        290
+        20,
+        6,
+        1160,
+        484
       ],
       "alphaBBoxSolid": [
-        0,
-        0,
-        210,
-        290
+        23,
+        8,
+        1155,
+        481
       ],
-      "solidPixels": 46988,
+      "solidPixels": 487991,
       "empty": false,
-      "sha256": "b70e52dc3c91f3171533a8f539e42bd585a3f3d1f58ef4917f00a40fb6b62130"
+      "sha256": "31d954787b1c076974235154d505e27d3e137e9df410d936849e3f27d8ce4409"
     },
     {
       "path": "client/src/assets/nascondino/cookie-start.webp",
       "character": "cookie",
       "clip": "nascondino",
       "size": [
-        210,
-        290
+        1200,
+        505
       ],
       "mode": "RGBA",
       "alphaBBoxAny": [
-        0,
-        0,
-        210,
-        290
+        20,
+        6,
+        1160,
+        484
       ],
       "alphaBBoxSolid": [
-        0,
-        0,
-        210,
-        290
+        23,
+        8,
+        1155,
+        481
       ],
-      "solidPixels": 46988,
+      "solidPixels": 487991,
       "empty": false,
-      "sha256": "87f7a791adf87aaa01ce18edd3b0ba7a7e0316002a64ceccb36352601698777a"
+      "sha256": "006ddd5c1fac7521500a7918a6e6c50738db3d2c13a25b3689a060bab5f6b078"
     },
     {
       "path": "client/src/assets/nascondino/cookie-middle.webp",
       "character": "cookie",
       "clip": "nascondino",
       "size": [
-        220,
-        170
+        1200,
+        505
       ],
       "mode": "RGBA",
       "alphaBBoxAny": [
-        0,
-        0,
-        220,
-        170
+        20,
+        6,
+        1160,
+        484
       ],
       "alphaBBoxSolid": [
-        0,
-        0,
-        220,
-        170
+        23,
+        8,
+        1155,
+        481
       ],
-      "solidPixels": 28736,
+      "solidPixels": 487991,
       "empty": false,
-      "sha256": "a836fd9ee4d3958d305d2cb8402abb2e80f1679b442a128fc5e3e9a46134d2ef"
+      "sha256": "0126c6aeedee04d22f6a75cf5f5d330bb6dab5c211b1b799e61b0b27fab13785"
     },
     {
       "path": "client/src/assets/nascondino/cookie-end.webp",
       "character": "cookie",
       "clip": "nascondino",
       "size": [
-        210,
-        290
+        1200,
+        505
       ],
       "mode": "RGBA",
       "alphaBBoxAny": [
-        0,
-        0,
-        210,
-        290
+        20,
+        6,
+        1160,
+        484
       ],
       "alphaBBoxSolid": [
-        0,
-        0,
-        210,
-        290
+        23,
+        8,
+        1155,
+        481
       ],
-      "solidPixels": 46988,
+      "solidPixels": 487991,
       "empty": false,
-      "sha256": "a0360268af649e6598f68f04fba66bc24aa34215fd2861c741b5bb565e32a118"
+      "sha256": "4ba83fe2449d12c3bc7365f0b423e327ca085a5041980111a16708009fb4c43e"
     },
     {
       "path": "client/src/assets/oggetti/tunnel-3-uscite.webp",
@@ -13378,24 +13378,24 @@
       "clip": "tunnel",
       "size": [
         1200,
-        480
+        505
       ],
       "mode": "RGBA",
       "alphaBBoxAny": [
-        27,
-        37,
-        1146,
-        406
+        20,
+        6,
+        1160,
+        484
       ],
       "alphaBBoxSolid": [
-        30,
-        40,
-        1141,
-        401
+        23,
+        8,
+        1155,
+        481
       ],
-      "solidPixels": 431281,
+      "solidPixels": 487991,
       "empty": false,
-      "sha256": "1884bad7beb843e4e1c4d518eb63240534c91443849c983ca3124d3b1a616f78"
+      "sha256": "48a8b24662933b4ea7e4bb227026c3c004115a3bb536d259837b34abcc7dd29c"
     },
     {
       "path": "client/src/assets/oggetti/tunnel-3-uscite-fronte.webp",
@@ -13403,24 +13403,24 @@
       "clip": "tunnel",
       "size": [
         1200,
-        480
+        505
       ],
       "mode": "RGBA",
       "alphaBBoxAny": [
-        27,
-        37,
-        1146,
-        406
+        20,
+        6,
+        1160,
+        484
       ],
       "alphaBBoxSolid": [
-        30,
-        40,
-        1141,
-        401
+        23,
+        8,
+        1155,
+        481
       ],
-      "solidPixels": 301951,
+      "solidPixels": 426221,
       "empty": false,
-      "sha256": "0998d97bd7956d66f7f474fa92c7a89d3aa59558c973d809172798e67d816aac"
+      "sha256": "14ad57b3802d8732f8cdd4b2c17074cbc36b02e8d2393f1291657bef2a9a7faf"
     },
     {
       "path": "client/src/assets/oggetti/stella-riporto.webp",

@@ -305,7 +305,7 @@ def main() -> int:
         "I pixel con alpha 1–63 sono registrati separatamente: spesso sono residui di chroma-key, non parti del peluche. "
         "I fogli di contatto sono in `sheets/`; il dettaglio è in `sprite-qa.json`.", "",
         f"## Asset Nascondino e Riporto aggiuntivi: {len(additional_frames)}", "",
-        "Nove overlay (tre per pet), base e front layer del tunnel e quattro asset di Riporto (stella e tre peluche) sono controllati senza assegnare loro riquadri delle pose.", "",
+        "Nove immagini complete (tre per pet), base e front layer del tunnel fotografico e quattro asset di Riporto (stella e tre peluche) sono controllati senza assegnare loro riquadri delle pose.", "",
         "| Asset | Dimensioni | Alpha bbox |", "|---|---|---|",
     ]
     lines += [f"| `{item['path']}` | {item['size'][0]}×{item['size'][1]} | {item['alphaBBoxSolid'] or 'nessuno'} |" for item in additional_frames]

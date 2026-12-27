@@ -1,198 +1,259 @@
 #!/usr/bin/env python3
-"""Genera i nuovi asset di Nascondino e dell'oggetto di Riporto.
+"""Nascondino: tunnel fotografico e nove immagini complete per le tre uscite.
 
-Il vecchio workflow fotografico (numpy/scipy, ritagli del muso e due strati
-del tunnel) è sostituito da un disegno vettoriale rasterizzato con Pillow.
-Produciamo:
-
-* un tunnel leggero a tre aperture, con base opaca e front layer;
-* nove overlay già ritagliati e con il bordo incluso: 3 per pet, uno per
-  ``start``, ``middle`` e ``end``;
-* una stella viola per Riporto e le tre pose sedute che la porgono.
-
-Non serve numpy o scipy. Uso: ``python3 scripts/prepara-nascondino.py``.
-Le pose dei peluche esistenti sono solo la sorgente delle nuove overlay; i
-vecchi file ``nascondi-0`` e ``tunnel-peek`` non vengono più generati o usati.
+Le sorgenti in `sprite-src-nascondino/` sono immagini generate su fondale verde.
+Il tunnel scelto ha un'uscita all'inizio, una al centro e una alla fine. Ogni
+webp di Nascondino contiene già tunnel e muso: il client non disegna mai la
+sprite completa del peluche durante il gioco. Serve Python con numpy, scipy e
+pillow. Uso: python3 scripts/prepara-nascondino.py.
 """
-from __future__ import annotations
-
+import importlib.util
+import os
 from pathlib import Path
 
+import numpy as np
 from PIL import Image, ImageDraw, ImageFilter, ImageOps
+from scipy import ndimage as nd
 
 ROOT = Path(__file__).resolve().parents[1]
 ASSETS = ROOT / "client" / "src" / "assets"
 NASCONDO = ASSETS / "nascondino"
 OGGETTI = ASSETS / "oggetti"
+_spec = importlib.util.spec_from_file_location("oggetti", os.path.join(ROOT, "scripts", "prepara-oggetti.py"))
+O = importlib.util.module_from_spec(_spec)
+_spec.loader.exec_module(O)
+_spec = importlib.util.spec_from_file_location("bagno", os.path.join(ROOT, "scripts", "prepara-bagno.py"))
+B = importlib.util.module_from_spec(_spec)
+_spec.loader.exec_module(B)
 
-# Coordinate della tela del tunnel. Le aperture sono ellissi esterne: il
-# front layer le lascia trasparenti e ogni overlay contiene il proprio bordo.
-TUNNEL_W, TUNNEL_H = 1200, 480
-TUNNEL_GROUND_OFFSET = 40 / TUNNEL_H
-RIM = 14
-HOLES = {
-    "start": (150, 260, 105, 145),
-    "middle": (600, 135, 110, 85),
-    "end": (1050, 260, 105, 145),
+# Ritaglio della foto 2048×2048, poi adattamento alla tela 1200×505.
+# Le coordinate dei fori sono i riquadri scuri misurati nella sorgente.
+TUNNEL_CROP = (180, 775, 1871, 1487)
+TUNNEL_SIZE = (1200, 505)
+TUNNEL_SOURCE_HOLES = {
+    "start": (257, 974, 446, 1299),
+    "middle": (950, 842, 1105, 964),
+    "end": (1638, 981, 1800, 1298),
+}
+# Contorno esterno tracciato sulla foto: esclude l'ombra verde sul tappeto.
+# Il poligono è leggermente inset per non lasciare aloni verdi sul bordo.
+TUNNEL_CONTOUR = [
+    (184, 1060), (190, 960), (220, 875), (270, 825), (340, 790),
+    (430, 780), (520, 795), (600, 785), (680, 790), (760, 780),
+    (840, 785), (920, 775), (1000, 785), (1080, 775), (1160, 785),
+    (1240, 775), (1320, 785), (1400, 795), (1480, 785), (1560, 795),
+    (1640, 810), (1720, 825), (1790, 855), (1840, 905), (1867, 980),
+    (1867, 1210), (1845, 1320), (1800, 1415), (1740, 1460),
+    (1660, 1475), (1570, 1450), (1490, 1415), (1410, 1395),
+    (1320, 1395), (1230, 1400), (1140, 1395), (1050, 1400),
+    (960, 1395), (870, 1405), (780, 1400), (690, 1410),
+    (600, 1415), (510, 1435), (420, 1460), (330, 1470),
+    (250, 1445), (205, 1380), (184, 1280),
+]
+
+
+def cutout(name):
+    # Le foto hanno anche l'ombra verde sul tappeto: senza questa maschera
+    # `O.cutout` la considera parte dell'oggetto e lascia aloni al pavimento.
+    p = O.src("sprite-src-nascondino", name + ".png")
+    r, g, b = p[..., 0], p[..., 1], p[..., 2]
+    green = (g > r * 1.08) & (g > b * 1.08) & (g > 35)
+    edge = np.concatenate([p[:6].reshape(-1, 3), p[-6:].reshape(-1, 3), p[:, :6].reshape(-1, 3), p[:, -6:].reshape(-1, 3)])
+    back = np.median(edge, axis=0)
+    p = np.where(green[..., None], back, p)
+    # `O.cutout` tiene tutte le componenti dell'oggetto, anche quando sono separate.
+    return O.cutout(p, "verde", rim=5)
+
+
+def hole_in_final(name):
+    """Ellipse del foro nella tela finale, dai riquadri scuri della sorgente."""
+    x0, y0, x1, y1 = TUNNEL_SOURCE_HOLES[name]
+    sx = TUNNEL_SIZE[0] / (TUNNEL_CROP[2] - TUNNEL_CROP[0])
+    sy = TUNNEL_SIZE[1] / (TUNNEL_CROP[3] - TUNNEL_CROP[1])
+    return (
+        ((x0 + x1) / 2 - TUNNEL_CROP[0]) * sx,
+        ((y0 + y1) / 2 - TUNNEL_CROP[1]) * sy,
+        (x1 - x0) / 2 * sx * 0.94,
+        (y1 - y0) / 2 * sy * 0.94,
+    )
+
+
+def tunnel_image():
+    """Ritaglia il tunnel senza l'ombra e senza bucare i colori interni."""
+    x0, y0, x1, y1 = TUNNEL_CROP
+    original = O.src("sprite-src-nascondino", "tunnel-lato.png")[y0:y1, x0:x1]
+    r, g, b = original[..., 0], original[..., 1], original[..., 2]
+    green = (g > r * 1.04 + 2) & (g > b * 1.04 + 2) & (g > 20)
+    # Solo il nero neutro resta intatto: i riflessi scuri ma verdi del fondale
+    # devono essere sostituiti, non conservati con la soglia larga di prima.
+    dark = (original.max(2) < 75) & ((original.max(2) - original.min(2)) < 10)
+    # I colori caldi e il muso scuro vanno conservati; il verde del fondale
+    # viene sostituito dal colore più vicino del peluche, non reso trasparente.
+    solid = (~green) & ((original.max(2) > 75) | ((r >= g * .92) & (r >= b * .92) & ((original.max(2) - original.min(2)) > 10)))
+    solid |= dark
+    bled = O.bleed(original, solid)
+    rgb = np.where((green & ~dark)[..., None], bled, original)
+
+    # Nei fori il fondale può essere entrato anche nella parte scura del bordo.
+    # Neutralizziamo solo il verde dominante, senza cancellare la profondità
+    # del buco e senza toccare il tessuto giallo o il bordo chiaro.
+    yy, xx = np.mgrid[y0:y1, x0:x1]
+    for box in TUNNEL_SOURCE_HOLES.values():
+        hx0, hy0, hx1, hy1 = box
+        zone = ((xx - (hx0 + hx1) / 2) / ((hx1 - hx0) / 2 * 1.35)) ** 2 + ((yy - (hy0 + hy1) / 2) / ((hy1 - hy0) / 2 * 1.35)) ** 2 < 1
+        r, g, b = rgb[..., 0], rgb[..., 1], rgb[..., 2]
+        cast = zone & (g > r * 1.01 + 1) & (g > b * 1.05 + 2)
+        g[cast] = np.minimum(g[cast], (r[cast] + b[cast]) / 2 + 2)
+
+    mask = Image.new("L", (x1 - x0, y1 - y0), 0)
+    cx, cy, k = 1025, 1120, .965
+    points = [(round(cx + (x - cx) * k - x0), round(cy + (y - cy) * k - y0)) for x, y in TUNNEL_CONTOUR]
+    ImageDraw.Draw(mask).polygon(points, fill=255)
+    mask = mask.filter(ImageFilter.GaussianBlur(1.0))
+    # Non reinserire original[hole]: anche i pixel scuri dei fori possono
+    # contenere il fondale verde e devono seguire la stessa pulizia.
+    rgba = np.dstack([rgb, np.asarray(mask, dtype=float)])
+    return O.resize(rgba, *TUNNEL_SIZE)
+
+
+def hole_mask(im, name):
+    """Maschera del foro reale, limitata al riquadro misurato della sorgente.
+
+    Un'ellisse insulsa lasciava opaco il bordo irregolare e tagliava il muso.
+    Qui si segue il componente scuro più grande nel riquadro, poi si aggiunge
+    un piccolo margine per includere anche il riflesso verde del bordo.
+    """
+    h, w = im.shape[:2]
+    yy, xx = np.mgrid[:h, :w]
+    cx, cy, _, _ = hole_in_final(name)
+    x0, y0, x1, y1 = TUNNEL_SOURCE_HOLES[name]
+    sx = w / (TUNNEL_CROP[2] - TUNNEL_CROP[0])
+    sy = h / (TUNNEL_CROP[3] - TUNNEL_CROP[1])
+    bx0 = (x0 - TUNNEL_CROP[0]) * sx - 12
+    bx1 = (x1 - TUNNEL_CROP[0]) * sx + 12
+    by0 = (y0 - TUNNEL_CROP[1]) * sy - 12
+    by1 = (y1 - TUNNEL_CROP[1]) * sy + 12
+    zone = (xx >= bx0) & (xx <= bx1) & (yy >= by0) & (yy <= by1)
+    dark = zone & (im[..., :3].max(2) < 110) & (im[..., 3] > 128)
+    labels, count = nd.label(dark)
+    if not count:
+        return np.zeros((h, w), dtype=bool)
+    # Il foro è il componente più grande nel riquadro; non si cerca in tutto
+    # il tunnel, dove ombre e pieghe potrebbero essere confuse con un buco.
+    sizes = np.bincount(labels.ravel())
+    sizes[0] = 0
+    mask = nd.binary_fill_holes(labels == sizes.argmax())
+    mask = nd.binary_dilation(mask, iterations=5)
+    return nd.binary_fill_holes(mask)
+
+
+def mask_geometry(im, name):
+    """Coordinate normalizzate del bounding box della maschera, per il client."""
+    mask = hole_mask(im, name)
+    ys, xs = np.where(mask)
+    h, w = im.shape[:2]
+    if not len(xs):
+        cx, cy, rx, ry = hole_in_final(name)
+        return cx / w, cy / h, rx / w, ry / h
+    return (
+        (xs.min() + xs.max() + 1) / 2 / w,
+        (ys.min() + ys.max() + 1) / 2 / h,
+        (xs.max() - xs.min() + 1) / 2 / w,
+        (ys.max() - ys.min() + 1) / 2 / h,
+    )
+
+
+def tunnel_front(im):
+    """Copia del tunnel con i fori reali transparenti e bordo sfumato."""
+    front = im.copy()
+    for name in TUNNEL_SOURCE_HOLES:
+        mask = hole_mask(im, name)
+        # Una sfuma di un pixel evita dentelli senza lasciar opaco il bordo.
+        soft = nd.gaussian_filter(mask.astype(float), 1.0)
+        front[..., 3] *= np.clip(1 - soft, 0, 1)
+    return front
+
+
+
+
+# Le pose laterali sono sorgenti con le zampe davanti agli occhi; al centro
+# usiamo una posa con gli occhi aperti. Le immagini finali sono complete:
+# tunnel, foro e muso sono già nella stessa tela 1200×505.
+HIDE_SOURCES = {
+    "nina": "sprite-src-nascondino/nina-nascondi.webp",
+    "buddy": "sprite-src-nascondino/buddy-nascondi.webp",
+    "cookie": "sprite-src-nascondino/cookie-nascondi.webp",
+}
+MIDDLE_SOURCES = {
+    "nina": "client/src/assets/frames/idle-0.webp",
+    "buddy": "client/src/assets/buddy/idle-0.webp",
+    "cookie": "client/src/assets/coniglio/happy-0.webp",
+}
+SIDE_CROPS = {
+    "nina": (45, 0, 385, 285),
+    "buddy": (0, 0, 382, 285),
+    "cookie": (65, 0, 335, 285),
+}
+MIDDLE_CROPS = {
+    "nina": (95, 5, 315, 220),
+    "buddy": (45, 0, 355, 225),
+    "cookie": (75, 0, 325, 250),
 }
 
-# Le due pose usate per costruire le nuove overlay, non i vecchi sprite di
-# Nascondino. Le uscite laterali hanno una posa diversa da quella centrale.
-SOURCES = {
-    "nina": ("frames/idle-0.webp", "frames/idle-7.webp"),
-    "buddy": ("buddy/idle-0.webp", "buddy/happy-0.webp"),
-    "cookie": ("coniglio/idle-0.webp", "coniglio/happy-0.webp"),
-}
 
-
-def scaled_box(box: tuple[float, float, float, float], scale: int) -> tuple[int, int, int, int]:
-    return tuple(round(value * scale) for value in box)  # type: ignore[return-value]
-
-
-def ellipse_box(cx: float, cy: float, rx: float, ry: float) -> tuple[float, float, float, float]:
-    return (cx - rx, cy - ry, cx + rx, cy + ry)
-
-
-def save_webp(image: Image.Image, path: Path, quality: int = 88) -> None:
+def save_webp(image, path, quality=92):
     path.parent.mkdir(parents=True, exist_ok=True)
-    image.save(path, quality=quality, method=6)
+    image.save(path, "WEBP", quality=quality, alpha_quality=100, method=6)
 
 
-def make_tunnel() -> tuple[Image.Image, Image.Image]:
-    """Disegna un tunnel di tessuto fresco e leggibile."""
-    scale = 2
-    size = (TUNNEL_W * scale, TUNNEL_H * scale)
-    body_mask = Image.new("L", size, 0)
-    draw = ImageDraw.Draw(body_mask)
-    draw.rounded_rectangle(scaled_box((30, 40, 1170, 440), scale), radius=175 * scale, fill=255)
+def make_composites(base):
+    """Crea tre varianti complete per pet, una per ciascuna uscita.
 
-    # Sfumatura verticale: pochi pixel e nessun grande file fotografico.
-    gradient = Image.new("RGBA", size)
-    gradient_draw = ImageDraw.Draw(gradient)
-    top, bottom = (103, 232, 249), (14, 116, 144)
-    for y in range(size[1]):
-        t = y / max(1, size[1] - 1)
-        color = tuple(round(top[i] * (1 - t) + bottom[i] * t) for i in range(3)) + (255,)
-        gradient_draw.line((0, y, size[0], y), fill=color)
-    body = Image.composite(gradient, Image.new("RGBA", size, (0, 0, 0, 0)), body_mask)
+    La maschera è il foro reale misurato nel tunnel, non un'ellisse inventata:
+    il muso non può quindi sporgere dal tessuto. Il corpo non viene mai
+    composito nell'immagine; restano solo testa e, dove il foro lo consente,
+    una piccola parte delle spalle.
+    """
+    base_array = np.asarray(base).astype(float)
+    for pet in HIDE_SOURCES:
+        for hole in TUNNEL_SOURCE_HOLES:
+            mask = hole_mask(base_array, hole)
+            ys, xs = np.where(mask)
+            if not len(xs):
+                raise RuntimeError(f" Foro {hole} non trovato nel tunnel")
+            box = (int(xs.min()), int(ys.min()), int(xs.max()) + 1, int(ys.max()) + 1)
+            source_path = ROOT / (MIDDLE_SOURCES[pet] if hole == "middle" else HIDE_SOURCES[pet])
+            source = Image.open(source_path).convert("RGBA")
+            if hole == "end":
+                source = ImageOps.mirror(source)
+            crop = MIDDLE_CROPS[pet] if hole == "middle" else SIDE_CROPS[pet]
+            if hole == "end":
+                x0, y0, x1, y1 = crop
+                crop = (source.width - x1, y0, source.width - x0, y1)
+            source = source.crop(crop)
 
-    # Strisce larghe e morbide, limitate al contorno del tunnel.
-    stripes = Image.new("RGBA", size, (0, 0, 0, 0))
-    stripe_draw = ImageDraw.Draw(stripes)
-    for x0, x1, color in [
-        (255, 335, (251, 113, 133, 255)),
-        (710, 790, (250, 204, 21, 255)),
-        (445, 485, (253, 244, 220, 255)),
-    ]:
-        stripe_draw.polygon(
-            [(x0 * scale, 40 * scale), (x1 * scale, 40 * scale),
-             ((x1 + 25) * scale, 440 * scale), ((x0 - 25) * scale, 440 * scale)],
-            fill=color,
-        )
-    stripes.putalpha(Image.composite(stripes.getchannel("A"), Image.new("L", size, 0), body_mask))
-    body = Image.alpha_composite(body, stripes)
-
-    shade = Image.new("RGBA", size, (0, 0, 0, 0))
-    shade_draw = ImageDraw.Draw(shade)
-    shade_draw.rounded_rectangle(
-        scaled_box((45, 52, 1155, 425), scale), radius=160 * scale,
-        outline=(255, 255, 255, 75), width=5 * scale,
-    )
-    body = Image.alpha_composite(body, shade)
-
-    seam = Image.new("RGBA", size, (0, 0, 0, 0))
-    seam_draw = ImageDraw.Draw(seam)
-    seam_draw.rounded_rectangle(
-        scaled_box((30, 40, 1170, 440), scale), radius=175 * scale,
-        outline=(8, 77, 99, 255), width=7 * scale,
-    )
-    seam_draw.rounded_rectangle(
-        scaled_box((39, 49, 1161, 431), scale), radius=166 * scale,
-        outline=(224, 255, 255, 180), width=2 * scale,
-    )
-    for x in range(150, 1100, 42):
-        seam_draw.line((x * scale, 47 * scale, (x + 18) * scale, 47 * scale), fill=(240, 253, 250, 190), width=2 * scale)
-        seam_draw.line((x * scale, 433 * scale, (x + 18) * scale, 433 * scale), fill=(240, 253, 250, 150), width=2 * scale)
-    body = Image.alpha_composite(body, seam)
-
-    # Base: i fori sono scuri e opachi, così il peluche non traspare quando è
-    # dentro il tunnel. Il front layer ha invece l'intera corona trasparente.
-    for cx, cy, rx, ry in HOLES.values():
-        outer = ellipse_box(cx, cy, rx, ry)
-        inner = ellipse_box(cx, cy, rx - RIM, ry - RIM)
-        draw = ImageDraw.Draw(body)
-        draw.ellipse(scaled_box(outer, scale), fill=(248, 250, 252, 255), outline=(8, 77, 99, 255), width=5 * scale)
-        draw.ellipse(scaled_box(inner, scale), fill=(15, 23, 42, 255), outline=(51, 65, 85, 255), width=3 * scale)
-        draw.ellipse(
-            scaled_box((cx - rx + RIM + 5, cy - ry + RIM + 5, cx + rx - RIM - 5, cy + ry - RIM - 5), scale),
-            fill=(2, 6, 23, 255),
-        )
-        draw.arc(scaled_box(inner, scale), start=15, end=165, fill=(103, 232, 249, 150), width=2 * scale)
-
-    front = body.copy()
-    front_draw = ImageDraw.Draw(front)
-    for cx, cy, rx, ry in HOLES.values():
-        front_draw.ellipse(scaled_box(ellipse_box(cx, cy, rx + 2, ry + 2), scale), fill=(0, 0, 0, 0))
-
-    base = body.resize((TUNNEL_W, TUNNEL_H), Image.Resampling.LANCZOS)
-    front = front.resize((TUNNEL_W, TUNNEL_H), Image.Resampling.LANCZOS)
-    save_webp(base, OGGETTI / "tunnel-3-uscite.webp")
-    save_webp(front, OGGETTI / "tunnel-3-uscite-fronte.webp")
-    return base, front
+            # Lavoriamo a 3× e poi riportiamo alla tela finale: il bordo del
+            # foro resta morbido senza sfocare il muso.
+            scale = 3
+            bw, bh = box[2] - box[0], box[3] - box[1]
+            size = (bw * scale, bh * scale)
+            if pet == "cookie" and hole == "middle":
+                fitted = ImageOps.contain(source, size, method=Image.Resampling.LANCZOS)
+            else:
+                fitted = ImageOps.fit(source, size, method=Image.Resampling.LANCZOS, centering=(.5, .22))
+            layer = Image.new("RGBA", size, (0, 0, 0, 0))
+            layer.alpha_composite(fitted, ((size[0] - fitted.width) // 2, (size[1] - fitted.height) // 2))
+            local = Image.fromarray((mask[box[1]:box[3], box[0]:box[2]] * 255).astype(np.uint8), "L")
+            local = local.resize(size, Image.Resampling.LANCZOS).filter(ImageFilter.GaussianBlur(.65 * scale))
+            layer.putalpha(Image.composite(layer.getchannel("A"), Image.new("L", size, 0), local))
+            layer = layer.resize((bw, bh), Image.Resampling.LANCZOS)
+            composite = base.copy()
+            composite.alpha_composite(layer, (box[0], box[1]))
+            destination = ROOT / "client" / "src" / "assets" / "nascondino" / f"{pet}-{hole}.webp"
+            save_webp(composite, destination)
+            print(f"nascondino/{pet}-{hole}.webp  {composite.width}x{composite.height}")
 
 
-def make_overlay(pet: str, hole: str) -> Image.Image:
-    """Crea una delle nove sprite già ritagliate, con muso e bordo inclusi."""
-    cx, cy, rx, ry = HOLES[hole]
-    scale = 3
-    width, height = rx * 2, ry * 2
-    canvas = Image.new("RGBA", (width * scale, height * scale), (0, 0, 0, 0))
-    inner = (RIM * scale, RIM * scale, (width - RIM) * scale, (height - RIM) * scale)
-    draw = ImageDraw.Draw(canvas)
-    draw.ellipse(inner, fill=(2, 6, 23, 255))
-
-    source_index = 1 if hole == "middle" else 0
-    source = Image.open(ASSETS / SOURCES[pet][source_index]).convert("RGBA")
-    source = source.crop(source.getchannel("A").getbbox())
-    if hole == "end":
-        source = ImageOps.mirror(source)
-    source_w, source_h = source.size
-    # Solo testa e un po' di spalle: il corpo completo resta nel motore normale.
-    crop_h = round(source_h * (0.53 if hole == "middle" else 0.64))
-    crop_w = source_w if hole != "middle" else round(source_w * 0.88)
-    left = (source_w - crop_w) // 2
-    source = source.crop((left, 0, left + crop_w, crop_h))
-    inner_size = (inner[2] - inner[0], inner[3] - inner[1])
-    if hole == "middle":
-        # contain evita di tagliare naso e occhi nel foro piccolo, specie per
-        # le orecchie lunghe di Cookie.
-        fitted = ImageOps.contain(source, inner_size, method=Image.Resampling.LANCZOS)
-        fitted_canvas = Image.new("RGBA", inner_size, (0, 0, 0, 0))
-        fitted_canvas.alpha_composite(fitted, ((inner_size[0] - fitted.width) // 2, (inner_size[1] - fitted.height) // 2))
-        fitted = fitted_canvas
-    else:
-        fitted = ImageOps.fit(source, inner_size, method=Image.Resampling.LANCZOS, centering=(0.5, 0.28))
-    mask = Image.new("L", canvas.size, 0)
-    ImageDraw.Draw(mask).ellipse(inner, fill=255)
-    local_mask = mask.crop((inner[0], inner[1], inner[2], inner[3]))
-    fitted.putalpha(Image.composite(fitted.getchannel("A"), Image.new("L", fitted.size, 0), local_mask))
-    canvas.alpha_composite(fitted, (inner[0], inner[1]))
-
-    # Il bordo è parte della sprite: il client non deve più fare clipPath o
-    # ellipse() a runtime. L'ellisse esterna è anche il riquadro della sprite.
-    draw = ImageDraw.Draw(canvas)
-    draw.ellipse((1, 1, canvas.width - 2, canvas.height - 2), outline=(8, 77, 99, 255), width=5 * scale)
-    draw.ellipse(
-        (RIM * scale // 2, RIM * scale // 2, canvas.width - RIM * scale // 2, canvas.height - RIM * scale // 2),
-        outline=(248, 250, 252, 255), width=10 * scale,
-    )
-    draw.ellipse(inner, outline=(15, 23, 42, 255), width=3 * scale)
-    outer = Image.new("L", canvas.size, 0)
-    ImageDraw.Draw(outer).ellipse((0, 0, canvas.width - 1, canvas.height - 1), fill=255)
-    canvas.putalpha(Image.composite(canvas.getchannel("A"), Image.new("L", canvas.size, 0), outer))
-    canvas = canvas.resize((width, height), Image.Resampling.LANCZOS)
-    save_webp(canvas, NASCONDO / f"{pet}-{hole}.webp", quality=90)
-    return canvas
 
 
 def make_riporto() -> None:
@@ -230,19 +291,20 @@ def make_riporto() -> None:
         save_webp(base, OGGETTI / f"{pet}-riporto.webp", quality=90)
 
 
-def main() -> None:
-    NASCONDO.mkdir(parents=True, exist_ok=True)
-    OGGETTI.mkdir(parents=True, exist_ok=True)
-    make_tunnel()
-    for pet in SOURCES:
-        for hole in HOLES:
-            make_overlay(pet, hole)
+
+def main():
+    # Tunnel fotografico: base con fori opachi e front layer con fori reali
+    # trasparenti. Il front layer resta disponibile per i salvataggi intermedi,
+    # ma il gioco usa le nove immagini complete durante peek.
+    im = O.room_light(tunnel_image(), 0.5)
+    O.save(im, "oggetti/tunnel-3-uscite.webp", 90)
+    O.save(tunnel_front(im), "oggetti/tunnel-3-uscite-fronte.webp", 90)
+    base = Image.open(ROOT / "client" / "src" / "assets" / "oggetti" / "tunnel-3-uscite.webp").convert("RGBA")
+    make_composites(base)
+    for name in TUNNEL_SOURCE_HOLES:
+        print(name, [round(float(v), 6) for v in mask_geometry(im, name)])
     make_riporto()
-    print("Nascondino: tunnel 1200×480 e 9 overlay (3 pet × 3 uscite).")
-    print("Riporto: stella-riporto.webp e 3 pose sedute con la stella.")
-    print("Geometria delle aperture (cx, cy, rx, ry):")
-    for name, values in HOLES.items():
-        print(f"  {name}: {values}")
+    print("Nascondino: tunnel fotografico 1200×505 e 9 immagini complete (3 pet × 3 uscite).")
 
 
 if __name__ == "__main__":

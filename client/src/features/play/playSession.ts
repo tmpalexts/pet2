@@ -212,21 +212,17 @@ export function isInsideBox(s: SessionState | null | undefined): boolean {
   return !!s && s.id === "scatola" && (s.phase === "inside" || s.phase === "ready");
 }
 
-/** Nel tunnel il corpo resta nascosto; solo durante «peek» il muso viene disegnato all'apertura. */
+/** Nel tunnel il corpo non viene mai disegnato: il muso è già nell'immagine del tunnel. */
 export function isHiddenInTunnel(s: SessionState | null | undefined): boolean {
-  return !!s && s.id === "nascondino" && (s.phase === "hide" || s.phase === "peek");
+  return !!s && s.id === "nascondino";
 }
 export function isPeekingFromTunnel(s: SessionState | null | undefined): boolean {
   return !!s && s.id === "nascondino" && s.phase === "peek";
 }
 
-/**
- * La base del tunnel ha i fori opachi: fuori dal muso sbircia deve stare sopra
- * la canvas, così la sprite non si vede attraverso i buchi. Nel «peek» resta
- * dietro: il front layer ha i fori trasparenti e lascia vedere solo il muso.
- */
+/** Il tunnel e le sue varianti complete stanno sempre sopra la canvas del peluche. */
 export function isTunnelBaseAbovePet(s: SessionState | null | undefined): boolean {
-  return !!s && s.id === "nascondino" && s.prop.kind === "tunnel" && !isPeekingFromTunnel(s);
+  return !!s && s.id === "nascondino" && s.prop.kind === "tunnel";
 }
 
 /** Pallina tenuta in bocca: solo Pallina, non Riporto. */
@@ -276,11 +272,10 @@ export function startSession(id: SessionId, W: number, petX: number, lucky = fal
     case "farfalla":
       return { ...base, phase: "flutter", prop: { kind: "butterfly", x: W * 0.5, y: 120 } };
     case "nascondino":
-      /* Il peluche va al tunnel; a ogni giro esce automaticamente da uno dei tre fori.
-         Il seed iniziale dipende da posizione e schermo: la partita è ripetibile,
-         ma non comincia sempre dall'uscita centrale. */
+      /* Il tunnel è già in scena e il peluche resta nascosto: il breve stato
+         toTunnel è solo una pausa prima del primo muso, non una corsa. */
       return {
-        ...base, phase: "toTunnel", timer: 8, tunnelHole: tunnelHoleForCycle(Math.floor(petX * 0.37 + W * 0.11)),
+        ...base, phase: "toTunnel", timer: difficultyWindow(level, 0.55), tunnelHole: tunnelHoleForCycle(Math.floor(petX * 0.37 + W * 0.11)),
         prop: { kind: "tunnel", x: left ? W * 0.68 : W * 0.32, y: 0 },
       };
     case "acqua":
@@ -683,41 +678,31 @@ export function stepSession(
       break;
     }
     case "nascondino": {
-      /* Una piccola macchina a quattro stati: avvicinamento, attesa, apparizione,
-         uscita. Le nove sprite sono overlay già pronti, quindi il motore non
-         deve più conoscere ritagli, maschere o transizioni del muso. */
-      const tunnelDuration = reactionWindow(8);
+      /* Il tunnel non si sposta e il peluche non entra né esce: le fasi
+         servono solo a regolare i tempi del gioco. Il muso è già dentro una
+         delle nove immagini complete, quindi non serve animare la sprite. */
       const currentHole: TunnelHole = s.tunnelHole ?? tunnelHoleForCycle(s.cycle);
       if (!s.tunnelHole) s.tunnelHole = currentHole;
       s.prop.x = tunnelSafeX(s.prop.x, W, petW);
       const at = tunnelOpening(s.prop.x, petW, 0, currentHole);
+      targetX = petX;
+      clip = "idle";
+      speed = 0;
       const nextRound = () => {
-        const old = s.prop.x;
-        let nx = tunnelSafeX(W * (0.24 + 0.52 * frac(s.cycle + 11)), W, petW);
-        if (Math.abs(nx - old) < W * 0.22) nx = tunnelSafeX(old < W / 2 ? W * 0.76 : W * 0.24, W, petW);
-        s.prop = { kind: "tunnel", x: nx, y: 0 };
+        /* Restiamo sullo stesso tunnel: cambia solo l'uscita del muso. */
+        s.prop = { kind: "tunnel", x: tunnelSafeX(s.prop.x, W, petW), y: 0 };
         s.tunnelHole = tunnelHoleForCycle(s.cycle);
         s.life = undefined;
-        enter("toTunnel", tunnelDuration);
-      };
-      const leaveTunnel = () => {
-        const direction = currentHole === "start" ? -1 : currentHole === "end" ? 1 : at.cx < W / 2 ? -1 : 1;
-        const out = clampX(at.cx + direction * petW * 2.2);
-        targetX = out;
-        clip = Math.abs(out - petX) > 8 ? "run" : "playbow";
-        speed = gameSpeed(220);
-        faceX = out;
+        enter("toTunnel", reactionWindow(0.45));
       };
       switch (s.phase) {
         case "toTunnel":
-          targetX = s.prop.x; clip = "run"; speed = gameSpeed(215); faceX = s.prop.x;
-          if (near(s.prop.x, petW * 0.42) || s.timer <= 0) {
+          if (s.timer <= 0) {
             enter("hide", 0.65 + frac(s.cycle + 5) * 0.85);
             events.push("hide");
           }
           break;
         case "hide":
-          targetX = s.prop.x; clip = "hide"; faceX = s.prop.x;
           if (s.timer <= 0) {
             s.life = reactionWindow(Math.max(1.6, 2.35 - s.punti * 0.12));
             enter("peek", s.life);
@@ -725,7 +710,6 @@ export function stepSession(
           }
           break;
         case "peek": {
-          targetX = s.prop.x; clip = "idle"; faceX = at.cx;
           s.gauge = clampN(s.timer / Math.max(0.05, s.life ?? 2.35), 0, 1);
           /* groundY=0: -cy è l'altezza del muso sopra il tappeto. */
           const noseH = -at.cy;
@@ -742,11 +726,10 @@ export function stepSession(
         }
         case "found":
         case "retreat":
-          leaveTunnel();
           if (s.timer <= 0 && !s.esito) nextRound();
           break;
         default:
-          /* Un vecchio stato intermedi riparte in sicurezza, senza appesi. */
+          /* Un vecchio stato intermedi riparte in sicurezza, senza movimento. */
           nextRound();
       }
       break;

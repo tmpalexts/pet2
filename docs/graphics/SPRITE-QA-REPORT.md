@@ -6,25 +6,27 @@ I pixel con alpha 1–63 sono registrati separatamente: spesso sono residui di c
 
 ## Asset Nascondino e Riporto aggiuntivi: 15
 
-Nove overlay (tre per pet), base e front layer del tunnel e quattro asset di Riporto (stella e tre peluche) sono controllati senza assegnare loro riquadri delle pose.
+Nove immagini complete (tre per pet), base e front layer del tunnel fotografico e quattro asset di Riporto (stella e tre peluche) sono controllati senza assegnare loro riquadri delle pose.
 
 | Asset | Dimensioni | Alpha bbox |
 |---|---|---|
-| `client/src/assets/nascondino/nina-start.webp` | 210×290 | [0, 0, 210, 290] |
-| `client/src/assets/nascondino/nina-middle.webp` | 220×170 | [0, 0, 220, 170] |
-| `client/src/assets/nascondino/nina-end.webp` | 210×290 | [0, 0, 210, 290] |
-| `client/src/assets/nascondino/buddy-start.webp` | 210×290 | [0, 0, 210, 290] |
-| `client/src/assets/nascondino/buddy-middle.webp` | 220×170 | [0, 0, 220, 170] |
-| `client/src/assets/nascondino/buddy-end.webp` | 210×290 | [0, 0, 210, 290] |
-| `client/src/assets/nascondino/cookie-start.webp` | 210×290 | [0, 0, 210, 290] |
-| `client/src/assets/nascondino/cookie-middle.webp` | 220×170 | [0, 0, 220, 170] |
-| `client/src/assets/nascondino/cookie-end.webp` | 210×290 | [0, 0, 210, 290] |
-| `client/src/assets/oggetti/tunnel-3-uscite.webp` | 1200×480 | [30, 40, 1141, 401] |
-| `client/src/assets/oggetti/tunnel-3-uscite-fronte.webp` | 1200×480 | [30, 40, 1141, 401] |
+| `client/src/assets/nascondino/nina-start.webp` | 1200×505 | [23, 8, 1155, 481] |
+| `client/src/assets/nascondino/nina-middle.webp` | 1200×505 | [23, 8, 1155, 481] |
+| `client/src/assets/nascondino/nina-end.webp` | 1200×505 | [23, 8, 1155, 481] |
+| `client/src/assets/nascondino/buddy-start.webp` | 1200×505 | [23, 8, 1155, 481] |
+| `client/src/assets/nascondino/buddy-middle.webp` | 1200×505 | [23, 8, 1155, 481] |
+| `client/src/assets/nascondino/buddy-end.webp` | 1200×505 | [23, 8, 1155, 481] |
+| `client/src/assets/nascondino/cookie-start.webp` | 1200×505 | [23, 8, 1155, 481] |
+| `client/src/assets/nascondino/cookie-middle.webp` | 1200×505 | [23, 8, 1155, 481] |
+| `client/src/assets/nascondino/cookie-end.webp` | 1200×505 | [23, 8, 1155, 481] |
+| `client/src/assets/oggetti/tunnel-3-uscite.webp` | 1200×505 | [23, 8, 1155, 481] |
+| `client/src/assets/oggetti/tunnel-3-uscite-fronte.webp` | 1200×505 | [23, 8, 1155, 481] |
 | `client/src/assets/oggetti/stella-riporto.webp` | 320×320 | [10, 12, 300, 296] |
 | `client/src/assets/oggetti/nina-riporto.webp` | 300×373 | [1, 0, 299, 373] |
 | `client/src/assets/oggetti/buddy-riporto.webp` | 300×366 | [0, 0, 300, 366] |
 | `client/src/assets/oggetti/cookie-riporto.webp` | 400×480 | [83, 1, 233, 478] |
+
+La colonna `Alpha bbox` usa i pixel con alpha ≥ 64. Per i tunnel la maschera alpha completa ha bbox `[20, 6, 1160, 484]`; le coordinate e le dimensioni sono registrate anche nel JSON.
 
 ## Errori
 

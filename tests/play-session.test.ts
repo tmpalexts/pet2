@@ -388,19 +388,24 @@ if (process.env.BILANCIO || process.env.GAME_QA_MATRIX || failed > 0) console.lo
   assert(floor.sess.punti === 0 && floor.sess.phase === "peek", "nascondino: toccare il pavimento non è toccare il muso");
   const found = go(hidden.sess, nose("start"));
   assert(found.sess.punti === 1 && found.sess.phase === "found" && found.events.includes("point"), "nascondino: il muso della prima uscita vale un punto");
-  assert(!isPeekingFromTunnel(found.sess) && found.sess.prop.kind === "tunnel", "nascondino: trovato il peluche torna visibile, senza pali");
-  assert(isTunnelBaseAbovePet(found.sess), "nascondino: dopo il muso la base opaca copre la sprite nei fori");
-  assert(isTunnelBaseAbovePet(at("toTunnel", 1)), "nascondino: durante l'avvicinamento la base opaca copre la sprite nei fori");
-  assert(!isTunnelBaseAbovePet(at("peek", 1)), "nascondino: nel muso sbircia la base resta dietro il ritaglio");
-  assert(isTunnelBaseAbovePet(at("retreat", 1)), "nascondino: durante la ritirata la base opaca copre la sprite nei fori");
-  assert(!isPeekingFromTunnel(at("toTunnel", 1)) && !isPeekingFromTunnel(at("found", 1)) && !isPeekingFromTunnel(at("retreat", 1)), "nascondino: entrata, uscita e ritirata non usano più una maschera dinamica");
-  assert(isHiddenInTunnel(at("hide", 1)) && isPeekingFromTunnel(at("peek", 1)), "nascondino: hide resta nascosto e peek usa l'overlay già pronto");
+  assert(!isPeekingFromTunnel(found.sess) && found.sess.prop.kind === "tunnel", "nascondino: dopo il muso resta visibile solo il tunnel");
+  assert(isTunnelBaseAbovePet(found.sess), "nascondino: dopo il muso il tunnel resta sopra la canvas");
+  assert(isTunnelBaseAbovePet(at("toTunnel", 1)), "nascondino: durante la pausa il tunnel copre la canvas");
+  assert(isTunnelBaseAbovePet(at("peek", 1)), "nascondino: anche nel muso la variante completa resta sopra la canvas");
+  assert(isTunnelBaseAbovePet(at("retreat", 1)), "nascondino: durante la pausa di fine giro il tunnel resta fermo");
+  assert(!isPeekingFromTunnel(at("toTunnel", 1)) && !isPeekingFromTunnel(at("found", 1)) && !isPeekingFromTunnel(at("retreat", 1)), "nascondino: solo peek mostra una delle tre varianti");
+  assert(isHiddenInTunnel(at("hide", 1)) && isPeekingFromTunnel(at("peek", 1)), "nascondino: hide resta nascosto e peek usa l'immagine completa già pronta");
   const next = go({ ...found.sess, timer: 0.01 });
-  assert(next.sess.phase === "toTunnel" && next.sess.prop.kind === "tunnel" && next.sess.prop.x !== tunnelX, "nascondino: il prossimo giro cambia tunnel");
+  assert(next.sess.phase === "toTunnel" && next.sess.prop.kind === "tunnel" && next.sess.prop.x === tunnelX, "nascondino: il prossimo giro lascia il tunnel nella stessa posizione");
   assert(next.sess.tunnelHole === tunnelHoleForCycle(found.sess.cycle), "nascondino: il nuovo giro sceglie automaticamente l'uscita");
   const missed = go({ ...at("peek", 0.01, "end"), vite: 3 });
   assert(missed.sess.vite === 2 && missed.sess.phase === "retreat" && missed.sess.prop.kind === "tunnel", "nascondino: se si ritira scende un cuore");
-  assert(go({ ...missed.sess, timer: 0.01 }).sess.phase === "toTunnel", "nascondino: dopo la ritirata riparte da un nuovo giro");
+  assert(go({ ...missed.sess, timer: 0.01 }).sess.phase === "toTunnel", "nascondino: dopo la pausa riparte da un nuovo giro");
+  for (const phase of ["toTunnel", "hide", "peek", "found", "retreat"]) {
+    const tick = go(at(phase, 1));
+    assert(tick.targetX === tunnelX && tick.speed === 0 && tick.clip !== "run", `nascondino ${phase}: il peluche non si muove`);
+    assert(isHiddenInTunnel(tick.sess) && tick.sess.prop.x === tunnelX, `nascondino ${phase}: corpo nascosto e tunnel fermo`);
+  }
   for (const hole of ["start", "middle", "end"] as const) {
     const hit = go(at("peek", 1, hole), nose(hole));
     assert(hit.sess.punti === 1 && hit.sess.phase === "found", `nascondino: il muso dell'uscita ${hole} vale un punto`);

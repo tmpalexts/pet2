@@ -2,12 +2,13 @@
   "source": "client/src/spriteBounds.ts",
   "alphaThreshold": 64,
   "summary": {
-    "imports": 279,
-    "framesChecked": 278,
+    "imports": 276,
+    "framesChecked": 275,
     "errors": 0,
     "warnings": 9,
     "duplicateGroups": 0,
-    "sheets": 116
+    "sheets": 113,
+    "additionalAssets": 15
   },
   "errors": [],
   "warnings": [
@@ -23,122 +24,119 @@
   ],
   "duplicates": [],
   "sheets": [
-    "sheets/buddy-amore.png",
-    "sheets/buddy-arrabbiata.png",
-    "sheets/buddy-bagno.png",
-    "sheets/buddy-bark.png",
-    "sheets/buddy-bat.png",
-    "sheets/buddy-buddy.png",
-    "sheets/buddy-coda.png",
-    "sheets/buddy-drowsy.png",
-    "sheets/buddy-eat.png",
-    "sheets/buddy-furtiva.png",
-    "sheets/buddy-groom.png",
-    "sheets/buddy-happy.png",
-    "sheets/buddy-idle.png",
-    "sheets/buddy-impasta.png",
-    "sheets/buddy-invito.png",
-    "sheets/buddy-leap.png",
-    "sheets/buddy-look.png",
-    "sheets/buddy-malato.png",
-    "sheets/buddy-nanna.png",
-    "sheets/buddy-nascondi.png",
-    "sheets/buddy-noia.png",
-    "sheets/buddy-pancia.png",
-    "sheets/buddy-penzola.png",
-    "sheets/buddy-pillola.png",
-    "sheets/buddy-rest.png",
-    "sheets/buddy-roll.png",
-    "sheets/buddy-rosicchia.png",
-    "sheets/buddy-run.png",
-    "sheets/buddy-salto.png",
-    "sheets/buddy-spaventata.png",
-    "sheets/buddy-stalk.png",
-    "sheets/buddy-stordito.png",
-    "sheets/buddy-stretch.png",
-    "sheets/buddy-tira.png",
-    "sheets/buddy-triste.png",
-    "sheets/buddy-visita.png",
-    "sheets/buddy-walk.png",
-    "sheets/buddy-yawn.png",
-    "sheets/cookie-amore.png",
-    "sheets/cookie-arrabbiata.png",
-    "sheets/cookie-bagno.png",
-    "sheets/cookie-bark.png",
-    "sheets/cookie-bat.png",
-    "sheets/cookie-coda.png",
-    "sheets/cookie-coniglio.png",
-    "sheets/cookie-eat.png",
-    "sheets/cookie-fame.png",
-    "sheets/cookie-furtiva.png",
-    "sheets/cookie-groom.png",
-    "sheets/cookie-happy.png",
-    "sheets/cookie-idle.png",
-    "sheets/cookie-impasta.png",
-    "sheets/cookie-invito.png",
-    "sheets/cookie-leap.png",
-    "sheets/cookie-look.png",
-    "sheets/cookie-malato.png",
-    "sheets/cookie-nanna.png",
-    "sheets/cookie-nascondi.png",
-    "sheets/cookie-noia.png",
-    "sheets/cookie-pancia.png",
-    "sheets/cookie-penzola.png",
-    "sheets/cookie-pillola.png",
-    "sheets/cookie-rest.png",
-    "sheets/cookie-roll.png",
-    "sheets/cookie-run.png",
-    "sheets/cookie-salto.png",
-    "sheets/cookie-sonnolenta.png",
-    "sheets/cookie-spaventata.png",
-    "sheets/cookie-stalk.png",
-    "sheets/cookie-stordito.png",
-    "sheets/cookie-stretch.png",
-    "sheets/cookie-tira.png",
-    "sheets/cookie-triste.png",
-    "sheets/cookie-visita.png",
-    "sheets/cookie-walk.png",
-    "sheets/cookie-yawn.png",
-    "sheets/nina-affamata.png",
-    "sheets/nina-agguato.png",
-    "sheets/nina-amore.png",
-    "sheets/nina-arrabbiata.png",
-    "sheets/nina-atterra.png",
-    "sheets/nina-bagno.png",
-    "sheets/nina-cammina.png",
-    "sheets/nina-coda.png",
-    "sheets/nina-corre.png",
-    "sheets/nina-cuddle.png",
-    "sheets/nina-eat.png",
-    "sheets/nina-furtiva.png",
-    "sheets/nina-gioco.png",
-    "sheets/nina-idle.png",
-    "sheets/nina-impasta.png",
-    "sheets/nina-jump.png",
-    "sheets/nina-malato.png",
-    "sheets/nina-nanna.png",
-    "sheets/nina-nascondi.png",
-    "sheets/nina-noia.png",
-    "sheets/nina-pancia.png",
-    "sheets/nina-pappa.png",
-    "sheets/nina-penzola.png",
-    "sheets/nina-pillola.png",
-    "sheets/nina-pulizia.png",
-    "sheets/nina-purr.png",
-    "sheets/nina-roll2.png",
-    "sheets/nina-rotola.png",
-    "sheets/nina-salto.png",
-    "sheets/nina-sbadiglio.png",
-    "sheets/nina-spaventata.png",
-    "sheets/nina-stira.png",
-    "sheets/nina-stordito.png",
-    "sheets/nina-stretch2.png",
-    "sheets/nina-tira.png",
-    "sheets/nina-triste.png",
-    "sheets/nina-visita.png",
-    "sheets/nina-volo.png",
-    "sheets/nina-walk.png",
-    "sheets/nina-zampata.png"
+    "contact-sheets/buddy-amore.png",
+    "contact-sheets/buddy-arrabbiata.png",
+    "contact-sheets/buddy-bagno.png",
+    "contact-sheets/buddy-bark.png",
+    "contact-sheets/buddy-bat.png",
+    "contact-sheets/buddy-buddy.png",
+    "contact-sheets/buddy-coda.png",
+    "contact-sheets/buddy-drowsy.png",
+    "contact-sheets/buddy-eat.png",
+    "contact-sheets/buddy-furtiva.png",
+    "contact-sheets/buddy-groom.png",
+    "contact-sheets/buddy-happy.png",
+    "contact-sheets/buddy-idle.png",
+    "contact-sheets/buddy-impasta.png",
+    "contact-sheets/buddy-invito.png",
+    "contact-sheets/buddy-leap.png",
+    "contact-sheets/buddy-look.png",
+    "contact-sheets/buddy-malato.png",
+    "contact-sheets/buddy-nanna.png",
+    "contact-sheets/buddy-noia.png",
+    "contact-sheets/buddy-pancia.png",
+    "contact-sheets/buddy-penzola.png",
+    "contact-sheets/buddy-pillola.png",
+    "contact-sheets/buddy-rest.png",
+    "contact-sheets/buddy-roll.png",
+    "contact-sheets/buddy-rosicchia.png",
+    "contact-sheets/buddy-run.png",
+    "contact-sheets/buddy-salto.png",
+    "contact-sheets/buddy-spaventata.png",
+    "contact-sheets/buddy-stalk.png",
+    "contact-sheets/buddy-stordito.png",
+    "contact-sheets/buddy-stretch.png",
+    "contact-sheets/buddy-tira.png",
+    "contact-sheets/buddy-triste.png",
+    "contact-sheets/buddy-visita.png",
+    "contact-sheets/buddy-walk.png",
+    "contact-sheets/buddy-yawn.png",
+    "contact-sheets/cookie-amore.png",
+    "contact-sheets/cookie-arrabbiata.png",
+    "contact-sheets/cookie-bagno.png",
+    "contact-sheets/cookie-bark.png",
+    "contact-sheets/cookie-bat.png",
+    "contact-sheets/cookie-coda.png",
+    "contact-sheets/cookie-coniglio.png",
+    "contact-sheets/cookie-eat.png",
+    "contact-sheets/cookie-fame.png",
+    "contact-sheets/cookie-furtiva.png",
+    "contact-sheets/cookie-groom.png",
+    "contact-sheets/cookie-happy.png",
+    "contact-sheets/cookie-idle.png",
+    "contact-sheets/cookie-impasta.png",
+    "contact-sheets/cookie-invito.png",
+    "contact-sheets/cookie-leap.png",
+    "contact-sheets/cookie-look.png",
+    "contact-sheets/cookie-malato.png",
+    "contact-sheets/cookie-nanna.png",
+    "contact-sheets/cookie-noia.png",
+    "contact-sheets/cookie-pancia.png",
+    "contact-sheets/cookie-penzola.png",
+    "contact-sheets/cookie-pillola.png",
+    "contact-sheets/cookie-rest.png",
+    "contact-sheets/cookie-roll.png",
+    "contact-sheets/cookie-run.png",
+    "contact-sheets/cookie-salto.png",
+    "contact-sheets/cookie-sonnolenta.png",
+    "contact-sheets/cookie-spaventata.png",
+    "contact-sheets/cookie-stalk.png",
+    "contact-sheets/cookie-stordito.png",
+    "contact-sheets/cookie-stretch.png",
+    "contact-sheets/cookie-tira.png",
+    "contact-sheets/cookie-triste.png",
+    "contact-sheets/cookie-visita.png",
+    "contact-sheets/cookie-walk.png",
+    "contact-sheets/cookie-yawn.png",
+    "contact-sheets/nina-affamata.png",
+    "contact-sheets/nina-agguato.png",
+    "contact-sheets/nina-amore.png",
+    "contact-sheets/nina-arrabbiata.png",
+    "contact-sheets/nina-atterra.png",
+    "contact-sheets/nina-bagno.png",
+    "contact-sheets/nina-cammina.png",
+    "contact-sheets/nina-coda.png",
+    "contact-sheets/nina-corre.png",
+    "contact-sheets/nina-cuddle.png",
+    "contact-sheets/nina-eat.png",
+    "contact-sheets/nina-furtiva.png",
+    "contact-sheets/nina-gioco.png",
+    "contact-sheets/nina-idle.png",
+    "contact-sheets/nina-impasta.png",
+    "contact-sheets/nina-jump.png",
+    "contact-sheets/nina-malato.png",
+    "contact-sheets/nina-nanna.png",
+    "contact-sheets/nina-noia.png",
+    "contact-sheets/nina-pancia.png",
+    "contact-sheets/nina-pappa.png",
+    "contact-sheets/nina-penzola.png",
+    "contact-sheets/nina-pillola.png",
+    "contact-sheets/nina-pulizia.png",
+    "contact-sheets/nina-purr.png",
+    "contact-sheets/nina-roll2.png",
+    "contact-sheets/nina-rotola.png",
+    "contact-sheets/nina-salto.png",
+    "contact-sheets/nina-sbadiglio.png",
+    "contact-sheets/nina-spaventata.png",
+    "contact-sheets/nina-stira.png",
+    "contact-sheets/nina-stordito.png",
+    "contact-sheets/nina-stretch2.png",
+    "contact-sheets/nina-tira.png",
+    "contact-sheets/nina-triste.png",
+    "contact-sheets/nina-visita.png",
+    "contact-sheets/nina-volo.png",
+    "contact-sheets/nina-walk.png",
+    "contact-sheets/nina-zampata.png"
   ],
   "clipChecks": [
     {
@@ -291,14 +289,6 @@
       "frames": 12,
       "footOffsetRange": 2,
       "solidHeightRange": 155,
-      "footLineReview": false
-    },
-    {
-      "character": "buddy",
-      "clip": "nascondi",
-      "frames": 1,
-      "footOffsetRange": 0,
-      "solidHeightRange": 0,
       "footLineReview": false
     },
     {
@@ -599,14 +589,6 @@
     },
     {
       "character": "cookie",
-      "clip": "nascondi",
-      "frames": 1,
-      "footOffsetRange": 0,
-      "solidHeightRange": 0,
-      "footLineReview": false
-    },
-    {
-      "character": "cookie",
       "clip": "noia",
       "frames": 1,
       "footOffsetRange": 0,
@@ -891,14 +873,6 @@
       "frames": 12,
       "footOffsetRange": 1,
       "solidHeightRange": 149,
-      "footLineReview": false
-    },
-    {
-      "character": "nina",
-      "clip": "nascondi",
-      "frames": 1,
-      "footOffsetRange": 0,
-      "solidHeightRange": 0,
       "footLineReview": false
     },
     {
@@ -3313,50 +3287,6 @@
       "anchorOffset": 219,
       "scale": 1,
       "sha256": "5b8e02ec18d5aa3c39e30fb64c6b2b2e5df93889397b52e8a9adc03ec736b5a7",
-      "empty": false
-    },
-    {
-      "variable": "bNascondi0",
-      "path": "client/src/assets/buddy/nascondi-0.webp",
-      "character": "buddy",
-      "clip": "nascondi",
-      "size": [
-        382,
-        461
-      ],
-      "mode": "RGBA",
-      "box": [
-        2,
-        2,
-        377,
-        457
-      ],
-      "alphaBBoxAny": [
-        0,
-        0,
-        382,
-        461
-      ],
-      "alphaBBoxSolid": [
-        2,
-        2,
-        377,
-        457
-      ],
-      "solidPixels": 132521,
-      "containsSolid": true,
-      "containsAnyAlpha": false,
-      "solidOverflow": [
-        0,
-        0,
-        0,
-        0
-      ],
-      "clippedSolid": false,
-      "footOffset": 0,
-      "anchorOffset": 191,
-      "scale": 1,
-      "sha256": "568881973c245f4cc19f0d5d68c7380241c5a4956fa4364865d2c6b51cdec890",
       "empty": false
     },
     {
@@ -7229,50 +7159,6 @@
       "anchorOffset": 232,
       "scale": 1,
       "sha256": "4596aa12a78b8ea66c1686b095bbd6f7345db86713f98f23af5c35ad6c04f534",
-      "empty": false
-    },
-    {
-      "variable": "cNascondi0",
-      "path": "client/src/assets/coniglio/nascondi-0.webp",
-      "character": "cookie",
-      "clip": "nascondi",
-      "size": [
-        400,
-        480
-      ],
-      "mode": "RGBA",
-      "box": [
-        81,
-        5,
-        238,
-        469
-      ],
-      "alphaBBoxAny": [
-        79,
-        3,
-        242,
-        473
-      ],
-      "alphaBBoxSolid": [
-        81,
-        5,
-        238,
-        469
-      ],
-      "solidPixels": 78426,
-      "containsSolid": true,
-      "containsAnyAlpha": false,
-      "solidOverflow": [
-        0,
-        0,
-        0,
-        0
-      ],
-      "clippedSolid": false,
-      "footOffset": 0,
-      "anchorOffset": 119,
-      "scale": 1,
-      "sha256": "47864187f494a5fc54bca08d438db22f1c6dd0c9674ccf12a33b3caa654713f6",
       "empty": false
     },
     {
@@ -11896,50 +11782,6 @@
       "empty": false
     },
     {
-      "variable": "nascondi0",
-      "path": "client/src/assets/frames2/nascondi-0.webp",
-      "character": "nina",
-      "clip": "nascondi",
-      "size": [
-        426,
-        475
-      ],
-      "mode": "RGBA",
-      "box": [
-        2,
-        3,
-        421,
-        470
-      ],
-      "alphaBBoxAny": [
-        0,
-        0,
-        426,
-        475
-      ],
-      "alphaBBoxSolid": [
-        3,
-        3,
-        420,
-        469
-      ],
-      "solidPixels": 128177,
-      "containsSolid": true,
-      "containsAnyAlpha": false,
-      "solidOverflow": [
-        0,
-        0,
-        0,
-        0
-      ],
-      "clippedSolid": false,
-      "footOffset": 1,
-      "anchorOffset": 238,
-      "scale": 1,
-      "sha256": "3d8e3eb9b63395fb175aa9c1a5b17469181b762b0cebad709092e198e17afdca",
-      "empty": false
-    },
-    {
       "variable": "noia0",
       "path": "client/src/assets/frames2/noia-0.webp",
       "character": "nina",
@@ -13302,6 +13144,383 @@
       "scale": 1,
       "sha256": "3d1cff65a48a41d37077e1ff826b2a1b49698f240b7e047ce0c2a4689ca179e2",
       "empty": false
+    }
+  ],
+  "additionalAssets": [
+    {
+      "path": "client/src/assets/nascondino/nina-start.webp",
+      "character": "nina",
+      "clip": "nascondino",
+      "size": [
+        210,
+        290
+      ],
+      "mode": "RGBA",
+      "alphaBBoxAny": [
+        0,
+        0,
+        210,
+        290
+      ],
+      "alphaBBoxSolid": [
+        0,
+        0,
+        210,
+        290
+      ],
+      "solidPixels": 46988,
+      "empty": false,
+      "sha256": "576a6f313eada44aa80d1754a583a5a6aac66e587b3e251f376bc68967dff97f"
+    },
+    {
+      "path": "client/src/assets/nascondino/nina-middle.webp",
+      "character": "nina",
+      "clip": "nascondino",
+      "size": [
+        220,
+        170
+      ],
+      "mode": "RGBA",
+      "alphaBBoxAny": [
+        0,
+        0,
+        220,
+        170
+      ],
+      "alphaBBoxSolid": [
+        0,
+        0,
+        220,
+        170
+      ],
+      "solidPixels": 28736,
+      "empty": false,
+      "sha256": "74ea52362600c8a4eb88dcabd6ee97dd0a960988d2e90a355dbcafc0ba92f5b9"
+    },
+    {
+      "path": "client/src/assets/nascondino/nina-end.webp",
+      "character": "nina",
+      "clip": "nascondino",
+      "size": [
+        210,
+        290
+      ],
+      "mode": "RGBA",
+      "alphaBBoxAny": [
+        0,
+        0,
+        210,
+        290
+      ],
+      "alphaBBoxSolid": [
+        0,
+        0,
+        210,
+        290
+      ],
+      "solidPixels": 46988,
+      "empty": false,
+      "sha256": "6771a32c2801d362c48df3032ebbdd946b7839783226f47a6baf17a1d70c22aa"
+    },
+    {
+      "path": "client/src/assets/nascondino/buddy-start.webp",
+      "character": "buddy",
+      "clip": "nascondino",
+      "size": [
+        210,
+        290
+      ],
+      "mode": "RGBA",
+      "alphaBBoxAny": [
+        0,
+        0,
+        210,
+        290
+      ],
+      "alphaBBoxSolid": [
+        0,
+        0,
+        210,
+        290
+      ],
+      "solidPixels": 46988,
+      "empty": false,
+      "sha256": "ce1e1c4d93d60a0855dfb53b1f32be530096ba15ad93e03e5ea39477444b703c"
+    },
+    {
+      "path": "client/src/assets/nascondino/buddy-middle.webp",
+      "character": "buddy",
+      "clip": "nascondino",
+      "size": [
+        220,
+        170
+      ],
+      "mode": "RGBA",
+      "alphaBBoxAny": [
+        0,
+        0,
+        220,
+        170
+      ],
+      "alphaBBoxSolid": [
+        0,
+        0,
+        220,
+        170
+      ],
+      "solidPixels": 28736,
+      "empty": false,
+      "sha256": "66e637e23624df054c143b3872c6350db2f78803ba52808e2265cf22302626d3"
+    },
+    {
+      "path": "client/src/assets/nascondino/buddy-end.webp",
+      "character": "buddy",
+      "clip": "nascondino",
+      "size": [
+        210,
+        290
+      ],
+      "mode": "RGBA",
+      "alphaBBoxAny": [
+        0,
+        0,
+        210,
+        290
+      ],
+      "alphaBBoxSolid": [
+        0,
+        0,
+        210,
+        290
+      ],
+      "solidPixels": 46988,
+      "empty": false,
+      "sha256": "b70e52dc3c91f3171533a8f539e42bd585a3f3d1f58ef4917f00a40fb6b62130"
+    },
+    {
+      "path": "client/src/assets/nascondino/cookie-start.webp",
+      "character": "cookie",
+      "clip": "nascondino",
+      "size": [
+        210,
+        290
+      ],
+      "mode": "RGBA",
+      "alphaBBoxAny": [
+        0,
+        0,
+        210,
+        290
+      ],
+      "alphaBBoxSolid": [
+        0,
+        0,
+        210,
+        290
+      ],
+      "solidPixels": 46988,
+      "empty": false,
+      "sha256": "87f7a791adf87aaa01ce18edd3b0ba7a7e0316002a64ceccb36352601698777a"
+    },
+    {
+      "path": "client/src/assets/nascondino/cookie-middle.webp",
+      "character": "cookie",
+      "clip": "nascondino",
+      "size": [
+        220,
+        170
+      ],
+      "mode": "RGBA",
+      "alphaBBoxAny": [
+        0,
+        0,
+        220,
+        170
+      ],
+      "alphaBBoxSolid": [
+        0,
+        0,
+        220,
+        170
+      ],
+      "solidPixels": 28736,
+      "empty": false,
+      "sha256": "a836fd9ee4d3958d305d2cb8402abb2e80f1679b442a128fc5e3e9a46134d2ef"
+    },
+    {
+      "path": "client/src/assets/nascondino/cookie-end.webp",
+      "character": "cookie",
+      "clip": "nascondino",
+      "size": [
+        210,
+        290
+      ],
+      "mode": "RGBA",
+      "alphaBBoxAny": [
+        0,
+        0,
+        210,
+        290
+      ],
+      "alphaBBoxSolid": [
+        0,
+        0,
+        210,
+        290
+      ],
+      "solidPixels": 46988,
+      "empty": false,
+      "sha256": "a0360268af649e6598f68f04fba66bc24aa34215fd2861c741b5bb565e32a118"
+    },
+    {
+      "path": "client/src/assets/oggetti/tunnel-3-uscite.webp",
+      "character": "oggetto/multiplo",
+      "clip": "tunnel",
+      "size": [
+        1200,
+        480
+      ],
+      "mode": "RGBA",
+      "alphaBBoxAny": [
+        27,
+        37,
+        1146,
+        406
+      ],
+      "alphaBBoxSolid": [
+        30,
+        40,
+        1141,
+        401
+      ],
+      "solidPixels": 431281,
+      "empty": false,
+      "sha256": "1884bad7beb843e4e1c4d518eb63240534c91443849c983ca3124d3b1a616f78"
+    },
+    {
+      "path": "client/src/assets/oggetti/tunnel-3-uscite-fronte.webp",
+      "character": "oggetto/multiplo",
+      "clip": "tunnel",
+      "size": [
+        1200,
+        480
+      ],
+      "mode": "RGBA",
+      "alphaBBoxAny": [
+        27,
+        37,
+        1146,
+        406
+      ],
+      "alphaBBoxSolid": [
+        30,
+        40,
+        1141,
+        401
+      ],
+      "solidPixels": 301951,
+      "empty": false,
+      "sha256": "0998d97bd7956d66f7f474fa92c7a89d3aa59558c973d809172798e67d816aac"
+    },
+    {
+      "path": "client/src/assets/oggetti/stella-riporto.webp",
+      "character": "oggetto/multiplo",
+      "clip": "riporto",
+      "size": [
+        320,
+        320
+      ],
+      "mode": "RGBA",
+      "alphaBBoxAny": [
+        10,
+        12,
+        300,
+        296
+      ],
+      "alphaBBoxSolid": [
+        10,
+        12,
+        300,
+        296
+      ],
+      "solidPixels": 55482,
+      "empty": false,
+      "sha256": "5752b5984df543439d1e1ee5c210f81091b6935fae9a8269386abb8c41402a8b"
+    },
+    {
+      "path": "client/src/assets/oggetti/nina-riporto.webp",
+      "character": "nina",
+      "clip": "riporto",
+      "size": [
+        300,
+        373
+      ],
+      "mode": "RGBA",
+      "alphaBBoxAny": [
+        1,
+        0,
+        299,
+        373
+      ],
+      "alphaBBoxSolid": [
+        1,
+        0,
+        299,
+        373
+      ],
+      "solidPixels": 71119,
+      "empty": false,
+      "sha256": "2ab1fc0d64f9bd42f8e3decc213387fe94a91e3896f57c63239b91996eabd274"
+    },
+    {
+      "path": "client/src/assets/oggetti/buddy-riporto.webp",
+      "character": "buddy",
+      "clip": "riporto",
+      "size": [
+        300,
+        366
+      ],
+      "mode": "RGBA",
+      "alphaBBoxAny": [
+        0,
+        0,
+        300,
+        366
+      ],
+      "alphaBBoxSolid": [
+        0,
+        0,
+        300,
+        366
+      ],
+      "solidPixels": 82537,
+      "empty": false,
+      "sha256": "c5f6577a31e3a30cb443853d1b00cb45f43e2adb29cc43ffc8596b63323fd3df"
+    },
+    {
+      "path": "client/src/assets/oggetti/cookie-riporto.webp",
+      "character": "cookie",
+      "clip": "riporto",
+      "size": [
+        400,
+        480
+      ],
+      "mode": "RGBA",
+      "alphaBBoxAny": [
+        82,
+        0,
+        235,
+        480
+      ],
+      "alphaBBoxSolid": [
+        83,
+        1,
+        233,
+        478
+      ],
+      "solidPixels": 76031,
+      "empty": false,
+      "sha256": "7ca60c4e8797bc70ca5abd5b4852ad7322a1fa31faa57eed3808d5d76c3b4193"
     }
   ]
 }

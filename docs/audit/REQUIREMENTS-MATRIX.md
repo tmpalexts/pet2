@@ -71,8 +71,8 @@ Le immagini sono state osservate solo come allegati di riferimento. Non equivalg
 | R40 | Testo ricordi almeno 12–13 px e target touch | UI attuale usa testi piccoli in alcuni pannelli; accessibility parziale | PARZIALE | Modifica solo dopo audit visivo; verifica touch 44–48 px |
 | R41 | Scala peluche, panche, hitbox e giochi | `scale.ts`, geometria e test presenti; proposta S2 non applicata | PARZIALE | Non cambiare senza test `scale-room` e QA visivo |
 | R42 | Ombre/tinta/occlusione e coerente luce | Base presente; intervento S2 non verificato come completo | PARZIALE | Confronto mattina/sera/notte, senza alterare colori identitari |
-| R43 | Inventario sprite e QA automatico | 279 import, 278 frame, 0 errori, 9 warning, 116 sheet; registri presenti | PARZIALE | Rieseguire `controlla-sprite.py --strict`; warning da rivedere |
-| R44 | QA visivo completo delle sequenze | Contact sheet e registri presenti; revisione manuale uno-per-uno non documentata | PARZIALE | Non dichiarare revisione completa; tracciare esiti |
+| R43 | Inventario sprite e QA automatico | 276 import con riquadro, 275 frame, 15 asset aggiuntivi, 0 errori, 9 warning, 113 sheet; registri aggiornati | PARZIALE | Rieseguire `controlla-sprite.py --strict`; warning preesistenti da rivedere |
+| R44 | QA visivo completo delle sequenze | Contact sheet aggiornati; Nascondino/Riporto verificati in scena per i tre pet; altre sequenze non revisionate uno-per-uno | PARZIALE | Non estendere la prova a tutte le sequenze o ai dispositivi reali |
 | R45 | Allegati A1–A3: confronto pappa e identità | Tre strisce osservate; nessuna modifica agli asset | PARZIALE | Registrare fonte/licenza e confrontare con asset esistenti; nessuna sostituzione automatica |
 | R46 | Buddy riposo neutro e sequenza non involontaria | Asset `rest-0`, `drowsy`, `idle`, `look`; proposta S4 non applicata | PARZIALE | Confronto visivo prima di scegliere posa; test sequenza |
 | R47 | PWA manifest, icone maskable e service worker | Nessun manifest/service worker trovato nella baseline | MANCANTE | Lotto separato; verificare percorso `/pet2/` e cache privata |
@@ -82,7 +82,7 @@ Le immagini sono state osservate solo come allegati di riferimento. Non equivalg
 | R51 | Prestazioni: loop, delta time, cache, memoria | Engine e test presenti; metriche device non complete | PARZIALE | Misurare `window.__ninaPerf()` e memory senza inventare valori |
 | R52 | White-label con schema versionato, default e brand demo | Nessun sistema di configurazione validato trovato | BLOCCATO da D5 | Non avviare prima della decisione del proprietario |
 | R53 | Registro titolarità e catena diritti | `IP-OWNERSHIP-REGISTER.md` presente, dichiarativo/non provata | PARZIALE | Revisione legale; D3 attribuzione aperta |
-| R54 | Registro provenienza asset e licenze | `ASSET-PROVENANCE-REGISTER.md` presente per 776 file | PARZIALE | Aggiornare con allegati e verificare licenze originarie |
+| R54 | Registro provenienza asset e licenze | `ASSET-PROVENANCE-REGISTER.md` presente per 783 file, inclusi i 15 derivativi Nascondino/Riporto | PARZIALE | Verificare licenze e provenienza dei sorgenti derivativi |
 | R55 | SBOM/licenze dipendenze e documenti commerciali | SBOM e alcuni documenti presenti | PARZIALE | Verificare contenuto/lockfile corrente; non classificare licenze senza fonti |
 | R56 | Licenza pubblica e diritti | PolyForm Noncommercial 1.0.0 presente | GIÀ PRESENTE / BLOCCATO per i cambi | Non cambiare licenza/titolarità senza approvazione legale |
 | R57 | Opzioni commerciali e due diligence | Documenti parziali presenti; nessun diritto promesso | BLOCCATO | Revisione legale e decisione D5 |

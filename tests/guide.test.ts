@@ -5,6 +5,8 @@ import { EMPTY_RECORDS } from "../client/src/features/play/gameRecords";
 import { GAME_IDS } from "../shared/gameCatalog";
 
 assert.deepEqual(Object.keys(GUIDE).sort(), [...GAME_IDS].sort());
+assert.ok(GUIDE.riporto.every((step) => step.props?.some((prop) => prop.kind === "star") || step.pet.pose === "starMouth"), "riporto: la guida mostra la stella, non la pallina");
+assert.ok(GUIDE.pallina.every((step) => (step.props ?? []).every((prop) => prop.kind !== "star") && step.pet.pose !== "starMouth"), "pallina: la guida non usa la stella di Riporto");
 for (const id of GAME_IDS) {
   assert.equal(GUIDE[id].length, 2);
   for (const s of GUIDE[id]) {
@@ -44,6 +46,12 @@ m.set("nina-come-si-gioca-v1", JSON.stringify({ carla: ["nascondino-3"] }));
 assert.ok(needsGuide("nascondino", oldWin, "carla", store), "la guida a tre fori non è nascosta dalla revisione precedente");
 rememberGuide("nascondino", "carla", store);
 assert.ok(!needsGuide("nascondino", oldWin, "carla", store), "la guida a tre fori resta registrata");
+/* anche la nuova guida di Riporto mostra la stella una volta a chi conosceva la versione con la palla */
+m.set("nina-come-si-gioca-v1", JSON.stringify({ carla: ["riporto"] }));
+const oldRiportoWin = { ...EMPTY_RECORDS, stelle: { riporto: 3 } };
+assert.ok(needsGuide("riporto", oldRiportoWin, "carla", store), "la guida con la stella non è nascosta dal vecchio salvataggio");
+rememberGuide("riporto", "carla", store);
+assert.ok(!needsGuide("riporto", oldRiportoWin, "carla", store), "la guida con la stella resta registrata");
 /* memoria rovinata o bloccata: le figure si vedono e nessuno si ferma */
 for (const bad of ["{non json", "[]", "null", '{"anna":"agguato"}', '{"anna":[1,"nonEsiste"]}']) {
   const s = { getItem: () => bad, setItem: () => { throw new Error("pieno"); } };

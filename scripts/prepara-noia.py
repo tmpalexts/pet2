@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
-"""Quattro pose che mancavano: annoiato (spalmato a terra), a caccia della propria coda, nascosto dietro le zampe,
+"""Tre pose che mancavano: annoiato (spalmato a terra), a caccia della propria coda
 e Cookie che chiede la pappa (prima la chiedeva con una carota già in bocca).
 
-Le immagini in `sprite-src-{noia,coda,nascondi,fame}/` sono create con il generatore partendo dalle pose vere, su fondale verde.
-Cookie si copre già il muso con le zampe nella posa della pulizia: per nascondersi usa quella.
+Le immagini in `sprite-src-{noia,coda,fame}/` sono create con il generatore partendo dalle pose vere, su fondale verde.
+La vecchia posa `nascondi` non viene più generata: Nascondino usa le nove overlay dedicate di `prepara-nascondino.py`.
 
 Serve Python con numpy, scipy e pillow. Uso: python3 scripts/prepara-noia.py.
 Alla fine stampa i riquadri da riportare in `client/src/spriteBounds.ts`.
@@ -23,7 +23,6 @@ B, O, DIRS = M.B, M.O, M.DIRS
 POSES = {
     "noia": {"nina": 0.60, "buddy": 0.56, "cookie": 0.56},
     "coda": {"nina": 0.62, "buddy": 0.60, "cookie": 0.60},
-    "nascondi": {"nina": 0.60, "buddy": 0.60},
     "fame": {"cookie": 0.527},
 }
 MIRROR = {("coda", "buddy")}  # tutti e tre con il muso verso destra e la coda a sinistra

@@ -32,6 +32,21 @@ SRC = ROOT / "client" / "src"
 BOUNDS = SRC / "spriteBounds.ts"
 DEFAULT_OUT = ROOT / ".cache" / "sprite-qa"
 
+# Gli overlay del tunnel e gli asset di Riporto non hanno un riquadro in
+# `spriteBounds.ts`: vengono controllati separatamente, senza inventare box o
+# ancoraggi per il motore delle pose.
+EXTRA_ASSETS = [
+    *(f"client/src/assets/nascondino/{pet}-{hole}.webp"
+      for pet in ("nina", "buddy", "cookie")
+      for hole in ("start", "middle", "end")),
+    "client/src/assets/oggetti/tunnel-3-uscite.webp",
+    "client/src/assets/oggetti/tunnel-3-uscite-fronte.webp",
+    "client/src/assets/oggetti/stella-riporto.webp",
+    "client/src/assets/oggetti/nina-riporto.webp",
+    "client/src/assets/oggetti/buddy-riporto.webp",
+    "client/src/assets/oggetti/cookie-riporto.webp",
+]
+
 
 def block(text: str, name: str) -> str:
     match = re.search(rf"const\s+{name}[\s\S]*?= \[(.*?)\n\];", text, re.S)
@@ -196,6 +211,44 @@ def main() -> int:
         }
         frames.append(frame)
 
+    additional_frames: list[dict[str, Any]] = []
+    for relative in EXTRA_ASSETS:
+        path = ROOT / relative
+        if not path.is_file():
+            errors.append(f"Asset aggiuntivo mancante: {relative}")
+            continue
+        try:
+            with Image.open(path) as opened:
+                image = opened.convert("RGBA")
+                size = opened.size
+                mode = opened.mode
+        except Exception as exc:
+            errors.append(f"WebP illeggibile: {relative}: {exc}")
+            continue
+        alpha = image.getchannel("A")
+        any_box = bbox(alpha, 1)
+        solid_box = bbox(alpha, 64)
+        histogram = alpha.histogram()
+        solid_pixels = sum(histogram[64:])
+        empty = not solid_box or solid_pixels < 20
+        if empty:
+            errors.append(f"Immagine vuota o quasi vuota: {relative}")
+        name = path.name
+        pet = next((p for p in ("nina", "buddy", "cookie") if name.startswith(p + "-")), None)
+        clip = "nascondino" if "/nascondino/" in relative else "tunnel" if "tunnel-" in name else "riporto"
+        additional_frames.append({
+            "path": relative,
+            "character": pet or "oggetto/multiplo",
+            "clip": clip,
+            "size": list(size),
+            "mode": mode,
+            "alphaBBoxAny": list(any_box) if any_box else None,
+            "alphaBBoxSolid": list(solid_box) if solid_box else None,
+            "solidPixels": solid_pixels,
+            "empty": empty,
+            "sha256": hashlib.sha256(image.tobytes()).hexdigest(),
+        })
+
     by_hash: dict[str, list[str]] = defaultdict(list)
     for frame in frames:
         by_hash[frame["sha256"]].append(frame["path"])
@@ -233,6 +286,7 @@ def main() -> int:
             "warnings": len(warnings),
             "duplicateGroups": len(duplicates),
             "sheets": len(sheets),
+            "additionalAssets": len(additional_frames),
         },
         "errors": errors,
         "warnings": warnings,
@@ -240,6 +294,7 @@ def main() -> int:
         "sheets": sheets,
         "clipChecks": clip_checks,
         "frames": frames,
+        "additionalAssets": additional_frames,
     }
     (out / "sprite-qa.json").write_text(json.dumps(report, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
 
@@ -249,7 +304,12 @@ def main() -> int:
         f"Errori: **{len(errors)}**; warning da revisione: **{len(warnings)}**.", "",
         "I pixel con alpha 1–63 sono registrati separatamente: spesso sono residui di chroma-key, non parti del peluche. "
         "I fogli di contatto sono in `sheets/`; il dettaglio è in `sprite-qa.json`.", "",
-        "## Errori", "",
+        f"## Asset Nascondino e Riporto aggiuntivi: {len(additional_frames)}", "",
+        "Nove overlay (tre per pet), base e front layer del tunnel e quattro asset di Riporto (stella e tre peluche) sono controllati senza assegnare loro riquadri delle pose.", "",
+        "| Asset | Dimensioni | Alpha bbox |", "|---|---|---|",
+    ]
+    lines += [f"| `{item['path']}` | {item['size'][0]}×{item['size'][1]} | {item['alphaBBoxSolid'] or 'nessuno'} |" for item in additional_frames]
+    lines += ["", "## Errori", "",
     ]
     lines += [f"- {item}" for item in errors] or ["- Nessuno.", ""]
     lines += ["", "## Warning da revisione visiva", ""]

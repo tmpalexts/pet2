@@ -9,6 +9,8 @@ export type { TunnelHole } from "./tunnel";
 /** Larghezza e altezza in multipli della larghezza del peluche. */
 export const PROP_SIZE: Record<string, readonly [number, number]> = {
   ball: [0.42, 0.42],
+  /** Riporto usa una stella propria, non la pallina di Pallina. */
+  star: [0.5, 0.5],
   lure: [0.5, 1],
   butterfly: [0.72, 0.531],
   box: [1.2, 1.06],
@@ -40,7 +42,9 @@ const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v
 const px = (n: number) => `${n.toFixed(1)}px`;
 
 export function placeProp({ sess, petW, groundY, t, reduced }: PlacementInput): PropPlacement {
-  const { kind, x, y } = sess.prop;
+  const { x, y } = sess.prop;
+  /* Compatibilità con gli stati intermedi vecchi di Riporto. */
+  const kind = sess.id === "riporto" && sess.prop.kind === "ball" ? "star" : sess.prop.kind;
   const [rw, rh] = PROP_SIZE[kind] ?? [0, 0];
   const w = rw * petW;
   const h = rh * petW;
@@ -49,6 +53,11 @@ export function placeProp({ sess, petW, groundY, t, reduced }: PlacementInput): 
   switch (kind) {
     case "ball":
       return { transform: `translate3d(${px(x - w / 2)}, ${px(groundY - y - h)}, 0) rotate(${((x * 150) / petW % 360).toFixed(1)}deg)`, origin: "50% 50%", ...shadow };
+    case "star": {
+      /* La stella dondola invece di rotolare come la pallina. */
+      const tilt = reduced ? 0 : Math.sin(t * 3 + x * 0.01) * 8;
+      return { transform: `translate3d(${px(x - w / 2)}, ${px(groundY - y - h)}, 0) rotate(${tilt.toFixed(1)}deg)`, origin: "50% 50%", ...shadow };
+    }
     case "lure": {
       const tilt = reduced ? 0 : Math.sin(t * 3) * 5 + clamp((sess.ptrV ?? 0) * 0.03, -26, 26);
       return { transform: `translate3d(${px(x - w / 2)}, ${px(groundY - y - h)}, 0) rotate(${tilt.toFixed(1)}deg)`, origin: "50% 0%", ...shadow };

@@ -5,8 +5,8 @@ import { recordStars, type GameRecords } from "./gameRecords";
 import type { CharacterId } from "../../engine/types";
 import { parseGameDifficulty, type GameDifficulty } from "../../../../shared/gameDifficulty";
 
-export type GuidePose = "sit" | "crouch" | "leap" | "run" | "walk" | "bat" | "bow" | "tug" | "happy" | "chew" | "peek" | "inBox" | "ballMouth";
-export type GuideProp = "ball" | "lure" | "rope" | "butterfly" | "puddle" | "cloth" | "cup" | "bone" | "slipper" | "tunnel";
+export type GuidePose = "sit" | "crouch" | "leap" | "run" | "walk" | "bat" | "bow" | "tug" | "happy" | "chew" | "peek" | "inBox" | "ballMouth" | "starMouth";
+export type GuideProp = "ball" | "star" | "lure" | "rope" | "butterfly" | "puddle" | "cloth" | "cup" | "bone" | "slipper" | "tunnel";
 /** Il gesto da fare: la manina si muove così e una freccia lo dice anche da ferma. */
 export type GuideMove = "sides" | "up" | "down" | "away" | "throw" | "tap" | "still";
 
@@ -46,8 +46,8 @@ export const GUIDE: Record<GameId, readonly [GuideStep, GuideStep]> = {
     { caption: "Esce a caso? Tocca!", pet: { pose: "peek", x: 0.55, y: 0.18 }, props: [{ kind: "tunnel", x: 0.55, y: 0.04, w: 1.65 }], hand: { x: 0.55, y: 0.65, move: "tap" }, happy: true },
   ],
   riporto: [
-    { caption: "Trascina e lancia", pet: { pose: "bow", x: 0.86, flip: true }, props: [{ kind: "ball", x: -0.95, y: 0.12, w: 0.42 }], hand: { x: -0.88, y: 0.32, move: "throw" } },
-    { caption: "Te la porta? Prendila!", pet: { pose: "ballMouth", x: -0.3 }, hand: { x: 0.06, y: 0.4, move: "tap" } },
+    { caption: "Trascina e lancia", pet: { pose: "bow", x: 0.86, flip: true }, props: [{ kind: "star", x: -0.95, y: 0.12, w: 0.5 }], hand: { x: -0.88, y: 0.32, move: "throw" } },
+    { caption: "Te la porta? Prendila!", pet: { pose: "starMouth", x: -0.3 }, hand: { x: 0.06, y: 0.4, move: "tap" } },
   ],
   acqua: [
     { caption: "Strofina via l'acqua", pet: { pose: "bow", x: -0.92 }, props: [{ kind: "puddle", x: 0.5, y: -0.12, w: 1.5 }, { kind: "cloth", x: 0.5, y: -0.02, w: 0.8 }], hand: { x: 0.56, y: 0.42, move: "sides" } },
@@ -65,7 +65,7 @@ export const GUIDE: Record<GameId, readonly [GuideStep, GuideStep]> = {
 
 const KEY = "nina-come-si-gioca-v1";
 /** giochi rifatti da capo: le figure nuove si rivedono una volta anche se il vecchio gioco si conosceva */
-const REDONE: readonly GameId[] = ["corda", "acqua", "nascondino"];
+const REDONE: readonly GameId[] = ["corda", "acqua", "nascondino", "riporto"];
 const mark = (id: GameId) => id === "nascondino" ? "nascondino-4" : REDONE.includes(id) ? `${id}-2` : id;
 type Store = Pick<Storage, "getItem" | "setItem">;
 const local = (): Store | null => { try { return window.localStorage; } catch { return null; } };
@@ -81,7 +81,7 @@ const listOf = (all: Record<string, unknown>, profileId: string): string[] => {
   if (!Array.isArray(v)) return [];
   return v.filter((x): x is string => typeof x === "string").map((x) => {
     /* Il vecchio «percorsi» era la guida del vecchio gioco: diventa il nome base;
-       le revisioni successive usano marcatori «nascondino-2», «nascondino-3» e «nascondino-4». */
+       le revisioni successive usano marcatori come «nascondino-4» e «riporto-2». */
     const id = canonicalGameId(x);
     return id && !x.includes("-") ? id : x;
   });

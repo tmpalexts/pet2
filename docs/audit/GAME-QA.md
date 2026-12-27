@@ -128,16 +128,15 @@ Nel motore `V3` significa vittoria con 3 cuori, `V2` vittoria con 2 cuori; `D0`/
 - Il pulsante **Ripeti la prova** è stato verificato dopo la vittoria; anche la guida ripetuta dalle Impostazioni si apre correttamente.
 - Per il reset artificiale del browser QA si svuotano sia `localStorage` sia `sessionStorage`: il secondo contiene l’ID della scheda. Svuotare solo `localStorage` lascerebbe un riferimento obsoleto e non è il reset supportato dalla demo.
 
-## Correzione Nascondino — sprite e continuità dei giri
+## Integrazione Nascondino/Riporto — prova browser
 
-Data: 23 dicembre 2026. Verifica su demo statica con Chromium headless shell e clock virtuale; non è una prova su dispositivi fisici.
+Data: 23 dicembre 2026. Verifica su demo Vite isolata e sul build statico di `docs/`, con Chromium headless shell, viewport **390×844** ed eventi touch; non è una prova su dispositivi fisici.
 
-- La base opaca del tunnel sta sopra la canvas fuori da `peek`, così i fori non lasciano transparentemente vedere la sprite completa; durante `peek` la base torna dietro e il front layer lascia vedere solo il muso.
-- Durante `toTunnel`, `found` e `retreat` la sprite completa è ritagliata sull’area del tunnel e sul pavimento sottostante: non restano zampe o muso attraverso i fori. La macchina a stati non viene fermata e i giri successivi proseguono.
-- Nina, 390×844: sei giri con tutti e tre i fori, un tocco errato seguito da `retreat` e perdita di un cuore, successivo `toTunnel` e risultato finale; nessun errore JavaScript.
-- Buddy e Cookie, 390×844: `peek` con il muso corretto, tocco → `found` → successivo `toTunnel`; nessun errore JavaScript.
-- Nina, 320×568 e 844×390: `peek` → `found` → successivo `toTunnel`; nessun errore JavaScript. Anche il desktop 1280×900 ha raggiunto il risultato finale.
-- `play-session`: **701838 asserzioni** verdi; suite unitaria e integrazionale completa, typecheck, build production e build demo: exit 0.
+- **Nascondino, Nina/Buddy/Cookie:** ogni partita raggiunge `esito:"vinta"` con **7 `peek`** e tutti i fori `start`, `middle`, `end`. Due tocchi intenzionalmente errati producono `retreat → toTunnel → hide → peek`; dopo il ritiro è osservata la perdita di un cuore. Gli overlay sono caricati con URL reali senza `?import`, il front layer ha i fori corretti e non ci sono errori JavaScript.
+- **Riporto, Nina/Buddy/Cookie:** ogni partita completata con `esito:"vinta"`, **3 lanci e 3 offerte**. La stella e la posa specifica del personaggio sono caricate senza `?import`; durante `offer` l’oggetto non è duplicato nel layer degli oggetti. La ripetizione avvia una nuova sessione `riporto` con `kind:"star"`, senza riaprire il risultato.
+- Gli screenshot delle prime uscite dopo il caricamento, delle offerte e dei risultati sono stati ispezionati in scena per Nina, Buddy e Cookie. La matrice completa delle 81 combinazioni resta una prova del motore/browser di avvio, non una revisione manuale di tutte le partite.
+- Il probe finale sulla build statica è verde per tutte e sei le combinazioni (tre pet per modalità), incluse le ripetizioni. Log: `/tmp/vis/final-demo-nascondino-2.log` e `/tmp/vis/final-demo-riporto-2.log`; prove Vite: `/tmp/vis/final-nascondino-all-current.log` e `/tmp/vis/final-riporto-all-current.log`.
+- `play-session`: **701843 asserzioni** verdi nella suite unitaria corrente.
 
 La calibrazione manuale su dispositivi reali e su altre panche/scatole resta fuori da questa prova.
 
@@ -170,4 +169,4 @@ npm run build
 npm run build:demo
 ```
 
-Risultati finali: typecheck exit 0; suite unit/integration exit 0; `play-session` **701838 asserzioni**; `lotto3-playability` **1458 controlli**; build e build demo exit 0 (solo avvisi di chunk oltre 500 kB).
+Risultati finali del 23 dicembre 2026: `npm run typecheck` exit 0; `npm run test:unit` exit 0 (**523 asserzioni superate, 0 fallite**; `play-session` **701843**); `controlla-sprite.py --strict` exit 0 (**0 errori, 9 warning preesistenti**); `npm run build` e `npm run build:demo` exit 0 (solo avvisi di chunk oltre 500 kB); probe touch sulla demo statica exit 0 per Nina, Buddy e Cookie in Nascondino e Riporto.

@@ -21,7 +21,7 @@ const RULES: Record<GameId, { hint: string; rule: string }> = {
   corda: { hint: "Tiro alla fune con te", rule: "Quando la morde, muovi veloce avanti e indietro!" },
   farfalla: { hint: "Guida la farfalla in salvo", rule: "Abbassa la farfalla: al salto, falla volare via!" },
   nascondino: { hint: "Guarda i tre buchi del tunnel", rule: "Esce da un buco a caso: tocca il muso prima che si ritiri!" },
-  riporto: { hint: "Lancia e riprendila", rule: "Trascina la palla e lanciala lontano. Quando te la riporta, prendigliela!" },
+  riporto: { hint: "Lancia la stella e riprendila", rule: "Trascina la stella e lanciala lontano. Quando te la riporta, prendigliela!" },
   acqua: { hint: "Asciuga prima che ci passi sopra", rule: "Strofina l'acqua finché sparisce. Se si avvicina, un tocco e scappa via!" },
   capricciosa: { hint: "Salva la tazza e il vaso dai dispetti", rule: "Quando alza la zampa, passa lì davanti: il dispetto sfuma!" },
   rosicchia: { hint: "Scambia la pantofola con il suo osso", rule: "Quando annusa la pantofola, toccala: la scambi con il suo osso. L'osso invece lascialo a lui!" },
@@ -34,7 +34,7 @@ export const modesFor = (pet: PlayPet): PlayMode[] => PLAY_SESSION_MODES.filter(
 export type SessionClip = "walk" | "run" | "stalk" | "crouch" | "leap" | "bat" | "playbow" | "hide" | "idle" | "chew" | "potty" | "tug";
 
 export interface SessionProp {
-  kind: "ball" | "lure" | "box" | "rope" | "butterfly" | "puddle" | "bone" | "slipper" | "tunnel" | "none";
+  kind: "ball" | "star" | "lure" | "box" | "rope" | "butterfly" | "puddle" | "bone" | "slipper" | "tunnel" | "none";
   /** posizione orizzontale in px dello stage */
   x: number;
   /** altezza sopra il suolo in px */
@@ -220,12 +220,6 @@ export function isPeekingFromTunnel(s: SessionState | null | undefined): boolean
   return !!s && s.id === "nascondino" && s.phase === "peek";
 }
 
-/** Fasi in cui la sprite completa va ritagliata ai bordi del tunnel, senza fermare il giro. */
-export function isTunnelSpriteTransition(s: SessionState | null | undefined): boolean {
-  return !!s && s.id === "nascondino" && s.prop.kind === "tunnel" &&
-    (s.phase === "toTunnel" || s.phase === "found" || s.phase === "retreat");
-}
-
 /**
  * La base del tunnel ha i fori opachi: fuori dal muso sbircia deve stare sopra
  * la canvas, così la sprite non si vede attraverso i buchi. Nel «peek» resta
@@ -235,9 +229,19 @@ export function isTunnelBaseAbovePet(s: SessionState | null | undefined): boolea
   return !!s && s.id === "nascondino" && s.prop.kind === "tunnel" && !isPeekingFromTunnel(s);
 }
 
-/** Pallina tenuta in bocca (Pallina e Riporto). */
+/** Pallina tenuta in bocca: solo Pallina, non Riporto. */
 export function isBallInMouth(s: SessionState | null | undefined): boolean {
-  return !!s && s.carrying && (s.id === "pallina" || s.id === "riporto");
+  return !!s && s.carrying && s.id === "pallina";
+}
+
+/** Stella tenuta in bocca: solo Riporto, con il proprio oggetto e la propria posa. */
+export function isStarInMouth(s: SessionState | null | undefined): boolean {
+  return !!s && s.carrying && s.id === "riporto";
+}
+
+/** L'oggetto è nel muso e non va disegnato due volte dal layer degli oggetti. */
+export function isCarriedInMouth(s: SessionState | null | undefined): boolean {
+  return isBallInMouth(s) || isStarInMouth(s);
 }
 
 /** Buddy ha l'osso o la pantofola fra le zampe: l'oggetto è già nel suo disegno. */
@@ -260,8 +264,9 @@ export function startSession(id: SessionId, W: number, petX: number, lucky = fal
   };
   switch (id) {
     case "pallina":
-    case "riporto":
       return { ...base, phase: "throw", timer: difficultyWindow(level, THROW_WAIT_S), prop: { kind: "ball", x: left ? W * 0.72 : W * 0.28, y: 0 } };
+    case "riporto":
+      return { ...base, phase: "throw", timer: difficultyWindow(level, THROW_WAIT_S), prop: { kind: "star", x: left ? W * 0.72 : W * 0.28, y: 0 } };
     case "agguato":
       return { ...base, phase: "stalk", prop: { kind: "lure", x: W * 0.7, y: 0 } };
     case "scatola":
@@ -296,6 +301,9 @@ export function stepSession(
   world: SessionWorld = {},
 ): SessionTick {
   const s: SessionState = { ...sess0, prop: { ...sess0.prop } };
+  /* Salvataggi intermedi della vecchia Riporto usavano kind "ball": li
+     convertiamo alla stella senza cambiare punteggio o fasi della partita. */
+  if (s.id === "riporto" && s.prop.kind === "ball") s.prop.kind = "star";
   const petW = world.petW ?? DEFAULT_PET_W;
   const level = parseGameDifficulty(s.difficulty);
   s.difficulty = level;
@@ -473,6 +481,7 @@ export function stepSession(
     return to;
   };
   const holdBall = () => { s.prop.x = petX + dir * petW * 0.42; s.prop.y = petW * 0.45; };
+  const holdStar = () => { s.prop.x = petX + dir * petW * 0.42; s.prop.y = petW * 0.52; };
   const follow = (cur: number, to: number, maxSpeed: number) => cur + clampN(to - cur, -maxSpeed * dt, maxSpeed * dt);
 
   switch (s.id) {
@@ -528,13 +537,13 @@ export function stepSession(
         targetX = s.prop.x; clip = "run"; speed = gameSpeed(330);
         if (!s.toss && near(s.prop.x, 26)) { s.carrying = true; events.push("grab"); enter("bring"); }
       } else if (s.phase === "bring") {
-        /* torna dal proprietario, al centro, con la pallina in bocca */
+        /* torna dal proprietario, al centro, con la stella in bocca */
         targetX = W * 0.5; clip = "run"; speed = gameSpeed(240);
-        holdBall();
+        holdStar();
         if (near(W * 0.5, 30)) { s.life = reactionWindow(Math.max(2.2, 3.6 - s.punti * 0.25)); enter("offer", s.life); events.push("alert"); }
       } else if (s.phase === "offer") {
-        /* te la offre: se non la prendi in tempo la lascia lì */
-        holdBall();
+        /* te la offre la stella: se non la prendi in tempo la lascia lì */
+        holdStar();
         s.gauge = clampN(s.timer / Math.max(0.05, s.life ?? 2.8), 0, 1);
         const taken = inZone(tap, petX, petW * 0.8 + 14, petW * 1.8);
         if (taken || s.timer <= 0) {
@@ -674,13 +683,14 @@ export function stepSession(
       break;
     }
     case "nascondino": {
-      /* Un giro è un nascondino a tre uscite: il peluche resta nascosto e poi
-         esce automaticamente da un buco scelto in modo casuale. Il punto vale
-         solo se il giocatore tocca il muso durante la breve apparizione. */
+      /* Una piccola macchina a quattro stati: avvicinamento, attesa, apparizione,
+         uscita. Le nove sprite sono overlay già pronti, quindi il motore non
+         deve più conoscere ritagli, maschere o transizioni del muso. */
       const tunnelDuration = reactionWindow(8);
-      const peekDuration = () => reactionWindow(Math.max(1.6, 2.35 - s.punti * 0.12));
-      const currentHole = (): TunnelHole => s.tunnelHole ?? tunnelHoleForCycle(s.cycle);
-      const opening = () => tunnelOpening(s.prop.x, petW, 0, currentHole());
+      const currentHole: TunnelHole = s.tunnelHole ?? tunnelHoleForCycle(s.cycle);
+      if (!s.tunnelHole) s.tunnelHole = currentHole;
+      s.prop.x = tunnelSafeX(s.prop.x, W, petW);
+      const at = tunnelOpening(s.prop.x, petW, 0, currentHole);
       const nextRound = () => {
         const old = s.prop.x;
         let nx = tunnelSafeX(W * (0.24 + 0.52 * frac(s.cycle + 11)), W, petW);
@@ -690,57 +700,55 @@ export function stepSession(
         s.life = undefined;
         enter("toTunnel", tunnelDuration);
       };
-      const retreat = () => {
-        const at = opening(), h = currentHole();
-        const direction = h === "start" ? -1 : h === "end" ? 1 : at.cx < W / 2 ? -1 : 1;
+      const leaveTunnel = () => {
+        const direction = currentHole === "start" ? -1 : currentHole === "end" ? 1 : at.cx < W / 2 ? -1 : 1;
         const out = clampX(at.cx + direction * petW * 2.2);
-        targetX = out; clip = Math.abs(out - petX) > 8 ? "run" : "playbow"; speed = gameSpeed(220); faceX = out;
+        targetX = out;
+        clip = Math.abs(out - petX) > 8 ? "run" : "playbow";
+        speed = gameSpeed(220);
+        faceX = out;
       };
-      s.prop.x = tunnelSafeX(s.prop.x, W, petW);
-      if (!s.tunnelHole) s.tunnelHole = currentHole();
-      if (s.phase === "toTunnel") {
-        targetX = s.prop.x; clip = "run"; speed = gameSpeed(215); faceX = s.prop.x;
-        if (near(s.prop.x, petW * 0.42) || s.timer <= 0) {
-          /* Il fallback evita una sessione bloccata se il motore non ha raggiunto il bersaglio. */
-          enter("hide", 0.65 + frac(s.cycle + 5) * 0.85); events.push("hide");
+      switch (s.phase) {
+        case "toTunnel":
+          targetX = s.prop.x; clip = "run"; speed = gameSpeed(215); faceX = s.prop.x;
+          if (near(s.prop.x, petW * 0.42) || s.timer <= 0) {
+            enter("hide", 0.65 + frac(s.cycle + 5) * 0.85);
+            events.push("hide");
+          }
+          break;
+        case "hide":
+          targetX = s.prop.x; clip = "hide"; faceX = s.prop.x;
+          if (s.timer <= 0) {
+            s.life = reactionWindow(Math.max(1.6, 2.35 - s.punti * 0.12));
+            enter("peek", s.life);
+            events.push("alert");
+          }
+          break;
+        case "peek": {
+          targetX = s.prop.x; clip = "idle"; faceX = at.cx;
+          s.gauge = clampN(s.timer / Math.max(0.05, s.life ?? 2.35), 0, 1);
+          /* groundY=0: -cy è l'altezza del muso sopra il tappeto. */
+          const noseH = -at.cy;
+          const hitRx = Math.max(petW * 0.26, at.rx * 1.2);
+          const hitRy = Math.max(petW * 0.26, at.ry * 1.1);
+          const found = !!tap && ((tap.x - at.cx) / hitRx) ** 2 + ((tap.h - noseH) / hitRy) ** 2 <= 1;
+          if (found) {
+            s.cycle += 1; s.score += 1; win(); enter("found", 1.05);
+          } else if (s.timer <= 0) {
+            s.cycle += 1; s.score += 1; lose();
+            if (!s.esito) enter("retreat", 0.7);
+          }
+          break;
         }
-        break;
+        case "found":
+        case "retreat":
+          leaveTunnel();
+          if (s.timer <= 0 && !s.esito) nextRound();
+          break;
+        default:
+          /* Un vecchio stato intermedi riparte in sicurezza, senza appesi. */
+          nextRound();
       }
-      if (s.phase === "hide") {
-        targetX = s.prop.x; clip = "hide"; faceX = s.prop.x;
-        if (s.timer <= 0) {
-          s.life = peekDuration();
-          enter("peek", s.life); events.push("alert");
-        }
-        break;
-      }
-      if (s.phase === "peek") {
-        targetX = s.prop.x; clip = "idle"; faceX = opening().cx;
-        s.gauge = clampN(s.timer / Math.max(0.05, s.life ?? 2.35), 0, 1);
-        const at = opening();
-        /* Con groundY=0, -cy è l'altezza del muso sopra il tappeto. Il tocco
-           deve essere vicino a quel muso, non genericmente al tunnel. */
-        const noseH = -at.cy;
-        const hitRx = Math.max(petW * 0.26, at.rx * 1.2);
-        const hitRy = Math.max(petW * 0.26, at.ry * 1.1);
-        const found = !!tap && ((tap.x - at.cx) / hitRx) ** 2 + ((tap.h - noseH) / hitRy) ** 2 <= 1;
-        if (found) {
-          s.cycle += 1; s.score += 1; win(); enter("found", 1.05);
-        } else if (s.timer <= 0) {
-          /* Lui ha vinto il giro: per chi gioca scende un cuore e cambia nascondiglio. */
-          s.cycle += 1; s.score += 1; lose();
-          if (!s.esito) enter("retreat", 0.7);
-        }
-        break;
-      }
-      if (s.phase === "found" || s.phase === "retreat") {
-        /* Esce dal buco invece di restare dentro: il punto è anche una celebrazione. */
-        retreat();
-        if (s.timer <= 0 && !s.esito) nextRound();
-        break;
-      }
-      /* Salvataggi o stati intermedi non devono lasciare una sessione appesa. */
-      nextRound();
       break;
     }
     case "acqua": {

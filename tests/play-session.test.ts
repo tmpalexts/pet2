@@ -5,10 +5,12 @@ import {
   PLAY_SESSION_MODES,
   modesFor,
   isChewing,
+  isBallInMouth,
+  isStarInMouth,
+  isCarriedInMouth,
   isHiddenInTunnel,
   isPeekingFromTunnel,
   isTunnelBaseAbovePet,
-  isTunnelSpriteTransition,
   tunnelHoleForCycle,
   startSession,
   stepSession,
@@ -87,10 +89,24 @@ function run(id: SessionId, seconds: number, petX0 = W * 0.2) {
   const r = run("riporto", 16);
   assert(r.events.includes("grab") && r.events.includes("drop"), "riporto: prende e riporta");
   const lastDrop = r.carryFrames[r.carryFrames.length - 1];
-  assert(lastDrop && Math.abs(lastDrop.petX - W * 0.5) < 60, "riporto: lascia la pallina vicino al proprietario");
+  assert(lastDrop && Math.abs(lastDrop.petX - W * 0.5) < 60, "riporto: lascia la stella vicino al proprietario");
 }
 
-/* 3b. Palla in mano: si afferra, si trascina, si lancia. Vale per Riporto e Pallina, su telefono e PC. */
+/* Pallina e Riporto hanno oggetti e stati in bocca separati, anche negli salvataggi intermedi. */
+{
+  const pallina = startSession("pallina", W, W * 0.5);
+  const riporto = startSession("riporto", W, W * 0.5);
+  assert(pallina.prop.kind === "ball" && riporto.prop.kind === "star", "riporto: la sessione parte con la stella, non con la pallina");
+  const pallinaInMouth = { ...pallina, carrying: true };
+  const stellaInMouth = { ...riporto, carrying: true };
+  assert(isBallInMouth(pallinaInMouth) && !isStarInMouth(pallinaInMouth) && isCarriedInMouth(pallinaInMouth), "pallina: solo la pallina usa lo stato della palla in bocca");
+  assert(isStarInMouth(stellaInMouth) && !isBallInMouth(stellaInMouth) && isCarriedInMouth(stellaInMouth), "riporto: solo la stella usa il proprio stato in bocca");
+  const legacy = stepSession({ ...riporto, prop: { ...riporto.prop, kind: "ball" } }, DT, W, W * 0.5).sess;
+  assert(legacy.prop.kind === "star", "riporto: il vecchio stato intermedio con kind ball viene convertito in stella");
+  assert(PROP_SIZE.star[0] !== PROP_SIZE.ball[0] || PROP_SIZE.star[1] !== PROP_SIZE.ball[1], "riporto: stella e pallina hanno misure visive distinte");
+}
+
+/* Oggetto in mano: si afferra, si trascina, si lancia. Vale per Riporto e Pallina, su telefono e PC. */
 {
   type Finger = { x: number; h: number; down: boolean };
   /** Esegue un gesto: a ogni passo il dito è dove dice `path`; torna gli eventi e la sessione. */
@@ -156,7 +172,7 @@ function run(id: SessionId, seconds: number, petX0 = W * 0.2) {
         if (sess.phase === "offer") offer = sess;
       }
     }
-    assert(offer, `${device} riporto: arriva a offrire la palla`);
+    assert(offer, `${device} riporto: arriva a offrire la stella`);
     const again = gesture("riporto", stageW, petW, (t) => ({ x: stageW * 0.5 + Math.min(t, 0.25) * petW * 7, h: petW * 0.5, down: t < 0.25 }), 0.5, offer!);
     assert(again.sess.punti >= 1 && again.events.includes("throw"), `${device} riporto: presa dalla bocca, conta il punto e riparte con lo stesso gesto`);
   }
@@ -377,8 +393,8 @@ if (process.env.BILANCIO || process.env.GAME_QA_MATRIX || failed > 0) console.lo
   assert(isTunnelBaseAbovePet(at("toTunnel", 1)), "nascondino: durante l'avvicinamento la base opaca copre la sprite nei fori");
   assert(!isTunnelBaseAbovePet(at("peek", 1)), "nascondino: nel muso sbircia la base resta dietro il ritaglio");
   assert(isTunnelBaseAbovePet(at("retreat", 1)), "nascondino: durante la ritirata la base opaca copre la sprite nei fori");
-  assert(isTunnelSpriteTransition(at("toTunnel", 1)) && isTunnelSpriteTransition(at("found", 1)) && isTunnelSpriteTransition(at("retreat", 1)), "nascondino: la maschera completa segue entrata, uscita e ritirata");
-  assert(!isTunnelSpriteTransition(at("hide", 1)) && !isTunnelSpriteTransition(at("peek", 1)), "nascondino: hide resta nascosto e peek usa solo il ritaglio del muso");
+  assert(!isPeekingFromTunnel(at("toTunnel", 1)) && !isPeekingFromTunnel(at("found", 1)) && !isPeekingFromTunnel(at("retreat", 1)), "nascondino: entrata, uscita e ritirata non usano più una maschera dinamica");
+  assert(isHiddenInTunnel(at("hide", 1)) && isPeekingFromTunnel(at("peek", 1)), "nascondino: hide resta nascosto e peek usa l'overlay già pronto");
   const next = go({ ...found.sess, timer: 0.01 });
   assert(next.sess.phase === "toTunnel" && next.sess.prop.kind === "tunnel" && next.sess.prop.x !== tunnelX, "nascondino: il prossimo giro cambia tunnel");
   assert(next.sess.tunnelHole === tunnelHoleForCycle(found.sess.cycle), "nascondino: il nuovo giro sceglie automaticamente l'uscita");

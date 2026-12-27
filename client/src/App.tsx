@@ -65,7 +65,6 @@ import visita0 from "./assets/frames2/visita-0.webp";
 import stordito0 from "./assets/frames2/stordito-0.webp";
 import noia0 from "./assets/frames2/noia-0.webp";
 import coda0 from "./assets/frames2/coda-0.webp";
-import nascondi0 from "./assets/frames2/nascondi-0.webp";
 import pillola0 from "./assets/frames2/pillola-0.webp";
 import rotola0 from "./assets/frames2/rotola-0.webp";
 import rotola1 from "./assets/frames2/rotola-1.webp";
@@ -164,7 +163,6 @@ import bVisita0 from "./assets/buddy/visita-0.webp";
 import bStordito0 from "./assets/buddy/stordito-0.webp";
 import bNoia0 from "./assets/buddy/noia-0.webp";
 import bCoda0 from "./assets/buddy/coda-0.webp";
-import bNascondi0 from "./assets/buddy/nascondi-0.webp";
 import bPillola0 from "./assets/buddy/pillola-0.webp";
 import bRoll0 from "./assets/buddy/roll-0.webp";
 import bRoll1 from "./assets/buddy/roll-1.webp";
@@ -261,7 +259,6 @@ import cRoll1 from "./assets/coniglio/roll-1.webp";
 
 import cEat1 from "./assets/coniglio/eat-1.webp";
 import cGroom0 from "./assets/coniglio/groom-0.webp";
-import cNascondi0 from "./assets/coniglio/nascondi-0.webp";
 
 import cPenzola0 from "./assets/coniglio/penzola-0.webp";
 import cPenzola1 from "./assets/coniglio/penzola-1.webp";
@@ -296,11 +293,10 @@ import { petSounds } from "./sounds";
 import { spriteBoxFor, spriteScaleK, spriteAnchorOffsetFor } from "./spriteBounds";
 import { computePetWidth, gameContactScale, isWideStage, WIDE_MEDIA_QUERY } from "./engine/scale";
 import { computeRoomHotspotRects, groundYFor, hitTestRoomHotspots, roomObjectPosition } from "./engine/roomLayout";
-import { isBallInMouth, isHiddenInTunnel, isInsideBox, isPeekingFromTunnel, isTunnelSpriteTransition, modesFor, sessionStars, startSession, type SessionEvent, type SessionId, type SessionState } from "./features/play/playSession";
+import { isBallInMouth, isCarriedInMouth, isHiddenInTunnel, isInsideBox, isPeekingFromTunnel, isStarInMouth, modesFor, sessionStars, startSession, type SessionEvent, type SessionId, type SessionState } from "./features/play/playSession";
 import { ContactShadow } from "./features/props/objectArt";
 import { SessionLayer, type SessionLayerHandle } from "./features/play/SessionLayer";
 import { TUNNEL_PEEK_IMG } from "./features/play/tunnelPeek";
-import { TUNNEL_GROUND_OFFSET, TUNNEL_HEIGHT, TUNNEL_WIDTH } from "./features/play/tunnel";
 import { SessionHud, SessionResult, StarIcon, starCountLabel, type SessionResultView } from "./features/play/SessionHud";
 import { sessionEndLine, sessionLine } from "./features/play/sessionLines";
 import { HeartIcon, Icon, MoonIcon } from "./components/icons";
@@ -341,6 +337,10 @@ import { LockIcon, NextPrize, PrizeToast, pointsWord } from "./features/bond/Pri
 import ninaPallaImg from "./assets/oggetti/nina-palla.webp";
 import buddyPallaImg from "./assets/oggetti/buddy-palla.webp";
 import cookiePallaImg from "./assets/oggetti/cookie-palla.webp";
+import ninaRiportoImg from "./assets/oggetti/nina-riporto.webp";
+import buddyRiportoImg from "./assets/oggetti/buddy-riporto.webp";
+import cookieRiportoImg from "./assets/oggetti/cookie-riporto.webp";
+import stellaRiportoImg from "./assets/oggetti/stella-riporto.webp";
 import palliniaImg from "./assets/oggetti/pallina.webp";
 import ossoImg from "./assets/oggetti/osso.webp";
 import pantofolaImg from "./assets/oggetti/pantofola.webp";
@@ -416,8 +416,9 @@ type PetState = ApiResponse<typeof api, "getState">["state"];
 type Reaction = ApiResponse<typeof api, "doAction">["reaction"];
 type ActionKind = "feed" | "cuddle" | "play" | "sleep" | "wake" | "tap";
 type ActionCall = ActionKind | { action: ActionKind; eventId?: string };
-/* Peluche seduto con la pallina in bocca (Riporto, quando te la porge): disegnato sul canvas al posto della posa normale. */
+/* Pose sedute con l'oggetto corretto in bocca: Pallina e Riporto non si mescolano. */
 const BALL_MOUTH_IMG: Record<CharacterId, string> = { nina: ninaPallaImg, buddy: buddyPallaImg, cookie: cookiePallaImg };
+const STAR_MOUTH_IMG: Record<CharacterId, string> = { nina: ninaRiportoImg, buddy: buddyRiportoImg, cookie: cookieRiportoImg };
 /* immagini disegnate direttamente sul canvas, caricate la prima volta che servono */
 const canvasImgCache = new Map<string, HTMLImageElement>();
 function canvasImg(src: string): HTMLImageElement | null {
@@ -651,7 +652,6 @@ export interface FrameSet {
   drink: FrameDef;
   /** annoiato, spalmato a terra; nascosto dietro le zampe */
   bored: FrameDef;
-  peek: FrameDef;
 }
 const N_SIT = 400 / 472;
 const NINA_SET: FrameSet = {
@@ -667,7 +667,7 @@ const NINA_SET: FrameSet = {
   sneak: [furtiva0, furtiva1, furtiva2, furtiva3, furtiva4, furtiva5, furtiva6, furtiva7].map((x) => F(x, 1, 493 / 256)),
   sick: F(malato0, 1, 452 / 403),
   visit: F(visita0, 1, 369 / 460), dizzy: F(stordito0, 1, 371 / 464), gulp: F(pillola0, 1, 402 / 483), drink: F(nBeve, 1, 1),
-  bored: F(noia0, 1.37, 547 / 308), peek: F(nascondi0, 1, 426 / 475),
+  bored: F(noia0, 1.37, 547 / 308),
   eat: EAT_F,
   groom: GROOM_F,
   knead: KNEAD_F,
@@ -718,7 +718,7 @@ const BUDDY_SET: FrameSet = {
   sneak: [bFurtiva0, bFurtiva1, bFurtiva2, bFurtiva3, bFurtiva4, bFurtiva5, bFurtiva6, bFurtiva7].map((x) => F(x, 1, 515 / 256)),
   sick: F(bMalato0, 1, 460 / 388),
   visit: F(bVisita0, 1, 378 / 458), dizzy: F(bStordito0, 1, 383 / 451), gulp: F(bPillola0, 1, 425 / 415), drink: F(bBeve, 1, 1),
-  bored: F(bNoia0, 1.37, 547 / 328), peek: F(bNascondi0, 1, 382 / 461),
+  bored: F(bNoia0, 1.37, 547 / 328),
   eat: [F(bEat1, 1, B_SIT), F(bEat1, 1, B_SIT), F(bEat1, 1, B_SIT)],
   groom: [bGroom0, bGroom0].map((x) => F(x, 1, B_SIT)),
   knead: [bImpasta0, bImpasta0, bImpasta0].map((x) => F(x, 1, B_SIT)),
@@ -777,7 +777,7 @@ const COOKIE_SET: FrameSet = {
   sneak: [cFurtiva0, cFurtiva1, cFurtiva2, cFurtiva3, cFurtiva4, cFurtiva5, cFurtiva6, cFurtiva7].map((x) => F(x, 1, 479 / 241)),
   sick: F(cMalato0, 1, 470 / 353),
   visit: F(cVisita0, 1, 233 / 476), dizzy: F(cStordito0, 1, 251 / 471), gulp: F(cPillola0, 1, 237 / 483), drink: F(cBeve, 1, 1),
-  bored: F(cNoia0, 1.29, 515 / 297), peek: F(cNascondi0, 1, 400 / 480),
+  bored: F(cNoia0, 1.29, 515 / 297),
   eat: [cEat1, cEat1, cEat1].map((x) => F(x, 1, C_SIT)),
   groom: [cGroom0, cGroom0].map((x) => F(x, 1, C_SIT)),
   knead: [F(cBat1, 1, C_SIT), F(cIdle0, 1, C_SIT), F(cBat1, 1, C_SIT)],
@@ -812,7 +812,7 @@ const setDefs = (set: FrameSet): FrameDef[] => [
   set.playBow, set.landPose, set.flightPro, set.sleepPose, set.wakePose, ...set.nannaRitual,
   ...set.idle, ...set.walk, ...set.run, set.stalk, ...set.jump, ...set.bat,
   ...set.roll, ...set.eat, ...set.meal, ...set.groom, ...set.knead, ...set.held, ...set.nanna,
-  ...set.jump8, ...set.roll4, ...set.belly, set.potty, set.tug, ...set.sneak, set.sick, set.dizzy, set.visit, set.gulp, set.drink, set.bored, set.peek, set.tail, ...set.purr, ...set.stretchSeq,
+  ...set.jump8, ...set.roll4, ...set.belly, set.potty, set.tug, ...set.sneak, set.sick, set.dizzy, set.visit, set.gulp, set.drink, set.bored, set.tail, ...set.purr, ...set.stretchSeq,
   ...(set.chew ? [...set.chew.bone, ...set.chew.slipper] : []),
 ];
 const REST_INDEX = { base: 0, half: 1, closed: 2, ear: 3, right: 4, left: 5 } as const;
@@ -824,7 +824,7 @@ function guideFramesOf(set: FrameSet): GuideFrames {
   const src = (d: FrameDef | undefined) => (d ?? (set.idle[0] as FrameDef)).src;
   return {
     sit: src(set.idle[0]), crouch: src(set.stalk), leap: src(set.flightPro), run: src(set.run[0]), walk: src(set.walk[1]),
-    bat: src(set.bat[0]), bow: src(set.playBow), tug: src(set.tug), happy: src(set.happy), peek: src(set.peek), chew: set.chew?.bone[1]?.src,
+    bat: src(set.bat[0]), bow: src(set.playBow), tug: src(set.tug), happy: src(set.happy), chew: set.chew?.bone[1]?.src,
   };
 }
 /** Gesti di riposo che un personaggio non può fare: manca l'immagine. */
@@ -4220,8 +4220,9 @@ export function App() {
         case "tail":
           return set.tail;
         case "hide":
-          /* conta che non lo vedi: tiene le zampe sugli occhi e ogni tanto sbircia */
-          return s.modeTime % 3.4 < 2.6 ? set.peek : set.idle[0] as FrameDef;
+          /* Nascondino usa le nove overlay dedicate; qui resta una posa di
+             accucciata per gli altri usi del clip, senza il vecchio sprite. */
+          return set.stalk;
         case "bored":
           return set.bored;
         case "watch":
@@ -4346,7 +4347,7 @@ if (def !== s.curDef) {
         const prevCandidate = belongsToSpecies(s.curDef, s.character) && frameReadySafe(s.curDef) ? s.curDef : null;
         /* da o verso una posa in movimento niente dissolvenza: due sagome diverse sovrapposte sembrano due peluche */
         const poses = CHARACTERS[s.character].frames;
-        const moving = (d: FrameDef) => poses.run.includes(d) || poses.walk.includes(d) || poses.jump.includes(d) || d === poses.tail || d === poses.peek;
+        const moving = (d: FrameDef) => poses.run.includes(d) || poses.walk.includes(d) || poses.jump.includes(d) || d === poses.tail;
         const tall = (d: FrameDef) => (spriteBoxFor(d.src)?.[3] ?? d.img?.naturalHeight ?? 460) * spriteScaleK(d.src);
         const clash = prevCandidate !== null && !MEAL_OF.has(def) && !MEAL_OF.has(prevCandidate) && posesClash(tall(prevCandidate), tall(def));
         /* si accuccia o si alza: il corpo si assesta con lo stesso piccolo rimbalzo delle altre animazioni */
@@ -4390,15 +4391,12 @@ ctx.clearRect(0, 0, W, H);
 const hiddenInBox = isInsideBox(s.session);
 const hiddenInTunnel = isHiddenInTunnel(s.session);
 const tunnelPeek = isPeekingFromTunnel(s.session);
-const tunnelTransition = isTunnelSpriteTransition(s.session);
-const tunnelPetW = frontPetW();
-const tunnelHalf = TUNNEL_WIDTH * tunnelPetW / 2;
-const tunnelHeight = TUNNEL_HEIGHT * tunnelPetW;
-const tunnelTop = groundY() - tunnelHeight + tunnelHeight * TUNNEL_GROUND_OFFSET;
-const tunnelOverlap = tunnelTransition && s.session != null && s.y >= tunnelTop &&
-  Math.abs(s.x - s.session.prop.x) < tunnelHalf + w / 2;
-const hiddenPet = hiddenInBox || hiddenInTunnel || tunnelOverlap;
+/* Il tunnel opaco copre il corpo durante entrata e uscita: non serve più
+   ritagliare la sprite completa o nasconderla in un riquadro dinamico. */
+const hiddenPet = hiddenInBox || hiddenInTunnel;
 const ballInMouth = isBallInMouth(s.session);
+const starInMouth = isStarInMouth(s.session);
+const carriedInMouth = isCarriedInMouth(s.session);
 const levels = levelsNow();
 /* in mano o in caduta l'ombra è sulla panca o sul tappeto dove si poserebbe; in un balzo passa da un piano all'altro */
 const below = s.mode === "held" || (s.mode === "air" && s.perch) ? landingLevel(levels, s.x, s.y, Infinity) : levelOf(levels, s.level);
@@ -4424,37 +4422,19 @@ const drawPose = (d: FrameDef, alphaVal: number) => {
         if (!dm.img || dm.img.naturalWidth <= 0) return;
         const source = tintedSprite(d.img!, ambientPhaseRef.current);
         if (tunnelPeek && s.session) {
-          /* Disegna solo la testa ritagliata dentro l'uscita scelta. Il front
-             layer del tunnel copre tutto il resto del corpo. */
-          const peek = TUNNEL_PEEK_IMG[s.character];
-          const img = canvasImg(peek.src);
+          /* Una delle nove sprite è già ritagliata e ha il bordo incluso:
+             la disponiamo nel rettangolo della stessa apertura del tunnel. */
+          const hole = s.session.tunnelHole ?? "middle";
+          const img = canvasImg(TUNNEL_PEEK_IMG[s.character][hole]);
           if (!img) return;
           const peekSource = tintedSprite(img, ambientPhaseRef.current);
-          const opening = tunnelOpening(s.session.prop.x, frontPetW(), groundY(), s.session.tunnelHole ?? "middle");
-          const scale = Math.max((opening.rx * 2) / img.naturalWidth, (opening.ry * 2) / img.naturalHeight) * 1.12;
-          const dw = img.naturalWidth * scale, dh = img.naturalHeight * scale;
+          const opening = tunnelOpening(s.session.prop.x, frontPetW(), groundY(), hole);
           ctx.globalAlpha = alphaVal;
-          ctx.save();
-          ctx.beginPath();
-          ctx.ellipse(opening.cx, opening.cy, opening.rx, opening.ry, 0, 0, Math.PI * 2);
-          ctx.clip();
-          ctx.translate(opening.cx, opening.cy);
-          ctx.scale(facing, 1);
-          ctx.drawImage(peekSource, -dw / 2, -dh * peek.noseY, dw, dh);
-          ctx.restore();
+          ctx.drawImage(peekSource, opening.left, opening.top, opening.width, opening.height);
           return;
         }
         ctx.globalAlpha = alphaVal;
         ctx.save();
-        if (tunnelTransition && s.session) {
-          /* Durante l'entrata e l'uscita la sprite completa non attraversa
-             l'area del tunnel e il pavimento sotto di essa: niente zampe o muso
-             attraverso i fori. Il ritaglio del muso usa il ramo «peek» sopra. */
-          ctx.beginPath();
-          ctx.rect(0, 0, W, H);
-          ctx.rect(s.session.prop.x - tunnelHalf, tunnelTop, tunnelHalf * 2, Math.max(0, H - tunnelTop));
-          ctx.clip("evenodd");
-        }
         const mp = MEAL_OF.get(d);
         if (mp) {
           /* perno sulla ciotola, che non si muove: solo la parte del corpo sopra il bordo si abbassa a ogni boccone */
@@ -4473,7 +4453,9 @@ const drawPose = (d: FrameDef, alphaVal: number) => {
           ctx.rotate((s.visRot * Math.PI) / 180);
           /* perno ai piedi (origine a terra): respiro e atterraggio non staccano il peluche dal tappeto */
           ctx.scale(face * (s.visSquashX ?? 1), s.visScaleY ?? 1);
-          const seated = ballInMouth && s.session?.phase === "offer" ? canvasImg(BALL_MOUTH_IMG[s.character]) : null;
+          const seated = carriedInMouth && s.session?.phase === "offer"
+            ? canvasImg(ballInMouth ? BALL_MOUTH_IMG[s.character] : STAR_MOUTH_IMG[s.character])
+            : null;
           if (seated) {
             /* te la porge da seduto: alto quanto la sua posa seduta normale */
             const sh = dimsFor(idleRefDef as FrameDef).dh;
@@ -4481,12 +4463,13 @@ const drawPose = (d: FrameDef, alphaVal: number) => {
             ctx.drawImage(tintedSprite(seated, ambientPhaseRef.current), -sw / 2, -sh, sw, sh);
           } else {
             ctx.drawImage(source, dm.bx, dm.by, dm.bw, dm.bh, -dm.axOff * dm.sc, -dm.dh, dm.dw, dm.dh);
-            const mouth = ballInMouth ? RUN_MOUTH[s.character][CHARACTERS[s.character].frames.run.indexOf(d)] : undefined;
-            const ballImg = mouth ? canvasImg(palliniaImg) : null;
-            if (mouth && ballImg) {
-              /* pallina al muso, passo per passo: corre davvero invece di scivolare da seduto */
+            const mouth = carriedInMouth ? RUN_MOUTH[s.character][CHARACTERS[s.character].frames.run.indexOf(d)] ?? RUN_MOUTH[s.character][0] : undefined;
+            const carriedImg = mouth ? canvasImg(starInMouth ? stellaRiportoImg : palliniaImg) : null;
+            if (mouth && carriedImg) {
+              /* Pallina porta la pallina, Riporto la stella: stesso punto del
+                 muso ma oggetto, dimensione e posa sempre distinguibili. */
               const r = (ninaW() * MOUTH_BALL) / 2;
-              ctx.drawImage(ballImg, (mouth[0] - dm.bx - dm.axOff) * dm.sc - r, (mouth[1] - dm.by) * dm.sc - dm.dh - r, r * 2, r * 2);
+              ctx.drawImage(carriedImg, (mouth[0] - dm.bx - dm.axOff) * dm.sc - r, (mouth[1] - dm.by) * dm.sc - dm.dh - r, r * 2, r * 2);
             }
             /* Buddy porta in giro l'osso o la pantofola prima di sdraiarsi a rosicchiarli */
             const bite = s.mode === "mischief" && s.character === "buddy" ? RUN_MOUTH.buddy[CHARACTERS.buddy.frames.run.indexOf(d)] : undefined;

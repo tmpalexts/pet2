@@ -4,7 +4,7 @@ import type { SessionEvent, SessionId, SessionState } from "./playSession";
 
 const POINT: Partial<Record<SessionId, string>> = {
   pallina: "Ehi, me l'hai soffiata!",
-  riporto: "Ecco a te! La lanci di nuovo?",
+  riporto: "Ecco a te! La stella è tua: la lanci di nuovo?",
   agguato: "Acc, che scatto!",
   scatola: "Uffa, che riflessi!",
   corda: "Ehi, quanta forza!",
@@ -15,7 +15,7 @@ const POINT: Partial<Record<SessionId, string>> = {
 };
 const MISS: Partial<Record<SessionId, string>> = {
   pallina: "Troppo tardi: è mia!",
-  riporto: "La lascio qui, me la rilanci?",
+  riporto: "La stella è qui, me la rilanci?",
   agguato: "Zac! Ti ho visto!",
   scatola: "Bù! Zampata!",
   corda: "La corda è mia!",
@@ -54,7 +54,7 @@ export function sessionLine(id: SessionId, event: SessionEvent, sess: SessionSta
       return participated(sess) ? null : "Zac!";
     case "shoo": return "Chi, io? Passavo di qui per caso!";
     case "drop":
-      return participated(sess) ? null : id === "riporto" ? "Ecco a te!" : "La lascio qui, me la lanci?";
+      return participated(sess) ? null : id === "riporto" ? "Ecco a te! La stella è tua!" : "La lascio qui, me la lanci?";
     default: return null;
   }
 }

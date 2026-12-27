@@ -1,8 +1,30 @@
 # QA sprite PET2
 
-Controllati **278** fotogrammi con alpha soggetto ≥ 64. Errori: **0**; warning da revisione: **9**.
+Controllati **275** fotogrammi con alpha soggetto ≥ 64. Errori: **0**; warning da revisione: **9**.
 
-I pixel con alpha 1–63 sono registrati separatamente: spesso sono residui di chroma-key, non parti del peluche. I fogli di contatto sono in [`contact-sheets/`](contact-sheets/); il dettaglio è in [`sprite-qa.json`](sprite-qa.json).
+I pixel con alpha 1–63 sono registrati separatamente: spesso sono residui di chroma-key, non parti del peluche. I fogli di contatto sono in `contact-sheets/`; il dettaglio è in `sprite-qa.json`.
+
+## Asset Nascondino e Riporto aggiuntivi: 15
+
+Nove overlay (tre per pet), base e front layer del tunnel e quattro asset di Riporto (stella e tre peluche) sono controllati senza assegnare loro riquadri delle pose.
+
+| Asset | Dimensioni | Alpha bbox |
+|---|---|---|
+| `client/src/assets/nascondino/nina-start.webp` | 210×290 | [0, 0, 210, 290] |
+| `client/src/assets/nascondino/nina-middle.webp` | 220×170 | [0, 0, 220, 170] |
+| `client/src/assets/nascondino/nina-end.webp` | 210×290 | [0, 0, 210, 290] |
+| `client/src/assets/nascondino/buddy-start.webp` | 210×290 | [0, 0, 210, 290] |
+| `client/src/assets/nascondino/buddy-middle.webp` | 220×170 | [0, 0, 220, 170] |
+| `client/src/assets/nascondino/buddy-end.webp` | 210×290 | [0, 0, 210, 290] |
+| `client/src/assets/nascondino/cookie-start.webp` | 210×290 | [0, 0, 210, 290] |
+| `client/src/assets/nascondino/cookie-middle.webp` | 220×170 | [0, 0, 220, 170] |
+| `client/src/assets/nascondino/cookie-end.webp` | 210×290 | [0, 0, 210, 290] |
+| `client/src/assets/oggetti/tunnel-3-uscite.webp` | 1200×480 | [30, 40, 1141, 401] |
+| `client/src/assets/oggetti/tunnel-3-uscite-fronte.webp` | 1200×480 | [30, 40, 1141, 401] |
+| `client/src/assets/oggetti/stella-riporto.webp` | 320×320 | [10, 12, 300, 296] |
+| `client/src/assets/oggetti/nina-riporto.webp` | 300×373 | [1, 0, 299, 373] |
+| `client/src/assets/oggetti/buddy-riporto.webp` | 300×366 | [0, 0, 300, 366] |
+| `client/src/assets/oggetti/cookie-riporto.webp` | 400×480 | [83, 1, 233, 478] |
 
 ## Errori
 
@@ -11,7 +33,19 @@ I pixel con alpha 1–63 sono registrati separatamente: spesso sono residui di c
 
 ## Warning da revisione visiva
 
-Revisione del 26 dicembre 2026 sui nove file segnalati. Il controllo automático non trova pixel solidi fuori dai riquadri `RAW_BOXES`: gli avvisi segnalano un contatto con il bordo del WebP originale, non un ritaglio aggiuntivo del canvas. Le fotografie non sono state rigenerate o ritagliate perché non sono disponibili sorgenti ad alta risoluzione per restaurare eventuale anatomia mancante.
+- Bordo: ./assets/frames3/affamata-0.webp: il soggetto tocca il bordo del WebP
+- Bordo: ./assets/frames3/amore-0.webp: il soggetto tocca il bordo del WebP
+- Bordo: ./assets/frames3/arrabbiata-0.webp: il soggetto tocca il bordo del WebP
+- Bordo: ./assets/frames-pro/atterra-0.webp: il soggetto tocca il bordo del WebP
+- Bordo: ./assets/coniglio/arrabbiata-1.webp: il soggetto tocca il bordo del WebP
+- Bordo: ./assets/frames-pro/gioco-bow-dx.webp: il soggetto tocca il bordo del WebP
+- Bordo: ./assets/frames-pro/gioco-bow.webp: il soggetto tocca il bordo del WebP
+- Bordo: ./assets/frames3/spaventata-0.webp: il soggetto tocca il bordo del WebP
+- Bordo: ./assets/frames3/triste-0.webp: il soggetto tocca il bordo del WebP
+
+## Revisione manuale dei warning preesistenti
+
+La revisione documentata dei nove warning preesistenti resta valida per i file elencati: il controllo automatico segnala il contatto con il bordo del WebP originale, non un ritaglio aggiuntivo del canvas. Le fotografie non sono state rigenerate per nascondere questi warning.
 
 | File | Esito della revisione |
 |---|---|
@@ -25,7 +59,7 @@ Revisione del 26 dicembre 2026 sui nove file segnalati. Il controllo automático
 | `frames-pro/gioco-bow-dx.webp` | Eccezione documentata: versione speculare con gli stessi limiti del file originale; box completo. |
 | `coniglio/arrabbiata-1.webp` | Eccezione documentata: orecchie, zampe e coda toccano il bordo originale; nessun overflow del box. |
 
-Gli originali restano invariati. `--strict` non viene attivo fino a quando non si dispone di una fonte ad alta risoluzione e di una nuova revisione visiva; il controllo CI continua a segnalare questi nove warning invece di nasconderli.
+Gli originali restano invariati. `--strict` è attivo e restituisce exit 0 con questi nove warning documentati; il controllo non li nasconde. Per gli asset Nascondino/Riporto nuovi il dettaglio è nella sezione iniziale e nel JSON aggiornato.
 
 ## Linea dei piedi dentro le clip
 
@@ -88,119 +122,116 @@ Gli originali restano invariati. `--strict` non viene attivo fino a quando non s
 
 ## Fogli di contatto
 
-- [`contact-sheets/buddy-amore.png`](contact-sheets/buddy-amore.png)
-- [`contact-sheets/buddy-arrabbiata.png`](contact-sheets/buddy-arrabbiata.png)
-- [`contact-sheets/buddy-bagno.png`](contact-sheets/buddy-bagno.png)
-- [`contact-sheets/buddy-bark.png`](contact-sheets/buddy-bark.png)
-- [`contact-sheets/buddy-bat.png`](contact-sheets/buddy-bat.png)
-- [`contact-sheets/buddy-buddy.png`](contact-sheets/buddy-buddy.png)
-- [`contact-sheets/buddy-coda.png`](contact-sheets/buddy-coda.png)
-- [`contact-sheets/buddy-drowsy.png`](contact-sheets/buddy-drowsy.png)
-- [`contact-sheets/buddy-eat.png`](contact-sheets/buddy-eat.png)
-- [`contact-sheets/buddy-furtiva.png`](contact-sheets/buddy-furtiva.png)
-- [`contact-sheets/buddy-groom.png`](contact-sheets/buddy-groom.png)
-- [`contact-sheets/buddy-happy.png`](contact-sheets/buddy-happy.png)
-- [`contact-sheets/buddy-idle.png`](contact-sheets/buddy-idle.png)
-- [`contact-sheets/buddy-impasta.png`](contact-sheets/buddy-impasta.png)
-- [`contact-sheets/buddy-invito.png`](contact-sheets/buddy-invito.png)
-- [`contact-sheets/buddy-leap.png`](contact-sheets/buddy-leap.png)
-- [`contact-sheets/buddy-look.png`](contact-sheets/buddy-look.png)
-- [`contact-sheets/buddy-malato.png`](contact-sheets/buddy-malato.png)
-- [`contact-sheets/buddy-nanna.png`](contact-sheets/buddy-nanna.png)
-- [`contact-sheets/buddy-nascondi.png`](contact-sheets/buddy-nascondi.png)
-- [`contact-sheets/buddy-noia.png`](contact-sheets/buddy-noia.png)
-- [`contact-sheets/buddy-pancia.png`](contact-sheets/buddy-pancia.png)
-- [`contact-sheets/buddy-penzola.png`](contact-sheets/buddy-penzola.png)
-- [`contact-sheets/buddy-pillola.png`](contact-sheets/buddy-pillola.png)
-- [`contact-sheets/buddy-rest.png`](contact-sheets/buddy-rest.png)
-- [`contact-sheets/buddy-roll.png`](contact-sheets/buddy-roll.png)
-- [`contact-sheets/buddy-rosicchia.png`](contact-sheets/buddy-rosicchia.png)
-- [`contact-sheets/buddy-run.png`](contact-sheets/buddy-run.png)
-- [`contact-sheets/buddy-salto.png`](contact-sheets/buddy-salto.png)
-- [`contact-sheets/buddy-spaventata.png`](contact-sheets/buddy-spaventata.png)
-- [`contact-sheets/buddy-stalk.png`](contact-sheets/buddy-stalk.png)
-- [`contact-sheets/buddy-stordito.png`](contact-sheets/buddy-stordito.png)
-- [`contact-sheets/buddy-stretch.png`](contact-sheets/buddy-stretch.png)
-- [`contact-sheets/buddy-tira.png`](contact-sheets/buddy-tira.png)
-- [`contact-sheets/buddy-triste.png`](contact-sheets/buddy-triste.png)
-- [`contact-sheets/buddy-visita.png`](contact-sheets/buddy-visita.png)
-- [`contact-sheets/buddy-walk.png`](contact-sheets/buddy-walk.png)
-- [`contact-sheets/buddy-yawn.png`](contact-sheets/buddy-yawn.png)
-- [`contact-sheets/cookie-amore.png`](contact-sheets/cookie-amore.png)
-- [`contact-sheets/cookie-arrabbiata.png`](contact-sheets/cookie-arrabbiata.png)
-- [`contact-sheets/cookie-bagno.png`](contact-sheets/cookie-bagno.png)
-- [`contact-sheets/cookie-bark.png`](contact-sheets/cookie-bark.png)
-- [`contact-sheets/cookie-bat.png`](contact-sheets/cookie-bat.png)
-- [`contact-sheets/cookie-coda.png`](contact-sheets/cookie-coda.png)
-- [`contact-sheets/cookie-coniglio.png`](contact-sheets/cookie-coniglio.png)
-- [`contact-sheets/cookie-eat.png`](contact-sheets/cookie-eat.png)
-- [`contact-sheets/cookie-fame.png`](contact-sheets/cookie-fame.png)
-- [`contact-sheets/cookie-furtiva.png`](contact-sheets/cookie-furtiva.png)
-- [`contact-sheets/cookie-groom.png`](contact-sheets/cookie-groom.png)
-- [`contact-sheets/cookie-happy.png`](contact-sheets/cookie-happy.png)
-- [`contact-sheets/cookie-idle.png`](contact-sheets/cookie-idle.png)
-- [`contact-sheets/cookie-impasta.png`](contact-sheets/cookie-impasta.png)
-- [`contact-sheets/cookie-invito.png`](contact-sheets/cookie-invito.png)
-- [`contact-sheets/cookie-leap.png`](contact-sheets/cookie-leap.png)
-- [`contact-sheets/cookie-look.png`](contact-sheets/cookie-look.png)
-- [`contact-sheets/cookie-malato.png`](contact-sheets/cookie-malato.png)
-- [`contact-sheets/cookie-nanna.png`](contact-sheets/cookie-nanna.png)
-- [`contact-sheets/cookie-nascondi.png`](contact-sheets/cookie-nascondi.png)
-- [`contact-sheets/cookie-noia.png`](contact-sheets/cookie-noia.png)
-- [`contact-sheets/cookie-pancia.png`](contact-sheets/cookie-pancia.png)
-- [`contact-sheets/cookie-penzola.png`](contact-sheets/cookie-penzola.png)
-- [`contact-sheets/cookie-pillola.png`](contact-sheets/cookie-pillola.png)
-- [`contact-sheets/cookie-rest.png`](contact-sheets/cookie-rest.png)
-- [`contact-sheets/cookie-roll.png`](contact-sheets/cookie-roll.png)
-- [`contact-sheets/cookie-run.png`](contact-sheets/cookie-run.png)
-- [`contact-sheets/cookie-salto.png`](contact-sheets/cookie-salto.png)
-- [`contact-sheets/cookie-sonnolenta.png`](contact-sheets/cookie-sonnolenta.png)
-- [`contact-sheets/cookie-spaventata.png`](contact-sheets/cookie-spaventata.png)
-- [`contact-sheets/cookie-stalk.png`](contact-sheets/cookie-stalk.png)
-- [`contact-sheets/cookie-stordito.png`](contact-sheets/cookie-stordito.png)
-- [`contact-sheets/cookie-stretch.png`](contact-sheets/cookie-stretch.png)
-- [`contact-sheets/cookie-tira.png`](contact-sheets/cookie-tira.png)
-- [`contact-sheets/cookie-triste.png`](contact-sheets/cookie-triste.png)
-- [`contact-sheets/cookie-visita.png`](contact-sheets/cookie-visita.png)
-- [`contact-sheets/cookie-walk.png`](contact-sheets/cookie-walk.png)
-- [`contact-sheets/cookie-yawn.png`](contact-sheets/cookie-yawn.png)
-- [`contact-sheets/nina-affamata.png`](contact-sheets/nina-affamata.png)
-- [`contact-sheets/nina-agguato.png`](contact-sheets/nina-agguato.png)
-- [`contact-sheets/nina-amore.png`](contact-sheets/nina-amore.png)
-- [`contact-sheets/nina-arrabbiata.png`](contact-sheets/nina-arrabbiata.png)
-- [`contact-sheets/nina-atterra.png`](contact-sheets/nina-atterra.png)
-- [`contact-sheets/nina-bagno.png`](contact-sheets/nina-bagno.png)
-- [`contact-sheets/nina-cammina.png`](contact-sheets/nina-cammina.png)
-- [`contact-sheets/nina-coda.png`](contact-sheets/nina-coda.png)
-- [`contact-sheets/nina-corre.png`](contact-sheets/nina-corre.png)
-- [`contact-sheets/nina-cuddle.png`](contact-sheets/nina-cuddle.png)
-- [`contact-sheets/nina-eat.png`](contact-sheets/nina-eat.png)
-- [`contact-sheets/nina-furtiva.png`](contact-sheets/nina-furtiva.png)
-- [`contact-sheets/nina-gioco.png`](contact-sheets/nina-gioco.png)
-- [`contact-sheets/nina-idle.png`](contact-sheets/nina-idle.png)
-- [`contact-sheets/nina-impasta.png`](contact-sheets/nina-impasta.png)
-- [`contact-sheets/nina-jump.png`](contact-sheets/nina-jump.png)
-- [`contact-sheets/nina-malato.png`](contact-sheets/nina-malato.png)
-- [`contact-sheets/nina-nanna.png`](contact-sheets/nina-nanna.png)
-- [`contact-sheets/nina-nascondi.png`](contact-sheets/nina-nascondi.png)
-- [`contact-sheets/nina-noia.png`](contact-sheets/nina-noia.png)
-- [`contact-sheets/nina-pancia.png`](contact-sheets/nina-pancia.png)
-- [`contact-sheets/nina-pappa.png`](contact-sheets/nina-pappa.png)
-- [`contact-sheets/nina-penzola.png`](contact-sheets/nina-penzola.png)
-- [`contact-sheets/nina-pillola.png`](contact-sheets/nina-pillola.png)
-- [`contact-sheets/nina-pulizia.png`](contact-sheets/nina-pulizia.png)
-- [`contact-sheets/nina-purr.png`](contact-sheets/nina-purr.png)
-- [`contact-sheets/nina-roll2.png`](contact-sheets/nina-roll2.png)
-- [`contact-sheets/nina-rotola.png`](contact-sheets/nina-rotola.png)
-- [`contact-sheets/nina-salto.png`](contact-sheets/nina-salto.png)
-- [`contact-sheets/nina-sbadiglio.png`](contact-sheets/nina-sbadiglio.png)
-- [`contact-sheets/nina-spaventata.png`](contact-sheets/nina-spaventata.png)
-- [`contact-sheets/nina-stira.png`](contact-sheets/nina-stira.png)
-- [`contact-sheets/nina-stordito.png`](contact-sheets/nina-stordito.png)
-- [`contact-sheets/nina-stretch2.png`](contact-sheets/nina-stretch2.png)
-- [`contact-sheets/nina-tira.png`](contact-sheets/nina-tira.png)
-- [`contact-sheets/nina-triste.png`](contact-sheets/nina-triste.png)
-- [`contact-sheets/nina-visita.png`](contact-sheets/nina-visita.png)
-- [`contact-sheets/nina-volo.png`](contact-sheets/nina-volo.png)
-- [`contact-sheets/nina-walk.png`](contact-sheets/nina-walk.png)
-- [`contact-sheets/nina-zampata.png`](contact-sheets/nina-zampata.png)
+- [`sheets/buddy-amore.png`](contact-sheets/buddy-amore.png)
+- [`sheets/buddy-arrabbiata.png`](contact-sheets/buddy-arrabbiata.png)
+- [`sheets/buddy-bagno.png`](contact-sheets/buddy-bagno.png)
+- [`sheets/buddy-bark.png`](contact-sheets/buddy-bark.png)
+- [`sheets/buddy-bat.png`](contact-sheets/buddy-bat.png)
+- [`sheets/buddy-buddy.png`](contact-sheets/buddy-buddy.png)
+- [`sheets/buddy-coda.png`](contact-sheets/buddy-coda.png)
+- [`sheets/buddy-drowsy.png`](contact-sheets/buddy-drowsy.png)
+- [`sheets/buddy-eat.png`](contact-sheets/buddy-eat.png)
+- [`sheets/buddy-furtiva.png`](contact-sheets/buddy-furtiva.png)
+- [`sheets/buddy-groom.png`](contact-sheets/buddy-groom.png)
+- [`sheets/buddy-happy.png`](contact-sheets/buddy-happy.png)
+- [`sheets/buddy-idle.png`](contact-sheets/buddy-idle.png)
+- [`sheets/buddy-impasta.png`](contact-sheets/buddy-impasta.png)
+- [`sheets/buddy-invito.png`](contact-sheets/buddy-invito.png)
+- [`sheets/buddy-leap.png`](contact-sheets/buddy-leap.png)
+- [`sheets/buddy-look.png`](contact-sheets/buddy-look.png)
+- [`sheets/buddy-malato.png`](contact-sheets/buddy-malato.png)
+- [`sheets/buddy-nanna.png`](contact-sheets/buddy-nanna.png)
+- [`sheets/buddy-noia.png`](contact-sheets/buddy-noia.png)
+- [`sheets/buddy-pancia.png`](contact-sheets/buddy-pancia.png)
+- [`sheets/buddy-penzola.png`](contact-sheets/buddy-penzola.png)
+- [`sheets/buddy-pillola.png`](contact-sheets/buddy-pillola.png)
+- [`sheets/buddy-rest.png`](contact-sheets/buddy-rest.png)
+- [`sheets/buddy-roll.png`](contact-sheets/buddy-roll.png)
+- [`sheets/buddy-rosicchia.png`](contact-sheets/buddy-rosicchia.png)
+- [`sheets/buddy-run.png`](contact-sheets/buddy-run.png)
+- [`sheets/buddy-salto.png`](contact-sheets/buddy-salto.png)
+- [`sheets/buddy-spaventata.png`](contact-sheets/buddy-spaventata.png)
+- [`sheets/buddy-stalk.png`](contact-sheets/buddy-stalk.png)
+- [`sheets/buddy-stordito.png`](contact-sheets/buddy-stordito.png)
+- [`sheets/buddy-stretch.png`](contact-sheets/buddy-stretch.png)
+- [`sheets/buddy-tira.png`](contact-sheets/buddy-tira.png)
+- [`sheets/buddy-triste.png`](contact-sheets/buddy-triste.png)
+- [`sheets/buddy-visita.png`](contact-sheets/buddy-visita.png)
+- [`sheets/buddy-walk.png`](contact-sheets/buddy-walk.png)
+- [`sheets/buddy-yawn.png`](contact-sheets/buddy-yawn.png)
+- [`sheets/cookie-amore.png`](contact-sheets/cookie-amore.png)
+- [`sheets/cookie-arrabbiata.png`](contact-sheets/cookie-arrabbiata.png)
+- [`sheets/cookie-bagno.png`](contact-sheets/cookie-bagno.png)
+- [`sheets/cookie-bark.png`](contact-sheets/cookie-bark.png)
+- [`sheets/cookie-bat.png`](contact-sheets/cookie-bat.png)
+- [`sheets/cookie-coda.png`](contact-sheets/cookie-coda.png)
+- [`sheets/cookie-coniglio.png`](contact-sheets/cookie-coniglio.png)
+- [`sheets/cookie-eat.png`](contact-sheets/cookie-eat.png)
+- [`sheets/cookie-fame.png`](contact-sheets/cookie-fame.png)
+- [`sheets/cookie-furtiva.png`](contact-sheets/cookie-furtiva.png)
+- [`sheets/cookie-groom.png`](contact-sheets/cookie-groom.png)
+- [`sheets/cookie-happy.png`](contact-sheets/cookie-happy.png)
+- [`sheets/cookie-idle.png`](contact-sheets/cookie-idle.png)
+- [`sheets/cookie-impasta.png`](contact-sheets/cookie-impasta.png)
+- [`sheets/cookie-invito.png`](contact-sheets/cookie-invito.png)
+- [`sheets/cookie-leap.png`](contact-sheets/cookie-leap.png)
+- [`sheets/cookie-look.png`](contact-sheets/cookie-look.png)
+- [`sheets/cookie-malato.png`](contact-sheets/cookie-malato.png)
+- [`sheets/cookie-nanna.png`](contact-sheets/cookie-nanna.png)
+- [`sheets/cookie-noia.png`](contact-sheets/cookie-noia.png)
+- [`sheets/cookie-pancia.png`](contact-sheets/cookie-pancia.png)
+- [`sheets/cookie-penzola.png`](contact-sheets/cookie-penzola.png)
+- [`sheets/cookie-pillola.png`](contact-sheets/cookie-pillola.png)
+- [`sheets/cookie-rest.png`](contact-sheets/cookie-rest.png)
+- [`sheets/cookie-roll.png`](contact-sheets/cookie-roll.png)
+- [`sheets/cookie-run.png`](contact-sheets/cookie-run.png)
+- [`sheets/cookie-salto.png`](contact-sheets/cookie-salto.png)
+- [`sheets/cookie-sonnolenta.png`](contact-sheets/cookie-sonnolenta.png)
+- [`sheets/cookie-spaventata.png`](contact-sheets/cookie-spaventata.png)
+- [`sheets/cookie-stalk.png`](contact-sheets/cookie-stalk.png)
+- [`sheets/cookie-stordito.png`](contact-sheets/cookie-stordito.png)
+- [`sheets/cookie-stretch.png`](contact-sheets/cookie-stretch.png)
+- [`sheets/cookie-tira.png`](contact-sheets/cookie-tira.png)
+- [`sheets/cookie-triste.png`](contact-sheets/cookie-triste.png)
+- [`sheets/cookie-visita.png`](contact-sheets/cookie-visita.png)
+- [`sheets/cookie-walk.png`](contact-sheets/cookie-walk.png)
+- [`sheets/cookie-yawn.png`](contact-sheets/cookie-yawn.png)
+- [`sheets/nina-affamata.png`](contact-sheets/nina-affamata.png)
+- [`sheets/nina-agguato.png`](contact-sheets/nina-agguato.png)
+- [`sheets/nina-amore.png`](contact-sheets/nina-amore.png)
+- [`sheets/nina-arrabbiata.png`](contact-sheets/nina-arrabbiata.png)
+- [`sheets/nina-atterra.png`](contact-sheets/nina-atterra.png)
+- [`sheets/nina-bagno.png`](contact-sheets/nina-bagno.png)
+- [`sheets/nina-cammina.png`](contact-sheets/nina-cammina.png)
+- [`sheets/nina-coda.png`](contact-sheets/nina-coda.png)
+- [`sheets/nina-corre.png`](contact-sheets/nina-corre.png)
+- [`sheets/nina-cuddle.png`](contact-sheets/nina-cuddle.png)
+- [`sheets/nina-eat.png`](contact-sheets/nina-eat.png)
+- [`sheets/nina-furtiva.png`](contact-sheets/nina-furtiva.png)
+- [`sheets/nina-gioco.png`](contact-sheets/nina-gioco.png)
+- [`sheets/nina-idle.png`](contact-sheets/nina-idle.png)
+- [`sheets/nina-impasta.png`](contact-sheets/nina-impasta.png)
+- [`sheets/nina-jump.png`](contact-sheets/nina-jump.png)
+- [`sheets/nina-malato.png`](contact-sheets/nina-malato.png)
+- [`sheets/nina-nanna.png`](contact-sheets/nina-nanna.png)
+- [`sheets/nina-noia.png`](contact-sheets/nina-noia.png)
+- [`sheets/nina-pancia.png`](contact-sheets/nina-pancia.png)
+- [`sheets/nina-pappa.png`](contact-sheets/nina-pappa.png)
+- [`sheets/nina-penzola.png`](contact-sheets/nina-penzola.png)
+- [`sheets/nina-pillola.png`](contact-sheets/nina-pillola.png)
+- [`sheets/nina-pulizia.png`](contact-sheets/nina-pulizia.png)
+- [`sheets/nina-purr.png`](contact-sheets/nina-purr.png)
+- [`sheets/nina-roll2.png`](contact-sheets/nina-roll2.png)
+- [`sheets/nina-rotola.png`](contact-sheets/nina-rotola.png)
+- [`sheets/nina-salto.png`](contact-sheets/nina-salto.png)
+- [`sheets/nina-sbadiglio.png`](contact-sheets/nina-sbadiglio.png)
+- [`sheets/nina-spaventata.png`](contact-sheets/nina-spaventata.png)
+- [`sheets/nina-stira.png`](contact-sheets/nina-stira.png)
+- [`sheets/nina-stordito.png`](contact-sheets/nina-stordito.png)
+- [`sheets/nina-stretch2.png`](contact-sheets/nina-stretch2.png)
+- [`sheets/nina-tira.png`](contact-sheets/nina-tira.png)
+- [`sheets/nina-triste.png`](contact-sheets/nina-triste.png)
+- [`sheets/nina-visita.png`](contact-sheets/nina-visita.png)
+- [`sheets/nina-volo.png`](contact-sheets/nina-volo.png)
+- [`sheets/nina-walk.png`](contact-sheets/nina-walk.png)
+- [`sheets/nina-zampata.png`](contact-sheets/nina-zampata.png)

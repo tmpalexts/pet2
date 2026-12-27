@@ -293,10 +293,9 @@ import { petSounds } from "./sounds";
 import { spriteBoxFor, spriteScaleK, spriteAnchorOffsetFor } from "./spriteBounds";
 import { computePetWidth, gameContactScale, isWideStage, WIDE_MEDIA_QUERY } from "./engine/scale";
 import { computeRoomHotspotRects, groundYFor, hitTestRoomHotspots, roomObjectPosition } from "./engine/roomLayout";
-import { isBallInMouth, isCarriedInMouth, isHiddenInTunnel, isInsideBox, isPeekingFromTunnel, isStarInMouth, modesFor, sessionStars, startSession, type SessionEvent, type SessionId, type SessionState } from "./features/play/playSession";
+import { isBallInMouth, isCarriedInMouth, isHiddenInTunnel, isInsideBox, isStarInMouth, modesFor, sessionStars, startSession, type SessionEvent, type SessionId, type SessionState } from "./features/play/playSession";
 import { ContactShadow } from "./features/props/objectArt";
 import { SessionLayer, type SessionLayerHandle } from "./features/play/SessionLayer";
-import { TUNNEL_PEEK_IMG } from "./features/play/tunnelPeek";
 import { SessionHud, SessionResult, StarIcon, starCountLabel, type SessionResultView } from "./features/play/SessionHud";
 import { sessionEndLine, sessionLine } from "./features/play/sessionLines";
 import { HeartIcon, Icon, MoonIcon } from "./components/icons";
@@ -311,7 +310,7 @@ import { ambientStyleAtDate } from "./engine/ambientCycle";
 import { tintedSprite } from "./engine/spriteTint";
 import { applyResult, clearRecords, loadRecords, recordStars, saveRecords, EMPTY_RECORDS, type GameRecords } from "./features/play/gameRecords";
 import { vibrateFeedback } from "./engine/vibration";
-import { MOUTH_BALL, MOUTH_CHEW, RUN_MOUTH, TUG_MOUTH, tunnelOpening } from "./features/play/propLayout";
+import { MOUTH_BALL, MOUTH_CHEW, RUN_MOUTH, TUG_MOUTH } from "./features/play/propLayout";
 import { createRope, drawRope, ROPE_LEN, stepRope, type Pt, type Rope } from "./features/play/ropeSim";
 import cordaImg from "./assets/oggetti/corda.webp";
 import { applyMindEvent, applyVisit, parseMind, rifiutaPresa, type AnimalMind, type MindEvent } from "../../shared/animalMind";
@@ -4386,13 +4385,10 @@ const dhMain = mainDims.dh;
 ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
 ctx.globalAlpha = 1;
 ctx.clearRect(0, 0, W, H);
-/* Dentro la scatola il peluche è disegnato dall'immagine della scatola; nel tunnel
-   il corpo resta dentro l'apertura e solo il muso sbircia. Ombra e anelli non escono. */
+/* Dentro la scatola il peluche è disegnato dall'immagine della scatola; nel
+   tunnel la canvas non disegna mai il corpo: il muso è nell'immagine del tunnel. */
 const hiddenInBox = isInsideBox(s.session);
 const hiddenInTunnel = isHiddenInTunnel(s.session);
-const tunnelPeek = isPeekingFromTunnel(s.session);
-/* Il tunnel opaco copre il corpo durante entrata e uscita: non serve più
-   ritagliare la sprite completa o nasconderla in un riquadro dinamico. */
 const hiddenPet = hiddenInBox || hiddenInTunnel;
 const ballInMouth = isBallInMouth(s.session);
 const starInMouth = isStarInMouth(s.session);
@@ -4417,22 +4413,10 @@ if (mealDef) {
       }
 ctx.globalAlpha = 1;
 const drawPose = (d: FrameDef, alphaVal: number) => {
-        if (hiddenInBox || (hiddenInTunnel && !tunnelPeek)) return;
+        if (hiddenInBox || hiddenInTunnel) return;
         const dm = dimsFor(d);
         if (!dm.img || dm.img.naturalWidth <= 0) return;
         const source = tintedSprite(d.img!, ambientPhaseRef.current);
-        if (tunnelPeek && s.session) {
-          /* Una delle nove sprite è già ritagliata e ha il bordo incluso:
-             la disponiamo nel rettangolo della stessa apertura del tunnel. */
-          const hole = s.session.tunnelHole ?? "middle";
-          const img = canvasImg(TUNNEL_PEEK_IMG[s.character][hole]);
-          if (!img) return;
-          const peekSource = tintedSprite(img, ambientPhaseRef.current);
-          const opening = tunnelOpening(s.session.prop.x, frontPetW(), groundY(), hole);
-          ctx.globalAlpha = alphaVal;
-          ctx.drawImage(peekSource, opening.left, opening.top, opening.width, opening.height);
-          return;
-        }
         ctx.globalAlpha = alphaVal;
         ctx.save();
         const mp = MEAL_OF.get(d);

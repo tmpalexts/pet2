@@ -7,6 +7,9 @@ import { GAME_IDS } from "../shared/gameCatalog";
 assert.deepEqual(Object.keys(GUIDE).sort(), [...GAME_IDS].sort());
 assert.ok(GUIDE.riporto.every((step) => step.props?.some((prop) => prop.kind === "star") || step.pet.pose === "starMouth"), "riporto: la guida mostra la stella, non la pallina");
 assert.ok(GUIDE.pallina.every((step) => (step.props ?? []).every((prop) => prop.kind !== "star") && step.pet.pose !== "starMouth"), "pallina: la guida non usa la stella di Riporto");
+assert.equal(GUIDE.nascondino[0].pet.pose, "hidden", "nascondino: la prima figura mostra il tunnel vuoto, senza il peluche");
+assert.equal(GUIDE.nascondino[0].hand, undefined, "nascondino: la prima figura non invita a toccare il tunnel");
+assert.equal(GUIDE.nascondino[1].pet.pose, "peek", "nascondino: la seconda figura usa il muso incorporato");
 for (const id of GAME_IDS) {
   assert.equal(GUIDE[id].length, 2);
   for (const s of GUIDE[id]) {
@@ -41,9 +44,9 @@ const oldWin = { ...EMPTY_RECORDS, stelle: { nascondino: 3 } };
 assert.ok(needsGuide("nascondino", oldWin, "carla", store), "il vecchio salvataggio non conta come nuova guida vista");
 rememberGuide("nascondino", "carla", store);
 assert.ok(!needsGuide("nascondino", oldWin, "carla", store), "dopo la nuova guida resta registrata");
-/* la revisione a tre uscite si mostra una volta anche a chi aveva visto la versione precedente */
-m.set("nina-come-si-gioca-v1", JSON.stringify({ carla: ["nascondino-3"] }));
-assert.ok(needsGuide("nascondino", oldWin, "carla", store), "la guida a tre fori non è nascosta dalla revisione precedente");
+/* la revisione fotografica si mostra una volta anche a chi aveva visto la versione precedente */
+m.set("nina-come-si-gioca-v1", JSON.stringify({ carla: ["nascondino-4"] }));
+assert.ok(needsGuide("nascondino", oldWin, "carla", store), "la nuova guida non è nascosta dalla revisione precedente");
 rememberGuide("nascondino", "carla", store);
 assert.ok(!needsGuide("nascondino", oldWin, "carla", store), "la guida a tre fori resta registrata");
 /* anche la nuova guida di Riporto mostra la stella una volta a chi conosceva la versione con la palla */

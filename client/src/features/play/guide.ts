@@ -5,7 +5,7 @@ import { recordStars, type GameRecords } from "./gameRecords";
 import type { CharacterId } from "../../engine/types";
 import { parseGameDifficulty, type GameDifficulty } from "../../../../shared/gameDifficulty";
 
-export type GuidePose = "sit" | "crouch" | "leap" | "run" | "walk" | "bat" | "bow" | "tug" | "happy" | "chew" | "peek" | "inBox" | "ballMouth" | "starMouth";
+export type GuidePose = "sit" | "crouch" | "leap" | "run" | "walk" | "bat" | "bow" | "tug" | "happy" | "chew" | "peek" | "hidden" | "inBox" | "ballMouth" | "starMouth";
 export type GuideProp = "ball" | "star" | "lure" | "rope" | "butterfly" | "puddle" | "cloth" | "cup" | "bone" | "slipper" | "tunnel";
 /** Il gesto da fare: la manina si muove così e una freccia lo dice anche da ferma. */
 export type GuideMove = "sides" | "up" | "down" | "away" | "throw" | "tap" | "still";
@@ -42,7 +42,7 @@ export const GUIDE: Record<GameId, readonly [GuideStep, GuideStep]> = {
     { caption: "Salta? Vola su!", pet: { pose: "leap", x: -0.42, y: 0.12 }, props: [{ kind: "butterfly", x: 0.6, y: 0.86, w: 0.72 }], hand: { x: 0.82, y: 1.0, move: "up" } },
   ],
   nascondino: [
-    { caption: "Si nasconde nel tunnel", pet: { pose: "walk", x: -0.9 }, props: [{ kind: "tunnel", x: 0.55, y: 0.04, w: 1.65 }], hand: { x: 0.55, y: 0.5, move: "still" } },
+    { caption: "Si nasconde nel tunnel", pet: { pose: "hidden", x: 0.55 }, props: [{ kind: "tunnel", x: 0.55, y: 0.04, w: 1.65 }] },
     { caption: "Esce a caso? Tocca!", pet: { pose: "peek", x: 0.55, y: 0.18 }, props: [{ kind: "tunnel", x: 0.55, y: 0.04, w: 1.65 }], hand: { x: 0.55, y: 0.65, move: "tap" }, happy: true },
   ],
   riporto: [
@@ -66,7 +66,7 @@ export const GUIDE: Record<GameId, readonly [GuideStep, GuideStep]> = {
 const KEY = "nina-come-si-gioca-v1";
 /** giochi rifatti da capo: le figure nuove si rivedono una volta anche se il vecchio gioco si conosceva */
 const REDONE: readonly GameId[] = ["corda", "acqua", "nascondino", "riporto"];
-const mark = (id: GameId) => id === "nascondino" ? "nascondino-4" : REDONE.includes(id) ? `${id}-2` : id;
+const mark = (id: GameId) => id === "nascondino" ? "nascondino-5" : REDONE.includes(id) ? `${id}-2` : id;
 type Store = Pick<Storage, "getItem" | "setItem">;
 const local = (): Store | null => { try { return window.localStorage; } catch { return null; } };
 
@@ -81,7 +81,7 @@ const listOf = (all: Record<string, unknown>, profileId: string): string[] => {
   if (!Array.isArray(v)) return [];
   return v.filter((x): x is string => typeof x === "string").map((x) => {
     /* Il vecchio «percorsi» era la guida del vecchio gioco: diventa il nome base;
-       le revisioni successive usano marcatori come «nascondino-4» e «riporto-2». */
+       le revisioni successive usano marcatori come «nascondino-5» e «riporto-2». */
     const id = canonicalGameId(x);
     return id && !x.includes("-") ? id : x;
   });

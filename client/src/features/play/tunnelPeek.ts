@@ -1,6 +1,6 @@
-// Nove overlay già ritagliati: tre per pet e uno per ciascuna uscita.
-// Il muso e il bordo del tunnel sono già dentro ogni WebP; il client non
-// deve più ritagliare una sprite completa a runtime.
+// Nove immagini complete di Nascondino: tre per pet, una per ciascuna uscita.
+// Ogni WebP contiene già il tunnel fotografico e il muso nel foro corretto.
+// Il client non deve più ritagliare una sprite completa a runtime.
 import type { PetId } from "../../../../shared/gameCatalog";
 import type { TunnelHole } from "./tunnel";
 import ninaStart from "../../assets/nascondino/nina-start.webp";

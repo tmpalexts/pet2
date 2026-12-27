@@ -1,4 +1,4 @@
-/** Inventario delle sprite di Nascondino: tre uscita per ciascun peluche, nove file in totale. */
+/** Inventario delle immagini complete di Nascondino: tre uscite per ciascun peluche, nove file in totale. */
 import assert from "node:assert/strict";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
@@ -10,11 +10,11 @@ const expected = [
   "cookie-end.webp", "cookie-middle.webp", "cookie-start.webp",
   "nina-end.webp", "nina-middle.webp", "nina-start.webp",
 ];
-assert.deepEqual(readdirSync(assetDir).sort(), expected, "Nascondino deve contenere esattamente 3 sprite per pet e 9 in totale");
+assert.deepEqual(readdirSync(assetDir).sort(), expected, "Nascondino deve contenere esattamente 3 immagini complete per pet e 9 in totale");
 
 for (const file of expected) {
   const data = readFileSync(path.join(assetDir, file));
-  assert.ok(data.length > 1000, `${file}: WebP non vuoto`);
+  assert.ok(data.length > 50000, `${file}: immagine completa del tunnel, non un ritaglio piccolo`);
   assert.equal(data.subarray(0, 4).toString("ascii"), "RIFF", `${file}: intestazione RIFF`);
   assert.equal(data.subarray(8, 12).toString("ascii"), "WEBP", `${file}: formato WebP`);
 }
@@ -35,9 +35,14 @@ for (const file of [
 ]) assert.ok(!existsSync(path.join(root, file)), `${file}: vecchio asset rimosso`);
 
 const imports = readFileSync(path.join(root, "client/src/features/play/tunnelPeek.ts"), "utf8");
-assert.equal((imports.match(/assets\/nascondino\//g) ?? []).length, 9, "il client importa esattamente 9 overlay");
+assert.equal((imports.match(/assets\/nascondino\//g) ?? []).length, 9, "il client importa esattamente 9 immagini complete");
 for (const pet of ["nina", "buddy", "cookie"]) for (const hole of ["start", "middle", "end"]) {
-  assert.ok(imports.includes(`${pet}-${hole}.webp`), `${pet}-${hole}: overlay importato`);
+  assert.ok(imports.includes(`${pet}-${hole}.webp`), `${pet}-${hole}: immagine completa importata`);
 }
+for (const pet of ["nina", "buddy", "cookie"]) {
+  assert.ok(existsSync(path.join(root, `sprite-src-nascondino/${pet}-nascondi.webp`)), `${pet}: sorgente della posa laterale presente`);
+}
+const generator = readFileSync(path.join(root, "scripts/prepara-nascondino.py"), "utf8");
+assert.ok(generator.includes("def make_composites"), "il generatore produce le immagini complete");
 
-console.log("✓ Asset Nascondino: 9 overlay, tunnel e Riporto separati OK");
+console.log("✓ Asset Nascondino: 9 immagini complete, tunnel e Riporto separati OK");

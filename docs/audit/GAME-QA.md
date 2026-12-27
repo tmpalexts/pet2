@@ -130,13 +130,14 @@ Nel motore `V3` significa vittoria con 3 cuori, `V2` vittoria con 2 cuori; `D0`/
 
 ## Integrazione Nascondino/Riporto — prova browser
 
-Data: 23 dicembre 2026. Verifica su demo Vite isolata e sul build statico di `docs/`, con Chromium headless shell, viewport **390×844** ed eventi touch; non è una prova su dispositivi fisici.
+Aggiornamento del 23 dicembre 2026. Verifiche su Vite e sul build statico di `docs/`, con Chromium headless shell, viewport desktop **1280×900** e telefono **390×844**, mouse ed eventi touch; non sono prove su dispositivi fisici.
 
-- **Nascondino, Nina/Buddy/Cookie:** ogni partita raggiunge `esito:"vinta"` con **7 `peek`** e tutti i fori `start`, `middle`, `end`. Due tocchi intenzionalmente errati producono `retreat → toTunnel → hide → peek`; dopo il ritiro è osservata la perdita di un cuore. Gli overlay sono caricati con URL reali senza `?import`, il front layer ha i fori corretti e non ci sono errori JavaScript.
-- **Riporto, Nina/Buddy/Cookie:** ogni partita completata con `esito:"vinta"`, **3 lanci e 3 offerte**. La stella e la posa specifica del personaggio sono caricate senza `?import`; durante `offer` l’oggetto non è duplicato nel layer degli oggetti. La ripetizione avvia una nuova sessione `riporto` con `kind:"star"`, senza riaprire il risultato.
-- Gli screenshot delle prime uscite dopo il caricamento, delle offerte e dei risultati sono stati ispezionati in scena per Nina, Buddy e Cookie. La matrice completa delle 81 combinazioni resta una prova del motore/browser di avvio, non una revisione manuale di tutte le partite.
-- Il probe finale sulla build statica è verde per tutte e sei le combinazioni (tre pet per modalità), incluse le ripetizioni. Log: `/tmp/vis/final-demo-nascondino-2.log` e `/tmp/vis/final-demo-riporto-2.log`; prove Vite: `/tmp/vis/final-nascondino-all-current.log` e `/tmp/vis/final-riporto-all-current.log`.
-- `play-session`: **701843 asserzioni** verdi nella suite unitaria corrente.
+- **Nascondino, Nina/Buddy/Cookie:** il tunnel fotografico è **1200×505** e le nove immagini complete contengono già tunnel e muso. Durante `peek` il client cambia soltanto l’immagine e nasconde il front layer; il disegno del corpo resta disattivato in tutte le fasi. Le prove desktop e telefono hanno toccato `start`, `middle` ed `end`, con `MOVEMENT []`, `propX` invariato e `ERRORS []`.
+- **Partite, punti e cuori:** sulla build statica ogni pet ha completato **7 `peek`**, coperto tutti e tre i fori, subito due ritiri con perdita di un cuore, raggiunto `esito:"vinta"` e ripetuto la partita con punti e cuori reimpostati. Log: `/tmp/vis/nascondino-demo-final-all.log`.
+- **Riporto, Nina/Buddy/Cookie:** sulla stessa build ogni partita completata con `esito:"vinta"`, **3 lanci e 3 offerte**. La stella e la posa specifica del personaggio sono caricate senza `?import`; durante `offer` l’oggetto non è duplicato nel layer degli oggetti. La ripetizione avvia una nuova sessione `riporto` con `kind:"star"`, senza riaprire il risultato. Log: `/tmp/vis/nascondino-demo-final-riporto.log`.
+- **Guida:** la prima figura mostra il tunnel vuoto senza il peluche; la seconda usa l’immagine completa con il muso. Il marcatore `nascondino-5` fa vedere la revisione anche a chi aveva già visto la guida precedente. Probe e screenshot: `/tmp/vis/nascondino-guide-static.log`.
+- Gli screenshot delle aperture, della guida e dei risultati sono stati ispezionati in scena per Nina, Buddy e Cookie su desktop e telefono. La matrice completa delle 81 combinazioni resta una prova del motore/browser di avvio, non una revisione manuale di tutte le partite.
+- `play-session`: **698871 asserzioni** verdi nella suite unitaria corrente; suite unitaria complessiva **523 asserzioni superate, 0 fallite** e test di integration verdi.
 
 La calibrazione manuale su dispositivi reali e su altre panche/scatole resta fuori da questa prova.
 
@@ -169,4 +170,4 @@ npm run build
 npm run build:demo
 ```
 
-Risultati finali del 23 dicembre 2026: `npm run typecheck` exit 0; `npm run test:unit` exit 0 (**523 asserzioni superate, 0 fallite**; `play-session` **701843**); `controlla-sprite.py --strict` exit 0 (**0 errori, 9 warning preesistenti**); `npm run build` e `npm run build:demo` exit 0 (solo avvisi di chunk oltre 500 kB); probe touch sulla demo statica exit 0 per Nina, Buddy e Cookie in Nascondino e Riporto.
+Risultati finali del 23 dicembre 2026: `npm run typecheck` exit 0; `npm run test:unit` exit 0 (**523 asserzioni superate, 0 fallite**; `play-session` **698871**); `npm run test:integration` exit 0; `controlla-sprite.py --strict` exit 0 (**0 errori, 9 warning preesistenti**); `npm run build` e `npm run build:demo` exit 0 (avvisi non bloccanti di chunk oltre 500 kB e commenti Rollup); probe touch sulla demo statica exit 0 per Nina, Buddy e Cookie in Nascondino e Riporto.

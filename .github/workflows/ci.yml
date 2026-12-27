@@ -32,3 +32,17 @@ jobs:
         run: npm test
       - name: Build client di produzione (in client/dist di CI)
         run: npm run build
+
+      - name: Installa Chromium per i controlli browser
+        if: runner.os == 'Linux'
+        run: npx playwright install --with-deps chromium
+      - name: Verifica giochi e immagini nella demo Pages
+        if: runner.os == 'Linux'
+        shell: bash
+        run: |
+          npm run build:demo
+          python3 -m http.server 5174 --bind 127.0.0.1 --directory docs >/tmp/pet2-demo-http.log 2>&1 &
+          server_pid=$!
+          trap 'kill "$server_pid" || true' EXIT
+          node -e 'setTimeout(() => {}, 1000)'
+          npm run test:browser

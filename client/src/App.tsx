@@ -306,6 +306,7 @@ import { needsGuide, rememberGuide } from "./features/play/guide";
 import { DifficultyPicker, ProgressPanel } from "./features/play/ProgressPanel";
 import { AmbientCycle } from "./features/room/AmbientCycle";
 import { FirstMinuteGuide } from "./features/onboarding/FirstMinuteGuide";
+import { advanceRitual, ritualMemory, type Ritual } from "./features/play/ourRitual";
 import { ambientStyleAtDate } from "./engine/ambientCycle";
 import { tintedSprite } from "./engine/spriteTint";
 import { applyResult, clearRecords, loadRecords, recordStars, saveRecords, EMPTY_RECORDS, type GameRecords } from "./features/play/gameRecords";
@@ -332,7 +333,7 @@ import { bellyFrame, scratchBelly, startBelly } from "./engine/belly";
 import maninaImg from "./assets/oggetti/manina.webp";
 import { BELLY_POINTS, openGames, pointsFor, prizePath, type Prize } from "../../shared/gameUnlocks";
 import { firstBellyNews, forgetKeptOpen, loadKeptOpen } from "./features/bond/unlockedGames";
-import { LockIcon, NextPrize, PrizeToast, pointsWord } from "./features/bond/PrizePath";
+import { LockIcon, NextPrize, PrizeToast } from "./features/bond/PrizePath";
 import ninaPallaImg from "./assets/oggetti/nina-palla.webp";
 import buddyPallaImg from "./assets/oggetti/buddy-palla.webp";
 import cookiePallaImg from "./assets/oggetti/cookie-palla.webp";
@@ -360,7 +361,7 @@ import { isOnPet, treatHidden, treatRange, treatSpot, TREAT_CHEW_MS, TREAT_MS } 
 import { Treat } from "./features/treat/Treat";
 import { GULP_MS, isIll, isThrow, startCare } from "./engine/sick";
 import { drawPlaster, drawDizzyStars } from "./features/treat/careArt";
-import { anyRecoveryActive, checkup, cured, debtClock, finishRecovery, MAX_LATE, plaster, plasterHint, plasterReady, recoveryActive, recoveryClock, takePill, visited, visitHint, visitReady, WRONGS_TO_ILL, type Owed } from "../../shared/illness";
+import { anyRecoveryActive, checkup, cured, finishRecovery, plaster, plasterHint, plasterReady, recoveryActive, recoveryClock, takePill, visited, visitHint, visitReady, WRONGS_TO_ILL } from "../../shared/illness";
 import { drawTreatInMouth, TREAT_IMG } from "./features/treat/treatArt";
 import { footY, hitLevel, landingLevel, levelOf, objectPlaces, roomLevels, seaSeatX, type LevelId } from "./engine/roomLevels";
 import { BOWL_ONLY, DRINK_POSE, WATER_ONLY, MEAL_MS, MEAL_POSES, mealChew, mealScale, mealStep, placeMeal, type MealPose } from "./engine/meal";
@@ -961,7 +962,7 @@ interface Particle { id: number; x: number; y: number; kind: "heart" | "fish" | 
 /** il giocattolo da muovere a mano: ognuno ha il suo */
 const TOY_LABEL: Record<CharacterId, string> = { nina: "Gomitolo", buddy: "Pallina a mano", cookie: "Carotina" };
 /** pulsante di un gioco nel menu: disegno sopra e nome sotto; con il telefono girato affiancati, per restare basso */
-const PICK = "flex min-h-11 flex-col items-center justify-center gap-0.5 rounded-xl bg-[#fff1f6] px-1.5 py-1.5 text-xs font-semibold text-[#5a2b47] ring-1 ring-pink-100 active:scale-95 landscape:flex-row landscape:gap-2.5";
+const PICK = "pet-game-choice flex min-h-11 flex-col items-center justify-center gap-0.5 rounded-xl bg-[#fff1f6] px-1.5 py-1.5 text-xs font-semibold text-[#5a2b47] ring-1 ring-pink-100 active:scale-95 landscape:flex-row landscape:gap-2.5";
 interface SessionViewData { id: string; kind: string; punti: number; vite: number; serie: number; gauge?: number; scudo?: boolean }
 
 export function App() {
@@ -973,6 +974,7 @@ export function App() {
   /* v23: picker dei giochi, oggetto della sessione in corso, dispetti da rimettere a posto */
   const [playPicker, setPlayPicker] = useState(false);
   const [progressOpen, setProgressOpen] = useState(false);
+  const progressFromShortcutRef = useRef(false);
   useEffect(() => { if (!playPicker) setProgressOpen(false); }, [playPicker]);
   useEffect(() => {
     const h = window.setInterval(() => {
@@ -993,9 +995,12 @@ export function App() {
   const sessionLayerRef = useRef<SessionLayerHandle | null>(null);
   const [sessionResult, setSessionResult] = useState<null | SessionResultView>(null);
   const [gameRecords, setGameRecords] = useState<GameRecords>(EMPTY_RECORDS);
+  const [ritual, setRitual] = useState<Ritual | null>(null);
   const [firstMinuteOpen, setFirstMinuteOpen] = useState(false);
   const [firstMinuteStep, setFirstMinuteStep] = useState<"cuddle" | "game" | "done">("cuddle");
   const [firstMinuteStars, setFirstMinuteStars] = useState(0);
+  const [firstMinuteInterrupted, setFirstMinuteInterrupted] = useState(false);
+  const [firstMinuteRecorded, setFirstMinuteRecorded] = useState(false);
   const firstMinuteGameRef = useRef(false);
   /* v23: mondo della casa (oggetti, sporco, cure) letto dalla mente ogni 300 ms, solo se cambia */
   const [homeView, setHomeView] = useState<null | { world: WorldState; day: number }>(null);
@@ -1084,7 +1089,7 @@ export function App() {
   const [settingsNotice, setSettingsNotice] = useState("");
   const [emotionUi, setEmotionUi] = useState<Emotion>("serena");
   const [characterUi, setCharacterUi] = useState<CharacterId>("nina");
-  useEffect(() => { setProgressOpen(false); }, [characterUi, activeProfileId]);
+  useEffect(() => { setProgressOpen(false); setRitual(null); }, [characterUi, activeProfileId]);
   const [ringUi, setRingUi] = useState<boolean>(() => readRingPrefs().enabled ?? false);
   const [ringStyleUi, setRingStyleUi] = useState<RingStyleId>(() => readRingPrefs().style);
   const ringPinnedRef = useRef<boolean>(readRingPrefs().enabled !== null);
@@ -2163,12 +2168,10 @@ export function App() {
     say(pickLine("sick"), 2800);
     return true;
   }
-  /* giochi chiusi perché sta male o perché c'è il castigo (shared/illness.ts): lo dice, e non parte niente */
+  /* Mentre è malato serve prima la cura; nessun blocco legato a debiti. */
   function gamesShut(): boolean {
-    const owed = owedRef.current;
-    if (isIll(sim.current)) say(pickLine("sickPlay"), 2800);
-    else if (owed?.late) say(`Niente giochi, {nome}: prima recuperiamo ${pointsWord(owed.left)}. Pappa e coccole ne danno.`, 4200);
-    else return false;
+    if (!isIll(sim.current)) return false;
+    say(pickLine("sickPlay"), 2800);
     return true;
   }
 
@@ -2274,13 +2277,17 @@ export function App() {
   function openFirstMinute() {
     firstMinuteGameRef.current = false;
     setFirstMinuteStars(0);
+    setFirstMinuteInterrupted(false);
+    setFirstMinuteRecorded(false);
     setFirstMinuteStep("cuddle");
     setFirstMinuteOpen(true);
   }
-  function completeFirstMinute(stars: number) {
+  function completeFirstMinute(stars: number, interrupted = false, recorded = false) {
     if (!firstMinuteGameRef.current) return;
     firstMinuteGameRef.current = false;
     setFirstMinuteStars(stars);
+    setFirstMinuteInterrupted(interrupted);
+    setFirstMinuteRecorded(recorded);
     setFirstMinuteStep("done");
     setFirstMinuteOpen(true);
   }
@@ -2330,10 +2337,9 @@ export function App() {
   function stopSessionUi() {
     const s = sim.current;
     const guided = firstMinuteGameRef.current;
-    const sess = s.session;
     endSession(s);
     setSessionView(null);
-    if (guided) completeFirstMinute(sess ? sessionStars(sess) : 0);
+    if (guided) completeFirstMinute(0, true);
   }
   /* eventi della sessione: parole, suoni, punteggio, dispetti (mente), bagno */
   handleSessionEventRef.current = (id, event, sess) => {
@@ -2368,12 +2374,12 @@ export function App() {
     if (fromChat) setChatMsgs((prev) => [...prev, { role: "nina", text: `${offerLabel(id)}: ${sessionEndLine(sess)}` }]);
     const esito = sess.esito ?? "pari";
     const stars = sessionStars(sess);
-    completeFirstMinute(stars);
-    if (sess.lastInput === undefined) return;
+    if (sess.lastInput === undefined) { completeFirstMinute(stars); return; }
     sim.current.thirsty = true; /* un gioco vero mette sete: appena si è riposato va a bere */
     const profile = activeProfileIdRef.current;
     const next = applyResult(loadRecords(profile), id, esito, stars, sim.current.character, sess.difficulty);
-    saveRecords(profile, next);
+    const recordsSaved = saveRecords(profile, next);
+    completeFirstMinute(stars, false, stars > 0 && recordsSaved);
     setGameRecords(next);
     setSessionResult({ id, esito, stars, serie: next.serie, gained: null, capReached: false });
     if (esito !== "vinta") { if (esito === "persa") sim.current.emotionOverride = "felice"; return; }
@@ -2514,7 +2520,6 @@ export function App() {
   const visitUntilRef = useRef(0);
   const pillAtRef = useRef<number | null>(null);
   const pillBusyRef = useRef(false);
-  const owedRef = useRef<Owed | null>(null);
   const [treatUi, setTreatUi] = useState<{ x: number; wait: number; coming: boolean } | null>(null);
   const wishSlotRef = useRef<WishSlotState>(createWishSlot());
   const wishKindRef = useRef<WishKind | null>(null);
@@ -2554,10 +2559,8 @@ export function App() {
 
   const bondUnlockedForActive: BondGiftId[] = (state?.bond?.[characterUi]?.unlockedIds ?? []) as BondGiftId[];
   const bondPoints = state?.bond?.[characterUi]?.points ?? 0;
-  /* il punteggio che ha già aperto dei premi: la pastiglia costa un punto, ma non li richiude */
+  /* il punteggio migliore conserva i premi già aperti */
   const bestPoints = state?.bond?.[characterUi]?.best ?? bondPoints;
-  const owed: Owed | null = state?.bond?.[characterUi]?.owed ?? null;
-  owedRef.current = owed;
   const health = healthOf(homeView?.world, characterUi);
   const recovering = recoveryActive(health, wallUi);
   const bondFull = state?.bond?.[characterUi]?.dayFull ?? false;
@@ -3010,7 +3013,7 @@ export function App() {
     goToTreat();
   }
 
-  /* ---- Pastiglia: c'è solo quando è malato. Si tocca o si trascina su di lui; costa 1 punto, lo toglie il server ---- */
+  /* Pastiglia gratuita: si tocca o si trascina sul peluche quando è malato. */
   function syncPill() {
     const s = sim.current;
     if (!isIll(s) || s.sleeping || s.mode !== "sick" || mustGiveNameRef.current) {
@@ -3130,34 +3133,15 @@ export function App() {
     flushMindRef.current();
     say(checkup(healthOf(s.mindMeta.mondo, s.character), s), 5200);
   };
-  /* notizie dal motore: ogni torto si salva subito; tempo scaduto = un punto in meno e giochi chiusi */
+  /* Ogni cambiamento di salute si salva; gli eventi di scadenza legacy non applicano penalità. */
   healthNewsRef.current = (news) => {
     scheduleMindRef.current();
     if (news === "ill") {
       flushMindRef.current(); setPlayPicker(false); setWishUi(null);
       if (sim.current.mode === "game") stopInteractivePlayLocal(true);
-      return;
     }
     if (news === "shield") setGain({ text: "Spavento annullato dalla visita", id: performance.now() });
-    if (news !== "late") return;
-    const profile = activeProfileIdRef.current, pet = sim.current.character;
-    api.health({ event: "late" }).then((res) => {
-      if (activeProfileIdRef.current !== profile || sim.current.character !== pet) return;
-      queryClient.setQueryData(["pet"], { state: res.state });
-      const left = res.state.bond[pet].owed?.left;
-      setPlayPicker(false);
-      if (left) say(`Tempo scaduto, {nome}: un punto in meno e niente giochi. Da recuperare: ${pointsWord(left)}, con pappa e coccole.`, 5200);
-    }).catch(() => { /* server non raggiungibile: il conto riparte e ci riprova da solo */ });
   };
-  const owedSeenRef = useRef<{ who: string; owed: Owed | null } | null>(null);
-  useEffect(() => {
-    if (!state?.bond) return;
-    const before = owedSeenRef.current, who = `${activeProfileId}:${characterUi}`;
-    owedSeenRef.current = { who, owed };
-    if (before?.who !== who || !before.owed || owed) return;
-    burst("star", 8);
-    say(before.owed.late ? "Punti recuperati, {nome}! I giochi sono di nuovo aperti." : "Punto recuperato, {nome}! Siamo pari.", 3600);
-  }, [owed?.left, owed?.late, activeProfileId, characterUi, Boolean(state?.bond)]); // eslint-disable-line react-hooks/exhaustive-deps
 
   /* arrivato: sale sul cuscino a fare le fusa, o si acciambella per il riposino */
   function settleOnGift(gift: UsableGift) {
@@ -3282,6 +3266,7 @@ export function App() {
       s.vx = 0; s.dir = dec.dir ?? 1; s.face = s.dir;
       s.lastInteract = now; s.lastCall = now; s.lastLocalActionAt = now;
       benefitFrom(id);
+      recordProgressEvent("room_visit", undefined, { kind: "autonomy", title: id === "tazza" ? "Un sorso insieme" : "Il profumo del fiore", text: id === "tazza" ? "Una pausa vicino alla tazza." : "Un momento tranquillo vicino al fiore." });
       return;
     }
     if (dec.kind === "start_play") {
@@ -3809,28 +3794,38 @@ export function App() {
      alla posa idle = "non cambia clip" sul telefono). */
   useEffect(() => {
     let cancelled = false;
-    const loadDef = (def: FrameDef) => new Promise<void>((resolve) => {
-      const img = new Image();
-      img.decoding = "async";
-      img.src = def.retries > 0 ? `${def.src}${def.src.includes("?") ? "&" : "?"}v=${BUILD_VERSION}-${def.retries}` : def.src;
-      def.img = img;
-      const ok = () => { def.broken = false; resolve(); };
-      const fail = () => {
-        def.broken = true;
-        if (def.retries < 3) {
-          def.retries += 1;
-          def.nextRetry = performance.now() + 700 * def.retries;
-          window.setTimeout(() => { if (!cancelled) void loadDef(def); }, 700 * def.retries);
-        }
-        resolve();
-      };
-      img.onerror = fail;
-      if (typeof img.decode === "function") {
-        img.decode().then(ok, () => { if (img.complete && img.naturalWidth > 0) ok(); else fail(); });
-      } else {
-        img.onload = ok;
-      }
-    });
+    /* Richieste contemporanee della stessa posa condividono un solo decode.
+       Le chiamate da cambio profilo/specie non sostituiscono immagini ancora in caricamento. */
+    const inFlight = new Map<FrameDef, Promise<void>>();
+    const loadDef = (def: FrameDef): Promise<void> => {
+      if (!def.broken && def.img?.complete && def.img.naturalWidth > 0) return Promise.resolve();
+      const pending = inFlight.get(def);
+      if (pending) return pending;
+      const job = new Promise<void>((resolve) => {
+        const img = new Image();
+        img.decoding = "async";
+        let settled = false;
+        const finish = (ok: boolean) => {
+          if (settled) return;
+          settled = true;
+          def.broken = !ok;
+          if (!ok && def.retries < 3) {
+            def.retries += 1;
+            def.nextRetry = performance.now() + 700 * def.retries;
+            window.setTimeout(() => { if (!cancelled) void loadDef(def); }, 700 * def.retries);
+          }
+          resolve();
+        };
+        img.onerror = () => finish(false);
+        img.onload = () => finish(true);
+        def.img = img;
+        img.src = def.retries > 0 ? `${def.src}${def.src.includes("?") ? "&" : "?"}v=${BUILD_VERSION}-${def.retries}` : def.src;
+        if (typeof img.decode === "function") void img.decode().then(() => finish(true), () => { if (img.complete) finish(img.naturalWidth > 0); });
+      });
+      inFlight.set(def, job);
+      void job.finally(() => { if (inFlight.get(def) === job) inFlight.delete(def); });
+      return job;
+    };
     (window as unknown as { __ninaReloadFrame?: (d: FrameDef) => void }).__ninaReloadFrame = (d) => { void loadDef(d); };
     // Carica subito solo la specie attiva; gli altri set arrivano quando il
     // personaggio viene scelto, senza download iniziali non necessari.
@@ -4626,7 +4621,7 @@ if (zzzRef.current) {
           weekday: new Date().getDay(),
           wallMs: Date.now(),
           reduced,
-          owed: owedRef.current !== null && owedRef.current.late < MAX_LATE,
+          owed: false,
           leakAllowed: canLeak(s.mindMeta.mondo, Date.now()),
           soundEnabled: soundRef.current,
           mustGiveName: mustGiveNameRef.current,
@@ -4700,6 +4695,7 @@ if (zzzRef.current) {
     petOverride?: CharacterId,
   ) => {
     const pet = petOverride ?? sim.current.character;
+    if (mindLoadedRef.current) setRitual((current) => advanceRitual(current, pet, event));
     const now = Date.now();
     homeMutate((current) => {
       const bond = stateRef.current?.bond?.[pet];
@@ -5249,13 +5245,19 @@ if (zzzRef.current) {
     if (soundRef.current) playSound(a === "miagolio" ? curDef().voiceSound : "cuddle", sim.current.character);
   };
 
+  function closeProgress() {
+    setProgressOpen(false);
+    if (progressFromShortcutRef.current) setPlayPicker(false);
+    progressFromShortcutRef.current = false;
+  }
+
   /* Esc chiude quello che sta sopra a tutto, una cosa alla volta */
   const escapeRef = useRef<() => boolean>(() => false);
   escapeRef.current = () => {
     if (editingName) setEditingName(false);
     else if (settingsOpen) closeSettings();
     else if (chatOpen) closeChat();
-    else if (progressOpen) setProgressOpen(false);
+    else if (progressOpen) closeProgress();
     else if (playPicker) setPlayPicker(false);
     else if (bondCelebration && !health.malato) closePrize();
     else return false;
@@ -5354,7 +5356,7 @@ if (zzzRef.current) {
   /* l'oggetto che servirebbe adesso luccica, se l'attesa è passata e non c'è già un regalo che luccica */
   const objectHint: ObjId | null = sessionView || playUi || giftHint || sleepingUi || statsUi.anger > 0 ? null
     : (["tazza", "vaso"] as const).find((id) => (id === "tazza" ? statsUi.satiety : statsUi.happiness) < 55 && performance.now() > (objectReadyRef.current[id] ?? 0)) ?? null;
-  const wishShown = sessionView || sessionResult || message || statsUi.anger > 0 || health.malato || recovering || (owed?.late && wishUi === "play") ? null : wishUi; /* il desiderio aspetta la fine del gioco, del broncio e di quello che sta dicendo */
+  const wishShown = sessionView || sessionResult || message || statsUi.anger > 0 || health.malato || recovering ? null : wishUi; /* il desiderio aspetta la fine del gioco, del broncio e di quello che sta dicendo */
   useLayoutEffect(measureUi, [gameOn, slimHud, sessionView?.id, sessionResult, statsUi.anger > 0, sleepingUi]);
   useLayoutEffect(() => {
     const el = bubbleRef.current;
@@ -5387,12 +5389,12 @@ if (zzzRef.current) {
   };
 
   const buttons: { action: ActionKind; label: string; icon: ReactNode; bg: string; aria: string }[] = [
-    { action: "feed", label: "Pappa", icon: characterUi === "buddy" ? <BoneIcon className="h-6 w-6" /> : characterUi === "cookie" ? <CarrotIcon className="h-6 w-6" /> : <FishIcon className="h-6 w-6" />, bg: "#f59e0b", aria: `Dai la pappa a ${charDef.name}` },
-    { action: "cuddle", label: "Coccole", icon: <HeartIcon className="h-6 w-6" />, bg: "#ec4899", aria: `Coccola ${charDef.name}` },
-    { action: "play", label: playUi ? "Ferma gioco" : "Gioca", icon: characterUi === "buddy" ? <BallIcon className="h-6 w-6" /> : characterUi === "cookie" ? <CarrotIcon className="h-6 w-6" /> : <YarnIcon className="h-6 w-6" />, bg: playUi ? "#f97316" : "#10b981", aria: playUi ? "Ferma gioco" : `Gioca con ${charDef.name} in modo interattivo` },
+    { action: "feed", label: "Pappa", icon: characterUi === "buddy" ? <BoneIcon className="h-6 w-6" /> : characterUi === "cookie" ? <CarrotIcon className="h-6 w-6" /> : <FishIcon className="h-6 w-6" />, bg: "#ac683c", aria: `Dai la pappa a ${charDef.name}` },
+    { action: "cuddle", label: "Coccole", icon: <HeartIcon className="h-6 w-6" />, bg: "#aa526c", aria: `Coccola ${charDef.name}` },
+    { action: "play", label: playUi ? "Ferma gioco" : "Gioca", icon: characterUi === "buddy" ? <BallIcon className="h-6 w-6" /> : characterUi === "cookie" ? <CarrotIcon className="h-6 w-6" /> : <YarnIcon className="h-6 w-6" />, bg: playUi ? "#b25d40" : "#46816b", aria: playUi ? "Ferma gioco" : `Gioca con ${charDef.name} in modo interattivo` },
     sleepingUi
-      ? { action: "wake", label: "Sveglia", icon: <SunIcon className="h-6 w-6" />, bg: "#8b5cf6", aria: `Sveglia ${charDef.name}` }
-      : { action: "sleep", label: "Nanna", icon: <MoonIcon className="h-6 w-6" />, bg: "#6366f1", aria: `Metti ${charDef.name} a dormire` },
+      ? { action: "wake", label: "Sveglia", icon: <SunIcon className="h-6 w-6" />, bg: "#726da2", aria: `Sveglia ${charDef.name}` }
+      : { action: "sleep", label: "Nanna", icon: <MoonIcon className="h-6 w-6" />, bg: "#726da2", aria: `Metti ${charDef.name} a dormire` },
   ];
 
   const loading = pet.isPending || !spritesReady;
@@ -5515,11 +5517,11 @@ if (zzzRef.current) {
           />
         )}
         {playPicker && !progressOpen && (
-          <div data-ui data-testid="play-picker" role="dialog" aria-label="Scegli un gioco" className={`absolute z-[30] overflow-y-auto rounded-2xl bg-white/95 p-2 shadow-lg ring-1 ring-pink-200 ${wideRoomUi ? "left-auto right-4 w-[min(720px,max(320px,38vw))]" : "left-2 right-2"}`} style={wideRoomUi ? { top: 104, bottom: "auto", maxHeight: "calc(100% - 216px)" } : { top: 104, bottom: "auto", maxHeight: "min(42dvh, calc(100% - 220px))" }}>
+          <div data-ui data-testid="play-picker" role="dialog" aria-label="Scegli un gioco" className={`pet-game-picker absolute z-[30] overflow-y-auto rounded-2xl bg-white/95 p-2 shadow-lg ring-1 ring-pink-200 ${wideRoomUi ? "left-auto right-4 w-[min(720px,max(320px,38vw))]" : "left-2 right-2"}`} style={wideRoomUi ? { top: 104, bottom: "auto", maxHeight: "calc(100% - 216px)" } : { top: 104, bottom: "auto", maxHeight: "min(42dvh, calc(100% - 220px))" }}>
             <div className="sticky top-0 z-10 mb-1 flex items-center justify-between gap-2 bg-white/95 px-1 py-1">
-              <span className="text-xs font-semibold text-[#5a2b47]">Che gioco facciamo?{gameRecords.serie >= 2 ? ` · ${gameRecords.serie} vittorie di fila` : ""}</span>
+              <div className="pet-game-heading"><span>GIOCHIAMO INSIEME</span><strong>Scegli un gioco</strong>{gameRecords.serie >= 2 && <small>{gameRecords.serie} vittorie di fila</small>}</div>
               <div className="flex shrink-0 items-center gap-1">
-                <button type="button" data-testid="open-progress" onClick={() => setProgressOpen(true)} className="min-h-11 rounded-full bg-pink-50 px-3 text-xs font-bold text-[#6b2f50]">Ricordi e obiettivi</button>
+                <button type="button" data-testid="open-progress" onClick={() => { progressFromShortcutRef.current = false; setProgressOpen(true); }} className="min-h-11 rounded-full bg-pink-50 px-3 text-xs font-bold text-[#6b2f50]">Ricordi e obiettivi</button>
                 <button type="button" aria-label="Chiudi" onClick={() => setPlayPicker(false)} className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full px-2 text-xl text-[#5a2b47]">×</button>
               </div>
             </div>
@@ -5553,7 +5555,7 @@ if (zzzRef.current) {
               </button>
               {[...modesFor(characterUi)].sort((a, b) => Number(gamesOpen.includes(b.id)) - Number(gamesOpen.includes(a.id)) || pointsFor(characterUi, a.id) - pointsFor(characterUi, b.id)).map((m) => !gamesOpen.includes(m.id) ? (
                 <button key={m.id} type="button" data-testid={`play-mode-${m.id}`} data-locked="true" onClick={() => setLockedTap(m.id)} aria-label={`${m.label}, chiuso: si apre a ${pointsFor(characterUi, m.id)} punti di Legame`} className={`${PICK} bg-black/5 text-[#7a5f6f] ring-black/5`}>
-                  <span className="opacity-45 grayscale"><GameIcon id={m.id} character={characterUi} /></span>
+                  <span className={m.id === "agguato" ? "opacity-100" : "opacity-45 grayscale"}><GameIcon id={m.id} character={characterUi} /></span>
                   <span className="flex flex-col items-center gap-0.5">
                   <span>{m.label}</span>
                   <span className="flex items-center gap-0.5 whitespace-nowrap text-[11px] font-bold"><LockIcon className="h-3 w-3" />{pointsFor(characterUi, m.id)} punti</span>
@@ -5577,11 +5579,21 @@ if (zzzRef.current) {
             world={homeView.world}
             pet={characterUi}
             petName={charDef.name}
+            petThumb={charDef.thumb}
             day={homeView.day}
             bondBest={bestPoints}
             availableGames={goalGamesOpen}
+            ideaContext={{ ...statsUi, sleeping: sleepingUi, unavailable: Boolean(health.malato || recovering), gamesBlocked: false }}
             onChange={homeMutate}
-            onClose={() => setProgressOpen(false)}
+            onTogetherAction={(action) => {
+              if (blockRecovery()) return;
+              if (action === "play" && gamesShut()) return;
+              setProgressOpen(false);
+              setPlayPicker(false);
+              if (action === "play") startSessionUi("pallina");
+              else applyLocalAction(action);
+            }}
+            onClose={closeProgress}
           />
         )}
 
@@ -5767,9 +5779,8 @@ if (zzzRef.current) {
             mood={!state ? "Sta arrivando…" : emotionLabelFor(shownEmotion, charDef.masc).replace(" di coccole", "") /* breve: intero sta nelle impostazioni */} moodColor={EMOTION_META[shownEmotion].ring}
             health={{
               state: recovering ? "dorme per recuperare." : health.malato ? "sta male, serve la pastiglia." : health.torti ? `${health.torti} ${health.torti === 1 ? "spavento" : "spaventi"} su ${WRONGS_TO_ILL}.` : "tutto bene.",
-              note: recovering ? `Recupero: ${recoveryClock(health, wallUi)}. Nessuna azione per 30 minuti.` : health.malato ? "Pastiglia: costa 1 punto" : !owed ? null
-                : `${owed.late ? "Castigo, niente giochi. " : ""}Da recuperare: ${pointsWord(owed.left)}${owed.late < MAX_LATE ? ` in ${debtClock(health)}` : ""}`,
-              stern: recovering || (!health.malato && Boolean(owed?.late)),
+              note: recovering ? `Recupero: ${recoveryClock(health, wallUi)}. Nessuna azione per 30 minuti.` : health.malato ? "Tocca la pastiglia gratuita sul tappeto per guarire." : null,
+              stern: recovering,
               scares: !recovering && !health.malato && health.torti ? { n: health.torti, of: WRONGS_TO_ILL, hint: plasterHint(health) } : null,
               visit: recovering || health.malato ? null : visitHint(health, Date.now()),
               onVisit: recovering || sleepingUi || !visitReady(health, Date.now()) ? null : askVisit,
@@ -5791,15 +5802,15 @@ if (zzzRef.current) {
         </header>
 
         {mustGiveName && (
-          <div data-ui data-testid="name-gate-modal" className="absolute inset-0 z-40 flex items-center justify-center overflow-y-auto bg-[#4c2340]/38 px-3 py-4 backdrop-blur-[2px] touch-pan-y" role="dialog" aria-modal="true" aria-label="Come posso chiamarti?" style={{ touchAction: "pan-y pinch-zoom" }}>
+          <div data-ui data-testid="name-gate-modal" className="pet-welcome-overlay absolute inset-0 z-40 flex items-center justify-center overflow-y-auto bg-[#4c2340]/38 px-3 py-4 backdrop-blur-[2px] touch-pan-y" role="dialog" aria-modal="true" aria-label="Come posso chiamarti?" style={{ touchAction: "pan-y pinch-zoom" }}>
             <form
-              className="bubble-pop my-auto w-full max-w-[356px] rounded-[1.8rem] bg-white p-4 text-center shadow-2xl ring-1 ring-pink-100"
+              className="pet-welcome-card bubble-pop my-auto w-full max-w-[390px] rounded-[1.8rem] bg-white p-4 text-center shadow-2xl ring-1 ring-pink-100"
               onSubmit={(e) => { e.preventDefault(); submitFirstName(); }}
             >
-              <h2 className="font-display text-[22px] font-extrabold leading-tight text-[#33202e]">Come posso chiamarti?</h2>
-              <p className="mt-1 text-[13px] font-semibold leading-snug text-[#7c4a63]">
-                Il tuo amico di peluche vuole conoscerti davvero e chiamarti col tuo nome.
-              </p>
+              <div className="pet-welcome-eyebrow"><span aria-hidden="true">✦</span> LA TUA CASA DEI PELUCHE <span aria-hidden="true">✦</span></div>
+              <h2 className="pet-welcome-title">Una piccola amicizia,<br /><em>tutta da scoprire.</em></h2>
+              <p className="pet-welcome-subtitle">Scegli il tuo amico e cominciate la vostra storia, un giorno alla volta.</p>
+              <div className="pet-welcome-divider"><span>01</span> SCEGLI IL TUO COMPAGNO</div>
               <div className="mt-3 grid grid-cols-3 gap-2" role="group" aria-label="Scegli il tuo peluche per cominciare">
                 {(["nina", "buddy", "cookie"] as CharacterId[]).map((id) => {
                   const bdef = CHARACTERS[id];
@@ -5813,34 +5824,33 @@ if (zzzRef.current) {
                       aria-pressed={active}
                       aria-label={`Scegli ${dname} come primo compagno`}
                       onClick={() => chooseGateSpecies(id)}
-                      className={`flex min-w-0 flex-col items-center gap-0.5 rounded-2xl px-1.5 py-2.5 transition active:scale-95 ${active ? "bg-pink-50 ring-2 ring-[var(--shell)] shadow-sm" : "bg-[#faf6f8] ring-1 ring-pink-100 hover:bg-pink-50/50"}`}
+                      className={`pet-character-card flex min-w-0 flex-col items-center gap-0.5 rounded-2xl px-1.5 py-2.5 transition active:scale-95 ${active ? "bg-pink-50 ring-2 ring-[var(--shell)] shadow-sm" : "bg-[#faf6f8] ring-1 ring-pink-100 hover:bg-pink-50/50"}`}
                     >
-                      <img src={bdef.thumb} alt="" draggable={false} className="h-14 w-auto object-contain min-[380px]:h-16" />
+                      <span className="pet-character-art"><img src={bdef.thumb} alt="" draggable={false} className="h-14 w-auto object-contain min-[380px]:h-16" /></span>
                       <span className="mt-0.5 max-w-full truncate font-display text-[13.5px] font-extrabold text-[#33202e]">{dname}</span>
                       <span className="text-center text-[10px] font-semibold leading-tight text-[#8a6a7d]">{COMPANION_PERSONAS[id].cardTag}</span>
                     </button>
                   );
                 })}
               </div>
-              <p className="mt-2.5 text-[12px] font-medium leading-snug text-[#7c4a63]">
+              <p className="pet-welcome-description mt-2.5 text-[12px] font-medium leading-snug text-[#7c4a63]">
                 {COMPANION_PERSONAS[gateSpecies].welcomeBlurb}
               </p>
               <label className="mt-3 block text-left">
-                <span className="mb-1.5 block pl-3 text-[12px] font-extrabold text-[#5c3650]">Il tuo nome</span>
+                <span className="pet-welcome-divider"><span>02</span> COME POSSO CHIAMARTI?</span>
                 <input
                   aria-label="Il tuo nome"
                   data-testid="first-name-input"
                   value={nameDraft}
                   onChange={(e) => { setNameDraft(e.target.value); setNameError(""); }}
-                  placeholder="Scrivi qui il tuo nome…"
+                  placeholder="Il tuo nome"
                   autoComplete="given-name"
-                  autoFocus
                   name="name"
-                  className="w-full rounded-full border-2 border-pink-200 bg-[#fff7fb] px-4 py-3 text-center font-display text-[18px] font-bold text-[#33202e] focus:border-[var(--shell)]"
+                  className="pet-welcome-input w-full rounded-full border-2 border-pink-200 bg-[#fff7fb] px-4 py-3 text-center font-display text-[18px] font-bold text-[#33202e] focus:border-[var(--shell)]"
                 />
               </label>
               {nameError && <p role="alert" className="mt-2 text-[12.5px] font-semibold text-rose-600">{nameError}</p>}
-              <button type="submit" disabled={firstNameSave.isPending || saveName.isPending || !nameDraft.trim()} className="mt-3 w-full rounded-full bg-[var(--shell)] py-3 font-display text-[16px] font-extrabold text-white shadow-md transition active:scale-95 disabled:opacity-50">
+              <button type="submit" disabled={firstNameSave.isPending || saveName.isPending || !nameDraft.trim()} className="pet-welcome-submit mt-3 w-full rounded-full bg-[var(--shell)] py-3 font-display text-[16px] font-extrabold text-white shadow-md transition active:scale-95 disabled:opacity-50">
                 {firstNameSave.isPending ? "Un attimo…" : "Inizia a giocare!"}
               </button>
               {profilesList.filter((pr) => pr.name.trim() && pr.id !== activeProfileId).length > 0 && (
@@ -5895,7 +5905,19 @@ if (zzzRef.current) {
           {notice ? (
             <p role="alert" className="rounded-full bg-black/55 px-4 py-1.5 text-xs font-semibold text-white">{notice}</p>
           ) : null}
-          <nav ref={dockRef} data-avoid aria-label={`Cosa vuoi fare con ${charDef.name}`} className="flex w-full max-w-[440px] items-stretch gap-1.5 rounded-[1.8rem] bg-black/40 p-1.5 backdrop-blur-sm min-[360px]:gap-2 min-[360px]:p-2">
+          {!mustGiveName && !settingsOpen && !chatOpen && !playPicker && !sessionView && !sessionResult && !firstMinuteOpen && !ritual && homeView && (
+            <div className="flex items-center justify-center gap-1.5">
+            <button type="button" data-testid="open-ritual" onClick={() => setRitual({ pet: characterUi, step: "cuddle" })} className="min-h-11 rounded-full bg-[#fff6ed] px-3 text-xs font-extrabold text-[#795047] shadow ring-1 ring-[#dfc4b7]">✧ Il nostro rito</button>
+            <button type="button" data-ui data-avoid data-testid="open-moments" onClick={() => { progressFromShortcutRef.current = true; setPlayPicker(true); setProgressOpen(true); }} className="pet-moments-shortcut" aria-label={`Apri i ricordi e le idee di ${charDef.name}`}>
+              <span className="pet-moments-icon" aria-hidden="true">✦</span><span>Il nostro diario</span><span className="pet-moments-arrow" aria-hidden="true">↗</span>
+            </button>
+            </div>
+          )}
+          {ritual && ritual.pet === characterUi && !firstMinuteOpen && !mustGiveName && !settingsOpen && !chatOpen && !playPicker && !sessionView && !sessionResult && <section data-testid="ritual-panel" aria-label="Il nostro rito" className="fixed right-2 top-[max(7.5rem,env(safe-area-inset-top))] z-[30] w-[min(220px,65vw)] rounded-2xl bg-[#fffaf3]/95 px-3 py-2 text-[#523c39] shadow ring-1 ring-[#ead6c8]">
+            <div className="flex items-center justify-between gap-2"><strong className="text-xs">✧ Il nostro rito · {ritual.step === "done" ? "completato" : ritual.step === "cuddle" ? "1/2" : "2/2"}</strong><button type="button" data-testid="ritual-close" onClick={() => setRitual(null)} className="min-h-9 px-2 text-xs font-bold underline">{ritual.step === "done" ? "Chiudi" : "Interrompi"}</button></div>
+            {ritual.step === "done" ? <p className="text-xs">Un piccolo momento tutto vostro. Lo ritrovi nel diario.</p> : <><p data-testid="ritual-memory" className="text-[11px] leading-snug">{ritualMemory(homeView?.world.album?.entries ?? [], characterUi)}</p><div className="mt-1 flex items-center justify-between gap-2"><p className="text-xs font-semibold">{ritual.step === "cuddle" ? `Una carezza a ${charDef.name}?` : homeView?.world.objects.every((o) => o.state !== "up") ? "Prima rimetti a posto tazza o fiore." : "Una pausa vicino a un oggetto?"}</p><button type="button" data-testid="ritual-action" disabled={Boolean(sleepingUi || recovering || health.malato || (ritual.step === "visit" && homeView?.world.objects.every((o) => o.state !== "up")))} onClick={() => { if (ritual.step === "cuddle") applyLocalAction("cuddle"); else goToObject(homeView?.world.objects.find((o) => o.id === "vaso")?.state === "up" ? "vaso" : "tazza"); }} className="min-h-11 shrink-0 rounded-full bg-[#925f54] px-3 text-xs font-bold text-white disabled:opacity-50">{ritual.step === "cuddle" ? "Carezza" : homeView?.world.objects.find((o) => o.id === "vaso")?.state === "up" ? "Vai al fiore" : "Vai alla tazza"}</button></div><p className="text-[10px] text-[#795f58]">Facoltativo · si interrompe liberamente · resta attivo solo durante questa visita</p></>}
+          </section>}
+          <nav ref={dockRef} data-avoid aria-label={`Cosa vuoi fare con ${charDef.name}`} className="pet-dock flex w-full max-w-[440px] items-stretch gap-1.5 rounded-[1.8rem] bg-black/40 p-1.5 backdrop-blur-sm min-[360px]:gap-2 min-[360px]:p-2">
             {buttons.map((b) => (
               <button
                 key={b.action}
@@ -5904,7 +5926,7 @@ if (zzzRef.current) {
                 disabled={!state || mustGiveName || recovering}
                 aria-label={b.aria}
                 aria-pressed={b.action === "play" ? playUi : undefined}
-                className={`flex min-h-[58px] min-w-0 flex-1 flex-col items-center justify-center gap-0.5 rounded-[1.25rem] px-0.5 py-1.5 font-display text-[10.5px] min-[350px]:text-[12px] font-extrabold leading-tight text-white shadow-[0_3px_0_rgba(0,0,0,0.25)] transition active:translate-y-0.5 disabled:opacity-55 ${sleepingUi && b.action !== "wake" ? "opacity-55 saturate-50" : ""}`}
+                className={`pet-dock-action flex min-h-[58px] min-w-0 flex-1 flex-col items-center justify-center gap-0.5 rounded-[1.25rem] px-0.5 py-1.5 font-display text-[10.5px] min-[350px]:text-[12px] font-extrabold leading-tight text-white shadow-[0_3px_0_rgba(0,0,0,0.25)] transition active:translate-y-0.5 disabled:opacity-55 ${sleepingUi && b.action !== "wake" ? "opacity-55 saturate-50" : ""}`}
                 style={{ backgroundColor: b.bg }}
               >
                 {b.icon}
@@ -5916,7 +5938,7 @@ if (zzzRef.current) {
               onClick={openChat}
               disabled={mustGiveName}
               aria-label={`Chatta con ${charDef.name}`}
-              className="flex min-h-[58px] min-w-0 flex-1 flex-col items-center justify-center gap-0.5 rounded-[1.25rem] bg-[#0ea5e9] px-0.5 py-1.5 font-display text-[10.5px] min-[350px]:text-[12px] font-extrabold leading-tight text-white shadow-[0_3px_0_rgba(0,0,0,0.25)] transition active:translate-y-0.5 disabled:opacity-55"
+              className="pet-dock-action pet-dock-chat flex min-h-[58px] min-w-0 flex-1 flex-col items-center justify-center gap-0.5 rounded-[1.25rem] bg-[#0ea5e9] px-0.5 py-1.5 font-display text-[10.5px] min-[350px]:text-[12px] font-extrabold leading-tight text-white shadow-[0_3px_0_rgba(0,0,0,0.25)] transition active:translate-y-0.5 disabled:opacity-55"
             >
               <ChatIcon className="h-6 w-6" />
               Chat
@@ -5928,7 +5950,10 @@ if (zzzRef.current) {
           open={firstMinuteOpen && !mustGiveName}
           step={firstMinuteStep}
           stars={firstMinuteStars}
+          interrupted={firstMinuteInterrupted}
+          recorded={firstMinuteRecorded}
           petName={charDef.name}
+          petThumb={charDef.thumb}
           onCuddle={() => { if (blockRecovery()) return; applyLocalAction("cuddle", true); setFirstMinuteStep("game"); }}
           onPlay={() => {
             if (blockRecovery() || gamesShut()) return;
@@ -6036,6 +6061,7 @@ if (zzzRef.current) {
               frames={charDef.frames}
               ownerName={localName || state?.ownerName || ""}
               petNamesUi={petNamesUi}
+              context={{ ...statsUi, sleeping: sleepingUi }}
               messages={chatMsgs}
               isPending={chat.isPending}
               chatPose={chatPose}

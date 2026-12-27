@@ -3,7 +3,7 @@
 // Qui si decide solo come si appoggiano al tappeto: la luce viene dalla finestra a destra, l'ombra va a sinistra.
 import pozzangheraImg from "../../assets/oggetti/pozzanghera.webp";
 import schizzoImg from "../../assets/oggetti/schizzo.webp";
-import piumaImg from "../../assets/oggetti/piuma.webp";
+import { FeatherImage } from "./FeatherImage";
 import cioccolataImg from "../../assets/mondo/cioccolata.webp";
 import acquaVasoImg from "../../assets/mondo/acqua-vaso.webp";
 import cocciTazzaImg from "../../assets/mondo/cocci-tazza.webp";
@@ -65,7 +65,7 @@ export function PawPrintArt({ long = false }: { long?: boolean }) {
 
 /** Piume con campanella di «Agguato»: il filo sale verso il dito. */
 export function FeatherArt() {
-  return <Photo src={piumaImg} className="object-contain object-top" />;
+  return <FeatherImage className="block h-full w-full object-contain object-top" />;
 }
 
 /** Ciò che esce dall'oggetto rovesciato: cioccolata dalla tazza (verso sinistra), acqua e petali dal vaso (verso destra). */

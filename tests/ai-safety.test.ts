@@ -78,5 +78,12 @@ globalThis.fetch = (async () => {
     assert.ok(reply.reply.trim().length > 0);
   }
 
+  // Anche con consenso e risposta lecita il modello non può inventare memoria persistente o azioni fuori lista.
+  content = JSON.stringify({ reply: "Ciao, eccomi!", action: "cancella_profilo", memoryNotes: ["L'umano ama le fragole inventate"], topic: "argomento artificiale" });
+  const forged = await provider.complete({ ...base, message: "ciao" });
+  assert.equal(forged.action, "nessuna", "azioni non permesse scartate");
+  assert.ok(!forged.memoryNotes.some((note) => note.includes("fragole inventate")), "memorie inventate dal modello ignorate");
+  assert.notEqual(forged.topic, "argomento artificiale", "il modello non decide l'argomento memorizzato");
+
   console.log(`✓ Sicurezza AI OK: ${cases.length} categorie locali, privacy e output non sicuri`);
 })().catch((error) => { console.error(error); process.exitCode = 1; }).finally(() => { globalThis.fetch = realFetch; });

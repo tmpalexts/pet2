@@ -1,0 +1,11 @@
+import { createMemoryAlbum, recordMemory } from "../shared/memoryAlbum";
+import { exportAlbumText } from "../client/src/features/play/exportAlbum";
+const check = (v: unknown, s: string) => { if (!v) throw new Error(s); };
+let album = createMemoryAlbum();
+album = recordMemory(album, {pet:"nina",kind:"cuddle",at:100000,title:"Coccole",text:"Con Nina",eventId:"secret-id"});
+album = recordMemory(album, {pet:"buddy",kind:"feed",at:200000,title:"Altro profilo pet",text:"private"});
+const text = exportAlbumText(album,"nina"), out = JSON.parse(text);
+check(out.format === "pet2-diary-export" && out.version === 1, "formato versionato");
+check(out.moments.length === 1 && out.milestones.length === 1, "esporta momenti e traguardi del solo personaggio");
+check(!text.includes("private") && !text.includes("secret-id"), "niente altri pet o ricevute interne");
+console.log("✓ Esportazione diario separata da backup e chat");

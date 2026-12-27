@@ -890,7 +890,7 @@ function petSelfAnswer(norm: string, input: OfflineBrainInput, name: string): Of
     return { reply, action: "nessuna", topic: "la pastiglia" };
   }
   if (input.health === "punished" && (wish === "gioco" || lively)) {
-    return { reply: `Ancora no, ${name}: i giochi sono chiusi finché non recuperiamo i punti della pastiglia. Con la pappa e le coccole si fa presto!`, action: "testatina", topic: "punti da recuperare" };
+    return { reply: `Quando vuoi possiamo giocare, ${name}: non ci sono punti da recuperare.`, action: "testatina", topic: "il gioco" };
   }
   if (ABOUT_VISIT.test(norm)) {
     return {
@@ -906,7 +906,7 @@ function petSelfAnswer(norm: string, input: OfflineBrainInput, name: string): Of
     const pill = (care[1] ?? care[2] ?? "").startsWith("past");
     return {
       reply: pill
-        ? `La pastiglia mi guarisce quando sono malat${o}, ${name}. Costa 1 punto di Legame: con la pappa o due coccole torna subito.`
+        ? `La pastiglia mi guarisce quando sono malat${o}, ${name}. È gratuita e non toglie punti di Legame.`
         : `Un volo o una rabbia piena per me sono uno spavento, ${name}: al terzo mi ammalo. Il cerotto ne toglie uno, e non costa niente. Lo trovi sul tappeto dopo uno spavento: toccalo o trascinalo su di me. Per il prossimo servono cinque minuti.`,
       action: "testatina", topic: pill ? "la pastiglia" : "il cerotto",
     };

@@ -1,0 +1,10 @@
+import assert from "node:assert/strict";
+import { contextualStarters } from "../client/src/features/chat/contextualStarters";
+const state = { satiety: 70, energy: 70, boredom: 0, sleeping: false };
+assert.equal(contextualStarters("nina", "Nina", state)[0], "Come stai oggi?");
+assert.equal(contextualStarters("buddy", "Buddy", { ...state, satiety: 10 })[0], "Hai fame?");
+assert.equal(contextualStarters("nina", "Nina", { ...state, energy: 10 })[0], "Hai sonno?");
+assert.equal(contextualStarters("cookie", "Cookie", { ...state, boredom: 80 })[0], "A cosa giochiamo?");
+assert.equal(contextualStarters("nina", "Nina", { ...state, sleeping: true, satiety: 10 })[0], "Stai facendo una bella nanna?");
+for (const pet of ["nina", "buddy", "cookie"] as const) assert.equal(contextualStarters(pet, pet, state).length, 4);
+console.log("✓ Spunti in chat: contestuali e solo sul dispositivo");

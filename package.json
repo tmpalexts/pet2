@@ -11,9 +11,11 @@
     "start:local": "vite preview --host 127.0.0.1 --port 4174",
     "typecheck": "tsc -p tsconfig.local.json --noEmit",
     "build:sources-zip": "python3 scripts/make-sources-zip.py",
-    "test:unit": "node scripts/run-unit-tests.mjs",
+    "test:unit": "node scripts/run-unit-tests.mjs && node scripts/test-demo-publish.mjs",
     "test:integration": "node scripts/run-integration-tests.mjs",
-    "test": "npm run test:unit && npm run test:integration"
+    "test": "npm run test:unit && npm run test:integration",
+    "test:browser": "node scripts/test-agguato-browser.mjs && node scripts/test-games-browser.mjs && node scripts/test-restyling-browser.mjs && node scripts/test-ritual-browser.mjs && node scripts/test-cure-browser.mjs && node scripts/test-habits-browser.mjs",
+    "measure:demo": "node scripts/measure-demo-browser.mjs"
   },
   "dependencies": {
     "@tanstack/react-query": "5.100.10",
@@ -30,6 +32,7 @@
     "@types/react": "19.2.14",
     "@types/react-dom": "19.2.3",
     "@vitejs/plugin-react": "4.4.1",
+    "playwright": "1.63.0",
     "tailwindcss": "4.1.15",
     "tailwindcss-safe-area": "1.3.0",
     "typescript": "5.6.3",

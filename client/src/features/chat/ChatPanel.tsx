@@ -1,7 +1,8 @@
-import { useEffect, useState, type RefObject } from "react";
+import { useEffect, useRef, useState, type RefObject } from "react";
 import type { CharacterId, FrameDef } from "../../engine/types";
 import { COMPANION_PERSONAS } from "../../companionText";
 import { cleanChatText } from "./cleanChatText";
+import { contextualStarters } from "./contextualStarters";
 import { buildNinaChatUrl } from "./duckUrl";
 import { CHAT_MAX_CHARS, offerLabel, type ChatOffer } from "../../../../shared/gameCatalog";
 import { HeartIcon, MoonIcon } from "../../components/icons";
@@ -84,6 +85,7 @@ export interface ChatPanelProps {
   frames: ChatAvatarFrames;
   ownerName: string;
   petNamesUi: Record<CharacterId, string>;
+  context: { satiety: number; energy: number; boredom: number; sleeping: boolean };
   messages: { role: "user" | "nina"; text: string; viaDuck?: boolean }[];
   isPending: boolean;
   chatPose: { pose: ChatPose; nonce: number };
@@ -114,6 +116,7 @@ export default function ChatPanel({
   frames,
   ownerName,
   petNamesUi,
+  context,
   messages,
   isPending,
   chatPose,
@@ -136,6 +139,7 @@ export default function ChatPanel({
   const [aiStatus, setAiStatus] = useState<AiStatusInfo | null>(null);
   const [aiStatusReady, setAiStatusReady] = useState(false);
   const onlineAi = hasActiveExternalConsent(aiStatus);
+  const wasPending = useRef(isPending);
   useEffect(() => {
     let alive = true;
     fetch("/api/ai-status")
@@ -149,6 +153,19 @@ export default function ChatPanel({
       .finally(() => { if (alive) setAiStatusReady(true); });
     return () => { alive = false; };
   }, []);
+
+  // Aggiorna l'indicazione dell'ultimo motore solo dopo che la risposta è arrivata.
+  useEffect(() => {
+    const finished = wasPending.current && !isPending;
+    wasPending.current = isPending;
+    if (!finished) return;
+    let alive = true;
+    fetch("/api/ai-status", { cache: "no-store" })
+      .then((r) => r.ok ? r.json() : null)
+      .then((d: AiStatusInfo | null) => { if (alive && d) setAiStatus(d); })
+      .catch(() => { /* Nessuna modifica al consenso se lo stato è temporaneamente irraggiungibile. */ });
+    return () => { alive = false; };
+  }, [isPending]);
 
   const openDuckAiSync = () => {
     // Non aprire mai duck.ai con dati della chat senza un consenso attivo appena letto.
@@ -181,8 +198,8 @@ export default function ChatPanel({
     if (el && messages.length) el.scrollTop = el.scrollHeight;
   }, [onlineAi, counting]); // eslint-disable-line react-hooks/exhaustive-deps
   return (
-    <section data-ui aria-label={`Chat di compagnia con ${petName}`} className="absolute inset-0 z-30 flex flex-col bg-[#fff7fb]">
-      <header className="flex items-center gap-2 bg-[var(--shell)] px-3 pb-3 pt-[max(0.75rem,env(safe-area-inset-top))] text-white">
+    <section data-ui aria-label={`Chat di compagnia con ${petName}`} className="pet-full-panel pet-chat-panel absolute inset-0 z-30 flex flex-col bg-[#fff7fb]">
+      <header className="pet-panel-header flex items-center gap-2 bg-[var(--shell)] px-3 pb-3 pt-[max(0.75rem,env(safe-area-inset-top))] text-white">
         <ChatPetAvatar pose={isPending ? "pensando" : chatPose.pose} nonce={chatPose.nonce} frames={frames} kind={character} name={petName} />
         <div className="min-w-0 flex-1">
           <h2 className="font-display text-lg font-extrabold leading-none">Chat con {petName}</h2>
@@ -267,7 +284,7 @@ export default function ChatPanel({
             </p>
             <p className="mt-2.5 text-[12px] font-bold text-[#8a6a7d]">Da dove cominciamo? Puoi scegliere una di queste o scrivere tu:</p>
             <div className="mt-2.5 flex flex-wrap justify-center gap-2">
-              {COMPANION_PERSONAS[character].starterPrompts(petNamesUi[character] || petName).map((promptText) => (
+              {contextualStarters(character, petNamesUi[character] || petName, context).map((promptText) => (
                 <button
                   key={promptText}
                   type="button"

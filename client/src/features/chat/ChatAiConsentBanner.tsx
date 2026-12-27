@@ -21,6 +21,7 @@ function providerLabel(provider: AiStatusInfo["provider"]): string {
 /** Attivazione e revoca nella chat: la sicurezza resta sempre nel manager AI. */
 export default function ChatAiConsentBanner({ status, onStatusChange, onOpenSettings }: ChatAiConsentBannerProps) {
   const [showFreeSetup, setShowFreeSetup] = useState(false);
+  const [privacyOpen, setPrivacyOpen] = useState(false);
   const [adultConfirmed, setAdultConfirmed] = useState(false);
   const [busy, setBusy] = useState<Busy>("");
   const [feedback, setFeedback] = useState<{ text: string; ok: boolean } | null>(null);
@@ -78,6 +79,8 @@ export default function ChatAiConsentBanner({ status, onStatusChange, onOpenSett
         privacy: { action: "revoke" },
       });
       updateStatus(result);
+      setAdultConfirmed(false);
+      setPrivacyOpen(false);
       setFeedback({ ok: true, text: "Consenso revocato: le prossime risposte useranno il motore locale." });
     } catch (error) {
       setFeedback({ ok: false, text: (error as Error).message || "Non riesco a revocare il consenso. Riprova." });
@@ -108,12 +111,19 @@ export default function ChatAiConsentBanner({ status, onStatusChange, onOpenSett
 
   if (active) {
     return (
-      <aside data-testid="chat-ai-consent-status" aria-label="Consenso AI esterno attivo" className="mx-3 mt-2 rounded-2xl border border-emerald-200 bg-emerald-50 px-3 py-2.5 text-[11.5px] leading-snug text-emerald-950">
-        <p><b>{providerLabel(status.provider)} attiva.</b> Il messaggio corrente minimizzato e il contesto minimo di gioco possono essere inviati su Internet; nome, ID, ricordi e storico restano qui.</p>
-        <div className="mt-2 flex flex-wrap items-center gap-2">
-          <button type="button" data-testid="chat-ai-revoke-consent" onClick={() => void revoke()} disabled={Boolean(busy)} className="rounded-full bg-white px-3 py-1.5 font-display text-[11.5px] font-extrabold text-rose-700 ring-1 ring-rose-200 disabled:opacity-50">Revoca e passa al locale</button>
-          {feedback && <span role="status" className="text-[11px] font-semibold">{feedback.text}</span>}
+      <aside data-testid="chat-ai-consent-status" aria-label="Consenso AI esterno attivo" className="mx-3 mt-2 rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-1.5 text-[11.5px] leading-snug text-emerald-950">
+        <div className="flex min-h-8 items-center justify-between gap-2">
+          <p className="min-w-0"><span aria-hidden="true" className="mr-1.5 inline-block h-2 w-2 rounded-full bg-emerald-600" /><b>{providerLabel(status.provider)} autorizzata</b>{status.lastEngine?.fallback ? " · ultima risposta locale" : status.lastEngine?.online ? " · ultima risposta online" : ""}</p>
+          <button type="button" data-testid="chat-ai-privacy-toggle" aria-expanded={privacyOpen} aria-controls="chat-ai-privacy-details" onClick={() => setPrivacyOpen((open) => !open)} className="min-h-9 shrink-0 rounded-full bg-white px-3 font-display text-[11.5px] font-extrabold text-emerald-900 ring-1 ring-emerald-200">{privacyOpen ? "Chiudi" : "Privacy"}</button>
         </div>
+        {privacyOpen && <div id="chat-ai-privacy-details" className="border-t border-emerald-200 pt-2 pb-1">
+          <p>Il messaggio corrente minimizzato e il contesto minimo di gioco possono essere inviati online; nome della persona, ID, ricordi e storico restano qui.</p>
+          <div className="mt-2 flex flex-wrap items-center gap-2">
+            <button type="button" data-testid="chat-ai-revoke-consent" onClick={() => void revoke()} disabled={Boolean(busy)} className="min-h-9 rounded-full bg-white px-3 py-1.5 font-display text-[11.5px] font-extrabold text-rose-700 ring-1 ring-rose-200 disabled:opacity-50">Revoca e passa al locale</button>
+            <button type="button" onClick={onOpenSettings} className="min-h-9 px-2 text-[11.5px] font-bold underline">Informativa e opzioni</button>
+          </div>
+        </div>}
+        {feedback && <p role="status" className="mt-1 text-[11px] font-semibold">{feedback.text}</p>}
       </aside>
     );
   }

@@ -1,6 +1,7 @@
 // Le due figure «come si gioca»: i disegni veri del peluche e degli oggetti, sul tappeto della stanza, più una manina
 // che fa il gesto. Non fermano il gioco e non prendono i tocchi: stanno nel cartoncino, al posto della regola scritta.
 import type { ReactNode } from "react";
+import { FeatherImage } from "../props/FeatherImage";
 import { gameLabel, type GameId, type PetId } from "../../../../shared/gameCatalog";
 import { spriteAnchorOffsetFor, spriteBoxFor, spriteScaleK } from "../../spriteBounds";
 import stanzaImg from "../../assets/stanza-nina.webp";
@@ -126,7 +127,9 @@ export function GuideScene({ step, character, frames, width, height, wide }: { s
   const prop = (p: NonNullable<GuideStep["props"]>[number], i: number) => {
     const [src, ar] = PROP[p.kind], w = p.w * petW;
     const groundOffset = p.kind === "tunnel" ? w * ar * TUNNEL_GROUND_OFFSET : 0;
-    return <img key={p.kind + i} src={src} alt="" draggable={false} className="absolute max-w-none" style={{ left: X(p.x) - w / 2, top: Y(p.y) - w * ar + groundOffset, width: w, height: w * ar, transform: p.rot ? `rotate(${p.rot}deg)` : undefined }} />;
+    const style = { left: X(p.x) - w / 2, top: Y(p.y) - w * ar + groundOffset, width: w, height: w * ar, transform: p.rot ? `rotate(${p.rot}deg)` : undefined };
+    if (p.kind === "lure") return <FeatherImage key={p.kind + i} className="absolute max-w-none" style={style} />;
+    return <img key={p.kind + i} src={src} alt="" draggable={false} className="absolute max-w-none" style={style} />;
   };
   return (
     <div className="relative shrink-0 overflow-hidden rounded-xl ring-1 ring-pink-200" style={{ width, height, backgroundImage: `url(${wide ? stanzaWideImg : stanzaImg})`, backgroundSize: `auto ${1200 * zoom}px`, backgroundPosition: `${width / 2 - (wide ? 990 : 470) * zoom}px ${floor - 1015 * zoom}px` }}>
@@ -179,5 +182,6 @@ const ICON: Record<Exclude<GameId, "riporto">, string> = {
 };
 /** Il disegno di un gioco nel menu: l'oggetto con cui si gioca. */
 export function GameIcon({ id, character }: { id: GameId; character: PetId }) {
+  if (id === "agguato") return <FeatherImage className="h-10 w-10 object-contain" />;
   return <img src={id === "riporto" ? WITH_STAR[character].src : ICON[id]} alt="" draggable={false} aria-hidden="true" className="h-8 w-9 object-contain" />;
 }

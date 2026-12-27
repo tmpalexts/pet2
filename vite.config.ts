@@ -59,7 +59,15 @@ export default defineConfig(({ mode }) => {
     // Non convertire immagini o lo zip sorgenti in data URI: servili come file.
     assetsInlineLimit: 0,
     // Il gioco e l'anteprima delle pose (`pose.html`), che usa le stesse tabelle.
-    rollupOptions: { input: ["index.html", "pose.html"].map((f) => path.join(projectRoot, "client", f)) },
+    rollupOptions: {
+      input: ["index.html", "pose.html"].map((f) => path.join(projectRoot, "client", f)),
+      output: { manualChunks(id) {
+        // La piuma originale è incorporata per restare disponibile anche se il file non si carica.
+        if (id.includes("/assets/oggetti/piuma.webp?inline")) return "piuma-originale";
+        // Le librerie condivise cambiano meno del gioco; il browser può riutilizzarle negli aggiornamenti.
+        if (/[\/]node_modules[\/](react|react-dom|scheduler|@tanstack)[\/]/.test(id)) return "vendor-react";
+      } },
+    },
   },
   };
 });

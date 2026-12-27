@@ -79,6 +79,6 @@ export function loadRecords(profileId: string): GameRecords {
 }
 /** «Ricomincia da capo»: niente stelle né serie di prima. */
 export function clearRecords(profileId: string): void { saveRecords(profileId, EMPTY_RECORDS); }
-export function saveRecords(profileId: string, r: GameRecords): void {
-  try { window.localStorage.setItem(KEY, JSON.stringify({ ...readAll(), [profileId || "ospite"]: r })); } catch { /* memoria del browser non disponibile */ }
+export function saveRecords(profileId: string, r: GameRecords): boolean {
+  try { window.localStorage.setItem(KEY, JSON.stringify({ ...readAll(), [profileId || "ospite"]: r })); return true; } catch { return false; /* memoria del browser non disponibile */ }
 }

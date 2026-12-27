@@ -1,0 +1,17 @@
+import { advanceRitual, ritualMemory, type Ritual } from "../client/src/features/play/ourRitual";
+import type { MemoryEntry } from "../shared/memoryAlbum";
+const check = (value: unknown, message: string) => { if (!value) throw new Error(message); };
+let ritual: Ritual | null = { pet: "nina", step: "cuddle" };
+ritual = advanceRitual(ritual, "buddy", "cuddle");
+check(ritual?.step === "cuddle", "eventi di un altro pet non avanzano il rito");
+ritual = advanceRitual(ritual, "nina", "room_visit");
+check(ritual?.step === "cuddle", "non si possono saltare i passi");
+ritual = advanceRitual(ritual, "nina", "cuddle");
+check(ritual?.step === "visit", "coccola reale avanza");
+ritual = advanceRitual(ritual, "nina", "room_visit");
+check(ritual?.step === "done", "arrivo reale al fiore completa");
+check(ritualMemory([], "nina").includes("da scoprire"), "nessun ricordo inventato");
+const entries: MemoryEntry[] = [{ id: "a", pet: "nina", kind: "cuddle", at: 100000, title: "Coccole insieme", text: "Coccole" }];
+check(ritualMemory(entries, "nina").includes("coccole insieme"), "ricorda un evento reale");
+check(ritualMemory(entries, "buddy").includes("da scoprire"), "ricordi separati per personaggio");
+console.log("✓ Il nostro rito: eventi veri, ordine e personaggi separati");

@@ -80,7 +80,7 @@ const calm = { satiety: 80, owed: false };
 /* 3. tempo per recuperare */
 {
   const r = live(healthy(), DEBT_S, { satiety: 80, owed: true });
-  assert.deepEqual([r.news, r.h.ritardo], [["soon", "late"], 0], "un minuto prima lo ricorda");
+  assert.deepEqual([r.news, r.h.ritardo], [[], 0], "nessuna scadenza anche per vecchi client");
   assert.deepEqual(live(healthy(), DEBT_S - REMIND_S - 5, { satiety: 80, owed: true }).news, []);
   assert.deepEqual([debtClock({ ritardo: 0 }), debtClock({ ritardo: 25 }), debtClock({ ritardo: DEBT_S })], ["3:00", "2:35", "0:00"]);
 }
@@ -93,37 +93,21 @@ const calm = { satiety: 80, owed: false };
   assert.deepEqual(parseWorld({ ...w, salute: "x" }, NOW).salute, {}, "vecchi salvataggi: stanno bene");
   assert.deepEqual(parseHealth({ torti: 99, calma: -4, fame: "x", malato: "raffreddore", ritardo: Number.NaN }), { ...healthy(), torti: WRONGS_TO_ILL - 1 });
 }
-/* 5. punti: la pastiglia ne toglie uno, il castigo un altro alla volta, i premi restano aperti e si recupera sempre */
+/* 5. Le cure sono gratuite e le vecchie richieste late non possono sottrarre punti. */
 for (const pet of PETS) {
-  const top = GIFT_POINTS[GIFT_IDS[0]!];
-  let day = applyBondGainPure({ ...createEmptyStoredBond(), points: { nina: top - 4, buddy: top - 4, cookie: top - 4 } }, pet, 4, { nowMs: NOW }).stored;
-  for (let i = 0; i < 12; i++) day = applyBondGainPure(day, pet, 4, { nowMs: NOW }).stored; /* punti di oggi finiti */
-  const had = day.points[pet];
-  assert.ok(bondViewFromStored(day, NOW)[pet].dayFull && had >= top + DAILY_BOND_MAX - 4);
-  let b = parseStoredBond(serializeStoredBond(spendForPill(day, pet)));
-  assert.deepEqual([b.points[pet], owedOf(b, pet), prizeScore(b, pet)], [had - 1, { left: 1, late: 0 }, had]);
-  for (let i = 1; i <= MAX_LATE + 2; i++) {
-    b = parseStoredBond(serializeStoredBond(missDeadline(b, pet)));
-    const n = Math.min(i, MAX_LATE);
-    assert.deepEqual([b.points[pet], owedOf(b, pet)], [had - 1 - n, { left: 1 + n, late: n }], "un punto alla volta, con un limite");
-  }
-  const view = bondViewFromStored(b, NOW)[pet];
-  assert.deepEqual([view.best, view.unlockedIds], [had, unlockedGifts(had)]);
-  assert.deepEqual(openGames(pet, view.best, []), openGames(pet, had, []));
-  assert.equal(nextPrize(pet, view.points, [], view.best)?.at, nextPrize(pet, had, [])?.at, "il prossimo premio non torna indietro");
-  for (const other of PETS) if (other !== pet) assert.deepEqual([b.points[other], owedOf(b, other)], [day.points[other], null], "gli altri non c'entrano");
-  let got = 0;
-  while (owedOf(b, pet) && got < 20) { b = applyBondGainPure(b, pet, 4, { nowMs: NOW }).stored; got++; }
-  assert.deepEqual([b.points[pet], owedOf(b, pet), got], [had, null, 1], "anche a punti del giorno finiti basta una pappa");
-  assert.equal(missDeadline(b, pet), b, "senza debito il castigo non esiste");
+  const start = { ...createEmptyStoredBond(), points: { nina: 28, buddy: 12, cookie: 0 } };
+  const b = parseStoredBond(serializeStoredBond(spendForPill(start, pet)));
+  assert.deepEqual(b.points, start.points, `${pet}: cura gratuita`);
+  assert.equal(owedOf(b, pet), null);
+  assert.deepEqual(missDeadline(b, pet).points, start.points, `${pet}: nessuna penalità tardiva`);
+  assert.deepEqual(bondViewFromStored(b, NOW)[pet].unlockedIds, unlockedGifts(start.points[pet]));
 }
 {
-  const zero = spendForPill(createEmptyStoredBond(), "nina");
-  assert.deepEqual([zero.points.nina, owedOf(zero, "nina")], [0, { left: 1, late: 0 }], "a zero punti la pastiglia c'è lo stesso");
-  assert.equal(owedOf(applyBondGainPure(zero, "nina", 1, { nowMs: NOW }).stored, "nina"), null);
-  const start = spendForPill({ ...createEmptyStoredBond(), points: { nina: 28, buddy: 3, cookie: 0 } }, "nina");
-  const down = toggleAllPrizes(parseStoredBond(serializeStoredBond(toggleAllPrizes(start).stored))).stored;
-  assert.deepEqual([down.points, prizeScore(down, "nina"), owedOf(down, "nina")], [start.points, 28, null], "il codice di prova rimette punti e premi com'erano");
+  const legacy = { ...createEmptyStoredBond(), points: { nina: 8, buddy: 2, cookie: 0 }, best: { nina: 10, buddy: 2 }, debiti: { nina: { meta: 10, ritardi: 2 }, buddy: { meta: 100, ritardi: 1 }, cookie: { meta: 1, ritardi: 0 } } };
+  const migrated = parseStoredBond(JSON.stringify(legacy));
+  assert.deepEqual(migrated.points, { nina: 10, buddy: 2, cookie: 0 }, "ripristina punti documentati senza inventarne di nuovi");
+  assert.equal(migrated.debiti, undefined, "debiti eliminati in migrazione");
+  assert.deepEqual(parseStoredBond(serializeStoredBond(migrated)), migrated, "migrazione idempotente");
 }
 /* 6. motore: al terzo torto si sdraia, ma prima finisce quello che non si può interrompere */
 for (const pet of PETS) {
@@ -163,7 +147,7 @@ for (const pet of PETS) {
   assert.doesNotMatch((await talk("Ho fatto una visita al museo")).reply, /spavento/);
   for (const q of ["A cosa servono le stelline?", "Perché compare il cuore?"]) assert.match((await talk(q)).reply, /I cuori sono il mio grazie/, `${pet}: ${q}`);
   assert.doesNotMatch((await talk("Cosa sono le stelle nel cielo?")).reply, /il mio grazie/);
-  assert.match((await talk("Perché devi prendere la pastiglia?")).reply, /costa 1 punto/i);
+  assert.match((await talk("Perché devi prendere la pastiglia?")).reply, /gratuita/i);
   await setHealth({ ...healthy(), malato: "volo" });
   for (const q of ["Giochiamo?", "Giochiamo a corda?"]) {
     const t = await talk(q);
@@ -173,16 +157,13 @@ for (const pet of PETS) {
   assert.ok((await talk("Facciamo qualcosa di tranquillo?")).offers.includes("coccole"));
   const pill = (await run<{ state: S }>("health", { event: "pill" }, activeId)).state.bond[pet]!;
   await setHealth(cured({ ...healthy(), malato: "volo" }));
-  assert.deepEqual(pill.owed, { left: 1, late: 0 });
+  assert.equal(pill.owed, null);
+  assert.equal(pill.points, state.bond[pet]!.points, "cura gratuita nel backend");
   assert.ok((await talk("Giochiamo?")).offers.length > 0, "guarito: si gioca, mentre si recupera");
   const late = (await run<{ state: S }>("health", { event: "late" }, activeId)).state.bond[pet]!;
-  assert.equal(late.owed?.late, 1);
-  const shut = await talk("Giochiamo?");
-  assert.ok(shut.offers.length === 0 && /recuperiamo/.test(shut.reply) && !/qui sotto/.test(shut.reply), shut.reply);
-  await run("doAction", { action: "feed" }, activeId);
-  const after = (await run<{ state: S }>("getState", {}, activeId)).state.bond[pet]!;
-  assert.ok(after.owed === null && after.points >= 1, "una pappa chiude il castigo");
-  assert.ok((await talk("Giochiamo?")).offers.length > 0);
+  assert.equal(late.owed, null, "vecchio client: nessun castigo");
+  assert.equal(late.points, pill.points, "vecchio client: nessuna perdita di punti");
+  assert.ok((await talk("Giochiamo?")).offers.length > 0, "i giochi restano aperti");
   assert.match((await talk("Stai male?")).reply, /Sto bene/);
   /* tre cure di oggi: 3 punti subito, una volta al giorno, anche a punti del giorno finiti */
   const points = async () => (await run<{ state: S }>("getState", {}, activeId)).state.bond[pet]!.points;

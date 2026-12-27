@@ -5343,10 +5343,11 @@ if (zzzRef.current) {
     return () => window.clearInterval(id);
   }, []);
 
-  /* un gioco occupa il posto in alto: con il telefono girato la scheda si riduce a nome e umore */
+  /* durante un gioco la scheda si riduce a nome e umore: il riquadro delle istruzioni
+     può salire senza coprirla né i pulsanti, anche sul telefono in verticale. */
   const bowlShape = (bowlOn === "acqua" ? WATER_ONLY : BOWL_ONLY)[characterUi];
   const gameOn = Boolean(sessionView) || playUi || Boolean(sessionResult);
-  const slimHud = gameOn && wideRoomUi && sizeRef.current.h < 480;
+  const slimHud = gameOn;
   const shownEmotion = sleepingUi ? "dorme" : statsUi.anger > 0 ? "arrabbiata" : emotionUi;
   const hudPanel = (want: number) => topPanel(sizeRef.current.w, topUi, { left: topUi.left, bottom: topUi.under }, want);
   const giftHint = sessionView || playUi ? null : usefulGift({ ...statsUi, sleeping: sleepingUi }, bondUnlockedForActive);

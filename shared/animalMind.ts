@@ -99,7 +99,8 @@ export function createMind(nowMs: number, previousSyncEpoch?: number): AnimalMin
     irritazione: MIND_DEFAULTS.irritazione,
     fiducia: MIND_DEFAULTS.fiducia,
     abitudini: new Array<number>(24).fill(0),
-    ultimaVisitaMs: nowMs,
+    /* 0 = mai: applyVisit è l'unico evento che registra un passaggio reale. */
+    ultimaVisitaMs: 0,
     ultimaRabbiaMs: 0,
     ...(epoch > 0 ? { syncEpoch: epoch } : {}),
   };
@@ -303,7 +304,9 @@ export function parseMind(raw: unknown, nowMs: number): AnimalMind {
     irritazione: num("irritazione", base.irritazione),
     fiducia: num("fiducia", base.fiducia),
     abitudini: habits,
-    ultimaVisitaMs: ts("ultimaVisitaMs") || nowMs,
+    /* Un campo assente nei legacy non prova una visita precedente:
+       non trasformiamo il tempo di lettura in un falso ritorno. */
+    ultimaVisitaMs: ts("ultimaVisitaMs"),
     ultimaRabbiaMs: ts("ultimaRabbiaMs"),
     /* Nei salvataggi legacy resta assente: non inventiamo una generation a ogni lettura. */
     ...(syncEpoch > 0 ? { syncEpoch } : {}),
@@ -312,7 +315,10 @@ export function parseMind(raw: unknown, nowMs: number): AnimalMind {
 }
 
 export function serializeMind(m: AnimalMind): string {
-  return JSON.stringify(parseMind(m, m.ultimaVisitaMs || 0));
+  /* `ultimaVisitaMs=0` indica «mai»: per un mondo nuovo serve ancora un
+     timestamp valido, senza leggere l'orologio nel modulo puro. */
+  const worldTimestamp = m.syncEpoch || m.ultimaVisitaMs || m.mondo?.primoGiornoMs || 0;
+  return JSON.stringify(parseMind(m, worldTimestamp));
 }
 
 /**
@@ -327,7 +333,8 @@ export function resetDayMind(m: AnimalMind, nowMs: number): AnimalMind {
     ...createMind(nowMs, m.syncEpoch ?? m.ultimaVisitaMs),
     fiducia: clamp100(m.fiducia),
     abitudini: cloneHours(m.abitudini),
-    ultimaVisitaMs: nowMs,
+    /* Il reset non è una visita: la prossima applyVisit la registrerà da zero. */
+    ultimaVisitaMs: 0,
     ultimaRabbiaMs: m.ultimaRabbiaMs,
     mondo: m.mondo, /* la casa resta: il reset giornaliero non tocca oggetti, sporco, stelle */
   };

@@ -1,10 +1,12 @@
 // «Come si gioca» in due figure per gioco. Puro: qui ci sono solo le scene e chi le ha già imparate.
 // Misure in larghezze del peluche: x dal centro della figura, y dal tappeto in su.
 import { canonicalGameId, type GameId } from "../../../../shared/gameCatalog";
-import type { GameRecords } from "./gameRecords";
+import { recordStars, type GameRecords } from "./gameRecords";
+import type { CharacterId } from "../../engine/types";
+import { parseGameDifficulty, type GameDifficulty } from "../../../../shared/gameDifficulty";
 
-export type GuidePose = "sit" | "crouch" | "leap" | "run" | "walk" | "bat" | "bow" | "tug" | "happy" | "chew" | "peek" | "inBox" | "ballMouth";
-export type GuideProp = "ball" | "lure" | "rope" | "butterfly" | "puddle" | "cloth" | "cup" | "bone" | "slipper" | "tunnel";
+export type GuidePose = "sit" | "crouch" | "leap" | "run" | "walk" | "bat" | "bow" | "tug" | "happy" | "chew" | "peek" | "inBox" | "ballMouth" | "starMouth";
+export type GuideProp = "ball" | "star" | "lure" | "rope" | "butterfly" | "puddle" | "cloth" | "cup" | "bone" | "slipper" | "tunnel";
 /** Il gesto da fare: la manina si muove così e una freccia lo dice anche da ferma. */
 export type GuideMove = "sides" | "up" | "down" | "away" | "throw" | "tap" | "still";
 
@@ -44,8 +46,8 @@ export const GUIDE: Record<GameId, readonly [GuideStep, GuideStep]> = {
     { caption: "Esce a caso? Tocca!", pet: { pose: "peek", x: 0.55, y: 0.18 }, props: [{ kind: "tunnel", x: 0.55, y: 0.04, w: 1.65 }], hand: { x: 0.55, y: 0.65, move: "tap" }, happy: true },
   ],
   riporto: [
-    { caption: "Trascina e lancia", pet: { pose: "bow", x: 0.86, flip: true }, props: [{ kind: "ball", x: -0.95, y: 0.12, w: 0.42 }], hand: { x: -0.88, y: 0.32, move: "throw" } },
-    { caption: "Te la porta? Prendila!", pet: { pose: "ballMouth", x: -0.3 }, hand: { x: 0.06, y: 0.4, move: "tap" } },
+    { caption: "Trascina e lancia", pet: { pose: "bow", x: 0.86, flip: true }, props: [{ kind: "star", x: -0.95, y: 0.12, w: 0.5 }], hand: { x: -0.88, y: 0.32, move: "throw" } },
+    { caption: "Te la porta? Prendila!", pet: { pose: "starMouth", x: -0.3 }, hand: { x: 0.06, y: 0.4, move: "tap" } },
   ],
   acqua: [
     { caption: "Strofina via l'acqua", pet: { pose: "bow", x: -0.92 }, props: [{ kind: "puddle", x: 0.5, y: -0.12, w: 1.5 }, { kind: "cloth", x: 0.5, y: -0.02, w: 0.8 }], hand: { x: 0.56, y: 0.42, move: "sides" } },
@@ -63,7 +65,7 @@ export const GUIDE: Record<GameId, readonly [GuideStep, GuideStep]> = {
 
 const KEY = "nina-come-si-gioca-v1";
 /** giochi rifatti da capo: le figure nuove si rivedono una volta anche se il vecchio gioco si conosceva */
-const REDONE: readonly GameId[] = ["corda", "acqua", "nascondino"];
+const REDONE: readonly GameId[] = ["corda", "acqua", "nascondino", "riporto"];
 const mark = (id: GameId) => id === "nascondino" ? "nascondino-4" : REDONE.includes(id) ? `${id}-2` : id;
 type Store = Pick<Storage, "getItem" | "setItem">;
 const local = (): Store | null => { try { return window.localStorage; } catch { return null; } };
@@ -79,18 +81,30 @@ const listOf = (all: Record<string, unknown>, profileId: string): string[] => {
   if (!Array.isArray(v)) return [];
   return v.filter((x): x is string => typeof x === "string").map((x) => {
     /* Il vecchio «percorsi» era la guida del vecchio gioco: diventa il nome base;
-       le revisioni successive usano marcatori «nascondino-2», «nascondino-3» e «nascondino-4». */
+       le revisioni successive usano marcatori come «nascondino-4» e «riporto-2». */
     const id = canonicalGameId(x);
     return id && !x.includes("-") ? id : x;
   });
 };
 
 /** Le figure servono finché non si è segnato il primo punto in quel gioco; chi ha già vinto delle stelle lo conosce. */
-export function needsGuide(id: GameId, records: GameRecords, profileId: string, store: Store | null = local()): boolean {
-  return (REDONE.includes(id) || (records.stelle[id] ?? 0) === 0) && !listOf(readAll(store), profileId).includes(mark(id));
+const contextualMark = (id: GameId, character: CharacterId, difficulty: GameDifficulty): string =>
+  `${character}:${parseGameDifficulty(difficulty)}:${mark(id)}`;
+
+export function needsGuide(id: GameId, records: GameRecords, profileId: string, store: Store | null = local(), character?: CharacterId, difficulty?: GameDifficulty): boolean {
+  const seen = listOf(readAll(store), profileId);
+  const legacySeen = seen.includes(mark(id));
+  const contextSeen = character && difficulty
+    ? seen.includes(contextualMark(id, character, difficulty)) || (parseGameDifficulty(difficulty) === "normale" && legacySeen)
+    : legacySeen;
+  const known = character && difficulty
+    ? recordStars(records, character, difficulty, id) > 0
+    : (records.stelle[id] ?? 0) > 0;
+  return (REDONE.includes(id) || !known) && !contextSeen;
 }
-export function rememberGuide(id: GameId, profileId: string, store: Store | null = local()): void {
+export function rememberGuide(id: GameId, profileId: string, store: Store | null = local(), character?: CharacterId, difficulty?: GameDifficulty): void {
   const all = readAll(store), seen = listOf(all, profileId);
-  if (seen.includes(mark(id))) return;
-  try { store?.setItem(KEY, JSON.stringify({ ...all, [profileId || "ospite"]: [...seen, mark(id)] })); } catch { /* memoria del browser non disponibile: si rivedono la prossima volta */ }
+  const marker = character && difficulty ? contextualMark(id, character, difficulty) : mark(id);
+  if (seen.includes(marker)) return;
+  try { store?.setItem(KEY, JSON.stringify({ ...all, [profileId || "ospite"]: [...seen, marker] })); } catch { /* memoria del browser non disponibile: si rivedono la prossima volta */ }
 }

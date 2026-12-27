@@ -2,7 +2,7 @@
 """Genera client/src/assets/nina-sorgenti.zip (scaricato poi dal bottone
 nelle Impostazioni con il nome tamagotchi-di-nina-buddy-cookie-sorgenti.zip).
 
-Include i sorgenti completi della versione v22.0.0 di Nina, Buddy e Cookie
+Include i sorgenti completi della versione v22.0.1 di Nina, Buddy e Cookie
 insieme a package.json e package-lock.json (cosi' basta `npm ci` per installare),
 README-LOCALE.md, vite.config.ts, backend SQLite locale, motore offline e test,
 escludendo sempre: node_modules, local-data (database e chiavi personali), build
@@ -41,6 +41,12 @@ def should_skip(path: Path) -> bool:
         return True
     # Demo online gia' compilata (npm run build:demo): si ricrea dai sorgenti
     if rel.parts[:2] == ("docs", "assets") or rel.as_posix() == "docs/index.html":
+        return True
+    # Contact sheet e screenshot QA non sono sorgenti da distribuire: restano
+    # nel repository e nella demo, ma non appesantiscono l'archivio scaricabile.
+    if rel.parts[:3] == ("docs", "graphics", "contact-sheets"):
+        return True
+    if rel.parts[:2] == ("docs", "audit") and path.suffix.lower() in {".png", ".jpg", ".jpeg"}:
         return True
     name = path.name
     if name == "ai-settings.json" or name.startswith(".env"):

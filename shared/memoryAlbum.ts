@@ -1,5 +1,9 @@
 /* Album dei ricordi: soltanto eventi realmente occorsi.
- * Modulo puro e limitato: non legge la chat e non inventa attività per riempire le cartoline. */
+ * Modulo puro e limitato: non legge la chat e non inventa attività per riempire le cartoline.
+ *
+ * Le 48 voci ordinarie sono una finestra per la UI. I traguardi e le identità
+ * degli eventi già elaborati hanno campi separati e permanenti: evictare una
+ * voce non deve richiudere una cartolina o far riapplicare la stessa azione. */
 
 import { canonicalGameId, type GameId, type PetId } from "./gameCatalog";
 
@@ -23,124 +27,32 @@ export interface MemoryEntry {
   at: number;
 }
 
-export interface MemoryAlbum {
-  entries: MemoryEntry[];
-}
-
-export const MAX_MEMORY_ENTRIES = 48;
-
-export function createMemoryAlbum(): MemoryAlbum {
-  return { entries: [] };
-}
-
-const cleanText = (value: unknown, max = 180): string =>
-  typeof value === "string" ? value.replace(/\s+/g, " ").trim().slice(0, max) : "";
-const validKind = (value: unknown): value is MemoryKind => MEMORY_KINDS.includes(value as MemoryKind);
-const validPet = (value: unknown): value is PetId => value === "nina" || value === "buddy" || value === "cookie";
-
-function albumObject(raw: unknown): Record<string, unknown> {
-  if (typeof raw === "string") {
-    try {
-      const parsed: unknown = JSON.parse(raw);
-      if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) return parsed as Record<string, unknown>;
-      if (Array.isArray(parsed)) return { entries: parsed };
-    } catch { /* album vuoto */ }
-    return {};
-  }
-  if (Array.isArray(raw)) return { entries: raw };
-  if (raw && typeof raw === "object") return raw as Record<string, unknown>;
-  return {};
-}
-
-/** Lettura tollerante: JSON rotto, campi mancanti e valori strani non cancellano l'album. */
-export function parseMemoryAlbum(raw: unknown): MemoryAlbum {
-  const obj = albumObject(raw);
-  const entries: MemoryEntry[] = [];
-  const seenKeys = new Set<string>();
-  const seenEvents = new Set<string>();
-  const seenFallback = new Set<string>();
-  const ids = new Set<string>();
-  for (const value of Array.isArray(obj.entries) ? obj.entries : []) {
-    if (!value || typeof value !== "object") continue;
-    const r = value as Record<string, unknown>;
-    const at = typeof r.at === "number" && Number.isFinite(r.at) && r.at > 0 ? Math.floor(r.at) : 0;
-    const pet = validPet(r.pet) ? r.pet : null;
-    const kind = validKind(r.kind) ? r.kind : null;
-    if (!pet || !kind || !at) continue;
-    const title = cleanText(r.title, 80) || "Un momento insieme";
-    const text = cleanText(r.text, 180) || title;
-    const key = cleanText(r.key, 100) || undefined;
-    const eventId = cleanText(r.eventId, 100) || undefined;
-    const keyIdentity = key ? `${pet}:key:${key}` : "";
-    const eventIdentity = eventId ? `${pet}:event:${eventId}` : "";
-    const fallbackIdentity = `${pet}:${kind}:${at}:${title}`;
-    /* key e eventId sono namespace distinti: lo stesso testo può identificare
-       un traguardo e un'azione reale senza cancellare l'uno o l'altro. */
-    if ((keyIdentity && seenKeys.has(keyIdentity)) || (eventIdentity && seenEvents.has(eventIdentity)) || (!key && !eventId && seenFallback.has(fallbackIdentity))) continue;
-    if (keyIdentity) seenKeys.add(keyIdentity);
-    if (eventIdentity) seenEvents.add(eventIdentity);
-    if (!key && !eventId) seenFallback.add(fallbackIdentity);
-    const identity = eventIdentity || (key ? `${pet}:${key}` : fallbackIdentity);
-    const baseId = cleanText(r.id, 100) || identity;
-    let id = baseId;
-    let suffix = 2;
-    while (ids.has(id)) id = `${baseId}-${suffix++}`;
-    ids.add(id);
-    const entry: MemoryEntry = { id, pet, kind, title, text, at, ...(key ? { key } : {}), ...(eventId ? { eventId } : {}) };
-    const game = canonicalGameId(r.game);
-    if (game) entry.game = game;
-    entries.push(entry);
-  }
-  return { entries: entries.slice(-MAX_MEMORY_ENTRIES) };
-}
-
-export function serializeMemoryAlbum(album: MemoryAlbum | null | undefined): string {
-  return JSON.stringify(parseMemoryAlbum(album));
-}
-
-export interface MemoryInput {
+/** Copia duratura del primo evento che ha sbloccato una cartolina. */
+export interface MemoryMilestone {
+  cardId: string;
   pet: PetId;
-  kind: MemoryKind;
   at: number;
-  title: string;
-  text?: string;
-  game?: GameId;
-  /** se presente, lo stesso traguardo non viene registrato due volte */
+  entry: MemoryEntry;
+}
+
+/** Identità minima di un evento o chiave già registrati; nessun testo della chat. */
+export interface MemoryReceipt {
+  pet: PetId;
+  at: number;
   key?: string;
-  /** se presente, la stessa azione reale non viene applicata due volte */
   eventId?: string;
 }
 
-/** Aggiunge un solo evento reale, con un tetto piccolo per non far crescere il salvataggio. */
-export function recordMemory(album: MemoryAlbum | null | undefined, input: MemoryInput): MemoryAlbum {
-  const current = parseMemoryAlbum(album);
-  if (!validPet(input.pet) || !validKind(input.kind)) return current;
-  const key = cleanText(input.key, 100) || undefined;
-  const eventId = cleanText(input.eventId, 100) || undefined;
-  if (key && current.entries.some((e) => e.key === key && e.pet === input.pet)) return current;
-  if (eventId && current.entries.some((e) => e.pet === input.pet && e.eventId === eventId)) return current;
-  const at = Number.isFinite(input.at) && input.at > 0 ? Math.floor(input.at) : 0;
-  if (!at) return current;
-  const title = cleanText(input.title, 80) || "Un momento insieme";
-  const identity = key ?? eventId;
-  const baseId = identity ? `${input.pet}:${identity}` : `${input.pet}:${input.kind}:${at}:${current.entries.length}`;
-  let id = baseId;
-  let suffix = 2;
-  while (current.entries.some((e) => e.id === id)) id = `${baseId}-${suffix++}`;
-  const game = canonicalGameId(input.game);
-  const entry: MemoryEntry = {
-    id,
-    pet: input.pet,
-    kind: input.kind,
-    title,
-    text: cleanText(input.text, 180) || title,
-    at,
-    ...(key ? { key } : {}),
-    ...(eventId ? { eventId } : {}),
-    ...(game ? { game } : {}),
-  };
-  return { entries: [...current.entries, entry].slice(-MAX_MEMORY_ENTRIES) };
+export interface MemoryAlbum {
+  /** Finestra degli ultimi momenti mostrati nella UI. */
+  entries: MemoryEntry[];
+  /** Traguardi permanenti, uno per personaggio e cartolina. */
+  milestones?: MemoryMilestone[];
+  /** Registro durevole delle deduplicazioni, distinto dalle voci evicted. */
+  receipts?: MemoryReceipt[];
 }
+
+export const MAX_MEMORY_ENTRIES = 48;
 
 export interface MemoryCardDefinition {
   id: string;
@@ -161,18 +73,254 @@ export const MEMORY_CARDS: readonly MemoryCardDefinition[] = [
   { id: "piccola-sfida", kind: "goal", title: "Una piccola sfida", hint: "Completa un obiettivo facoltativo." },
 ];
 
+export function createMemoryAlbum(): MemoryAlbum {
+  return { entries: [] };
+}
+
+const cleanText = (value: unknown, max = 180): string =>
+  typeof value === "string" ? value.replace(/\s+/g, " ").trim().slice(0, max) : "";
+const validKind = (value: unknown): value is MemoryKind => MEMORY_KINDS.includes(value as MemoryKind);
+const validPet = (value: unknown): value is PetId => value === "nina" || value === "buddy" || value === "cookie";
+const validAt = (value: unknown): value is number => typeof value === "number" && Number.isFinite(value) && value > 0;
+
+function albumObject(raw: unknown): Record<string, unknown> {
+  if (typeof raw === "string") {
+    try {
+      const parsed: unknown = JSON.parse(raw);
+      if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) return parsed as Record<string, unknown>;
+      if (Array.isArray(parsed)) return { entries: parsed };
+    } catch { /* album vuoto */ }
+    return {};
+  }
+  if (Array.isArray(raw)) return { entries: raw };
+  if (raw && typeof raw === "object") return raw as Record<string, unknown>;
+  return {};
+}
+
+/** Normalizza una voce senza perdere il namespace fra chiave e ID evento. */
+function cleanEntry(value: unknown): MemoryEntry | null {
+  if (!value || typeof value !== "object") return null;
+  const r = value as Record<string, unknown>;
+  const at = validAt(r.at) ? Math.floor(r.at) : 0;
+  const pet = validPet(r.pet) ? r.pet : null;
+  const kind = validKind(r.kind) ? r.kind : null;
+  if (!pet || !kind || !at) return null;
+  const title = cleanText(r.title, 80) || "Un momento insieme";
+  const text = cleanText(r.text, 180) || title;
+  const key = cleanText(r.key, 100) || undefined;
+  const eventId = cleanText(r.eventId, 100) || undefined;
+  const fallbackIdentity = `${pet}:${kind}:${at}:${title}`;
+  const identity = eventId ? `${pet}:event:${eventId}` : key ? `${pet}:key:${key}` : fallbackIdentity;
+  const entry: MemoryEntry = {
+    id: cleanText(r.id, 100) || identity,
+    pet,
+    kind,
+    title,
+    text,
+    at,
+    ...(key ? { key } : {}),
+    ...(eventId ? { eventId } : {}),
+  };
+  const game = canonicalGameId(r.game);
+  if (game) entry.game = game;
+  return entry;
+}
+
+function cleanMilestone(value: unknown): MemoryMilestone | null {
+  if (!value || typeof value !== "object") return null;
+  const r = value as Record<string, unknown>;
+  const cardId = cleanText(r.cardId ?? r.id, 100);
+  const card = MEMORY_CARDS.find((item) => item.id === cardId);
+  const pet = validPet(r.pet) ? r.pet : null;
+  if (!card || !pet) return null;
+  const rawEntry = r.entry && typeof r.entry === "object" ? r.entry as Record<string, unknown> : {};
+  const at = validAt(r.at) ? Math.floor(r.at) : validAt(rawEntry.at) ? Math.floor(rawEntry.at) : 0;
+  if (!at) return null;
+  const entry = cleanEntry({
+    ...rawEntry,
+    id: cleanText(rawEntry.id, 100) || `milestone:${pet}:${cardId}`,
+    pet,
+    kind: card.kind,
+    at,
+    title: cleanText(rawEntry.title, 80) || card.title,
+    text: cleanText(rawEntry.text, 180) || card.title,
+  });
+  if (!entry) return null;
+  return { cardId, pet, at, entry: { ...entry, pet, kind: card.kind, at } };
+}
+
+function cleanReceipt(value: unknown): MemoryReceipt | null {
+  if (!value || typeof value !== "object") return null;
+  const r = value as Record<string, unknown>;
+  const pet = validPet(r.pet) ? r.pet : null;
+  const at = validAt(r.at) ? Math.floor(r.at) : 0;
+  const key = cleanText(r.key, 100) || undefined;
+  const eventId = cleanText(r.eventId, 100) || undefined;
+  if (!pet || !at || (!key && !eventId)) return null;
+  return { pet, at, ...(key ? { key } : {}), ...(eventId ? { eventId } : {}) };
+}
+
+function addMilestone(map: Map<string, MemoryMilestone>, milestone: MemoryMilestone): void {
+  const key = `${milestone.pet}:${milestone.cardId}`;
+  const previous = map.get(key);
+  /* La data più vecchia è quella del vero primo traguardo. */
+  if (!previous || milestone.at < previous.at) map.set(key, milestone);
+}
+
+function receiptIdentity(receipt: MemoryReceipt): string {
+  return JSON.stringify([receipt.pet, receipt.key ?? "", receipt.eventId ?? ""]);
+}
+
+function addReceipt(map: Map<string, MemoryReceipt>, receipt: MemoryReceipt): void {
+  const key = receiptIdentity(receipt);
+  const previous = map.get(key);
+  if (!previous || receipt.at < previous.at) map.set(key, receipt);
+}
+
+function receiptFromEntry(entry: MemoryEntry): MemoryReceipt | null {
+  if (!entry.key && !entry.eventId) return null;
+  return {
+    pet: entry.pet,
+    at: entry.at,
+    ...(entry.key ? { key: entry.key } : {}),
+    ...(entry.eventId ? { eventId: entry.eventId } : {}),
+  };
+}
+
+/** Lettura tollerante: JSON rotto o campi mancanti non cancellano i dati permanenti. */
+export function parseMemoryAlbum(raw: unknown): MemoryAlbum {
+  const obj = albumObject(raw);
+  const allEntries: MemoryEntry[] = [];
+  for (const value of Array.isArray(obj.entries) ? obj.entries : []) {
+    const entry = cleanEntry(value);
+    if (entry) allEntries.push(entry);
+  }
+
+  const milestones = new Map<string, MemoryMilestone>();
+  for (const value of Array.isArray(obj.milestones) ? obj.milestones : []) {
+    const milestone = cleanMilestone(value);
+    if (milestone) addMilestone(milestones, milestone);
+  }
+  const receipts = new Map<string, MemoryReceipt>();
+  for (const value of Array.isArray(obj.receipts) ? obj.receipts : []) {
+    const receipt = cleanReceipt(value);
+    if (receipt) addReceipt(receipts, receipt);
+  }
+
+  /* La migrazione legge tutte le voci prima del tetto di 48: una vecchia entry
+     evicted non può impedire di recuperare il primo traguardo ancora presente. */
+  for (const entry of allEntries) {
+    const receipt = receiptFromEntry(entry);
+    if (receipt) addReceipt(receipts, receipt);
+    for (const card of MEMORY_CARDS) {
+      if (entry.kind === card.kind) {
+        addMilestone(milestones, { cardId: card.id, pet: entry.pet, at: entry.at, entry: { ...entry } });
+      }
+    }
+  }
+
+  const entries: MemoryEntry[] = [];
+  const seenKeys = new Set<string>();
+  const seenEvents = new Set<string>();
+  const seenFallback = new Set<string>();
+  const ids = new Set<string>();
+  for (const entry of allEntries) {
+    const keyIdentity = entry.key ? `${entry.pet}:key:${entry.key}` : "";
+    const eventIdentity = entry.eventId ? `${entry.pet}:event:${entry.eventId}` : "";
+    const fallbackIdentity = `${entry.pet}:${entry.kind}:${entry.at}:${entry.title}`;
+    if ((keyIdentity && seenKeys.has(keyIdentity)) || (eventIdentity && seenEvents.has(eventIdentity)) || (!entry.key && !entry.eventId && seenFallback.has(fallbackIdentity))) continue;
+    if (keyIdentity) seenKeys.add(keyIdentity);
+    if (eventIdentity) seenEvents.add(eventIdentity);
+    if (!entry.key && !entry.eventId) seenFallback.add(fallbackIdentity);
+    const baseId = entry.id;
+    let id = baseId;
+    let suffix = 2;
+    while (ids.has(id)) id = `${baseId}-${suffix++}`;
+    ids.add(id);
+    entries.push({ ...entry, id });
+  }
+
+  const result: MemoryAlbum = { entries: entries.slice(-MAX_MEMORY_ENTRIES) };
+  if (milestones.size > 0) result.milestones = [...milestones.values()];
+  if (receipts.size > 0) result.receipts = [...receipts.values()];
+  return result;
+}
+
+export function serializeMemoryAlbum(album: MemoryAlbum | null | undefined): string {
+  return JSON.stringify(parseMemoryAlbum(album));
+}
+
+export interface MemoryInput {
+  pet: PetId;
+  kind: MemoryKind;
+  at: number;
+  title: string;
+  text?: string;
+  game?: GameId;
+  /** se presente, lo stesso traguardo non viene registrato due volte */
+  key?: string;
+  /** se presente, la stessa azione reale non viene applicata due volte */
+  eventId?: string;
+}
+
+/** True anche quando la voce originale è già evicted dall'album. */
+export function hasMemoryEvent(album: MemoryAlbum | null | undefined, pet: PetId, eventId: string): boolean {
+  const id = cleanText(eventId, 100);
+  if (!id) return false;
+  return Boolean(parseMemoryAlbum(album).receipts?.some((receipt) => receipt.pet === pet && receipt.eventId === id));
+}
+
+/** Aggiunge un solo evento reale e la sua ricevuta durevole, se ha un’identità. */
+export function recordMemory(album: MemoryAlbum | null | undefined, input: MemoryInput): MemoryAlbum {
+  const current = parseMemoryAlbum(album);
+  if (!validPet(input.pet) || !validKind(input.kind)) return current;
+  const key = cleanText(input.key, 100) || undefined;
+  const eventId = cleanText(input.eventId, 100) || undefined;
+  const alreadySaved = Boolean(current.receipts?.some((receipt) => receipt.pet === input.pet
+    && ((key && receipt.key === key) || (eventId && receipt.eventId === eventId))));
+  if (alreadySaved) return current;
+  const at = validAt(input.at) ? Math.floor(input.at) : 0;
+  if (!at) return current;
+  const title = cleanText(input.title, 80) || "Un momento insieme";
+  const identity = key ?? eventId;
+  const baseId = identity ? `${input.pet}:${identity}` : `${input.pet}:${input.kind}:${at}:${current.entries.length}`;
+  let id = baseId;
+  let suffix = 2;
+  while (current.entries.some((entry) => entry.id === id)) id = `${baseId}-${suffix++}`;
+  const game = canonicalGameId(input.game);
+  const entry: MemoryEntry = {
+    id,
+    pet: input.pet,
+    kind: input.kind,
+    title,
+    text: cleanText(input.text, 180) || title,
+    at,
+    ...(key ? { key } : {}),
+    ...(eventId ? { eventId } : {}),
+    ...(game ? { game } : {}),
+  };
+  const receipt: MemoryReceipt | null = key || eventId
+    ? { pet: input.pet, at, ...(key ? { key } : {}), ...(eventId ? { eventId } : {}) }
+    : null;
+  return parseMemoryAlbum({
+    entries: [...current.entries, entry],
+    milestones: current.milestones ?? [],
+    receipts: [...(current.receipts ?? []), ...(receipt ? [receipt] : [])],
+  });
+}
+
 export function memoryCardsFor(album: MemoryAlbum | null | undefined, pet: PetId): Array<MemoryCardDefinition & { unlocked: boolean; entry?: MemoryEntry }> {
   const parsed = parseMemoryAlbum(album);
   return MEMORY_CARDS.map((card) => {
-    const entry = parsed.entries
-      .filter((e) => e.pet === pet && e.kind === card.kind)
-      .sort((a, b) => b.at - a.at)[0];
-    return { ...card, unlocked: Boolean(entry), ...(entry ? { entry } : {}) };
+    const milestone = parsed.milestones?.find((item) => item.pet === pet && item.cardId === card.id);
+    return milestone
+      ? { ...card, unlocked: true, entry: milestone.entry }
+      : { ...card, unlocked: false };
   });
 }
 
 export function memoriesFor(album: MemoryAlbum | null | undefined, pet: PetId): MemoryEntry[] {
   return parseMemoryAlbum(album).entries
-    .filter((e) => e.pet === pet)
+    .filter((entry) => entry.pet === pet)
     .sort((a, b) => b.at - a.at);
 }

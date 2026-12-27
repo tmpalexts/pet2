@@ -1,5 +1,8 @@
 /* Collezione estetica della stanza: nessun vantaggio di gioco, solo personalizzazione.
- * Usa asset già presenti e non duplica i regali del Legame. */
+ * Usa asset già presenti e non duplica i regali del Legame.
+ *
+ * Gli sblocchi sono permanenti: `decorSbloccati` nel mondo conserva gli ID già
+ * ottenuti, mentre la finestra dei goal può essere ridotta senza richiuderli. */
 
 import { completedGoalCount, type DailyGoal } from "./dailyGoals";
 import type { PetId } from "./gameCatalog";
@@ -29,23 +32,45 @@ export function isCollectionItem(value: unknown): value is CollectionItemId {
   return COLLECTION_ITEM_IDS.includes(value as CollectionItemId);
 }
 
+export function uniqueCollectionItems(values: readonly unknown[]): CollectionItemId[] {
+  return [...new Set(values.filter(isCollectionItem))];
+}
+
 /** Unica normalizzazione per pannello, salvataggio e rendering: validi, sbloccati, unici, max tre. */
 export function normalizeCollectionSelection(
   selected: readonly CollectionItemId[] | undefined,
   unlocked: readonly CollectionItemId[] = COLLECTION_ITEM_IDS,
 ): CollectionItemId[] {
   const allowed = new Set(unlocked);
-  return [...new Set((selected ?? []).filter(isCollectionItem))]
+  return uniqueCollectionItems(selected ?? [])
     .filter((id) => allowed.has(id))
     .slice(-3);
 }
 
-export function unlockedCollectionItems(bondBest: number, goals: readonly DailyGoal[] | undefined): CollectionItemId[] {
-  const done = completedGoalCount(goals);
+/**
+ * Sblocca in base al Legame e ai goal, con due parametri opzionali per la migrazione:
+ * `pet` isola il conteggio e `permanent` conserva gli ID già ottenuti.
+ * Le chiamate a due argomenti mantengono il comportamento legacy di test e integratori.
+ */
+export function unlockedCollectionItems(
+  bondBest: number,
+  goals: readonly DailyGoal[] | undefined,
+  pet?: PetId,
+  permanent: readonly CollectionItemId[] = [],
+): CollectionItemId[] {
+  const values = Array.isArray(goals) ? goals : [];
+  const relevant = pet ? values.filter((goal) => goal.pet === pet) : values;
+  const done = completedGoalCount(relevant);
   const bond = Number.isFinite(bondBest) ? Math.max(0, bondBest) : 0;
-  return COLLECTION_ITEMS.filter((item) =>
+  const unlocked = COLLECTION_ITEMS.filter((item) =>
     (item.bondAt !== null && bond >= item.bondAt) || (item.goalsAt !== null && done >= item.goalsAt),
   ).map((item) => item.id);
+  /* `decorSbloccati` contiene solo premi legati ai goal; un campo corrotto
+     non può trasformare un premio del Legame in uno sblocco gratuito. */
+  const permanentGoals = uniqueCollectionItems(permanent).filter((id) =>
+    COLLECTION_ITEMS.some((item) => item.id === id && item.goalsAt !== null),
+  );
+  return uniqueCollectionItems([...unlocked, ...permanentGoals]);
 }
 
 export function toggleCollectionSelection(

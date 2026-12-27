@@ -5,8 +5,12 @@ import {
   PLAY_SESSION_MODES,
   modesFor,
   isChewing,
+  isBallInMouth,
+  isStarInMouth,
+  isCarriedInMouth,
   isHiddenInTunnel,
   isPeekingFromTunnel,
+  isTunnelBaseAbovePet,
   tunnelHoleForCycle,
   startSession,
   stepSession,
@@ -85,10 +89,24 @@ function run(id: SessionId, seconds: number, petX0 = W * 0.2) {
   const r = run("riporto", 16);
   assert(r.events.includes("grab") && r.events.includes("drop"), "riporto: prende e riporta");
   const lastDrop = r.carryFrames[r.carryFrames.length - 1];
-  assert(lastDrop && Math.abs(lastDrop.petX - W * 0.5) < 60, "riporto: lascia la pallina vicino al proprietario");
+  assert(lastDrop && Math.abs(lastDrop.petX - W * 0.5) < 60, "riporto: lascia la stella vicino al proprietario");
 }
 
-/* 3b. Palla in mano: si afferra, si trascina, si lancia. Vale per Riporto e Pallina, su telefono e PC. */
+/* Pallina e Riporto hanno oggetti e stati in bocca separati, anche negli salvataggi intermedi. */
+{
+  const pallina = startSession("pallina", W, W * 0.5);
+  const riporto = startSession("riporto", W, W * 0.5);
+  assert(pallina.prop.kind === "ball" && riporto.prop.kind === "star", "riporto: la sessione parte con la stella, non con la pallina");
+  const pallinaInMouth = { ...pallina, carrying: true };
+  const stellaInMouth = { ...riporto, carrying: true };
+  assert(isBallInMouth(pallinaInMouth) && !isStarInMouth(pallinaInMouth) && isCarriedInMouth(pallinaInMouth), "pallina: solo la pallina usa lo stato della palla in bocca");
+  assert(isStarInMouth(stellaInMouth) && !isBallInMouth(stellaInMouth) && isCarriedInMouth(stellaInMouth), "riporto: solo la stella usa il proprio stato in bocca");
+  const legacy = stepSession({ ...riporto, prop: { ...riporto.prop, kind: "ball" } }, DT, W, W * 0.5).sess;
+  assert(legacy.prop.kind === "star", "riporto: il vecchio stato intermedio con kind ball viene convertito in stella");
+  assert(PROP_SIZE.star[0] !== PROP_SIZE.ball[0] || PROP_SIZE.star[1] !== PROP_SIZE.ball[1], "riporto: stella e pallina hanno misure visive distinte");
+}
+
+/* Oggetto in mano: si afferra, si trascina, si lancia. Vale per Riporto e Pallina, su telefono e PC. */
 {
   type Finger = { x: number; h: number; down: boolean };
   /** Esegue un gesto: a ogni passo il dito è dove dice `path`; torna gli eventi e la sessione. */
@@ -154,7 +172,7 @@ function run(id: SessionId, seconds: number, petX0 = W * 0.2) {
         if (sess.phase === "offer") offer = sess;
       }
     }
-    assert(offer, `${device} riporto: arriva a offrire la palla`);
+    assert(offer, `${device} riporto: arriva a offrire la stella`);
     const again = gesture("riporto", stageW, petW, (t) => ({ x: stageW * 0.5 + Math.min(t, 0.25) * petW * 7, h: petW * 0.5, down: t < 0.25 }), 0.5, offer!);
     assert(again.sess.punti >= 1 && again.events.includes("throw"), `${device} riporto: presa dalla bocca, conta il punto e riparte con lo stesso gesto`);
   }
@@ -214,10 +232,10 @@ function run(id: SessionId, seconds: number, petX0 = W * 0.2) {
 
 /* 9. Punti e cuori. Un giocatore simulato con riflessi umani contro uno che non reagisce, su telefono e su PC. */
 type Bot = "sveglio" | "imbambolato" | "assente";
-function play(id: SessionId, bot: Bot, stageW: number, petW: number) {
+function play(id: SessionId, bot: Bot, stageW: number, petW: number, difficulty: "tranquillo" | "normale" | "svelto" = "normale") {
   const objects = [{ id: "tazza", x: stageW - petW * 0.33, up: true }, { id: "vaso", x: petW * 0.24, up: true }];
   const edge = Math.max(petW * 0.28, 58);
-  let sess = startSession(id, stageW, stageW * 0.4);
+  let sess = startSession(id, stageW, stageW * 0.4, false, difficulty);
   let petX = stageW * 0.4;
   let dir = 1;
   const px = { x: stageW * 0.6, h: petW * 0.6, age: 99 };
@@ -245,8 +263,9 @@ function play(id: SessionId, bot: Bot, stageW: number, petW: number) {
       if (id === "acqua") { px.x = sess.prop.x + wiggle * 12; px.age = 0; }
       if (id === "pallina" || id === "riporto") { if (sess.phase === "throw" && inPhase > 0.6) sess.tap = { x: stageW * 0.7, h: 5 }; }
     } else {
-      /* riflessi umani: reagisce 0,22 s dopo aver visto il segnale, dito a 1100 px/s */
-      const seen = inPhase > 0.22;
+      /* riflessi umani: reagisce 0,18 s dopo aver visto il segnale, dito a 1100 px/s.
+         Su Svelto serve reagire al segnale, non aspettare che il peluche sia già troppo vicino. */
+      const seen = inPhase > 0.18;
       /* scappa in alto e dalla parte opposta al peluche; se lì c'è il muro, dall'altra. Sceglie una volta sola. */
       const side = px.x >= petX ? 1 : -1;
       const room = side > 0 ? stageW - px.x : px.x;
@@ -273,7 +292,8 @@ function play(id: SessionId, bot: Bot, stageW: number, petW: number) {
         if (sess.phase === "peek" && seen) sess.tap = { x: opening.cx, h: -opening.cy };
       } else if (id === "acqua") {
         /* strofina avanti e indietro; quando il peluche è vicino, un tocco per fermarlo */
-        if (sess.phase === "sneak" && seen && Math.abs(petX - sess.prop.x) < petW * 1.1 && (sess.wet ?? 1) > 0.3) sess.tap = { x: petX, h: petW * 0.4 };
+        /* Cacciarlo appena si avvicina: aspettare che l'acqua sia quasi finita può far perdere un cuore. */
+        if (sess.phase === "sneak" && seen && Math.abs(petX - sess.prop.x) < petW * 1.1) sess.tap = { x: petX, h: petW * 0.4 };
         else { if (Math.abs(px.x - sess.prop.x) > petW * 0.6) sweep = px.x > sess.prop.x ? -1 : 1; move(sess.prop.x + sweep * petW * 0.7, petW * 0.2, 900); }
       } else if (id === "rosicchia") {
         if (sess.phase === "sniff" && sess.prop.kind === "slipper" && seen) sess.tap = { x: sess.prop.x, h: 8 };
@@ -299,18 +319,23 @@ function play(id: SessionId, bot: Bot, stageW: number, petW: number) {
   return { sess, count };
 }
 const rows: string[] = [];
-for (const [device, stageW, petW] of [["telefono", 390, 86], ["PC", 1440, 160]] as const) {
-  for (const { id } of PLAY_SESSION_MODES) {
-    const good = play(id, "sveglio", stageW, petW).sess;
-    const slow = play(id, "imbambolato", stageW, petW).sess;
-    const none = play(id, "assente", stageW, petW).sess;
-    rows.push(`${device.padEnd(9)}${id.padEnd(12)} sveglio ${good.esito} ${good.punti}p ${good.vite}v ${good.t.toFixed(0)}s · imbambolato ${slow.esito} ${slow.punti}p ${slow.vite}v ${slow.t.toFixed(0)}s · assente ${none.esito} ${none.punti}p ${none.vite}v`);
-    assert(good.esito === "vinta" && sessionStars(good) >= 1, `${device} ${id}: chi reagisce può vincere`);
-    assert(slow.esito === "persa" && sessionStars(slow) === 0, `${device} ${id}: chi non reagisce perde i cuori`);
-    assert(none.punti === 0 && none.vite === VITE_MAX && none.esito === "pari", `${device} ${id}: chi guarda non vince e non perde niente`);
+for (const [device, stageW, petW] of [["piccolo", 320, 86], ["telefono", 390, 86], ["PC", 1440, 160]] as const) {
+  for (const difficulty of ["tranquillo", "normale", "svelto"] as const) {
+    for (const pet of ["nina", "buddy", "cookie"] as const) {
+      for (const { id } of modesFor(pet)) {
+        const good = play(id, "sveglio", stageW, petW, difficulty).sess;
+        const slow = play(id, "imbambolato", stageW, petW, difficulty).sess;
+        const none = play(id, "assente", stageW, petW, difficulty).sess;
+        const context = `${device}/${pet}/${difficulty}/${id}`;
+        rows.push(`${context.padEnd(42)} sveglio ${good.esito} ${good.punti}p ${good.vite}v ${good.t.toFixed(0)}s · imbambolato ${slow.esito} ${slow.punti}p ${slow.vite}v ${slow.t.toFixed(0)}s · assente ${none.esito} ${none.punti}p ${none.vite}v`);
+        assert(good.esito === "vinta" && sessionStars(good) >= 1, `${context}: chi reagisce può vincere`);
+        assert(slow.esito === "persa" && sessionStars(slow) === 0, `${context}: chi non reagisce perde i cuori`);
+        assert(none.punti === 0 && none.vite === VITE_MAX && none.esito === "pari", `${context}: chi guarda non vince e non perde niente`);
+      }
+    }
   }
 }
-if (process.env.BILANCIO || failed > 0) console.log(rows.join("\n"));
+if (process.env.BILANCIO || process.env.GAME_QA_MATRIX || failed > 0) console.log(rows.join("\n"));
 
 /* 10. Scatola: il dito che passa davanti fa scattare il peluche verso il dito, non altrove */
 {
@@ -364,6 +389,12 @@ if (process.env.BILANCIO || failed > 0) console.log(rows.join("\n"));
   const found = go(hidden.sess, nose("start"));
   assert(found.sess.punti === 1 && found.sess.phase === "found" && found.events.includes("point"), "nascondino: il muso della prima uscita vale un punto");
   assert(!isPeekingFromTunnel(found.sess) && found.sess.prop.kind === "tunnel", "nascondino: trovato il peluche torna visibile, senza pali");
+  assert(isTunnelBaseAbovePet(found.sess), "nascondino: dopo il muso la base opaca copre la sprite nei fori");
+  assert(isTunnelBaseAbovePet(at("toTunnel", 1)), "nascondino: durante l'avvicinamento la base opaca copre la sprite nei fori");
+  assert(!isTunnelBaseAbovePet(at("peek", 1)), "nascondino: nel muso sbircia la base resta dietro il ritaglio");
+  assert(isTunnelBaseAbovePet(at("retreat", 1)), "nascondino: durante la ritirata la base opaca copre la sprite nei fori");
+  assert(!isPeekingFromTunnel(at("toTunnel", 1)) && !isPeekingFromTunnel(at("found", 1)) && !isPeekingFromTunnel(at("retreat", 1)), "nascondino: entrata, uscita e ritirata non usano più una maschera dinamica");
+  assert(isHiddenInTunnel(at("hide", 1)) && isPeekingFromTunnel(at("peek", 1)), "nascondino: hide resta nascosto e peek usa l'overlay già pronto");
   const next = go({ ...found.sess, timer: 0.01 });
   assert(next.sess.phase === "toTunnel" && next.sess.prop.kind === "tunnel" && next.sess.prop.x !== tunnelX, "nascondino: il prossimo giro cambia tunnel");
   assert(next.sess.tunnelHole === tunnelHoleForCycle(found.sess.cycle), "nascondino: il nuovo giro sceglie automaticamente l'uscita");

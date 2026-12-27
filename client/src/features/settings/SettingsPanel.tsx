@@ -1153,6 +1153,9 @@ export interface SettingsPanelProps {
   reset: MutateFlag;
   soundOn: boolean;
   toggleSound: () => void;
+  vibrationOn: boolean;
+  toggleVibration: () => void;
+  onRepeatFirstMinute: () => void;
   settingsNotice: string;
   version: string;
   downloadSources: () => void | Promise<void>;
@@ -1161,7 +1164,7 @@ export interface SettingsPanelProps {
 export default function SettingsPanel(props: SettingsPanelProps) {
   const {
     characterUi, charDef, petNamesUi, onClose, onResetDay, resetDayPending, confirmResetDay, setConfirmResetDay,
-    confirmReset, setConfirmReset, reset, soundOn, toggleSound, settingsNotice, version, downloadSources,
+    confirmReset, setConfirmReset, reset, soundOn, toggleSound, vibrationOn, toggleVibration, onRepeatFirstMinute, settingsNotice, version, downloadSources,
   } = props;
   const profilesProps = props.profiles;
   const traitsProps = props.traits;
@@ -1176,6 +1179,7 @@ export default function SettingsPanel(props: SettingsPanelProps) {
         <div className="flex-1">
           <h2 className="font-display text-lg font-extrabold leading-none">Impostazioni</h2>
           <p className="mt-0.5 text-[12px] font-medium text-white/90">Persone che giocano, peluche, carattere e ricordi</p>
+          <p className="mt-1 text-[11px] font-bold text-white/90" data-testid="app-version">Versione {version}</p>
         </div>
         <button type="button" onClick={onClose} aria-label="Chiudi le impostazioni" className="flex h-10 w-10 items-center justify-center rounded-full bg-black/25 font-display text-lg font-extrabold active:scale-95">✕</button>
       </header>
@@ -1255,11 +1259,27 @@ export default function SettingsPanel(props: SettingsPanelProps) {
                       </button>
                     </div>
 
+                    <section aria-label="Primo minuto e vibrazione" className="mt-4 rounded-3xl bg-white p-4 shadow-sm ring-1 ring-pink-100">
+                      <h3 className="font-display text-[15px] font-extrabold text-[#33202e]">Primo minuto e feedback</h3>
+                      <p className="mt-1 text-[12.5px] font-medium leading-snug text-[#8a6a7d]">Una carezza guidata e una partita a Pallina, senza chat. Puoi ripetere la prova quando vuoi.</p>
+                      <button type="button" data-testid="repeat-first-minute" onClick={onRepeatFirstMinute} className="mt-3 min-h-11 w-full rounded-full bg-pink-100 px-4 py-2 font-display text-[13px] font-extrabold text-pink-900 active:scale-95">Ripeti il primo minuto</button>
+                      <div className="mt-3 flex items-center justify-between gap-3">
+                        <div>
+                          <p className="font-display text-[14px] font-extrabold text-[#33202e]">Vibrazione</p>
+                          <p className="text-[12px] font-medium leading-snug text-[#8a6a7d]">Solo se il browser la supporta; niente dati inviati.</p>
+                        </div>
+                        <button type="button" data-testid="toggle-vibration" onClick={toggleVibration} aria-pressed={vibrationOn} aria-label={vibrationOn ? "Disattiva la vibrazione" : "Attiva la vibrazione"}
+                          className={`shrink-0 rounded-full px-5 py-2.5 font-display text-[14px] font-extrabold text-white shadow active:scale-95 ${vibrationOn ? "bg-emerald-500" : "bg-black/35"}`}>
+                          {vibrationOn ? "Attiva" : "Spenta"}
+                        </button>
+                      </div>
+                    </section>
+
                     <div className="mt-3"><SoundCredits /></div>
 
                     {settingsNotice && <p role="status" className="mt-6 rounded-2xl bg-emerald-50 px-4 py-2.5 text-[13.5px] font-semibold text-emerald-700">{settingsNotice}</p>}
                     <div className="mt-7 border-t border-pink-100 pt-4 text-center">
-                      <p className="text-[12px] font-bold text-[#8a6a7d]">{petNamesUi.nina}, {petNamesUi.buddy} &amp; {petNamesUi.cookie} · versione {version}</p>
+                      <p className="text-[12px] font-bold text-[#8a6a7d]">{petNamesUi.nina}, {petNamesUi.buddy} &amp; {petNamesUi.cookie}</p>
                       <p data-testid="project-credit" className="mt-1 text-[12px] font-semibold leading-snug text-[#6d4a5e]">
                         Ideato e diretto da <b className="font-extrabold">Clelia</b><br />
                         Realizzato da tmpalexts · © 2026 Clelia<br />

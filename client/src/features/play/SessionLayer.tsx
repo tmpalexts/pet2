@@ -3,6 +3,7 @@
 // peluche non si sfasano mai (prima l'oggetto arrivava ~11 volte al secondo, il peluche 60).
 import { forwardRef, useImperativeHandle, useRef } from "react";
 import palliniaImg from "../../assets/oggetti/pallina.webp";
+import stellaRiportoImg from "../../assets/oggetti/stella-riporto.webp";
 import farfallaImg from "../../assets/oggetti/farfalla.webp";
 import scatolaImg from "../../assets/oggetti/scatola.webp";
 import pannoImg from "../../assets/oggetti/panno.webp";
@@ -11,18 +12,18 @@ import pantofolaImg from "../../assets/oggetti/pantofola.webp";
 import ninaScatolaImg from "../../assets/oggetti/nina-scatola.webp";
 import buddyScatolaImg from "../../assets/oggetti/buddy-scatola.webp";
 import cookieScatolaImg from "../../assets/oggetti/cookie-scatola.webp";
-import tunnelImg from "../../assets/oggetti/tunnel-lato.webp";
-import tunnelFrontImg from "../../assets/oggetti/tunnel-lato-fronte.webp";
+import tunnelImg from "../../assets/oggetti/tunnel-3-uscite.webp";
+import tunnelFrontImg from "../../assets/oggetti/tunnel-3-uscite-fronte.webp";
 import { BATH_MAT, BathMat, ContactShadow, FeatherArt, PawPrintArt, PuddleArt, SplashArt } from "../props/objectArt";
 import { CLOTH_SIZE, PRINT_SIZE, PROP_SIZE, placeCloth, placePrint, placeProp } from "./propLayout";
-import { isBallInMouth, isChewing, isInsideBox, PRINTS_MAX, type SessionState } from "./playSession";
+import { isCarriedInMouth, isChewing, isInsideBox, isTunnelBaseAbovePet, PRINTS_MAX, type SessionState } from "./playSession";
 
 type PetId = "nina" | "buddy" | "cookie";
 
 /** Peluche dentro la scatola: immagine quadrata con scatola e animale insieme. */
 const BOX_IN_IMG: Record<PetId, string> = { nina: ninaScatolaImg, buddy: buddyScatolaImg, cookie: cookieScatolaImg };
 const PET_IN_BOX_W = 1.3;
-const PROP_IMG: Record<string, string> = { ball: palliniaImg, butterfly: farfallaImg, bone: ossoImg, slipper: pantofolaImg, tunnel: tunnelImg };
+const PROP_IMG: Record<string, string> = { ball: palliniaImg, star: stellaRiportoImg, butterfly: farfallaImg, bone: ossoImg, slipper: pantofolaImg, tunnel: tunnelImg };
 const OFFSTAGE = "translate3d(-9999px, 0, 0)";
 
 export interface SessionPaint {
@@ -55,6 +56,7 @@ export const SessionLayer = forwardRef<SessionLayerHandle, SessionLayerProps>(fu
     paint({ sess, petX, petW: w, stageW, groundY, tunnelGroundY, pointer, now, reduced }) {
       const prop = propRef.current;
       if (!sess) {
+        if (prop) prop.style.zIndex = "";
         for (const el of [prop, tunnelFrontRef.current, shadowRef.current, boxPetRef.current, matRef.current, splashRef.current, clothRef.current]) if (el) el.style.transform = OFFSTAGE;
         for (const el of printsRef.current?.children ?? []) (el as HTMLElement).style.transform = OFFSTAGE;
         return;
@@ -69,10 +71,14 @@ export const SessionLayer = forwardRef<SessionLayerHandle, SessionLayerProps>(fu
         t: now / 1000,
         reduced,
       });
-      const hiddenByPet = isInsideBox(sess) || isBallInMouth(sess) || isChewing(sess);
+      const hiddenByPet = isInsideBox(sess) || isCarriedInMouth(sess) || isChewing(sess);
       prop.style.transform = at.transform;
       prop.style.transformOrigin = at.origin;
       prop.style.visibility = hiddenByPet ? "hidden" : "visible";
+      /* Fuori da «peek» il tunnel è opaco anche sopra la canvas: la sprite
+         completa non può apparire attraverso i fori. Nel muso sbircia, invece,
+         la base resta dietro e il front layer lascia vedere solo il ritaglio. */
+      prop.style.zIndex = sess.prop.kind === "tunnel" ? (isTunnelBaseAbovePet(sess) ? "12" : "9") : "";
       const tunnelFront = tunnelFrontRef.current;
       if (tunnelFront) {
         tunnelFront.style.transform = at.transform;
@@ -87,7 +93,7 @@ export const SessionLayer = forwardRef<SessionLayerHandle, SessionLayerProps>(fu
         sh.style.transform = `translate3d(${(at.shadowX - w).toFixed(1)}px, ${(groundY - w * 0.12).toFixed(1)}px, 0) scale(${(sw / (w * 2)).toFixed(3)}, ${Math.min(1, sw / w).toFixed(3)})`;
         /* Il tunnel ha un'ombra agganciata al proprio contorno; la ellissi generica
            resterebbe staccata dalla base curva e lo farebbe sembrare in volo. */
-        sh.style.opacity = sess.prop.kind === "tunnel" || isBallInMouth(sess) || isChewing(sess) ? "0" : at.shadowO.toFixed(2);
+        sh.style.opacity = sess.prop.kind === "tunnel" || isCarriedInMouth(sess) || isChewing(sess) ? "0" : at.shadowO.toFixed(2);
       }
       const inside = boxPetRef.current;
       if (inside) {

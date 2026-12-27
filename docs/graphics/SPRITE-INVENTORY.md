@@ -1,14 +1,15 @@
 # Inventario sprite e asset grafici
 
-> Baseline `012a611`; controllo automatico rieseguito con `python3 scripts/controlla-sprite.py --strict`. Il report non equivale a una revisione manuale completa di tutte le sequenze.
+> Baseline `012a611`, aggiornata con gli asset Nascondino/Riporto del ramo corrente; controllo automatico rieseguito con `python3 scripts/controlla-sprite.py --strict`. Il report non equivale a una revisione manuale completa di tutte le sequenze.
 
 ## Esito automatico
 
-- Import verificati: **279**.
-- Fotogrammi con riquadro: **278**.
+- Import con riquadro verificati: **276**.
+- Fotogrammi con riquadro: **275**; WebP della build: **375**.
+- Asset aggiuntivi Nascondino/Riporto controllati separatamente: **15**.
 - Errori bloccanti: **0**; warning: **9**; gruppi duplicati: **0**.
-- Fogli di contatto generati: **116**.
-- I 9 warning sono segnalati nel report e richiedono revisione visiva; non sono stati corretti asset in questa fase.
+- Fogli di contatto generati: **113**.
+- I 9 warning sono segnalati nel report e richiedono revisione visiva; gli asset nuovi sono documentati senza assegnare loro riquadri delle pose.
 
 ## Asset della build
 
@@ -65,7 +66,6 @@
 | client/src/assets/buddy/nanna-7.webp | Buddy | nanna | nanna-7.webp | 460×420 | RGBA | Sì | riquadro [4, 126, 452, 289]; alpha [6, 129, 447, 288] | `spriteBounds.ts` → `bNanna7` | QA automatico superato | Registro asset |
 | client/src/assets/buddy/nanna-8.webp | Buddy | nanna | nanna-8.webp | 460×420 | RGBA | Sì | riquadro [4, 148, 453, 268]; alpha [6, 149, 448, 268] | `spriteBounds.ts` → `bNanna8` | QA automatico superato | Registro asset |
 | client/src/assets/buddy/nanna-9.webp | Buddy | nanna | nanna-9.webp | 460×420 | RGBA | Sì | riquadro [3, 122, 453, 294]; alpha [6, 124, 449, 293] | `spriteBounds.ts` → `bNanna9` | QA automatico superato | Registro asset |
-| client/src/assets/buddy/nascondi-0.webp | Buddy | nascondi | nascondi-0.webp | 382×461 | RGBA | Sì | riquadro [2, 2, 377, 457]; alpha [2, 2, 377, 457] | `spriteBounds.ts` → `bNascondi0` | QA automatico superato | Registro asset |
 | client/src/assets/buddy/noia-0.webp | Buddy | noia | noia-0.webp | 547×328 | RGBA | Sì | riquadro [2, 2, 543, 324]; alpha [2, 2, 543, 324] | `spriteBounds.ts` → `bNoia0` | QA automatico superato | Registro asset |
 | client/src/assets/buddy/pancia-0.webp | Buddy | pancia | pancia-0.webp | 764×299 | RGBA | Sì | riquadro [2, 2, 759, 295]; alpha [2, 3, 759, 293] | `spriteBounds.ts` → `bPancia0` | QA automatico superato | Registro asset |
 | client/src/assets/buddy/pancia-1.webp | Buddy | pancia | pancia-1.webp | 764×299 | RGBA | Sì | riquadro [2, 2, 759, 295]; alpha [2, 3, 759, 293] | `spriteBounds.ts` → `bPancia1` | QA automatico superato | Registro asset |
@@ -98,7 +98,6 @@
 | client/src/assets/buddy/stretch-1.webp | Buddy | stretch | stretch-1.webp | 460×300 | RGBA | Sì | riquadro [15, 2, 429, 294]; alpha [18, 5, 425, 291] | `spriteBounds.ts` → `bStretch1` | QA automatico superato | Registro asset |
 | client/src/assets/buddy/tira-0.webp | Buddy | tira | tira-0.webp | 453×333 | RGBA | Sì | riquadro [2, 2, 449, 329]; alpha [2, 2, 449, 329] | `spriteBounds.ts` → `bTira0` | QA automatico superato | Registro asset |
 | client/src/assets/buddy/triste-0.webp | Buddy | triste | triste-0.webp | 400×460 | RGBA | Sì | riquadro [4, 38, 393, 417]; alpha [6, 39, 388, 417] | `spriteBounds.ts` → `bTriste0` | QA automatico superato | Registro asset |
-| client/src/assets/buddy/tunnel-peek.webp | Buddy | tunnel | tunnel-peek.webp | 360×255 | WEBP | Sì | alpha bbox 0, 0, 347, 255 | Non importato da `spriteBounds.ts` | Inventario; QA visivo non documentato | Registro asset |
 | client/src/assets/buddy/visita-0.webp | Buddy | visita | visita-0.webp | 378×458 | RGBA | Sì | riquadro [3, 2, 372, 454]; alpha [3, 3, 372, 453] | `spriteBounds.ts` → `bVisita0` | QA automatico superato | Registro asset |
 | client/src/assets/buddy/walk-0.webp | Buddy | walk | walk-0.webp | 460×360 | RGBA | Sì | riquadro [4, 27, 450, 328]; alpha [6, 30, 446, 327] | `spriteBounds.ts` → `bWalk0` | QA automatico superato | Registro asset |
 | client/src/assets/buddy/walk-1.webp | Buddy | walk | walk-1.webp | 460×360 | RGBA | Sì | riquadro [3, 38, 452, 318]; alpha [6, 40, 446, 317] | `spriteBounds.ts` → `bWalk1` | QA automatico superato | Registro asset |
@@ -154,7 +153,6 @@
 | client/src/assets/coniglio/nanna-7.webp | Cookie | nanna | nanna-7.webp | 460×420 | RGBA | Sì | riquadro [6, 145, 449, 269]; alpha [7, 148, 446, 268] | `spriteBounds.ts` → `cNanna7` | QA automatico superato | Registro asset |
 | client/src/assets/coniglio/nanna-8.webp | Cookie | nanna | nanna-8.webp | 460×420 | RGBA | Sì | riquadro [6, 160, 448, 254]; alpha [8, 163, 444, 252] | `spriteBounds.ts` → `cNanna8` | QA automatico superato | Registro asset |
 | client/src/assets/coniglio/nanna-9.webp | Cookie | nanna | nanna-9.webp | 460×420 | RGBA | Sì | riquadro [6, 134, 448, 280]; alpha [8, 136, 444, 280] | `spriteBounds.ts` → `cNanna9` | QA automatico superato | Registro asset |
-| client/src/assets/coniglio/nascondi-0.webp | Cookie | nascondi | nascondi-0.webp | 400×480 | RGBA | Sì | riquadro [81, 5, 238, 469]; alpha [81, 5, 238, 469] | `spriteBounds.ts` → `cNascondi0` | QA automatico superato | Registro asset |
 | client/src/assets/coniglio/noia-0.webp | Cookie | noia | noia-0.webp | 515×297 | RGBA | Sì | riquadro [2, 2, 511, 293]; alpha [2, 2, 511, 293] | `spriteBounds.ts` → `cNoia0` | QA automatico superato | Registro asset |
 | client/src/assets/coniglio/pancia-0.webp | Cookie | pancia | pancia-0.webp | 688×290 | RGBA | Sì | riquadro [2, 2, 684, 286]; alpha [2, 2, 679, 286] | `spriteBounds.ts` → `cPancia0` | QA automatico superato | Registro asset |
 | client/src/assets/coniglio/pancia-1.webp | Cookie | pancia | pancia-1.webp | 688×290 | RGBA | Sì | riquadro [2, 2, 684, 286]; alpha [3, 2, 678, 285] | `spriteBounds.ts` → `cPancia1` | QA automatico superato | Registro asset |
@@ -185,7 +183,6 @@
 | client/src/assets/coniglio/stretch-1.webp | Cookie | stretch | stretch-1.webp | 460×340 | RGBA | Sì | riquadro [5, 124, 451, 210]; alpha [7, 127, 446, 209] | `spriteBounds.ts` → `cStretch1` | QA automatico superato | Registro asset |
 | client/src/assets/coniglio/tira-0.webp | Cookie | tira | tira-0.webp | 479×299 | RGBA | Sì | riquadro [2, 2, 475, 295]; alpha [2, 3, 475, 294] | `spriteBounds.ts` → `cTira0` | QA automatico superato | Registro asset |
 | client/src/assets/coniglio/triste-0.webp | Cookie | triste | triste-0.webp | 400×480 | RGBA | Sì | riquadro [40, 15, 320, 458]; alpha [40, 15, 320, 458] | `spriteBounds.ts` → `cTriste0` | QA automatico superato | Registro asset |
-| client/src/assets/coniglio/tunnel-peek.webp | Cookie | tunnel | tunnel-peek.webp | 240×290 | WEBP | Sì | alpha bbox 0, 3, 240, 290 | Non importato da `spriteBounds.ts` | Inventario; QA visivo non documentato | Registro asset |
 | client/src/assets/coniglio/visita-0.webp | Cookie | visita | visita-0.webp | 233×476 | RGBA | Sì | riquadro [2, 3, 229, 471]; alpha [2, 3, 229, 471] | `spriteBounds.ts` → `cVisita0` | QA automatico superato | Registro asset |
 | client/src/assets/coniglio/walk-0.webp | Cookie | walk | walk-0.webp | 460×380 | RGBA | Sì | riquadro [26, 3, 408, 371]; alpha [27, 6, 405, 369] | `spriteBounds.ts` → `cWalk0` | QA automatico superato | Registro asset |
 | client/src/assets/coniglio/walk-1.webp | Cookie | walk | walk-1.webp | 460×380 | RGBA | Sì | riquadro [8, 3, 443, 373]; alpha [10, 6, 439, 370] | `spriteBounds.ts` → `cWalk1` | QA automatico superato | Registro asset |
@@ -282,7 +279,6 @@
 | client/src/assets/frames2/nanna-7.webp | Oggetto/multiplo | nanna | nanna-7.webp | 460×452 | RGBA | Sì | riquadro [13, 136, 432, 307]; alpha [16, 138, 427, 306] | `spriteBounds.ts` → `nanna7` | QA automatico superato | Registro asset |
 | client/src/assets/frames2/nanna-8.webp | Oggetto/multiplo | nanna | nanna-8.webp | 460×452 | RGBA | Sì | riquadro [12, 147, 435, 296]; alpha [14, 149, 431, 295] | `spriteBounds.ts` → `nanna8` | QA automatico superato | Registro asset |
 | client/src/assets/frames2/nanna-9.webp | Oggetto/multiplo | nanna | nanna-9.webp | 460×452 | RGBA | Sì | riquadro [8, 154, 443, 289]; alpha [9, 156, 440, 288] | `spriteBounds.ts` → `nanna9` | QA automatico superato | Registro asset |
-| client/src/assets/frames2/nascondi-0.webp | Oggetto/multiplo | nascondi | nascondi-0.webp | 426×475 | RGBA | Sì | riquadro [2, 3, 421, 470]; alpha [3, 3, 420, 469] | `spriteBounds.ts` → `nascondi0` | QA automatico superato | Registro asset |
 | client/src/assets/frames2/noia-0.webp | Oggetto/multiplo | noia | noia-0.webp | 547×308 | RGBA | Sì | riquadro [2, 2, 543, 303]; alpha [2, 2, 543, 303] | `spriteBounds.ts` → `noia0` | QA automatico superato | Registro asset |
 | client/src/assets/frames2/pancia-0.webp | Oggetto/multiplo | pancia | pancia-0.webp | 689×342 | RGBA | Sì | riquadro [2, 2, 685, 338]; alpha [2, 2, 684, 337] | `spriteBounds.ts` → `pancia0` | QA automatico superato | Registro asset |
 | client/src/assets/frames2/pancia-1.webp | Oggetto/multiplo | pancia | pancia-1.webp | 689×342 | RGBA | Sì | riquadro [2, 2, 685, 338]; alpha [3, 35, 683, 301] | `spriteBounds.ts` → `pancia1` | QA automatico superato | Registro asset |
@@ -303,7 +299,6 @@
 | client/src/assets/frames2/stira-0.webp | Oggetto/multiplo | stira | stira-0.webp | 455×439 | RGBA | Sì | riquadro [6, 7, 444, 422]; alpha [9, 9, 438, 421] | `spriteBounds.ts` → `stira0` | QA automatico superato | Registro asset |
 | client/src/assets/frames2/stordito-0.webp | Oggetto/multiplo | stordito | stordito-0.webp | 371×464 | RGBA | Sì | riquadro [2, 3, 367, 459]; alpha [2, 3, 367, 459] | `spriteBounds.ts` → `stordito0` | QA automatico superato | Registro asset |
 | client/src/assets/frames2/tira-0.webp | Oggetto/multiplo | tira | tira-0.webp | 462×361 | RGBA | Sì | riquadro [2, 2, 458, 357]; alpha [2, 3, 458, 356] | `spriteBounds.ts` → `tira0` | QA automatico superato | Registro asset |
-| client/src/assets/frames2/tunnel-peek.webp | Oggetto/multiplo | tunnel | tunnel-peek.webp | 320×230 | WEBP | Sì | alpha bbox 0, 0, 320, 230 | Non importato da `spriteBounds.ts` | Inventario; QA visivo non documentato | Registro asset |
 | client/src/assets/frames2/visita-0.webp | Oggetto/multiplo | visita | visita-0.webp | 369×460 | RGBA | Sì | riquadro [3, 2, 364, 456]; alpha [3, 2, 364, 456] | `spriteBounds.ts` → `visita0` | QA automatico superato | Registro asset |
 | client/src/assets/frames2/zampata-0.webp | Oggetto/multiplo | zampata | zampata-0.webp | 399×478 | RGBA | Sì | riquadro [8, 9, 382, 460]; alpha [11, 11, 377, 458] | `spriteBounds.ts` → `zampata0` | QA automatico superato | Registro asset |
 | client/src/assets/frames2/zampata-1.webp | Oggetto/multiplo | zampata | zampata-1.webp | 399×478 | RGBA | Sì | riquadro [5, 6, 389, 464]; alpha [8, 9, 383, 461] | `spriteBounds.ts` → `zampata1` | QA automatico superato | Registro asset |
@@ -328,6 +323,15 @@
 | client/src/assets/mondo/tazza.webp | Oggetto/multiplo | tazza | tazza.webp | 320×297 | WEBP | Sì | alpha bbox 0, 0, 320, 297 | Non importato da `spriteBounds.ts` | Inventario; QA visivo non documentato | Registro asset |
 | client/src/assets/mondo/vaso-rotto.webp | Oggetto/multiplo | vaso | vaso-rotto.webp | 260×539 | WEBP | Sì | alpha bbox 0, 0, 259, 539 | Non importato da `spriteBounds.ts` | Inventario; QA visivo non documentato | Registro asset |
 | client/src/assets/mondo/vaso.webp | Oggetto/multiplo | vaso | vaso.webp | 260×539 | WEBP | Sì | alpha bbox 0, 0, 260, 539 | Non importato da `spriteBounds.ts` | Inventario; QA visivo non documentato | Registro asset |
+| client/src/assets/nascondino/buddy-end.webp | Buddy | nascondino | buddy-end.webp | 210×290 | WEBP | Sì | alpha bbox 0, 0, 210, 290 | `tunnelPeek.ts` → `TUNNEL_PEEK_IMG` | Overlay già ritagliato; QA automatico e in scena documentato | Registro asset |
+| client/src/assets/nascondino/buddy-middle.webp | Buddy | nascondino | buddy-middle.webp | 220×170 | WEBP | Sì | alpha bbox 0, 0, 220, 170 | `tunnelPeek.ts` → `TUNNEL_PEEK_IMG` | Overlay già ritagliato; QA automatico e in scena documentato | Registro asset |
+| client/src/assets/nascondino/buddy-start.webp | Buddy | nascondino | buddy-start.webp | 210×290 | WEBP | Sì | alpha bbox 0, 0, 210, 290 | `tunnelPeek.ts` → `TUNNEL_PEEK_IMG` | Overlay già ritagliato; QA automatico e in scena documentato | Registro asset |
+| client/src/assets/nascondino/cookie-end.webp | Cookie | nascondino | cookie-end.webp | 210×290 | WEBP | Sì | alpha bbox 0, 0, 210, 290 | `tunnelPeek.ts` → `TUNNEL_PEEK_IMG` | Overlay già ritagliato; QA automatico e in scena documentato | Registro asset |
+| client/src/assets/nascondino/cookie-middle.webp | Cookie | nascondino | cookie-middle.webp | 220×170 | WEBP | Sì | alpha bbox 0, 0, 220, 170 | `tunnelPeek.ts` → `TUNNEL_PEEK_IMG` | Overlay già ritagliato; QA automatico e in scena documentato | Registro asset |
+| client/src/assets/nascondino/cookie-start.webp | Cookie | nascondino | cookie-start.webp | 210×290 | WEBP | Sì | alpha bbox 0, 0, 210, 290 | `tunnelPeek.ts` → `TUNNEL_PEEK_IMG` | Overlay già ritagliato; QA automatico e in scena documentato | Registro asset |
+| client/src/assets/nascondino/nina-end.webp | Nina | nascondino | nina-end.webp | 210×290 | WEBP | Sì | alpha bbox 0, 0, 210, 290 | `tunnelPeek.ts` → `TUNNEL_PEEK_IMG` | Overlay già ritagliato; QA automatico e in scena documentato | Registro asset |
+| client/src/assets/nascondino/nina-middle.webp | Nina | nascondino | nina-middle.webp | 220×170 | WEBP | Sì | alpha bbox 0, 0, 220, 170 | `tunnelPeek.ts` → `TUNNEL_PEEK_IMG` | Overlay già ritagliato; QA automatico e in scena documentato | Registro asset |
+| client/src/assets/nascondino/nina-start.webp | Nina | nascondino | nina-start.webp | 210×290 | WEBP | Sì | alpha bbox 0, 0, 210, 290 | `tunnelPeek.ts` → `TUNNEL_PEEK_IMG` | Overlay già ritagliato; QA automatico e in scena documentato | Registro asset |
 | client/src/assets/oggetti/bagno-tappetino.webp | Oggetto/multiplo | bagno | bagno-tappetino.webp | 240×174 | WEBP | Sì | alpha bbox 0, 5, 240, 169 | Non importato da `spriteBounds.ts` | Inventario; QA visivo non documentato | Registro asset |
 | client/src/assets/oggetti/biscotto-carotina-1.webp | Oggetto/multiplo | biscotto | biscotto-carotina-1.webp | 153×112 | WEBP | Sì | alpha bbox 0, 0, 152, 112 | Non importato da `spriteBounds.ts` | Inventario; QA visivo non documentato | Registro asset |
 | client/src/assets/oggetti/biscotto-carotina-2.webp | Oggetto/multiplo | biscotto | biscotto-carotina-2.webp | 81×112 | WEBP | Sì | alpha bbox 0, 0, 80, 112 | Non importato da `spriteBounds.ts` | Inventario; QA visivo non documentato | Registro asset |
@@ -339,15 +343,18 @@
 | client/src/assets/oggetti/biscotto-pesciolino-2.webp | Oggetto/multiplo | biscotto | biscotto-pesciolino-2.webp | 78×127 | WEBP | Sì | alpha bbox 0, 0, 77, 127 | Non importato da `spriteBounds.ts` | Inventario; QA visivo non documentato | Registro asset |
 | client/src/assets/oggetti/biscotto-pesciolino.webp | Oggetto/multiplo | biscotto | biscotto-pesciolino.webp | 240×146 | WEBP | Sì | alpha bbox 0, 0, 240, 146 | Non importato da `spriteBounds.ts` | Inventario; QA visivo non documentato | Registro asset |
 | client/src/assets/oggetti/buddy-palla.webp | Buddy | buddy | buddy-palla.webp | 300×366 | WEBP | Sì | alpha bbox 0, 0, 300, 366 | Non importato da `spriteBounds.ts` | Inventario; QA visivo non documentato | Registro asset |
+| client/src/assets/oggetti/buddy-riporto.webp | Buddy | riporto | buddy-riporto.webp | 300×366 | WEBP | Sì | alpha bbox 0, 0, 300, 366 | `App.tsx` / `GameGuide.tsx` | Posa con stella; QA automatico e in scena documentato | Registro asset |
 | client/src/assets/oggetti/buddy-scatola.webp | Buddy | buddy | buddy-scatola.webp | 400×400 | WEBP | Sì | alpha bbox 8, 60, 392, 398 | Non importato da `spriteBounds.ts` | Inventario; QA visivo non documentato | Registro asset |
 | client/src/assets/oggetti/cerotto.webp | Oggetto/multiplo | cerotto | cerotto.webp | 220×84 | WEBP | Sì | alpha bbox 0, 0, 220, 84 | Non importato da `spriteBounds.ts` | Inventario; QA visivo non documentato | Registro asset |
 | client/src/assets/oggetti/ciotola-acqua.webp | Oggetto/multiplo | ciotola | ciotola-acqua.webp | 220×152 | WEBP | Sì | alpha bbox 8, 2, 212, 150 | Non importato da `spriteBounds.ts` | Inventario; QA visivo non documentato | Registro asset |
 | client/src/assets/oggetti/cookie-palla.webp | Cookie | cookie | cookie-palla.webp | 400×480 | WEBP | Sì | alpha bbox 82, 0, 317, 480 | Non importato da `spriteBounds.ts` | Inventario; QA visivo non documentato | Registro asset |
+| client/src/assets/oggetti/cookie-riporto.webp | Cookie | riporto | cookie-riporto.webp | 400×480 | WEBP | Sì | alpha bbox 83, 1, 233, 478 | `App.tsx` / `GameGuide.tsx` | Posa con stella; QA automatico e in scena documentato | Registro asset |
 | client/src/assets/oggetti/cookie-scatola.webp | Cookie | cookie | cookie-scatola.webp | 400×400 | WEBP | Sì | alpha bbox 80, 12, 319, 400 | Non importato da `spriteBounds.ts` | Inventario; QA visivo non documentato | Registro asset |
 | client/src/assets/oggetti/corda.webp | Oggetto/multiplo | corda | corda.webp | 760×163 | WEBP | Sì | alpha bbox 1, 1, 759, 162 | Non importato da `spriteBounds.ts` | Inventario; QA visivo non documentato | Registro asset |
 | client/src/assets/oggetti/farfalla.webp | Oggetto/multiplo | farfalla | farfalla.webp | 240×177 | WEBP | Sì | alpha bbox 2, 6, 238, 170 | Non importato da `spriteBounds.ts` | Inventario; QA visivo non documentato | Registro asset |
 | client/src/assets/oggetti/manina.webp | Nina | manina | manina.webp | 150×251 | WEBP | Sì | alpha bbox 0, 0, 150, 251 | Non importato da `spriteBounds.ts` | Inventario; QA visivo non documentato | Registro asset |
 | client/src/assets/oggetti/nina-palla.webp | Nina | nina | nina-palla.webp | 300×373 | WEBP | Sì | alpha bbox 1, 0, 300, 373 | Non importato da `spriteBounds.ts` | Inventario; QA visivo non documentato | Registro asset |
+| client/src/assets/oggetti/nina-riporto.webp | Nina | riporto | nina-riporto.webp | 300×373 | WEBP | Sì | alpha bbox 1, 0, 299, 373 | `App.tsx` / `GameGuide.tsx` | Posa con stella; QA automatico e in scena documentato | Registro asset |
 | client/src/assets/oggetti/nina-scatola.webp | Nina | nina | nina-scatola.webp | 400×400 | WEBP | Sì | alpha bbox 24, 12, 376, 400 | Non importato da `spriteBounds.ts` | Inventario; QA visivo non documentato | Registro asset |
 | client/src/assets/oggetti/osso.webp | Oggetto/multiplo | osso | osso.webp | 360×163 | WEBP | Sì | alpha bbox 0, 0, 360, 163 | Non importato da `spriteBounds.ts` | Inventario; QA visivo non documentato | Registro asset |
 | client/src/assets/oggetti/pallina.webp | Oggetto/multiplo | pallina | pallina.webp | 400×400 | WEBP | Sì | alpha bbox 4, 9, 395, 392 | Non importato da `spriteBounds.ts` | Inventario; QA visivo non documentato | Registro asset |
@@ -358,10 +365,11 @@
 | client/src/assets/oggetti/pozzanghera.webp | Oggetto/multiplo | pozzanghera | pozzanghera.webp | 560×196 | WEBP | Sì | alpha bbox 0, 0, 560, 195 | Non importato da `spriteBounds.ts` | Inventario; QA visivo non documentato | Registro asset |
 | client/src/assets/oggetti/scatola.webp | Oggetto/multiplo | scatola | scatola.webp | 480×424 | WEBP | Sì | alpha bbox 14, 6, 463, 418 | Non importato da `spriteBounds.ts` | Inventario; QA visivo non documentato | Registro asset |
 | client/src/assets/oggetti/schizzo.webp | Oggetto/multiplo | schizzo | schizzo.webp | 560×393 | WEBP | Sì | alpha bbox 0, 0, 560, 393 | Non importato da `spriteBounds.ts` | Inventario; QA visivo non documentato | Registro asset |
+| client/src/assets/oggetti/stella-riporto.webp | Oggetto/multiplo | riporto | stella-riporto.webp | 320×320 | WEBP | Sì | alpha bbox 10, 12, 300, 296 | `SessionLayer.tsx` / `GameGuide.tsx` | Stella distinta; QA automatico e in scena documentato | Registro asset |
 | client/src/assets/oggetti/stella.webp | Oggetto/multiplo | stella | stella.webp | 300×296 | WEBP | Sì | alpha bbox 0, 0, 300, 296 | Non importato da `spriteBounds.ts` | Inventario; QA visivo non documentato | Registro asset |
 | client/src/assets/oggetti/stetoscopio.webp | Oggetto/multiplo | stetoscopio | stetoscopio.webp | 220×178 | WEBP | Sì | alpha bbox 0, 0, 220, 178 | Non importato da `spriteBounds.ts` | Inventario; QA visivo non documentato | Registro asset |
-| client/src/assets/oggetti/tunnel-lato-fronte.webp | Oggetto/multiplo | tunnel | tunnel-lato-fronte.webp | 1200×505 | WEBP | Sì | alpha bbox 20, 6, 1180, 490 | Non importato da `spriteBounds.ts` | Inventario; QA visivo non documentato | Registro asset |
-| client/src/assets/oggetti/tunnel-lato.webp | Oggetto/multiplo | tunnel | tunnel-lato.webp | 1200×505 | WEBP | Sì | alpha bbox 20, 6, 1180, 490 | Non importato da `spriteBounds.ts` | Inventario; QA visivo non documentato | Registro asset |
+| client/src/assets/oggetti/tunnel-3-uscite-fronte.webp | Oggetto/multiplo | tunnel | tunnel-3-uscite-fronte.webp | 1200×480 | WEBP | Sì | alpha bbox 30, 40, 1141, 401 | `SessionLayer.tsx` / `GameGuide.tsx` | Base/front layer; QA automatico e in scena documentato | Registro asset |
+| client/src/assets/oggetti/tunnel-3-uscite.webp | Oggetto/multiplo | tunnel | tunnel-3-uscite.webp | 1200×480 | WEBP | Sì | alpha bbox 30, 40, 1141, 401 | `SessionLayer.tsx` / `GameGuide.tsx` | Base/front layer; QA automatico e in scena documentato | Registro asset |
 | client/src/assets/pasto/buddy-annusa.webp | Buddy | buddy | buddy-annusa.webp | 458×257 | WEBP | Sì | alpha bbox 1, 1, 456, 255 | Non importato da `spriteBounds.ts` | Inventario; QA visivo non documentato | Registro asset |
 | client/src/assets/pasto/buddy-beve.webp | Buddy | buddy | buddy-beve.webp | 423×295 | WEBP | Sì | alpha bbox 2, 1, 417, 292 | Non importato da `spriteBounds.ts` | Inventario; QA visivo non documentato | Registro asset |
 | client/src/assets/pasto/buddy-mangia.webp | Buddy | buddy | buddy-mangia.webp | 423×295 | WEBP | Sì | alpha bbox 2, 1, 421, 293 | Non importato da `spriteBounds.ts` | Inventario; QA visivo non documentato | Registro asset |

@@ -65,7 +65,6 @@ import bMalato0 from "./assets/buddy/malato-0.webp";
 import bVisita0 from "./assets/buddy/visita-0.webp";
 import bStordito0 from "./assets/buddy/stordito-0.webp";
 import bNoia0 from "./assets/buddy/noia-0.webp";
-import bNascondi0 from "./assets/buddy/nascondi-0.webp";
 import bPillola0 from "./assets/buddy/pillola-0.webp";
 import bPancia0 from "./assets/buddy/pancia-0.webp";
 import bPancia1 from "./assets/buddy/pancia-1.webp";
@@ -153,7 +152,6 @@ import cVisita0 from "./assets/coniglio/visita-0.webp";
 import cStordito0 from "./assets/coniglio/stordito-0.webp";
 import cFame0 from "./assets/coniglio/fame-0.webp";
 import cNoia0 from "./assets/coniglio/noia-0.webp";
-import cNascondi0 from "./assets/coniglio/nascondi-0.webp";
 import cPillola0 from "./assets/coniglio/pillola-0.webp";
 import cPancia0 from "./assets/coniglio/pancia-0.webp";
 import cPancia1 from "./assets/coniglio/pancia-1.webp";
@@ -266,7 +264,6 @@ import visita0 from "./assets/frames2/visita-0.webp";
 import stordito0 from "./assets/frames2/stordito-0.webp";
 import noia0 from "./assets/frames2/noia-0.webp";
 import coda0 from "./assets/frames2/coda-0.webp";
-import nascondi0 from "./assets/frames2/nascondi-0.webp";
 import pillola0 from "./assets/frames2/pillola-0.webp";
 import pancia0 from "./assets/frames2/pancia-0.webp";
 import pancia1 from "./assets/frames2/pancia-1.webp";
@@ -347,7 +344,6 @@ const RAW_BOXES: Array<[string, Box]> = [
   [bVisita0, [3, 2, 372, 454]],
   [bStordito0, [2, 2, 379, 447]],
   [bNoia0, [2, 2, 543, 324]],
-  [bNascondi0, [2, 2, 377, 457]],
   [bPillola0, [2, 2, 421, 411]],
   [bPancia0, [2, 2, 759, 295]],
   [bPancia1, [2, 2, 759, 295]],
@@ -434,7 +430,6 @@ const RAW_BOXES: Array<[string, Box]> = [
   [cVisita0, [2, 3, 229, 471]],
   [cStordito0, [2, 2, 247, 467]],
   [cNoia0, [2, 2, 511, 293]],
-  [cNascondi0, [81, 5, 238, 469]],
   [cFame0, [2, 2, 232, 470]],
   [cPillola0, [2, 3, 233, 478]],
   [cPancia0, [2, 2, 684, 286]],
@@ -548,7 +543,6 @@ const RAW_BOXES: Array<[string, Box]> = [
   [stordito0, [2, 3, 367, 459]],
   [noia0, [2, 2, 543, 303]],
   [coda0, [3, 2, 472, 474]],
-  [nascondi0, [2, 3, 421, 470]],
   [pillola0, [2, 2, 398, 478]],
   [pancia0, [2, 2, 685, 338]],
   [pancia1, [2, 2, 685, 338]],
@@ -629,7 +623,6 @@ const RAW_AX: Array<[string, number]> = [
   [bVisita0, 157],
   [bStordito0, 168],
   [bNoia0, 276],
-  [bNascondi0, 191],
   [bPillola0, 184],
   [bPancia0, 380],
   [bPancia1, 380],
@@ -716,7 +709,6 @@ const RAW_AX: Array<[string, number]> = [
   [cVisita0, 114],
   [cStordito0, 138],
   [cNoia0, 256],
-  [cNascondi0, 119],
   [cFame0, 116],
   [cPillola0, 117],
   [cPancia0, 342],
@@ -830,7 +822,6 @@ const RAW_AX: Array<[string, number]> = [
   [stordito0, 220],
   [noia0, 277],
   [coda0, 240],
-  [nascondi0, 238],
   [pillola0, 235],
   [pancia0, 342],
   [pancia1, 342],

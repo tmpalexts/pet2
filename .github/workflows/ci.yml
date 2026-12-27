@@ -19,6 +19,13 @@ jobs:
           cache: npm
       - name: Installa dipendenze (npm ci)
         run: npm ci
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Installa il QA sprite
+        run: python -m pip install -r scripts/requirements-sprite-qa.txt
+      - name: QA sprite senza modificare gli asset
+        run: python scripts/controlla-sprite.py
       - name: Typecheck TypeScript
         run: npm run typecheck
       - name: Test unitari e di integrazione su SQLite temporanei

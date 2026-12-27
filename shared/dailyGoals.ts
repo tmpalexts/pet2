@@ -1,7 +1,11 @@
 /* Obiettivi facoltativi e sfide personali. Modulo puro e deterministico.
- * Un giorno saltato non produce rimproveri, perdite o serie punitive. */
+ * Un giorno saltato non produce rimproveri, perdite o serie punitive.
+ *
+ * La sfida personale deve conoscere i giochi realmente aperti: altrimenti può
+ * chiedere una vittoria in una modalità ancora bloccata. Il gioco salvato resta
+ * la fonte della sfida finché è ancora disponibile. */
 
-import { canonicalGameId, FAVORITE_GAMES, type GameId, type PetId } from "./gameCatalog";
+import { canonicalGameId, FAVORITE_GAMES, gameLabel, plays, type GameId, type PetId } from "./gameCatalog";
 
 export type GoalEvent = "feed" | "cuddle" | "game_win" | "repair" | "autonomy";
 export type GoalId = "pappa" | "coccole" | "gioco" | "ordine" | "sfida-personale";
@@ -30,6 +34,8 @@ export interface GoalDefinition {
 
 export const GOAL_IDS = ["pappa", "coccole", "gioco", "ordine", "sfida-personale"] as const;
 export const MAX_STORED_GOALS = 120;
+/** Pallina è il gioco base di tutti e resta il ripiego quando i preferiti sono chiusi. */
+export const BASE_GOAL_GAME: GameId = "pallina";
 
 const hash = (text: string): number => {
   let h = 2166136261;
@@ -39,22 +45,38 @@ const hash = (text: string): number => {
 
 const validPet = (value: unknown): value is PetId => value === "nina" || value === "buddy" || value === "cookie";
 
+/** Normalizza la lista senza fidarsi degli ID letti da una sync o dal localStorage. */
+function openGameList(pet: PetId, availableGames?: readonly GameId[]): GameId[] {
+  const source = availableGames ?? [BASE_GOAL_GAME];
+  const result: GameId[] = [];
+  for (const value of source) {
+    const id = canonicalGameId(value);
+    if (id && plays(pet, id) && !result.includes(id)) result.push(id);
+  }
+  /* La pallina è sempre il primo gioco; non lasciare una sfida senza gioco. */
+  if (!result.includes(BASE_GOAL_GAME)) result.unshift(BASE_GOAL_GAME);
+  return result;
+}
+
 /** Tre piccoli obiettivi per personaggio e giorno: cura, ordine e sfida personale. */
-export function goalDefinitions(pet: PetId, day: number): GoalDefinition[] {
-  const favorites = FAVORITE_GAMES[pet];
-  const favorite = favorites[Math.floor(hash(`${pet}:${day}:favorite`) * favorites.length) % favorites.length];
+export function goalDefinitions(pet: PetId, day: number, availableGames?: readonly GameId[]): GoalDefinition[] {
+  const open = openGameList(pet, availableGames);
+  const favorites = FAVORITE_GAMES[pet].filter((game): game is GameId => open.includes(game));
+  const choices = favorites.length > 0 ? favorites : [BASE_GOAL_GAME];
+  const favorite = choices[Math.floor(hash(`${pet}:${day}:favorite`) * choices.length) % choices.length]!;
+  const label = gameLabel(favorite);
   const care: GoalDefinition = pet === "nina"
     ? { id: "coccole", title: "Una carezza in più", description: "Fai due coccole quando vuoi.", target: 2, event: "cuddle" }
     : pet === "buddy"
-      ? { id: "gioco", title: "Un giro di pallina", description: "Vinci una partita a Pallina.", target: 1, event: "game_win", game: "pallina" }
+      ? { id: "gioco", title: "Un giro di pallina", description: "Vinci una partita a Pallina.", target: 1, event: "game_win", game: BASE_GOAL_GAME }
       : { id: "pappa", title: "Una carotina buona", description: "Offri una pappa.", target: 1, event: "feed" };
   return [
     care,
     { id: "ordine", title: "Casa in ordine", description: "Rimetti a posto un oggetto o pulisci una macchia.", target: 1, event: "repair" },
     {
       id: "sfida-personale",
-      title: `Sfida personale: ${favorite}`,
-      description: `Vinci tre partite a ${favorite}, quando ti va.`,
+      title: `Sfida personale: ${label}`,
+      description: `Vinci tre partite a ${label}, quando ti va.`,
       target: 3,
       event: "game_win",
       personal: true,
@@ -93,22 +115,58 @@ function dedupe(goals: readonly DailyGoal[]): DailyGoal[] {
   for (const goal of goals) {
     const key = identity(goal);
     const previous = byId.get(key);
-    if (!previous) byId.set(key, { ...goal });
-    else {
-      const target = Math.max(previous.target, goal.target);
-      const progress = Math.min(target, Math.max(previous.progress, goal.progress));
-      const done = previous.done || goal.done || progress >= target;
-      byId.set(key, { ...goal, target, progress: done ? target : progress, done });
+    if (!previous) { byId.set(key, { ...goal }); continue; }
+    /* Non sommare progressi di due partite diverse sotto lo stesso ID.
+       In una sync ambigua si conserva la versione con più progresso; ensureDailyGoals
+       applica poi la lista dei giochi aperti. */
+    if (previous.personal && goal.personal && previous.game !== goal.game) {
+      const chosen = goal.progress > previous.progress
+        || (goal.progress === previous.progress && goal.done && !previous.done) ? goal : previous;
+      byId.set(key, { ...chosen });
+      continue;
     }
+    const target = Math.max(previous.target, goal.target);
+    const progress = Math.min(target, Math.max(previous.progress, goal.progress));
+    const done = previous.done || goal.done || progress >= target;
+    byId.set(key, { ...goal, target, progress: done ? target : progress, done });
   }
   return [...byId.values()];
 }
 
 /** Mantiene i progressi degli altri personaggi e dei giorni precedenti; aggiunge solo ciò che manca. */
-export function ensureDailyGoals(existing: readonly DailyGoal[] | undefined, pet: PetId, day: number): DailyGoal[] {
+export function ensureDailyGoals(
+  existing: readonly DailyGoal[] | undefined,
+  pet: PetId,
+  day: number,
+  availableGames?: readonly GameId[],
+): DailyGoal[] {
   const current = Array.isArray(existing) ? existing.map(cleanGoal).filter((g): g is DailyGoal => Boolean(g)) : [];
-  const next = dedupe(current);
-  for (const def of goalDefinitions(pet, day)) {
+  let next = dedupe(current);
+  const open = openGameList(pet, availableGames);
+  const definitions = goalDefinitions(pet, day, open);
+  const personalDefinition = definitions.find((definition) => definition.personal);
+
+  /* Un vecchio salvataggio può avere una sfida su un gioco ora chiuso. Lo si
+     sostituisce solo in quel giorno/personaggio, azzerando il progresso non più
+     legittimo; gli altri giorni e personaggi restano intatti. */
+  if (personalDefinition) {
+    next = next.map((goal) => {
+      if (goal.pet !== pet || goal.day !== day || !goal.personal) return goal;
+      if (goal.game && open.includes(goal.game)) return goal;
+      return {
+        id: personalDefinition.id,
+        pet,
+        day,
+        target: personalDefinition.target,
+        progress: 0,
+        done: false,
+        personal: true,
+        game: personalDefinition.game,
+      };
+    });
+  }
+
+  for (const def of definitions) {
     if (next.some((g) => g.pet === pet && g.day === day && g.id === def.id)) continue;
     next.push({
       id: def.id,
@@ -133,27 +191,48 @@ export function advanceDailyGoals(
   day: number,
   event: GoalEvent,
   game?: GameId,
+  availableGames?: readonly GameId[],
 ): { goals: DailyGoal[]; completed: DailyGoal[] } {
-  const goals = ensureDailyGoals(existing, pet, day).map((g) => ({ ...g }));
+  const goals = ensureDailyGoals(existing, pet, day, availableGames).map((g) => ({ ...g }));
   const completed: DailyGoal[] = [];
-  const definitions = goalDefinitions(pet, day);
+  const definitions = goalDefinitions(pet, day, availableGames);
   for (const goal of goals) {
     if (goal.pet !== pet || goal.day !== day || goal.done) continue;
     const def = definitions.find((d) => d.id === goal.id);
     if (!def || def.event !== event) continue;
-    /* Un obiettivo su un gioco specifico non avanza per un altro gioco. */
-    if (def.game && game !== def.game) continue;
+    /* Il gioco salvato conta, non quello ricalcolato per un nuovo giorno o sync. */
+    const goalGame = goal.game ?? def.game;
+    if (goalGame && game !== goalGame) continue;
     goal.progress = Math.min(goal.target, goal.progress + 1);
     if (goal.progress >= goal.target) {
       goal.done = true;
       completed.push({ ...goal });
     }
   }
-  return { goals: ensureDailyGoals(goals, pet, day), completed };
+  return { goals: ensureDailyGoals(goals, pet, day, availableGames), completed };
 }
 
-export function goalsForPet(goals: readonly DailyGoal[] | undefined, pet: PetId, day: number): DailyGoal[] {
-  return ensureDailyGoals(goals, pet, day).filter((g) => g.pet === pet && g.day === day);
+export function goalsForPet(
+  goals: readonly DailyGoal[] | undefined,
+  pet: PetId,
+  day: number,
+  availableGames?: readonly GameId[],
+): DailyGoal[] {
+  return ensureDailyGoals(goals, pet, day, availableGames).filter((g) => g.pet === pet && g.day === day);
+}
+
+/** La definizione visualizzata deve seguire il gioco salvato, non il preferito ricalcolato. */
+export function goalDefinitionForGoal(
+  pet: PetId,
+  day: number,
+  goal: DailyGoal,
+  availableGames?: readonly GameId[],
+): GoalDefinition | undefined {
+  const definitions = goalDefinitions(pet, day, availableGames);
+  const base = definitions.find((definition) => definition.id === goal.id);
+  if (!base || !goal.personal || !goal.game || base.game === goal.game) return base;
+  const label = gameLabel(goal.game);
+  return { ...base, game: goal.game, title: `Sfida personale: ${label}`, description: `Vinci tre partite a ${label}, quando ti va.` };
 }
 
 export function completedGoalCount(goals: readonly DailyGoal[] | undefined): number {

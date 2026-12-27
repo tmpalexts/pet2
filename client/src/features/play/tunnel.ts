@@ -1,29 +1,57 @@
-// Geometria del tunnel laterale 1200×505. Le frazioni sono le stesse dei WebP
-// generati da scripts/prepara-nascondino.py: base e front layer condividono qui
-// le aperture, così disegno e tocco non si discostano.
+// Geometria del nuovo tunnel vettoriale 1200×480. Le frazioni sono le stesse
+// degli asset generati da scripts/prepara-nascondino.py: disegno, overlay e
+// area del tocco condividono esattamente le stesse aperture.
 export const TUNNEL_HOLE_IDS = ["start", "middle", "end"] as const;
 export type TunnelHole = (typeof TUNNEL_HOLE_IDS)[number];
 
-/** Larghezza del tunnel in larghezze del peluche; l'altezza segue il rapporto 1200:505. */
+/** Larghezza del tunnel in larghezze del peluche; altezza 480/1200. */
 export const TUNNEL_WIDTH = 3;
-export const TUNNEL_ASPECT = 505 / 1200;
+export const TUNNEL_ASPECT = 480 / 1200;
 export const TUNNEL_HEIGHT = TUNNEL_WIDTH * TUNNEL_ASPECT;
-/** Il WebP ha 15 px transparenti sotto il contorno: l'appoggio è il bordo opaco, non la tela vuota. */
-export const TUNNEL_GROUND_OFFSET = 15 / 505;
+/** Il disegno ha 40 px transparenti sotto il contorno: l'appoggio è il bordo opaco. */
+export const TUNNEL_GROUND_OFFSET = 40 / 480;
 
-/** [centro x, centro y, raggio x, raggio y], normalizzati sull’immagine finale. */
+/** [centro x, centro y, raggio x, raggio y], normalizzati sull'immagine finale.
+ * Sono i bordi esterni delle ellissi: ogni overlay include già questo bordo. */
 export const TUNNEL_HOLES: Record<TunnelHole, readonly [number, number, number, number]> = {
-  start: [0.100833, 0.512871, 0.0625, 0.235644],
-  middle: [0.501667, 0.179208, 0.050833, 0.09604],
-  end: [0.908333, 0.523762, 0.06, 0.244554],
+  start: [150 / 1200, 260 / 480, 105 / 1200, 145 / 480],
+  middle: [600 / 1200, 135 / 480, 110 / 1200, 85 / 480],
+  end: [1050 / 1200, 260 / 480, 105 / 1200, 145 / 480],
 };
 
-/** Apertura di una delle tre uscite nelle coordinate della scena. */
-export function tunnelOpening(x: number, petW: number, groundY: number, hole: TunnelHole = "middle") {
-  const tw = TUNNEL_WIDTH * petW;
-  const th = TUNNEL_HEIGHT * petW;
-  const left = x - tw / 2;
-  const top = groundY - th + th * TUNNEL_GROUND_OFFSET;
+export interface TunnelOpening {
+  cx: number;
+  cy: number;
+  rx: number;
+  ry: number;
+  /** Riquadro dell'overlay già ritagliato, nelle coordinate della scena. */
+  left: number;
+  top: number;
+  width: number;
+  height: number;
+}
+
+/** Rettangolo di un'apertura dentro un riquadro del tunnel arbitrario.
+ * La guida usa questo helper con una larghezza diversa da quella di gioco. */
+export function tunnelHoleRect(left: number, top: number, width: number, height: number, hole: TunnelHole = "middle"): TunnelOpening {
   const [u, v, ru, rv] = TUNNEL_HOLES[hole];
-  return { cx: left + tw * u, cy: top + th * v, rx: tw * ru, ry: th * rv };
+  return {
+    cx: left + width * u,
+    cy: top + height * v,
+    rx: width * ru,
+    ry: height * rv,
+    left: left + width * (u - ru),
+    top: top + height * (v - rv),
+    width: width * ru * 2,
+    height: height * rv * 2,
+  };
+}
+
+/** Apertura di una delle tre uscite nelle coordinate della scena. */
+export function tunnelOpening(x: number, petW: number, groundY: number, hole: TunnelHole = "middle"): TunnelOpening {
+  const width = TUNNEL_WIDTH * petW;
+  const height = TUNNEL_HEIGHT * petW;
+  const left = x - width / 2;
+  const top = groundY - height + height * TUNNEL_GROUND_OFFSET;
+  return tunnelHoleRect(left, top, width, height, hole);
 }

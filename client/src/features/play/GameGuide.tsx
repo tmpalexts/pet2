@@ -20,13 +20,17 @@ import scintilla from "../../assets/effetti/scintilla.webp";
 import ninaScatola from "../../assets/oggetti/nina-scatola.webp";
 import buddyScatola from "../../assets/oggetti/buddy-scatola.webp";
 import cookieScatola from "../../assets/oggetti/cookie-scatola.webp";
-import tunnel from "../../assets/oggetti/tunnel-lato.webp";
-import tunnelFront from "../../assets/oggetti/tunnel-lato-fronte.webp";
+import tunnel from "../../assets/oggetti/tunnel-3-uscite.webp";
+import tunnelFront from "../../assets/oggetti/tunnel-3-uscite-fronte.webp";
 import ninaPalla from "../../assets/oggetti/nina-palla.webp";
 import buddyPalla from "../../assets/oggetti/buddy-palla.webp";
 import cookiePalla from "../../assets/oggetti/cookie-palla.webp";
+import ninaRiporto from "../../assets/oggetti/nina-riporto.webp";
+import buddyRiporto from "../../assets/oggetti/buddy-riporto.webp";
+import cookieRiporto from "../../assets/oggetti/cookie-riporto.webp";
+import stellaRiporto from "../../assets/oggetti/stella-riporto.webp";
 import { MOUTH_BALL, RUN_MOUTH } from "./propLayout";
-import { TUNNEL_GROUND_OFFSET, TUNNEL_HOLES } from "./tunnel";
+import { TUNNEL_ASPECT, TUNNEL_GROUND_OFFSET, tunnelHoleRect } from "./tunnel";
 import { TUNNEL_PEEK_IMG } from "./tunnelPeek";
 import { GUIDE, type GuideMove, type GuidePose, type GuideProp, type GuideStep } from "./guide";
 
@@ -34,16 +38,19 @@ const IN_BOX: Record<PetId, string> = { nina: ninaScatola, buddy: buddyScatola, 
 const WITH_BALL: Record<PetId, { src: string; ar: number }> = {
   nina: { src: ninaPalla, ar: 300 / 373 }, buddy: { src: buddyPalla, ar: 300 / 366 }, cookie: { src: cookiePalla, ar: 400 / 480 },
 };
+const WITH_STAR: Record<PetId, { src: string; ar: number }> = {
+  nina: { src: ninaRiporto, ar: 300 / 373 }, buddy: { src: buddyRiporto, ar: 300 / 366 }, cookie: { src: cookieRiporto, ar: 400 / 480 },
+};
 /** immagine e altezza/larghezza */
 const PROP: Record<GuideProp, readonly [string, number]> = {
-  ball: [pallina, 1], lure: [piuma, 521 / 260], rope: [corda, 163 / 760], butterfly: [farfalla, 177 / 240],
+  ball: [pallina, 1], star: [stellaRiporto, 1], lure: [piuma, 521 / 260], rope: [corda, 163 / 760], butterfly: [farfalla, 177 / 240],
   puddle: [pozzanghera, 196 / 560], cloth: [panno, 194 / 420], cup: [tazza, 297 / 320], bone: [osso, 163 / 360], slipper: [pantofola, 164 / 360],
-  tunnel: [tunnel, 505 / 1200],
+  tunnel: [tunnel, TUNNEL_ASPECT],
 };
 const HAND_W = 0.42, HAND_AR = 251 / 150, TIP = 0.27;
 
 /** I fotogrammi del peluche che servono alle figure. */
-export type GuideFrames = Record<Exclude<GuidePose, "inBox" | "ballMouth" | "chew">, string> & { chew?: string };
+export type GuideFrames = Record<Exclude<GuidePose, "inBox" | "ballMouth" | "starMouth" | "chew" | "peek">, string> & { chew?: string };
 
 /** Fotogramma in scala di gioco: stessi riquadri e stesse proporzioni del peluche sulla scena, zampe su (x, y). */
 function Pose({ src, x, y, petW, flip, children }: { src: string; x: number; y: number; petW: number; flip?: boolean; children?: ReactNode }) {
@@ -57,7 +64,7 @@ function Pose({ src, x, y, petW, flip, children }: { src: string; x: number; y: 
   );
 }
 
-/** Nella guida il muso è dentro il foro centrale, con lo stesso front layer del gioco. */
+/** Nella guida usiamo l'overlay centrale già ritagliato, come nel gioco. */
 function TunnelPeek({ character, tunnel, petW, X, Y }: {
   character: PetId;
   tunnel?: { x: number; y?: number; w: number };
@@ -66,14 +73,10 @@ function TunnelPeek({ character, tunnel, petW, X, Y }: {
   Y: (n?: number) => number;
 }) {
   const at = tunnel ?? { x: 0, y: 0, w: 1.65 };
-  const w = at.w * petW, h = w * 505 / 1200;
+  const w = at.w * petW, h = w * TUNNEL_ASPECT;
   const left = X(at.x) - w / 2, top = Y(at.y ?? 0) - h + h * TUNNEL_GROUND_OFFSET;
-  const [u, v, ru, rv] = TUNNEL_HOLES.middle;
-  const cx = left + w * u, cy = top + h * v, rx = w * ru, ry = h * rv;
-  const peek = TUNNEL_PEEK_IMG[character];
-  const scale = Math.max((rx * 2) / peek.width, (ry * 2) / peek.height) * 1.12;
-  const dw = peek.width * scale, dh = peek.height * scale;
-  return <img src={peek.src} alt="" draggable={false} className="absolute max-w-none" style={{ left: cx - dw / 2, top: cy - dh * peek.noseY, width: dw, height: dh, clipPath: `ellipse(${rx}px ${ry}px at ${dw / 2}px ${dh * peek.noseY}px)` }} />;
+  const opening = tunnelHoleRect(left, top, w, h, "middle");
+  return <img src={TUNNEL_PEEK_IMG[character].middle} alt="" draggable={false} className="absolute max-w-none" style={{ left: opening.left, top: opening.top, width: opening.width, height: opening.height }} />;
 }
 
 const ARROW: Record<Exclude<GuideMove, "tap" | "still">, string> = {
@@ -118,6 +121,7 @@ export function GuideScene({ step, character, frames, width, height, wide }: { s
   const { pose, x, y = 0, flip } = step.pet;
   const zoom = height / 330; /* la stanza è alta 1200: se ne vede una striscia col tappeto */
   const run = pose === "run" ? frames.run : null;
+  const carried = pose === "starMouth" ? WITH_STAR[character] : WITH_BALL[character];
   const mouth = RUN_MOUTH[character][0]!;
   const box = run ? spriteBoxFor(run) ?? [0, 0, 460, 280] : null;
   const under = step.props?.filter((p) => ["puddle", "tunnel"].includes(p.kind)) ?? [];
@@ -134,8 +138,8 @@ export function GuideScene({ step, character, frames, width, height, wide }: { s
       <div className="absolute rounded-full bg-[radial-gradient(ellipse_at_center,rgba(74,38,28,.4)_0%,rgba(74,38,28,0)_70%)]" style={{ left: X(x) - petW * 0.55, top: floor - petW * 0.08, width: petW * 1.1, height: petW * 0.17 }} />
       {pose === "inBox"
         ? <img src={IN_BOX[character]} alt="" draggable={false} className={`absolute max-w-none ${step.hand?.move === "away" ? "guide-shake" : ""}`} style={{ left: X(x) - petW * 0.65, top: Y() - petW * 1.27, width: petW * 1.3, height: petW * 1.3 }} />
-        : pose === "ballMouth"
-          ? <img src={WITH_BALL[character].src} alt="" draggable={false} className="absolute max-w-none" style={{ left: X(x) - petW * 0.45, top: Y() - (petW * 0.9) / WITH_BALL[character].ar, width: petW * 0.9, height: (petW * 0.9) / WITH_BALL[character].ar }} />
+        : pose === "ballMouth" || pose === "starMouth"
+          ? <img src={carried.src} alt="" draggable={false} className="absolute max-w-none" style={{ left: X(x) - petW * 0.45, top: Y() - (petW * 0.9) / carried.ar, width: petW * 0.9, height: (petW * 0.9) / carried.ar }} />
           : pose === "peek"
             ? <TunnelPeek character={character} tunnel={step.props?.find((p) => p.kind === "tunnel")} petW={petW} X={X} Y={Y} />
             : (
@@ -178,5 +182,5 @@ const ICON: Record<Exclude<GameId, "riporto">, string> = {
 };
 /** Il disegno di un gioco nel menu: l'oggetto con cui si gioca. */
 export function GameIcon({ id, character }: { id: GameId; character: PetId }) {
-  return <img src={id === "riporto" ? WITH_BALL[character].src : ICON[id]} alt="" draggable={false} aria-hidden="true" className="h-8 w-9 object-contain" />;
+  return <img src={id === "riporto" ? WITH_STAR[character].src : ICON[id]} alt="" draggable={false} aria-hidden="true" className="h-8 w-9 object-contain" />;
 }

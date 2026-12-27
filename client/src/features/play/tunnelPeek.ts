@@ -1,12 +1,22 @@
-// Ritagli del muso usados dal tunnel e dalla guida «Come si gioca».
-import ninaImg from "../../assets/frames2/tunnel-peek.webp";
-import buddyImg from "../../assets/buddy/tunnel-peek.webp";
-import cookieImg from "../../assets/coniglio/tunnel-peek.webp";
+// Nove overlay già ritagliati: tre per pet e uno per ciascuna uscita.
+// Il muso e il bordo del tunnel sono già dentro ogni WebP; il client non
+// deve più ritagliare una sprite completa a runtime.
+import type { PetId } from "../../../../shared/gameCatalog";
+import type { TunnelHole } from "./tunnel";
+import ninaStart from "../../assets/nascondino/nina-start.webp";
+import ninaMiddle from "../../assets/nascondino/nina-middle.webp";
+import ninaEnd from "../../assets/nascondino/nina-end.webp";
+import buddyStart from "../../assets/nascondino/buddy-start.webp";
+import buddyMiddle from "../../assets/nascondino/buddy-middle.webp";
+import buddyEnd from "../../assets/nascondino/buddy-end.webp";
+import cookieStart from "../../assets/nascondino/cookie-start.webp";
+import cookieMiddle from "../../assets/nascondino/cookie-middle.webp";
+import cookieEnd from "../../assets/nascondino/cookie-end.webp";
 
-export type TunnelPet = "nina" | "buddy" | "cookie";
-/** Il muso è al centro orizzontale; noseY è la sua posizione verticale nel ritaglio. */
-export const TUNNEL_PEEK_IMG: Record<TunnelPet, { src: string; noseY: number; width: number; height: number }> = {
-  nina: { src: ninaImg, noseY: 145 / 230, width: 320, height: 230 },
-  buddy: { src: buddyImg, noseY: 155 / 255, width: 360, height: 255 },
-  cookie: { src: cookieImg, noseY: 225 / 290, width: 240, height: 290 },
+export type TunnelPet = PetId;
+
+export const TUNNEL_PEEK_IMG: Record<TunnelPet, Record<TunnelHole, string>> = {
+  nina: { start: ninaStart, middle: ninaMiddle, end: ninaEnd },
+  buddy: { start: buddyStart, middle: buddyMiddle, end: buddyEnd },
+  cookie: { start: cookieStart, middle: cookieMiddle, end: cookieEnd },
 };

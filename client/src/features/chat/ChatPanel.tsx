@@ -5,7 +5,7 @@ import { cleanChatText } from "./cleanChatText";
 import { contextualStarters } from "./contextualStarters";
 import { buildNinaChatUrl } from "./duckUrl";
 import { CHAT_MAX_CHARS, offerLabel, type ChatOffer } from "../../../../shared/gameCatalog";
-import { HeartIcon, MoonIcon } from "../../components/icons";
+import { BrushIcon, HeartIcon, MoonIcon } from "../../components/icons";
 import { GameIcon } from "../play/GameGuide";
 import ChatAiConsentBanner from "./ChatAiConsentBanner";
 import { hasActiveExternalConsent, type AiStatusInfo } from "../ai/aiShared";
@@ -76,7 +76,7 @@ function useChatPoseClock(ms: number, tick: () => void, resetKey: string) {
 
 /** il contatore appare solo quando serve */
 const COUNT_FROM = 300;
-const OFFER_BG = { gioco: "bg-[#0c7f5b]", nanna: "bg-[#4f46e5]", coccole: "bg-[#be185d]" } as const;
+const OFFER_BG = { gioco: "bg-[#0c7f5b]", nanna: "bg-[#4f46e5]", coccole: "bg-[#be185d]", spazzolatura: "bg-[#8a5a44]" } as const;
 
 export interface ChatPanelProps {
   petName: string;
@@ -85,7 +85,7 @@ export interface ChatPanelProps {
   frames: ChatAvatarFrames;
   ownerName: string;
   petNamesUi: Record<CharacterId, string>;
-  context: { satiety: number; energy: number; boredom: number; sleeping: boolean };
+  context: { satiety: number; energy: number; boredom: number; sleeping: boolean; coat?: number };
   messages: { role: "user" | "nina"; text: string; viaDuck?: boolean }[];
   isPending: boolean;
   chatPose: { pose: ChatPose; nonce: number };
@@ -317,9 +317,9 @@ export default function ChatPanel({
         {!isPending && offers.length > 0 && (
           <div data-testid="chat-offers" role="group" aria-label={`Che cosa fare con ${petName}`} className="flex flex-wrap gap-2 pl-1">
             {offers.map((o) => (
-              <button key={o} type="button" data-testid={`chat-offer-${o}`} onClick={() => onOffer(o)} aria-label={o === "nanna" ? `Metti ${petName} a dormire` : o === "coccole" ? `Coccola ${petName}` : `Gioca a ${offerLabel(o)} con ${petName}`} className={`flex min-h-12 items-center gap-2 rounded-full py-1.5 pl-2.5 pr-4 font-display text-[14px] font-extrabold text-white shadow-sm active:scale-95 ${OFFER_BG[o === "nanna" || o === "coccole" ? o : "gioco"]}`}>
+              <button key={o} type="button" data-testid={`chat-offer-${o}`} onClick={() => onOffer(o)} aria-label={o === "nanna" ? `Metti ${petName} a dormire` : o === "coccole" ? `Coccola ${petName}` : o === "spazzolatura" ? `Spazzola ${petName} con delicatezza` : `Gioca a ${offerLabel(o)} con ${petName}`} className={`flex min-h-12 items-center gap-2 rounded-full py-1.5 pl-2.5 pr-4 font-display text-[14px] font-extrabold text-white shadow-sm active:scale-95 ${OFFER_BG[o === "nanna" || o === "coccole" || o === "spazzolatura" ? o : "gioco"]}`}>
                 <span aria-hidden="true" className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-white">
-                  {o === "nanna" ? <MoonIcon className="h-5 w-5 text-[#4f46e5]" /> : o === "coccole" ? <HeartIcon className="h-5 w-5 text-[#be185d]" /> : <span className="scale-[0.8]"><GameIcon id={o} character={character} /></span>}
+                  {o === "nanna" ? <MoonIcon className="h-5 w-5 text-[#4f46e5]" /> : o === "coccole" ? <HeartIcon className="h-5 w-5 text-[#be185d]" /> : o === "spazzolatura" ? <BrushIcon className="h-5 w-5 text-[#8a5a44]" /> : <span className="scale-[0.8]"><GameIcon id={o} character={character} /></span>}
                 </span>
                 {offerLabel(o)}
               </button>

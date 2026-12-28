@@ -15,13 +15,13 @@ export type ChewItem = "bone" | "slipper";
 export type CareTool = "cerotto" | "visita";
 export type ClipName =
   | "idle" | "walk" | "run" | "stalk" | "leap" | "fall" | "held" | "land" | "roll"
-  | "eat" | "groom" | "purr" | "knead" | "stretch" | "sleep" | "sleepRitual" | "bat" | "meow" | "yawn" | "wake" | "crouch"
+  | "eat" | "groom" | "sip" | "purr" | "knead" | "stretch" | "sleep" | "sleepRitual" | "bat" | "meow" | "yawn" | "wake" | "crouch"
   | "zoomies" | "tail" | "hide" | "headbutt" | "watch"
   | "angry" | "love" | "scared" | "sad" | "happy" | "bored" | "hungry" | "sleepy" | "calm" | "playbow" | "treat" | "chew" | "belly" | "potty" | "tug" | "sick"
   | "dizzy" | "gulp" | "drink" | "care";
 
 export type Mode =
-  | "sit" | "walk" | "crouch" | "groom" | "stretch" | "roll" | "meow"
+  | "sit" | "walk" | "crouch" | "groom" | "sip" | "stretch" | "roll" | "meow"
   | "chase" | "stalk" | "bat" | "air" | "held" | "land" | "eat" | "sleep" | "sleepRitual" | "ball" | "playtime"
   | "yawn" | "wake" | "purr" | "knead"
   | "zoomies" | "tail" | "hide" | "headbutt" | "askFood" | "askCuddle" | "explore" | "watch" | "loaf"
@@ -116,7 +116,7 @@ export interface Sim {
   mindAcc: number;
   /** Orologio di simulazione (secondi): cresce con dt, non con il tempo di parete. Gli intenti della stanza lo usano. */
   simElapsed?: number;
-  mindMeta: { fiducia: number; abitudini: number[]; ultimaVisitaMs: number; ultimaRabbiaMs: number; syncEpoch?: number; mondo?: WorldState };
+  mindMeta: { fiducia: number; pelo?: number; abitudini: number[]; ultimaVisitaMs: number; ultimaRabbiaMs: number; syncEpoch?: number; mondo?: WorldState };
   lastAngryAt: number;
   lastInteract: number; lastCall: number; noAutoSleepUntil: number; hideSide: 1 | -1; zoomLegs: number;
   thought: { icon: string; text: string; until: number } | null;
@@ -251,7 +251,7 @@ export type SimEvent =
   | { type: "loopSound"; character: CharacterId; mode: Mode; sleeping: boolean }
   | { type: "burst"; kind: string; count: number }
   | { type: "say"; text: string; ms: number }
-  | { type: "care"; action: "feed" | "cuddle" | "play" | "sleep" | "wake" | "tap" }
+  | { type: "care"; action: "feed" | "cuddle" | "groom" | "play" | "sleep" | "wake" | "tap" }
   | { type: "jump"; tx: number; ty: number; power?: number }
   | { type: "ui"; key: "ballOn" | "sleeping"; value: boolean | null }
   /** la ciotola da sola sul tappeto: quella della pappa, vuota, oppure quella dell'acqua */

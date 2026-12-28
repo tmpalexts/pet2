@@ -23,6 +23,11 @@ export const MESSAGES_NINA = {
     "Con te sto bene, {nome}.",
     "Miao… ti voglio bene, {nome}.",
   ],
+  groom: [
+    "Miao… che bella spazzolatura, {nome}!",
+    "Il mio pelo è di nuovo morbido: grazie!",
+    "Spazzola piano, piano… mi piace così.",
+  ],
   play: [
     "Preso! Il gomitolo è mio!",
     "Salta, gira, acchiappa!",
@@ -67,6 +72,11 @@ export const MESSAGES_BUDDY = {
     "Coda felice per te!",
     "Bau… ti voglio bene, {nome}.",
   ],
+  groom: [
+    "Bau… che bella spazzolatura, {nome}!",
+    "Il mio pelo è di nuovo morbido: scodinzolo!",
+    "Spazzola piano, piano… mi piace così.",
+  ],
   play: [
     "Presa! La pallina è mia!",
     "Corri, salta, riporta!",
@@ -110,6 +120,11 @@ export const MESSAGES_COOKIE = {
     "Testatina per te, {nome}.",
     "Mi accuccio qui vicino, {nome}.",
     "Naso che freme di felicità, {nome}.",
+  ],
+  groom: [
+    "Squittio… che bella spazzolatura, {nome}!",
+    "Le mie orecchie sono di nuovo morbide: grazie!",
+    "Spazzola piano, piano… naso che freme.",
   ],
   play: [
     "Binky! Salto di gioia!",

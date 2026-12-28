@@ -133,8 +133,8 @@ export function romeHour(now: Date): number {
   }
 }
 
-export function favoriteOf(brain: Brain): "feed" | "cuddle" | "play" | "tap" | null {
-  const kinds = ["feed", "cuddle", "play", "tap"] as const;
+export function favoriteOf(brain: Brain): "feed" | "cuddle" | "groom" | "play" | "tap" | null {
+  const kinds = ["feed", "cuddle", "groom", "play", "tap"] as const;
   let best: (typeof kinds)[number] | null = null;
   let bestN = 2;
   for (const k of kinds) {

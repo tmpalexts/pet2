@@ -27,6 +27,7 @@ import { asTemperId, temperLines, temperName, temperSeen, type TemperId } from "
 import { isSexual, isSuggestive, tellsOfHarm } from "../shared/plainWords";
 import { chatSafetyCategory, isCrisisMessage, isDistressMessage } from "../shared/chatSafety";
 import { findKnowledgeAnswer, getEntryById, type PersonaTone, type OfflineAction } from "./offline-knowledge";
+import { COAT_WISH_THRESHOLD } from "../shared/animalMind";
 
 export { isCrisisMessage };
 
@@ -51,6 +52,8 @@ export interface OfflineBrainInput {
   satiety?: number;
   happiness?: number;
   energy?: number;
+  /** pulizia del pelo persistita nella mente del profilo */
+  pelo?: number;
   /** giochi già aperti (assente = tutti) */
   openGames?: readonly GameId[];
   /** malato, in castigo o nel recupero obbligatorio: niente azioni */
@@ -892,6 +895,16 @@ function petSelfAnswer(norm: string, input: OfflineBrainInput, name: string): Of
   if (input.health === "punished" && (wish === "gioco" || lively)) {
     return { reply: `Quando vuoi possiamo giocare, ${name}: non ci sono punti da recuperare.`, action: "testatina", topic: "il gioco" };
   }
+  const coatNeeds = input.pelo !== undefined && input.pelo < COAT_WISH_THRESHOLD;
+  if (wish === "groom" || (coatNeeds && (ASKS_STATE.test(norm) || /^(?:ciao|buongiorno|buonasera|ehi|hey)\b/.test(norm)))) {
+    return {
+      reply: coatNeeds
+        ? `Il mio pelo ha bisogno di una spazzolatura, ${name}. Tocca il pulsante «Spazzolatura» qui sotto: la facciamo insieme, piano e con delicatezza!`
+        : `Volentieri, ${name}! Tocca «Spazzolatura» qui sotto e ti aiuto a farla con calma, senza fretta.`,
+      action: "nessuna",
+      topic: "la spazzolatura",
+    };
+  }
   if (ABOUT_VISIT.test(norm)) {
     return {
       reply: `Con lo stetoscopio mi ascolti il cuore, ${name}: ti dico come sto, e il prossimo spavento non conta. Si fa una volta al giorno: tocca la scheda in alto e poi «Visita».`,
@@ -986,7 +999,7 @@ function petSelfAnswer(norm: string, input: OfflineBrainInput, name: string): Of
     return { reply: `Volentieri, ${name}: mi piacciono anche le cose tranquille. ${walk ? "Due coccole, oppure mi porti piano piano fino al tunnel per giocare a nascondino?" : "Ti va una coccola?"} Tocca qui sotto.`, action: "fusa", topic: "qualcosa di tranquillo" };
   }
   if (wish === "gioco") {
-    const offers = chatOffers(norm, kind, { energy: input.energy, open: input.openGames }).map((id) => `«${offerLabel(id)}»`);
+    const offers = chatOffers(norm, kind, { energy: input.energy, open: input.openGames, pelo: input.pelo }).map((id) => `«${offerLabel(id)}»`);
     const locked = lockedGameAsked(norm, kind, input.openGames);
     const reply = input.energy !== undefined && input.energy < TIRED_BELOW
       ? `Mi piacerebbe, ${name}, ma ho le zampe un po' stanche: prima una nanna, poi si gioca! Se vuoi restare in chat scrivi «indovinello».`

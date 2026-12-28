@@ -1,15 +1,21 @@
 # Inventario sprite e asset grafici
 
-> Baseline `012a611`, aggiornata con gli asset Nascondino/Riporto del ramo corrente; controllo automatico rieseguito con `python3 scripts/controlla-sprite.py --strict`. Il report non equivale a una revisione manuale completa di tutte le sequenze.
+> Baseline `012a611`, aggiornata con gli asset Nascondino/Riporto e con la sequenza `spazzolatura` del ramo corrente; controllo automatico rieseguito con `python3 scripts/controlla-sprite.py --strict`. Il report non equivale a una revisione manuale completa di tutte le sequenze.
 
 ## Esito automatico
 
-- Import con riquadro verificati: **276**.
-- Fotogrammi con riquadro: **275**; WebP della build: **374**.
+- Import con riquadro verificati: **282**.
+- Fotogrammi con riquadro: **281**; file WebP in `client/src/assets`: **381**.
 - Asset aggiuntivi Nascondino/Riporto controllati separatamente: **15**.
 - Errori bloccanti: **0**; warning: **9**; gruppi duplicati: **0**.
-- Fogli di contatto generati: **113**.
-- I 9 warning sono segnalati nel report e richiedono revisione visiva; gli asset nuovi sono documentati senza assegnare loro riquadri delle pose.
+- Fogli di contatto generati: **116**.
+- I 9 warning preesistenti sono segnalati nel report e richiedono revisione visiva. I sei frame `spazzolatura` hanno riquadro e ancoraggio propri; i 15 asset aggiuntivi restano controllati separatamente senza inventare pose.
+
+## Toelettatura
+
+- I sei file originali di `pulizia`/`groom` sono invariati; `pulizia` conserva la sequenza baseline. `spazzolatura` usa due frame dedicati per specie, con cadenza di 1000 ms.
+- Il modo autonomo `groom` usa la nuova sequenza; il sorso dalla tazza usa `sip` con le pose originali, conservando tempi, movimento e regole di interazione della modalità precedente. Autonomia e sblocco non cambiano.
+- La spazzola è un'immagine generata con strumento AI e composita sulle pose esistenti: provenienza e licenze restano da verificare individualmente. I nove asset con warning bordo non sono stati padded o ricodificati.
 
 ## Asset della build
 
@@ -42,6 +48,8 @@
 | client/src/assets/buddy/furtiva-7.webp | Buddy | furtiva | furtiva-7.webp | 515×256 | RGBA | Sì | riquadro [3, 2, 510, 252]; alpha [3, 2, 510, 252] | `spriteBounds.ts` → `bFurtiva7` | QA automatico superato | Registro asset |
 | client/src/assets/buddy/groom-0.webp | Buddy | groom | groom-0.webp | 400×460 | RGBA | Sì | riquadro [3, 12, 394, 439]; alpha [5, 13, 389, 443] | `spriteBounds.ts` → `bGroom0` | QA automatico superato | Registro asset |
 | client/src/assets/buddy/groom-1.webp | Buddy | groom | groom-1.webp | 400×460 | RGBA | Sì | riquadro [3, 68, 394, 384]; alpha [6, 70, 388, 385] | `spriteBounds.ts` → `bGroom1` | QA automatico superato | Registro asset |
+| client/src/assets/buddy/spazzolatura-0.webp | Buddy | spazzolatura | spazzolatura-0.webp | 400×460 | RGBA | Sì | riquadro [3, 20, 394, 432]; alpha [6, 20, 388, 435] | `spriteBounds.ts` → `bSpazzolatura0` | Controllo automatico e revisione visiva mirata superati | Composito rivisto: occhi, naso e bocca non coperti; pixel visibili fuori dalla spazzola invariati; verifica individuale richiesta |
+| client/src/assets/buddy/spazzolatura-1.webp | Buddy | spazzolatura | spazzolatura-1.webp | 400×460 | RGBA | Sì | riquadro [3, 12, 394, 439]; alpha [5, 12, 389, 444] | `spriteBounds.ts` → `bSpazzolatura1` | Controllo automatico e revisione visiva mirata superati | Composito rivisto: occhi, naso e bocca non coperti; pixel visibili fuori dalla spazzola invariati; verifica individuale richiesta |
 | client/src/assets/buddy/happy-0.webp | Buddy | happy | happy-0.webp | 400×460 | RGBA | Sì | riquadro [4, 75, 388, 379]; alpha [7, 77, 385, 379] | `spriteBounds.ts` → `bHappy0` | QA automatico superato | Registro asset |
 | client/src/assets/buddy/idle-0.webp | Buddy | idle | idle-0.webp | 400×460 | RGBA | Sì | riquadro [12, 2, 376, 454]; alpha [13, 4, 373, 452] | `spriteBounds.ts` → `bIdle0` | QA automatico superato | Registro asset |
 | client/src/assets/buddy/idle-1.webp | Buddy | idle | idle-1.webp | 400×460 | RGBA | Sì | riquadro [10, 2, 377, 454]; alpha [13, 4, 373, 452] | `spriteBounds.ts` → `bIdle1` | QA automatico superato | Registro asset |
@@ -130,6 +138,8 @@
 | client/src/assets/coniglio/furtiva-7.webp | Cookie | furtiva | furtiva-7.webp | 479×241 | RGBA | Sì | riquadro [48, 2, 429, 237]; alpha [48, 2, 429, 237] | `spriteBounds.ts` → `cFurtiva7` | QA automatico superato | Registro asset |
 | client/src/assets/coniglio/groom-0.webp | Cookie | groom | groom-0.webp | 400×480 | RGBA | Sì | riquadro [79, 3, 242, 471]; alpha [81, 6, 238, 470] | `spriteBounds.ts` → `cGroom0` | QA automatico superato | Registro asset |
 | client/src/assets/coniglio/groom-1.webp | Cookie | groom | groom-1.webp | 400×480 | RGBA | Sì | riquadro [40, 4, 321, 470]; alpha [42, 6, 316, 470] | `spriteBounds.ts` → `cGroom1` | QA automatico superato | Registro asset |
+| client/src/assets/coniglio/spazzolatura-0.webp | Cookie | spazzolatura | spazzolatura-0.webp | 400×480 | RGBA | Sì | riquadro [40, 4, 321, 470]; alpha [41, 6, 317, 470] | `spriteBounds.ts` → `cSpazzolatura0` | Controllo automatico e revisione visiva mirata superati | Composito rivisto: occhi, naso e bocca non coperti; pixel visibili fuori dalla spazzola invariati; verifica individuale richiesta |
+| client/src/assets/coniglio/spazzolatura-1.webp | Cookie | spazzolatura | spazzolatura-1.webp | 400×480 | RGBA | Sì | riquadro [79, 3, 242, 471]; alpha [81, 6, 238, 470] | `spriteBounds.ts` → `cSpazzolatura1` | Controllo automatico e revisione visiva mirata superati | Composito rivisto: occhi, naso e bocca non coperti; pixel visibili fuori dalla spazzola invariati; verifica individuale richiesta |
 | client/src/assets/coniglio/happy-0.webp | Cookie | happy | happy-0.webp | 400×480 | RGBA | Sì | riquadro [84, 4, 232, 470]; alpha [87, 6, 226, 469] | `spriteBounds.ts` → `cHappy0` | QA automatico superato | Registro asset |
 | client/src/assets/coniglio/idle-0.webp | Cookie | idle | idle-0.webp | 400×480 | RGBA | Sì | riquadro [83, 3, 233, 471]; alpha [85, 6, 229, 469] | `spriteBounds.ts` → `cIdle0` | QA automatico superato | Registro asset |
 | client/src/assets/coniglio/idle-1.webp | Cookie | idle | idle-1.webp | 400×480 | RGBA | Sì | riquadro [83, 5, 234, 469]; alpha [86, 7, 228, 469] | `spriteBounds.ts` → `cIdle1` | QA automatico superato | Registro asset |
@@ -291,6 +301,8 @@
 | client/src/assets/frames2/pillola-0.webp | Oggetto/multiplo | pillola | pillola-0.webp | 402×483 | RGBA | Sì | riquadro [2, 2, 398, 478]; alpha [2, 3, 398, 477] | `spriteBounds.ts` → `pillola0` | QA automatico superato | Registro asset |
 | client/src/assets/frames2/pulizia-0.webp | Oggetto/multiplo | pulizia | pulizia-0.webp | 382×485 | RGBA | Sì | riquadro [7, 7, 368, 468]; alpha [9, 9, 363, 467] | `spriteBounds.ts` → `pulizia0` | QA automatico superato | Registro asset |
 | client/src/assets/frames2/pulizia-1.webp | Oggetto/multiplo | pulizia | pulizia-1.webp | 382×485 | RGBA | Sì | riquadro [7, 62, 368, 414]; alpha [9, 64, 364, 412] | `spriteBounds.ts` → `pulizia1` | QA automatico superato | Registro asset |
+| client/src/assets/frames2/spazzolatura-0.webp | Oggetto/multiplo | spazzolatura | spazzolatura-0.webp | 382×485 | RGBA | Sì | riquadro [7, 7, 368, 468]; alpha [9, 7, 363, 469] | `spriteBounds.ts` → `spazzolatura0` | Controllo automatico e revisione visiva mirata superati | Composito rivisto: occhi, naso e bocca non coperti; pixel visibili fuori dalla spazzola invariati; verifica individuale richiesta |
+| client/src/assets/frames2/spazzolatura-1.webp | Oggetto/multiplo | spazzolatura | spazzolatura-1.webp | 382×485 | RGBA | Sì | riquadro [7, 5, 368, 471]; alpha [9, 7, 364, 469] | `spriteBounds.ts` → `spazzolatura1` | Controllo automatico e revisione visiva mirata superati | Composito rivisto: occhi, naso e bocca non coperti; pixel visibili fuori dalla spazzola invariati; verifica individuale richiesta |
 | client/src/assets/frames2/rotola-0.webp | Oggetto/multiplo | rotola | rotola-0.webp | 460×245 | RGBA | Sì | riquadro [8, 4, 444, 233]; alpha [11, 7, 438, 230] | `spriteBounds.ts` → `rotola0` | QA automatico superato | Registro asset |
 | client/src/assets/frames2/rotola-1.webp | Oggetto/multiplo | rotola | rotola-1.webp | 460×245 | RGBA | Sì | riquadro [6, 19, 448, 217]; alpha [8, 21, 444, 216] | `spriteBounds.ts` → `rotola1` | QA automatico superato | Registro asset |
 | client/src/assets/frames2/salto-3.webp | Oggetto/multiplo | salto | salto-3.webp | 460×438 | RGBA | Sì | riquadro [25, 165, 410, 266]; alpha [28, 168, 404, 263] | `spriteBounds.ts` → `salto3` | QA automatico superato | Registro asset |

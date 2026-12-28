@@ -38,6 +38,7 @@ import {
 import { minimizeOutboundText } from "../shared/aiPrivacy";
 import { isUnsafeChatOutput, requiresLocalSafetyReply } from "../shared/chatSafety";
 import { offersHint } from "./chat-offers";
+import { COAT_WISH_THRESHOLD } from "../shared/animalMind";
 
 export { hasSensitiveChatData, minimizeOutboundText } from "../shared/aiPrivacy";
 
@@ -178,14 +179,13 @@ function topicsFromSystem(system: string): string[] {
   return m[1].split(",").map((s) => s.trim()).filter(Boolean);
 }
 
-function moodAndStatsFromSystem(system: string): { mood?: string; satiety?: number; happiness?: number; energy?: number } {
+function moodAndStatsFromSystem(system: string): { mood?: string; satiety?: number; happiness?: number; energy?: number; pelo?: number } {
   const m = system.match(/nel gioco ora sei ([a-zA-Zà-öø-ÿ]+)\s*\(sazietà\s+(\d+),\s*felicità\s+(\d+),\s*energia\s+(\d+)\)/i);
-  if (!m) return {};
+  const coat = system.match(/pelo\s+(?:da\s+spazzolare|in\s+ordine)\s*\((\d+)\/100\)/i);
+  if (!m && !coat) return {};
   return {
-    mood: m[1],
-    satiety: Number(m[2]),
-    happiness: Number(m[3]),
-    energy: Number(m[4]),
+    ...(m ? { mood: m[1], satiety: Number(m[2]), happiness: Number(m[3]), energy: Number(m[4]) } : {}),
+    ...(coat ? { pelo: Number(coat[1]) } : {}),
   };
 }
 
@@ -306,7 +306,7 @@ function cleanOnlinePet(pet: OnlinePetContext, ownerName?: string | null): Onlin
 /** Contesto minimo per il provider: niente nome umano, ID, ricordi o storico. */
 function safeOnlineBaseSystem(
   pet: OnlinePetContext,
-  stats: { mood?: string; satiety?: number; happiness?: number; energy?: number },
+  stats: { mood?: string; satiety?: number; happiness?: number; energy?: number; pelo?: number },
   offerHint = "",
   ownerName?: string | null,
 ): string {
@@ -315,7 +315,7 @@ function safeOnlineBaseSystem(
   const character = safePet.carattere || "equilibrata";
   return [
     `Sei ${safePet.petName}, ${safePet.speciesNoun} di peluche; il tuo carattere è ${character}.`,
-    `Nel gioco sei ${mood} (sazietà ${Math.round(stats.satiety ?? 70)}, felicità ${Math.round(stats.happiness ?? 75)}, energia ${Math.round(stats.energy ?? 80)}).`,
+    `Nel gioco sei ${mood} (sazietà ${Math.round(stats.satiety ?? 70)}, felicità ${Math.round(stats.happiness ?? 75)}, energia ${Math.round(stats.energy ?? 80)}).${stats.pelo === undefined ? "" : ` Il pelo è ${stats.pelo < COAT_WISH_THRESHOLD ? "da spazzolare" : "in ordine"}: proponi la Spazzolatura solo come cura fatta insieme.`}`,
     minimizeOutboundText(offerHint, ownerName),
     "Non conoscere o chiedere il nome reale dell'umano, un identificativo del profilo, una posizione o contatti. Non ricevere ricordi esterni: usa solo il messaggio corrente e rispondi in modo breve e adatto all'età.",
   ].filter(Boolean).join(" ");
@@ -471,6 +471,7 @@ export function createLocalInference(hooks: LocalInferenceHooks = {}) {
         satiety: stats.satiety,
         happiness: stats.happiness,
         energy: stats.energy,
+        pelo: stats.pelo,
       });
       // Evitiamo doppioni banali nei notes quando ripetiamo le stesse cose già dentro facts.
       const notesForNow = mergedLocalNotes.filter((n) => !facts.some((f) => f.toLowerCase() === n.toLowerCase()));
@@ -689,6 +690,7 @@ export function createLocalChatProvider(hooks: { aiManager?: AiManager; storageD
         satiety: typeof dto.satiety === "number" ? dto.satiety : 70,
         happiness: typeof dto.happiness === "number" ? dto.happiness : 75,
         energy: typeof dto.energy === "number" ? dto.energy : 80,
+        pelo: typeof dto.pelo === "number" ? dto.pelo : undefined,
       };
       const userText = typeof dto.message === "string" ? dto.message.trim() : "";
 
@@ -734,6 +736,7 @@ export function createLocalChatProvider(hooks: { aiManager?: AiManager; storageD
           satiety: stats.satiety,
           happiness: stats.happiness,
           energy: stats.energy,
+          pelo: stats.pelo,
           openGames: dto.openGames,
           health: dto.health,
           bored: dto.bored,

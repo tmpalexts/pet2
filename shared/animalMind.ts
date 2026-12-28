@@ -23,6 +23,8 @@ export interface AnimalMind {
   irritazione: number;
   /** 0..100: fiducia verso l'umano. Cure gentili la alzano, maltrattamenti la abbassano. */
   fiducia: number;
+  /** 0..100: pulizia del pelo. Scende con il tempo e sale solo con una cura vera di chi gioca. */
+  pelo: number;
   /** 24 pesi, uno per ora locale: quante volte l'umano è passato a quell'ora (decadono piano). */
   abitudini: number[];
   /** Epoch ms dell'ultimo passaggio dell'umano (0 = mai). */
@@ -43,6 +45,7 @@ export type MindEvent =
   | "tapRepeat"       /* toccato di continuo */
   | "gentle"          /* coccola lenta, carezza o cuddle */
   | "feed"            /* pappa */
+  | "groom"           /* spazzolatura fatta insieme: chi gioca si prende cura del pelo */
   | "play"            /* gioco */
   | "overfill"        /* insiste con pappa/coccole quando è già al massimo */
   | "mischief"        /* ha fatto un dispetto: un oggetto è caduto */
@@ -53,7 +56,13 @@ export type MindEvent =
 export const BORED_AT = 60;
 /** Punti di noia al minuto: insieme senza giocare, da solo, mentre dorme (scende). Da solo si ferma a `BORED_ALONE_MAX`. */
 export const BORE_PER_MIN = Object.freeze({ together: 3, away: 0.6, asleep: 1 });
+/** Il pelo si sporca lentamente: la cura resta un compito da fare insieme, non una punizione. */
+export const COAT_PER_MIN = Object.freeze({ together: 0.08, away: 0.2, asleep: 0.02 });
 export const BORED_ALONE_MAX = 80;
+/** Sotto questa soglia il peluche chiede gentilmente la spazzolatura, senza rimproveri. */
+export const COAT_WISH_THRESHOLD = 55;
+/** Il pelo non è una punizione: resta sempre entro un pavimento di comfort. */
+export const COAT_COMFORT_FLOOR = 25;
 export const ANGER_AT = 60;
 export const GRUMPY_AT = 35;
 /** Punti al minuto con cui sbollisce da solo finché è scontroso: da furioso a tranquillo in circa sei minuti. */
@@ -64,7 +73,7 @@ export const OVERFILL_MAX = 70;
 const MAX_ADVANCE_MIN = 60 * 24 * 14;
 export const MIND_TYPICAL_VISIT_GAP_MS = 2 * 60 * 60 * 1000;
 
-export const MIND_DEFAULTS = Object.freeze({ noia: 25, curiosita: 40, coccole: 35, irritazione: 0, fiducia: 60 });
+export const MIND_DEFAULTS = Object.freeze({ noia: 25, curiosita: 40, coccole: 35, irritazione: 0, fiducia: 60, pelo: 78 });
 
 export type MindMood = "dorme" | "arrabbiata" | "scontrosa" | "coccole" | "annoiata" | "serena";
 
@@ -98,6 +107,7 @@ export function createMind(nowMs: number, previousSyncEpoch?: number): AnimalMin
     coccole: MIND_DEFAULTS.coccole,
     irritazione: MIND_DEFAULTS.irritazione,
     fiducia: MIND_DEFAULTS.fiducia,
+    pelo: MIND_DEFAULTS.pelo,
     abitudini: new Array<number>(24).fill(0),
     /* 0 = mai: applyVisit è l'unico evento che registra un passaggio reale. */
     ultimaVisitaMs: 0,
@@ -141,6 +151,7 @@ export function advanceMind(
     coccole: clamp100(m.coccole),
     irritazione: clamp100(m.irritazione),
     fiducia: clamp100(m.fiducia),
+    pelo: clamp100(m.pelo ?? MIND_DEFAULTS.pelo),
     abitudini: cloneHours(m.abitudini),
     mondo: m.mondo,
   };
@@ -156,6 +167,7 @@ export function advanceMind(
       curiosita: towards(base.curiosita, 30, 0.3 * min),
       coccole: towards(base.coccole, 40, 0.2 * min),
       irritazione: coolDown(base.irritazione, min, 4),
+      pelo: towards(base.pelo, COAT_COMFORT_FLOOR, COAT_PER_MIN.asleep * min),
     };
   } else if (opts.present) {
     next = {
@@ -165,6 +177,7 @@ export function advanceMind(
       coccole: clamp100(base.coccole + 0.35 * min),
       irritazione: coolDown(base.irritazione, min, 0.5),
       fiducia: towards(base.fiducia, 60, 0.01 * min),
+      pelo: towards(base.pelo, COAT_COMFORT_FLOOR, COAT_PER_MIN.together * min),
     };
   } else {
     // Assenza: non è una punizione. Sente la mancanza (coccole), si annoia con calma, si calma da solo.
@@ -181,6 +194,7 @@ export function advanceMind(
       coccole: growCoc,
       irritazione: coolDown(base.irritazione, min, 1),
       fiducia: towards(base.fiducia, 60, 0.02 * min),
+      pelo: towards(base.pelo, COAT_COMFORT_FLOOR, COAT_PER_MIN.away * min),
     };
   }
   next.abitudini = decayedHabits;
@@ -207,6 +221,7 @@ export function applyMindEvent(m: AnimalMind, ev: MindEvent, nowMs: number): Ani
   const sens = sensitivity(m);
   let irr = m.irritazione;
   let fid = m.fiducia;
+  let pelo = m.pelo ?? MIND_DEFAULTS.pelo;
   let noia = m.noia;
   let curiosita = m.curiosita;
   let coccole = m.coccole;
@@ -227,6 +242,9 @@ export function applyMindEvent(m: AnimalMind, ev: MindEvent, nowMs: number): Ani
       break;
     case "feed":
       irr -= 6; fid += 1; break;
+    case "groom":
+      /* La spazzolatura è una cura gentile fatta da chi gioca: pulisce il pelo e rafforza il legame. */
+      pelo += 38; fid += 2; irr -= 8; coccole = Math.max(0, coccole - 10); break;
     case "mischief":
       irr += 6 * sens; fid -= 1.5 * sens; break;
     case "repair":
@@ -251,6 +269,7 @@ export function applyMindEvent(m: AnimalMind, ev: MindEvent, nowMs: number): Ani
     coccole: clamp100(coccole),
     irritazione: newIrr,
     fiducia: clamp100(fid),
+    pelo: clamp100(pelo),
     ultimaRabbiaMs: crossedAnger ? nowMs : m.ultimaRabbiaMs,
   };
 }
@@ -303,6 +322,7 @@ export function parseMind(raw: unknown, nowMs: number): AnimalMind {
     coccole: num("coccole", base.coccole),
     irritazione: num("irritazione", base.irritazione),
     fiducia: num("fiducia", base.fiducia),
+    pelo: num("pelo", base.pelo),
     abitudini: habits,
     /* Un campo assente nei legacy non prova una visita precedente:
        non trasformiamo il tempo di lettura in un falso ritorno. */
@@ -332,6 +352,7 @@ export function resetDayMind(m: AnimalMind, nowMs: number): AnimalMind {
        reintrodurre needs o un recovery già chiuso. */
     ...createMind(nowMs, m.syncEpoch ?? m.ultimaVisitaMs),
     fiducia: clamp100(m.fiducia),
+    pelo: clamp100(m.pelo ?? MIND_DEFAULTS.pelo),
     abitudini: cloneHours(m.abitudini),
     /* Il reset non è una visita: la prossima applyVisit la registrerà da zero. */
     ultimaVisitaMs: 0,

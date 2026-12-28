@@ -164,7 +164,7 @@ function withBondGain(row: PetRow, character: CharacterKind, amount: number, opt
 
 type PetChatAction = "testatina" | "fusa" | "impastamento" | "miagolio" | "stiracchiamento" | "salto" | "nessuna";
 
-const actionKind = z.enum(["feed", "cuddle", "play", "sleep", "wake", "tap"]);
+const actionKind = z.enum(["feed", "cuddle", "groom", "play", "sleep", "wake", "tap"]);
 
 export const Actions = {
   getState: defineAction({
@@ -195,7 +195,7 @@ export const Actions = {
 
   doAction: defineAction({
     description:
-      "Fa compiere un'azione di cura al peluche: feed (pappa), cuddle (coccole), play (gioca), sleep (nanna), wake (sveglia) o tap (toccala). Usa la logica pura `applyActionPure` in `domain/applyActionPure.ts` (che usa `applyCareEffectPure` condiviso col client).",
+      "Fa compiere un'azione di cura al peluche: feed (pappa), cuddle (coccole), groom (spazzolatura fatta da chi gioca), play (gioca), sleep (nanna), wake (sveglia) o tap (toccala). Usa la logica pura `applyActionPure` in `domain/applyActionPure.ts` (che usa `applyCareEffectPure` condiviso col client).",
     request: z.object({
       action: actionKind,
       /** ID facoltativo dell'azione reale, per non duplicare il progresso locale. */
@@ -204,7 +204,7 @@ export const Actions = {
     response: z.object({
       state: stateSchema,
       reaction: z.object({
-        kind: z.enum(["feed", "cuddle", "play", "sleep", "wake", "tap", "blocked"]),
+        kind: z.enum(["feed", "cuddle", "groom", "play", "sleep", "wake", "tap", "blocked"]),
         message: z.string(),
         eventId: z.string().trim().min(1).max(100).optional(),
       }),
@@ -281,7 +281,7 @@ export const Actions = {
       const ill = Boolean(healthOf(mind.mondo, character).malato);
       const health = resting ? "resting" as const : ill ? "ill" as const : owedOf(bond, character)?.late ? "punished" as const : undefined;
       const open = health ? [] : openGames(character, prizeScore(bond, character), args.wonGames);
-      let offers = chatOffers(args.message, character, { energy: state.energy, sleeping: state.sleeping || resting, open });
+      let offers = chatOffers(args.message, character, { energy: state.energy, sleeping: state.sleeping || resting, open, pelo: mind.pelo });
       const locked = health ? null : lockedGameAsked(args.message, character, open);
       const system = buildChatSystemPrompt({
         character,
@@ -291,6 +291,7 @@ export const Actions = {
         weekday: args.weekday,
         health,
         bored,
+        coat: mind.pelo,
       }) + offersHint(offers, locked);
       const prevTurns = args.history.slice(-12).map((m) => ({
         role: (m.role === "user" ? "user" : "assistant") as "user" | "assistant",
@@ -317,6 +318,7 @@ export const Actions = {
         satiety: row.satiety,
         happiness: row.happiness,
         energy: row.energy,
+        pelo: mind.pelo,
         message: args.message,
         turns: prevTurns,
         system,
@@ -636,7 +638,10 @@ export const Actions = {
       const rawStoredMind = parseMind(rawStored.mindJson, nowMs);
       const storedMind = parseMind(stored.mindJson, nowMs);
       const hasIncomingWorld = Object.hasOwn(args.mind, "mondo") && args.mind.mondo != null;
+      const hasIncomingCoat = Object.hasOwn(args.mind, "pelo") && typeof args.mind.pelo === "number";
       let incoming = parseMind(args.mind, nowMs);
+      /* Un client legacy senza il nuovo campo non deve azzerare la cura del pelo salvata. */
+      if (!hasIncomingCoat) incoming = { ...incoming, pelo: storedMind.pelo };
       /* Dopo un reset la generation è un fence persistente: una sync della generation
          precedente non può reintrodurre la casa o riaprire un recovery già chiuso.
          Nei salvataggi legacy (senza epoch) vale ancora il controllo della visita sotto. */
@@ -823,7 +828,7 @@ export const Actions = {
 
   dayCares: defineAction({
     description:
-      "Premio per le tre cure di oggi (pappa, coccole o gioco): `CARE_PRIZE` punti di Legame al peluche attivo, una volta al giorno per profilo e oltre il tetto giornaliero. Chiesto di nuovo lo stesso giorno risponde con `gained` 0.",
+      "Premio per le tre cure di oggi (pappa, coccole, gioco o spazzolatura): `CARE_PRIZE` punti di Legame al peluche attivo, una volta al giorno per profilo e oltre il tetto giornaliero. Chiesto di nuovo lo stesso giorno risponde con `gained` 0.",
     request: z.object({}),
     response: z.object({ state: stateSchema, gained: z.number() }),
     async handler(ctx) {

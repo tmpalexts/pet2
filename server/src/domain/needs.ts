@@ -31,7 +31,7 @@ export interface NeedsAdvanceOptions {
   profile?: Pick<CareProfile, "satietyRate" | "happinessRate" | "energyRate">;
 }
 
-export type CareActionKind = "feed" | "cuddle" | "play" | "sleep" | "wake" | "tap";
+export type CareActionKind = "feed" | "cuddle" | "groom" | "play" | "sleep" | "wake" | "tap";
 
 export type CareOutcome =
   | "applied"
@@ -47,6 +47,7 @@ export const BASE_NEEDS: Readonly<NeedsStats> = Object.freeze({ satiety: 58, hap
 export const CARE_VALUES = Object.freeze({
   feed: { satiety: 26, happiness: 5, energy: 6 },
   cuddle: { happiness: 14, energy: 2 },
+  groom: { happiness: 10, energy: 1 },
   tap: { happiness: 2 },
   play: { happiness: 12, energy: -7, satiety: -8 },
   wake: { happiness: 3 },
@@ -151,7 +152,7 @@ export function decayModeForRead(elapsedMinutes: number, userActiveNow: boolean)
 }
 
 /**
- * Effetto puro delle 6 azioni di cura: STESSA formula usata da `doAction` sul server e da `applyLocalAction`
+ * Effetto puro delle 7 azioni di cura: STESSA formula usata da `doAction` sul server e da `applyLocalAction`
  * nel client per la risposta visiva immediata (niente più valori che ballano 70 -> 98 diversi da quelli locali).
  * Non tocca contatori, tratti né ricordi: quelli restano al dominio di `actions.ts`.
  */
@@ -188,6 +189,8 @@ export function applyCareEffectPure(
     }
     case "cuddle":
       return done({ happiness: raiseHeart(base, V.cuddle.happiness * who.cuddleHeart), energy: raise(base.energy, V.cuddle.energy) }, "applied");
+    case "groom":
+      return done({ happiness: raiseHeart(base, V.groom.happiness * who.cuddleHeart), energy: raise(base.energy, V.groom.energy) }, "applied");
     case "tap":
       return done({ happiness: raiseHeart(base, V.tap.happiness) }, "applied");
     case "play":

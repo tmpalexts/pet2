@@ -7,7 +7,7 @@
 
 import { canonicalGameId, FAVORITE_GAMES, gameLabel, plays, type GameId, type PetId } from "./gameCatalog";
 
-export type GoalEvent = "feed" | "cuddle" | "game_win" | "repair" | "room_visit" | "autonomy";
+export type GoalEvent = "feed" | "cuddle" | "groom" | "game_win" | "repair" | "room_visit" | "autonomy";
 export type GoalId = "pappa" | "coccole" | "gioco" | "ordine" | "sfida-personale";
 
 export interface DailyGoal {

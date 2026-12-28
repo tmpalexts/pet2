@@ -12,6 +12,7 @@ export function readMind(s: SimState): AnimalMind {
     coccole: s.needs.coccole,
     irritazione: s.annoyance,
     fiducia: s.mindMeta.fiducia,
+    pelo: s.mindMeta.pelo ?? 78,
     abitudini: s.mindMeta.abitudini.slice(),
     ultimaVisitaMs: s.mindMeta.ultimaVisitaMs,
     ultimaRabbiaMs: s.mindMeta.ultimaRabbiaMs,
@@ -27,6 +28,7 @@ export function writeMind(s: SimState, m: AnimalMind): void {
   s.annoyance = m.irritazione;
   s.mindMeta = {
     fiducia: m.fiducia,
+    pelo: m.pelo,
     abitudini: m.abitudini.slice(),
     ultimaVisitaMs: m.ultimaVisitaMs,
     ultimaRabbiaMs: m.ultimaRabbiaMs,
@@ -37,5 +39,5 @@ export function writeMind(s: SimState, m: AnimalMind): void {
 
 /** Mente iniziale della simulazione (prima di ricevere quella del server). */
 export function initialMindMeta(): SimState["mindMeta"] {
-  return { fiducia: 60, abitudini: new Array<number>(24).fill(0), ultimaVisitaMs: 0, ultimaRabbiaMs: 0 };
+  return { fiducia: 60, pelo: 78, abitudini: new Array<number>(24).fill(0), ultimaVisitaMs: 0, ultimaRabbiaMs: 0 };
 }

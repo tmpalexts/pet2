@@ -8,7 +8,7 @@
 import { canonicalGameId, type GameId, type PetId } from "./gameCatalog";
 
 export const MEMORY_KINDS = [
-  "return", "feed", "cuddle", "sleep", "game_win", "preference", "repair", "goal", "autonomy",
+  "return", "feed", "cuddle", "groom", "sleep", "game_win", "preference", "repair", "goal", "autonomy",
 ] as const;
 export type MemoryKind = (typeof MEMORY_KINDS)[number];
 

@@ -15,7 +15,7 @@ export type BondCharacter = "nina" | "buddy" | "cookie";
 export type BondGiftId = RoomGiftId;
 
 /** Briciole quotidiane (oltre ai bonus grossi di round e desideri esauditi). */
-export const CARE_BOND = Object.freeze({ feed: 4, cuddle: 2 });
+export const CARE_BOND = Object.freeze({ feed: 4, cuddle: 2, groom: 2 });
 
 /** Bonus affettuoso quando si accontenta un desiderio chiesto davvero dal peluche. */
 export const WISH_BOND_REASONS = ["wish_food", "wish_cuddle", "wish_play", "wish_rest", "round_complete", "game_palla", "game_sfida"] as const;

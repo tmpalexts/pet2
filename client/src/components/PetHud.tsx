@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode, type RefObject } from "react";
 import { NeedsBars, type NeedsBarsProps } from "./NeedsBars";
 import { CARE_PRIZE } from "../../../shared/homeWorld";
+import { COAT_WISH_THRESHOLD } from "../../../shared/animalMind";
 
 export interface PetHudProps extends NeedsBarsProps {
   petName: string;
@@ -36,7 +37,7 @@ const PointCoin = () => (
   </svg>
 );
 
-/** La scheda in alto: nome, umore e cinque barre. Un tocco apre il resto: giorni insieme, salute, punti, cure di oggi e il tuo nome. */
+/** La scheda in alto: nome, umore e sei barre. Un tocco apre il resto: giorni insieme, salute, punti, cure di oggi e il tuo nome. */
 export function PetHud({ health, petName, mood, moodColor, needsCare, masc, growth, ownerName, onRename, slim, playing, cardRef, gain, ...bars }: PetHudProps) {
   const [wanted, setOpen] = useState(false);
   const boxRef = useRef<HTMLDivElement | null>(null);
@@ -117,7 +118,8 @@ export function PetHud({ health, petName, mood, moodColor, needsCare, masc, grow
               {Array.from({ length: growth.goal }, (_, i) => <span key={i} className={`h-3 w-3 rounded-full ring-1 ${i < growth.done ? "bg-[#ec4899] ring-[#be2f74]" : "bg-[#fbeaf1] ring-[#e5bccd]"}`} />)}
             </span>
           </p>
-          <p data-testid="care-prize" className="mt-0.5 break-inside-avoid text-[12px] leading-snug text-[#6b3552]">{growth.paid ? `Fatte tutte: hai preso ${CARE_PRIZE} punti. Domani si ricomincia.` : `Pappa, coccole o gioco: alla terza ricevi ${CARE_PRIZE} punti.`}</p>
+          <p data-testid="care-prize" className="mt-0.5 break-inside-avoid text-[12px] leading-snug text-[#6b3552]">{growth.paid ? `Fatte tutte: hai preso ${CARE_PRIZE} punti. Domani si ricomincia.` : `Pappa, coccole, gioco o Spazzolatura: alla terza ricevi ${CARE_PRIZE} punti.`}</p>
+          <p className="mt-0.5 break-inside-avoid text-[12px] leading-snug text-[#6b3552]">Pelo: {bars.coat < COAT_WISH_THRESHOLD ? "ha bisogno di una Spazzolatura, fatta da te con delicatezza." : "è in ordine. La toelettatura autonoma non sostituisce la tua cura."}</p>
           {ownerName && (
             <button type="button" onClick={() => { setOpen(false); onRename(); }} aria-label={`${petName} ti chiama ${ownerName}. Tocca per cambiare nome`} className="mt-2 flex min-h-11 w-full items-center justify-between gap-2 rounded-xl bg-[#fff1f6] px-3 text-left text-[#5a2b47] ring-1 ring-pink-200 transition active:scale-[0.98]">
               <span className="min-w-0 truncate">Ti chiama <b className="font-extrabold">{ownerName}</b></span><span className="shrink-0 text-[12px] font-bold text-[#a3195b]">Cambia</span>

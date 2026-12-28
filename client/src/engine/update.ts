@@ -41,7 +41,7 @@ const RUN_MIN_CYCLES_S = 1.5;
 const RUN_MAX_CYCLES_S = 1.8;
 
 /** Mentre lo si cura (o beve, o gli gira la testa) il dito sullo schermo non lo fa correre. */
-const CARED: ReadonlySet<Mode> = new Set<Mode>(["sick", "dizzy", "gulp", "drink", "care"]);
+const CARED: ReadonlySet<Mode> = new Set<Mode>(["sick", "dizzy", "gulp", "drink", "care", "groom"]);
 /** Cose che fa da solo e che ogni tanto racconta. */
 /** Il segno sopra la testa quando sta male o ha sonno: goccia, sbuffo, zeta. */
 const moodSign = (e: Emotion) => (e === "arrabbiata" ? "anger" : e === "triste" ? "tear" : e === "spaventata" ? "sweat" : e === "assonnata" ? "zzz" : null);
@@ -90,7 +90,7 @@ export function updateScene(simState: SimState, dt: number, now: number, input: 
   const settingsOpenRef = { current: input.settingsOpen };
   const sayRef = { current: (text: string, ms = 3800) => events.push({ type: "say", text, ms }) };
   const burstRef = { current: (kind: string, count: number) => events.push({ type: "burst", kind, count }) };
-  const actRef = { current: { mutate: (action: "feed" | "cuddle" | "play" | "sleep" | "wake" | "tap") => events.push({ type: "care", action }) } };
+  const actRef = { current: { mutate: (action: "feed" | "cuddle" | "groom" | "play" | "sleep" | "wake" | "tap") => events.push({ type: "care", action }) } };
   const playSound = (name: string, ch?: CharacterId) => { if (input.soundEnabled) events.push({ type: "sound", name, character: ch ?? s.character }); };
   const curDef = () => input.meta;
   const pickLine = (key: SayKey) => pickLineFor(s.character, key, rt.lastLineByKey, input.pick);
@@ -1392,8 +1392,9 @@ export function updateScene(simState: SimState, dt: number, now: number, input: 
                 }
                 break;
             }
-            case "groom": {
-                clip = "groom";
+            case "groom":
+            case "sip": {
+                clip = s.mode;
                 rot = Math.sin(s.modeTime * 2.4) * 1.2;
                 bob = Math.sin(s.modeTime * 2.4) * 0.9;
                 if (now >= s.modeEnd) {

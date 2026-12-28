@@ -32,6 +32,7 @@ export function clipsOf(s: FrameSet): Clip[] {
     { id: "rotola", label: "Rotola", steps: loop(s.roll4, 270) },
     { id: "stira", label: "Si stira", steps: [[base, 900], [s.stretch, 2500]] },
     { id: "pulizia", label: "Pulizia", steps: loop(s.groom.slice(0, 2), 1000) },
+    { id: "spazzolatura", label: "Spazzolatura", steps: loop((s.brush?.length ? s.brush : s.groom).slice(0, 2), 1000) },
     { id: "fusa", label: "Fusa", steps: loop(s.purr, 1400) },
     { id: "pancia", label: "Grattini sulla pancia", steps: [[s.belly[0]!, 1600], ...loop([s.belly[1]!, s.belly[2]!, s.belly[1]!, s.belly[2]!, s.belly[1]!, s.belly[2]!], 130), [s.belly[1]!, 1400]] },
     { id: "bagno", label: "In bagno", steps: [[s.walk[0]!, 500], [s.potty, 4200]] },
@@ -47,7 +48,7 @@ export function clipsOf(s: FrameSet): Clip[] {
 
 const USED: Partial<Record<keyof FrameSet, string>> = {
   idle: "riposo", smile: "sorriso", wink: "occhiolino", walk: "cammina", run: "corre", stalk: "agguato", sneak: "agguato", sick: "malato", dizzy: "stordito", gulp: "pastiglia", visit: "visita", drink: "beve", jump: "salto", bat: "zampata",
-  roll: "rotola", roll4: "rotola", eat: "leccarsi", groom: "pulizia", knead: "impasta", stretch: "stiracchiamento", yawn: "sbadiglio",
+  roll: "rotola", roll4: "rotola", eat: "leccarsi", groom: "pulizia", brush: "spazzolatura", knead: "impasta", stretch: "stiracchiamento", yawn: "sbadiglio",
   voice: "richiamo", held: "in mano", purr: "fusa", angry: "arrabbiato", love: "amore", scared: "spaventato", sad: "triste", happy: "felice",
   drowsy: "assonnato", hungry: "affamato", tail: "coda", bored: "annoiato", loaf: "accucciato", ready: "pronto a scattare", playBow: "invito al gioco",
   landPose: "atterraggio", meal: "pappa", sleepPose: "dorme", nannaRitual: "va a nanna", chew: "rosicchia", belly: "grattini sulla pancia", potty: "in bagno", tug: "tira la corda",

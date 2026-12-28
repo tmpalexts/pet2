@@ -2,12 +2,12 @@
   "source": "client/src/spriteBounds.ts",
   "alphaThreshold": 64,
   "summary": {
-    "imports": 276,
-    "framesChecked": 275,
+    "imports": 282,
+    "framesChecked": 281,
     "errors": 0,
     "warnings": 9,
     "duplicateGroups": 0,
-    "sheets": 113,
+    "sheets": 116,
     "additionalAssets": 15
   },
   "errors": [],
@@ -53,6 +53,7 @@
     "contact-sheets/buddy-run.png",
     "contact-sheets/buddy-salto.png",
     "contact-sheets/buddy-spaventata.png",
+    "contact-sheets/buddy-spazzolatura.png",
     "contact-sheets/buddy-stalk.png",
     "contact-sheets/buddy-stordito.png",
     "contact-sheets/buddy-stretch.png",
@@ -90,6 +91,7 @@
     "contact-sheets/cookie-salto.png",
     "contact-sheets/cookie-sonnolenta.png",
     "contact-sheets/cookie-spaventata.png",
+    "contact-sheets/cookie-spazzolatura.png",
     "contact-sheets/cookie-stalk.png",
     "contact-sheets/cookie-stordito.png",
     "contact-sheets/cookie-stretch.png",
@@ -128,6 +130,7 @@
     "contact-sheets/nina-salto.png",
     "contact-sheets/nina-sbadiglio.png",
     "contact-sheets/nina-spaventata.png",
+    "contact-sheets/nina-spazzolatura.png",
     "contact-sheets/nina-stira.png",
     "contact-sheets/nina-stordito.png",
     "contact-sheets/nina-stretch2.png",
@@ -369,6 +372,14 @@
       "frames": 1,
       "footOffsetRange": 0,
       "solidHeightRange": 0,
+      "footLineReview": false
+    },
+    {
+      "character": "buddy",
+      "clip": "spazzolatura",
+      "frames": 2,
+      "footOffsetRange": 2,
+      "solidHeightRange": 9,
       "footLineReview": false
     },
     {
@@ -663,6 +674,14 @@
       "character": "cookie",
       "clip": "spaventata",
       "frames": 1,
+      "footOffsetRange": 0,
+      "solidHeightRange": 0,
+      "footLineReview": false
+    },
+    {
+      "character": "cookie",
+      "clip": "spazzolatura",
+      "frames": 2,
       "footOffsetRange": 0,
       "solidHeightRange": 0,
       "footLineReview": false
@@ -968,6 +987,14 @@
       "clip": "spaventata",
       "frames": 1,
       "footOffsetRange": 0,
+      "solidHeightRange": 0,
+      "footLineReview": false
+    },
+    {
+      "character": "nina",
+      "clip": "spazzolatura",
+      "frames": 2,
+      "footOffsetRange": 1,
       "solidHeightRange": 0,
       "footLineReview": false
     },
@@ -4431,6 +4458,94 @@
       "anchorOffset": 215,
       "scale": 0.88,
       "sha256": "02fdf2ea326b678fbd4cb0348a694ae235c85013fd5ec8e3b8952a2e6aeca01a",
+      "empty": false
+    },
+    {
+      "variable": "bSpazzolatura0",
+      "path": "client/src/assets/buddy/spazzolatura-0.webp",
+      "character": "buddy",
+      "clip": "spazzolatura",
+      "size": [
+        400,
+        460
+      ],
+      "mode": "RGBA",
+      "box": [
+        3,
+        20,
+        394,
+        432
+      ],
+      "alphaBBoxAny": [
+        4,
+        20,
+        391,
+        435
+      ],
+      "alphaBBoxSolid": [
+        6,
+        20,
+        388,
+        435
+      ],
+      "solidPixels": 109745,
+      "containsSolid": false,
+      "containsAnyAlpha": false,
+      "solidOverflow": [
+        0,
+        0,
+        0,
+        3
+      ],
+      "clippedSolid": false,
+      "footOffset": -3,
+      "anchorOffset": 216,
+      "scale": 1,
+      "sha256": "41b612c28e9135e95ca776e37a6a6c44d4e5d9845521f997a566deecb45d88af",
+      "empty": false
+    },
+    {
+      "variable": "bSpazzolatura1",
+      "path": "client/src/assets/buddy/spazzolatura-1.webp",
+      "character": "buddy",
+      "clip": "spazzolatura",
+      "size": [
+        400,
+        460
+      ],
+      "mode": "RGBA",
+      "box": [
+        3,
+        12,
+        394,
+        439
+      ],
+      "alphaBBoxAny": [
+        3,
+        11,
+        393,
+        446
+      ],
+      "alphaBBoxSolid": [
+        5,
+        12,
+        389,
+        444
+      ],
+      "solidPixels": 123808,
+      "containsSolid": false,
+      "containsAnyAlpha": false,
+      "solidOverflow": [
+        0,
+        0,
+        0,
+        5
+      ],
+      "clippedSolid": false,
+      "footOffset": -5,
+      "anchorOffset": 162,
+      "scale": 1.03,
+      "sha256": "a66d28c342fb75b6de6a1dc97cef96caa1b8afc5549ec58b6b743c751fd74747",
       "empty": false
     },
     {
@@ -8171,6 +8286,94 @@
       "anchorOffset": 218,
       "scale": 1,
       "sha256": "2b81c3de9239f020325e8e453f590a266aef0dab6a511dd4806f3c3436fce04f",
+      "empty": false
+    },
+    {
+      "variable": "cSpazzolatura0",
+      "path": "client/src/assets/coniglio/spazzolatura-0.webp",
+      "character": "cookie",
+      "clip": "spazzolatura",
+      "size": [
+        400,
+        480
+      ],
+      "mode": "RGBA",
+      "box": [
+        40,
+        4,
+        321,
+        470
+      ],
+      "alphaBBoxAny": [
+        41,
+        6,
+        318,
+        470
+      ],
+      "alphaBBoxSolid": [
+        41,
+        6,
+        317,
+        470
+      ],
+      "solidPixels": 89169,
+      "containsSolid": false,
+      "containsAnyAlpha": false,
+      "solidOverflow": [
+        0,
+        0,
+        0,
+        2
+      ],
+      "clippedSolid": false,
+      "footOffset": -2,
+      "anchorOffset": 152,
+      "scale": 1,
+      "sha256": "275319d3010acb7c8f52a123cd9fa46b9549febd3928e3f54ce5ae3f94f178fc",
+      "empty": false
+    },
+    {
+      "variable": "cSpazzolatura1",
+      "path": "client/src/assets/coniglio/spazzolatura-1.webp",
+      "character": "cookie",
+      "clip": "spazzolatura",
+      "size": [
+        400,
+        480
+      ],
+      "mode": "RGBA",
+      "box": [
+        79,
+        3,
+        242,
+        471
+      ],
+      "alphaBBoxAny": [
+        80,
+        6,
+        240,
+        470
+      ],
+      "alphaBBoxSolid": [
+        81,
+        6,
+        238,
+        470
+      ],
+      "solidPixels": 86585,
+      "containsSolid": false,
+      "containsAnyAlpha": false,
+      "solidOverflow": [
+        0,
+        0,
+        0,
+        2
+      ],
+      "clippedSolid": false,
+      "footOffset": -2,
+      "anchorOffset": 117,
+      "scale": 1,
+      "sha256": "eb07c1d34151fcae6f5666355e652442406f5985f315a342c0b3a4cc73080414",
       "empty": false
     },
     {
@@ -12747,6 +12950,94 @@
       "anchorOffset": 310,
       "scale": 0.62,
       "sha256": "26006fb6100579b52e97e7ae7f504dfd6e27bfa7b528d132cfed9f4ef894b2cf",
+      "empty": false
+    },
+    {
+      "variable": "spazzolatura0",
+      "path": "client/src/assets/frames2/spazzolatura-0.webp",
+      "character": "nina",
+      "clip": "spazzolatura",
+      "size": [
+        382,
+        485
+      ],
+      "mode": "RGBA",
+      "box": [
+        7,
+        7,
+        368,
+        468
+      ],
+      "alphaBBoxAny": [
+        8,
+        7,
+        365,
+        470
+      ],
+      "alphaBBoxSolid": [
+        9,
+        7,
+        363,
+        469
+      ],
+      "solidPixels": 110974,
+      "containsSolid": false,
+      "containsAnyAlpha": false,
+      "solidOverflow": [
+        0,
+        0,
+        0,
+        1
+      ],
+      "clippedSolid": false,
+      "footOffset": -1,
+      "anchorOffset": 238,
+      "scale": 1,
+      "sha256": "c049019d91c375111d0292acc7a47771dc61f7799f78be8195c96691dae97b33",
+      "empty": false
+    },
+    {
+      "variable": "spazzolatura1",
+      "path": "client/src/assets/frames2/spazzolatura-1.webp",
+      "character": "nina",
+      "clip": "spazzolatura",
+      "size": [
+        382,
+        485
+      ],
+      "mode": "RGBA",
+      "box": [
+        7,
+        5,
+        368,
+        471
+      ],
+      "alphaBBoxAny": [
+        8,
+        7,
+        366,
+        470
+      ],
+      "alphaBBoxSolid": [
+        9,
+        7,
+        364,
+        469
+      ],
+      "solidPixels": 107461,
+      "containsSolid": true,
+      "containsAnyAlpha": false,
+      "solidOverflow": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "clippedSolid": false,
+      "footOffset": 0,
+      "anchorOffset": 234,
+      "scale": 1,
+      "sha256": "3bc1309cb765eeb4af78153814d8bc0abe52b0c2f24cd3d044116108a22fed24",
       "empty": false
     },
     {

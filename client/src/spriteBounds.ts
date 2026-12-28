@@ -23,6 +23,8 @@ import bEat0 from "./assets/buddy/eat-0.webp";
 import bEat1 from "./assets/buddy/eat-1.webp";
 import bGroom0 from "./assets/buddy/groom-0.webp";
 import bGroom1 from "./assets/buddy/groom-1.webp";
+import bSpazzolatura0 from "./assets/buddy/spazzolatura-0.webp";
+import bSpazzolatura1 from "./assets/buddy/spazzolatura-1.webp";
 import bHappy0 from "./assets/buddy/happy-0.webp";
 import bIdle0 from "./assets/buddy/idle-0.webp";
 import bIdle1 from "./assets/buddy/idle-1.webp";
@@ -110,6 +112,8 @@ import cEat0 from "./assets/coniglio/eat-0.webp";
 import cEat1 from "./assets/coniglio/eat-1.webp";
 import cGroom0 from "./assets/coniglio/groom-0.webp";
 import cGroom1 from "./assets/coniglio/groom-1.webp";
+import cSpazzolatura0 from "./assets/coniglio/spazzolatura-0.webp";
+import cSpazzolatura1 from "./assets/coniglio/spazzolatura-1.webp";
 import cHappy0 from "./assets/coniglio/happy-0.webp";
 import cIdle0 from "./assets/coniglio/idle-0.webp";
 import cIdle1 from "./assets/coniglio/idle-1.webp";
@@ -245,6 +249,8 @@ import penzola2 from "./assets/frames2/penzola-2.webp";
 import penzola3 from "./assets/frames2/penzola-3.webp";
 import pulizia0 from "./assets/frames2/pulizia-0.webp";
 import pulizia1 from "./assets/frames2/pulizia-1.webp";
+import spazzolatura0 from "./assets/frames2/spazzolatura-0.webp";
+import spazzolatura1 from "./assets/frames2/spazzolatura-1.webp";
 import purr0 from "./assets/frames/purr-0.webp";
 import purr1 from "./assets/frames/purr-1.webp";
 import rollB0 from "./assets/frames/roll2-0.webp";
@@ -302,6 +308,8 @@ const RAW_BOXES: Array<[string, Box]> = [
   [bEat1, [61, 3, 339, 410]],
   [bGroom0, [3, 12, 394, 439]],
   [bGroom1, [3, 68, 394, 384]],
+  [bSpazzolatura0, [3, 20, 394, 432]],
+  [bSpazzolatura1, [3, 12, 394, 439]],
   [bHappy0, [4, 75, 388, 379]],
   [bIdle0, [12, 2, 376, 454]],
   [bIdle1, [10, 2, 377, 454]],
@@ -389,6 +397,8 @@ const RAW_BOXES: Array<[string, Box]> = [
   [cEat1, [100, 4, 237, 470]],
   [cGroom0, [79, 3, 242, 471]],
   [cGroom1, [40, 4, 321, 470]],
+  [cSpazzolatura0, [40, 4, 321, 470]],
+  [cSpazzolatura1, [79, 3, 242, 471]],
   [cHappy0, [84, 4, 232, 470]],
   [cIdle0, [83, 3, 233, 471]],
   [cIdle1, [83, 5, 234, 469]],
@@ -524,6 +534,8 @@ const RAW_BOXES: Array<[string, Box]> = [
   [penzola3, [14, 8, 411, 599]],
   [pulizia0, [7, 7, 368, 468]],
   [pulizia1, [7, 62, 368, 414]],
+  [spazzolatura0, [7, 7, 368, 468]],
+  [spazzolatura1, [7, 5, 368, 471]],
   [purr0, [25, 13, 350, 455]],
   [purr1, [25, 12, 350, 455]],
   [rollB0, [16, 72, 499, 284]],
@@ -581,6 +593,8 @@ const RAW_AX: Array<[string, number]> = [
   [bEat1, 144],
   [bGroom0, 162],
   [bGroom1, 216],
+  [bSpazzolatura0, 216],
+  [bSpazzolatura1, 162],
   [bHappy0, 227],
   [bIdle0, 159],
   [bIdle1, 161],
@@ -668,6 +682,8 @@ const RAW_AX: Array<[string, number]> = [
   [cEat1, 118],
   [cGroom0, 117],
   [cGroom1, 152],
+  [cSpazzolatura0, 152],
+  [cSpazzolatura1, 117],
   [cHappy0, 114],
   [cIdle0, 116],
   [cIdle1, 117],
@@ -803,6 +819,8 @@ const RAW_AX: Array<[string, number]> = [
   [penzola3, 204],
   [pulizia0, 238],
   [pulizia1, 234],
+  [spazzolatura0, 238],
+  [spazzolatura1, 234],
   [purr0, 190],
   [purr1, 194],
   [rollB0, 260],
@@ -874,6 +892,7 @@ const RAW_SCALE_K: Array<[string, number]> = [
   [bBat1, 1.05],
   [bEat1, 1.11],
   [bGroom0, 1.03],
+  [bSpazzolatura1, 1.03],
   [bHappy0, 1.2],
   [bImpasta0, 1.18],
   [bPenzola0, 0.83],

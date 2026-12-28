@@ -44,9 +44,9 @@ export const plays = (pet: PetId, id: GameId): boolean => {
 };
 export const gameLabel = (id: GameId): string => GAME_CATALOG.find((g) => g.id === id)?.label ?? id;
 
-/** Le sole cose che un pulsante in chat può far partire: un gioco del catalogo, la nanna o le coccole. */
-export const CHAT_OFFERS = [...GAME_IDS, "nanna", "coccole"] as const;
-export type ChatOffer = GameId | "nanna" | "coccole";
-export const offerLabel = (o: ChatOffer): string => (o === "nanna" ? "Nanna" : o === "coccole" ? "Coccole" : gameLabel(o));
+/** Le sole cose che un pulsante in chat può far partire: giochi, nanna, coccole o spazzolatura. */
+export const CHAT_OFFERS = [...GAME_IDS, "nanna", "coccole", "spazzolatura"] as const;
+export type ChatOffer = GameId | "nanna" | "coccole" | "spazzolatura";
+export const offerLabel = (o: ChatOffer): string => (o === "nanna" ? "Nanna" : o === "coccole" ? "Coccole" : o === "spazzolatura" ? "Spazzolatura" : gameLabel(o));
 /** Lunghezza massima di un messaggio in chat: la stessa per il campo di scrittura e per il server. */
 export const CHAT_MAX_CHARS = 2000;

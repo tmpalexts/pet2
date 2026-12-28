@@ -4,6 +4,7 @@
 import { GAME_ORDER, pointsFor } from "../shared/gameUnlocks";
 import { gameLabel, offerLabel, plays, type ChatOffer, type GameId, type PetId } from "../shared/gameCatalog";
 import { normalizeIt } from "./offline-tools";
+import { COAT_WISH_THRESHOLD } from "../shared/animalMind";
 
 /** Aperture e code che non cambiano la domanda: «ma sei stanco oggi?», «ciao Nina, chi sei?». */
 const ASK_LEAD = "^(?:(?:ciao|ehi|hey|ma|e|allora|scusa|dimmi|senti|dai|nina|buddy|cookie|tu)[ ,.?]+){0,4}";
@@ -17,6 +18,9 @@ const WORD_GAMES = /indovin|parole|quiz|in chat|storia/;
 const wantsPlay = (norm: string) => ASKS_PLAY.test(norm) && !WORD_GAMES.test(norm) && norm.split(" ").length <= 9;
 /** «Facciamo qualcosa di tranquillo?» */
 const ASKS_CALM = asks("(?:facciamo|giochiamo a|voglio|vorrei|mi va|ti va|ho voglia)(?: di)?(?: fare| giocare a)? (?:qualcosa|qualche cosa|una cosa|un gioco) (?:di |piu |un po )*(?:tranquill[oa]|calm[oa]|rilassante|dolce)");
+/** Richieste esplicite di toelettatura: il pulsante, non il testo dell'AI, avvia la cura. */
+export const ASKS_GROOM = /\b(?:spazzol\w*|toelett\w*|pulisci(?:\s+(?:il|la))?\s+pelo|pulizia\s+del\s+pelo)\b/;
+
 /** «Andiamo a dormire»: ci va anche il peluche. */
 export const SAYS_NIGHT = asks("andiamo a (?:dormire|nanna|letto|fare la nanna)|(?:facciamo|fai) (?:la )?nanna|vai a (?:dormire|nanna)|e? ?ora di (?:dormire|fare la nanna|andare a nanna)|dormiamo|(?:vado|sto andando) a (?:dormire|letto|nanna)|buonanotte|buona notte");
 
@@ -36,8 +40,9 @@ const SAID: readonly [RegExp, readonly GameId[]][] = [
 /** Sotto questa energia il peluche chiede la nanna, sopra l'altra ha voglia di giocare. */
 export const TIRED_BELOW = 32, LIVELY_ABOVE = 72;
 
-export type ChatWish = "calma" | "gioco" | "notte" | "stanco";
+export type ChatWish = "calma" | "gioco" | "notte" | "stanco" | "groom";
 export function chatWish(norm: string): ChatWish | null {
+  if (ASKS_GROOM.test(norm)) return "groom";
   if (ASKS_CALM.test(norm)) return "calma";
   if (wantsPlay(norm)) return "gioco";
   if (SAYS_NIGHT.test(norm)) return "notte";
@@ -55,15 +60,16 @@ export function lockedGameAsked(message: string, pet: PetId, open?: readonly Gam
 }
 
 /** `open`: giochi già sbloccati (assente = tutti). Un gioco ancora chiuso non diventa mai un pulsante. */
-export function chatOffers(message: string, pet: PetId, state: { energy?: number; sleeping?: boolean; open?: readonly GameId[] } = {}): ChatOffer[] {
+export function chatOffers(message: string, pet: PetId, state: { energy?: number; sleeping?: boolean; open?: readonly GameId[]; pelo?: number } = {}): ChatOffer[] {
   const norm = normalizeIt(message);
   const isOpen = (id: GameId) => !state.open || state.open.includes(id);
   /* prima i due che gli somigliano di più, se li ha già; la pallina c'è sempre */
   const best = [...GAME_ORDER[pet].slice(1), "pallina" as const].filter(isOpen).slice(0, 2);
-  const { energy = 60, sleeping = false } = state;
+  const { energy = 60, sleeping = false, pelo } = state;
   if (sleeping) return [];
   const nap: ChatOffer[] = ["nanna"];
   switch (chatWish(norm)) {
+    case "groom": return ["spazzolatura"];
     case "calma": return isOpen("nascondino") ? ["coccole", "nascondino"] : ["coccole"];
     case "gioco": {
       if (energy < TIRED_BELOW) return nap;
@@ -72,7 +78,7 @@ export function chatOffers(message: string, pet: PetId, state: { energy?: number
     }
     case "notte": return nap;
     case "stanco": return energy < TIRED_BELOW ? nap : energy > LIVELY_ABOVE ? best : [];
-    default: return [];
+    default: return pelo !== undefined && pelo < COAT_WISH_THRESHOLD ? ["spazzolatura"] : [];
   }
 }
 

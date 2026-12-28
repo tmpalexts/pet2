@@ -1,8 +1,14 @@
 # QA sprite PET2
 
-Controllati **275** fotogrammi con alpha soggetto ≥ 64. Errori: **0**; warning da revisione: **9**.
+Controllati **281** fotogrammi con alpha soggetto ≥ 64. Errori: **0**; warning da revisione: **9**.
 
 I pixel con alpha 1–63 sono registrati separatamente: spesso sono residui di chroma-key, non parti del peluche. I fogli di contatto sono in `contact-sheets/`; il dettaglio è in `sprite-qa.json`.
+
+## Sequenza `spazzolatura`
+
+Sono stati aggiunti sei frame, due per ciascuna specie, compositando una spazzola generata AI sulle pose esistenti. I sei WebP originali di `pulizia`/`groom` restano invariati. Il modo autonomo `groom` alterna la nuova sequenza con cadenza di 1000 ms; `sip` conserva le pose originali e le regole temporali e di movimento di `groom`. Riquadri, ancoraggi e scale derivano dalle pose corrispondenti.
+
+I bbox del report usano alpha ≥ 64; il bbox alpha completo è registrato separatamente nel JSON. La revisione visiva mirata dei sei compositi finali e il confronto dei pixel visibili hanno verificato che la spazzola non copre occhi, naso o bocca e che i pixel del peluche fuori dalla spazzola restano invariati. La QA browser per Nina, Buddy e Cookie ha invece verificato animazione, meter, persistenza/reload e offerte chat, con aumento del pelo da 78 a 100 in entrambi i percorsi. Questi controlli mirati non equivalgono a una revisione completa di tutte le sequenze. I nove warning bordo preesistenti restano segnalati sotto, senza padding o ricodifica degli asset originali.
 
 ## Asset Nascondino e Riporto aggiuntivi: 15
 
@@ -83,6 +89,7 @@ Gli originali restano invariati. `--strict` è attivo e restituisce exit 0 con q
 | buddy / rosicchia | 4 | 0 px | 5 px | no |
 | buddy / run | 4 | 2 px | 28 px | no |
 | buddy / salto | 5 | 3 px | 30 px | no |
+| buddy / spazzolatura | 2 | 2 px | 9 px | no |
 | buddy / stretch | 2 | 0 px | 0 px | no |
 | buddy / walk | 8 | 2 px | 27 px | no |
 | cookie / arrabbiata | 2 | 1 px | 156 px | no |
@@ -99,6 +106,7 @@ Gli originali restano invariati. `--strict` è attivo e restituisce exit 0 con q
 | cookie / roll | 2 | 0 px | 48 px | no |
 | cookie / run | 4 | 0 px | 113 px | no |
 | cookie / salto | 5 | 1 px | 1 px | no |
+| cookie / spazzolatura | 2 | 0 px | 0 px | no |
 | cookie / stalk | 2 | 1 px | 35 px | no |
 | cookie / stretch | 2 | 1 px | 70 px | no |
 | cookie / walk | 8 | 2 px | 75 px | no |
@@ -119,6 +127,7 @@ Gli originali restano invariati. `--strict` è attivo e restituisce exit 0 con q
 | nina / roll2 | 2 | 1 px | 14 px | no |
 | nina / rotola | 2 | 1 px | 14 px | no |
 | nina / sbadiglio | 2 | 0 px | 4 px | no |
+| nina / spazzolatura | 2 | 1 px | 0 px | no |
 | nina / walk | 8 | 5 px | 80 px | no |
 | nina / zampata | 2 | 0 px | 3 px | no |
 
@@ -153,6 +162,7 @@ Gli originali restano invariati. `--strict` è attivo e restituisce exit 0 con q
 - [`sheets/buddy-run.png`](contact-sheets/buddy-run.png)
 - [`sheets/buddy-salto.png`](contact-sheets/buddy-salto.png)
 - [`sheets/buddy-spaventata.png`](contact-sheets/buddy-spaventata.png)
+- [`sheets/buddy-spazzolatura.png`](contact-sheets/buddy-spazzolatura.png)
 - [`sheets/buddy-stalk.png`](contact-sheets/buddy-stalk.png)
 - [`sheets/buddy-stordito.png`](contact-sheets/buddy-stordito.png)
 - [`sheets/buddy-stretch.png`](contact-sheets/buddy-stretch.png)
@@ -190,6 +200,7 @@ Gli originali restano invariati. `--strict` è attivo e restituisce exit 0 con q
 - [`sheets/cookie-salto.png`](contact-sheets/cookie-salto.png)
 - [`sheets/cookie-sonnolenta.png`](contact-sheets/cookie-sonnolenta.png)
 - [`sheets/cookie-spaventata.png`](contact-sheets/cookie-spaventata.png)
+- [`sheets/cookie-spazzolatura.png`](contact-sheets/cookie-spazzolatura.png)
 - [`sheets/cookie-stalk.png`](contact-sheets/cookie-stalk.png)
 - [`sheets/cookie-stordito.png`](contact-sheets/cookie-stordito.png)
 - [`sheets/cookie-stretch.png`](contact-sheets/cookie-stretch.png)
@@ -228,6 +239,7 @@ Gli originali restano invariati. `--strict` è attivo e restituisce exit 0 con q
 - [`sheets/nina-salto.png`](contact-sheets/nina-salto.png)
 - [`sheets/nina-sbadiglio.png`](contact-sheets/nina-sbadiglio.png)
 - [`sheets/nina-spaventata.png`](contact-sheets/nina-spaventata.png)
+- [`sheets/nina-spazzolatura.png`](contact-sheets/nina-spazzolatura.png)
 - [`sheets/nina-stira.png`](contact-sheets/nina-stira.png)
 - [`sheets/nina-stordito.png`](contact-sheets/nina-stordito.png)
 - [`sheets/nina-stretch2.png`](contact-sheets/nina-stretch2.png)

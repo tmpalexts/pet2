@@ -25,7 +25,7 @@ export interface WorldState {
   nextMessId: number;
   /** epoch ms del primo giorno con il peluche (0 = non ancora). */
   primoGiornoMs: number;
-  /** cure fatte nel giorno corrente (pappa, coccole, gioco). */
+  /** cure fatte nel giorno corrente (pappa, coccole, gioco o spazzolatura). */
   cureOggi: number;
   /** giorno (1-based) a cui si riferiscono cureOggi. */
   giornoCorrente: number;

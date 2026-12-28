@@ -7,6 +7,7 @@ import { petNameOf, carattereOf } from "../domain/petDefaults";
 import { temperVoice } from "../../../shared/temperament";
 import { moodFromStats, type MoodKey } from "../../../shared/mood";
 import { PET_PERSONA_BIOS } from "../personas/petMessages";
+import { COAT_WISH_THRESHOLD } from "../../../shared/animalMind";
 
 export interface ChatPromptInput {
   character: CharacterKind;
@@ -26,6 +27,8 @@ export interface ChatPromptInput {
   weekday?: string;
   health?: "ill" | "punished" | "resting";
   bored?: boolean;
+  /** pulizia del pelo letta dalla mente persistente */
+  coat?: number;
 }
 
 export function usualHourFromBuckets(hourCounts: Record<string, number[]>, kind: string): number | null {
@@ -51,9 +54,9 @@ export function buildChatSystemPrompt(input: ChatPromptInput): string {
   const tratto = carattereOf(fields);
   const carattere = isBuddy && tratto === "dispettosa" ? "rosicchione" : tratto;
   const mascAdj = isBuddy || isCookie ? "o" : "a";
-  const favLabel = { feed: "darti la pappa", cuddle: "coccolarti", play: "giocare con te", tap: "farti una carezza e chiamarti" } as const;
+  const favLabel = { feed: "darti la pappa", cuddle: "coccolarti", groom: "spazzolarmi il pelo", play: "giocare con te", tap: "farti una carezza e chiamarti" } as const;
   const counts = brain.counts || {};
-  const kinds = ["feed", "cuddle", "play", "tap"] as const;
+  const kinds = ["feed", "cuddle", "groom", "play", "tap"] as const;
   let fav: (typeof kinds)[number] | null = null;
   let bestN = 2;
   for (const k of kinds) {
@@ -70,7 +73,8 @@ export function buildChatSystemPrompt(input: ChatPromptInput): string {
     brain.topics.length ? `Ultimi argomenti di cui avete parlato: ${brain.topics.slice(-4).join(", ")}.` : "",
   ].filter(Boolean).join(" ") || "Non hai ancora ricordi particolari: costruiscili ascoltando.";
 
-  const contextLine = `Contesto: ${input.weekday ? `è ${input.weekday}` : "oggi"}${input.localHour !== undefined ? `, sono circa le ${input.localHour}` : ""}; nel gioco ora sei ${mood} (sazietà ${Math.round(fields.satiety)}, felicità ${Math.round(fields.happiness)}, energia ${Math.round(fields.energy)}). Se è pertinente, fallo sentire con naturalezza.${input.health === "resting" ? " Adesso stai dormendo per recuperare dopo tre pastiglie: i 30 minuti sono ore reali e non puoi fare nessuna azione, nemmeno svegliarti o giocare. Non proporre giochi né cure." : input.health === "ill" ? " Adesso però stai male: resti a riposo con la febbre, per finta, come nei giochi. Ti serve la pastiglia che è sul tappeto e finché non la prendi non giochi: non proporre giochi e non dare la colpa a nessuno." : input.health === "punished" ? " Non ci sono debiti di cura né punti da recuperare." : input.bored ? " In questo momento ti annoi un po': se viene naturale dillo con allegria e proponi di giocare, senza rimproveri." : ""}`;
+  const coatLine = input.coat === undefined ? "" : ` Il pelo è ${input.coat < COAT_WISH_THRESHOLD ? "da spazzolare" : "in ordine"} (${Math.round(input.coat)}/100): se serve, proponi gentilmente la Spazzolatura e lasciala fare a chi gioca, non fingere che la fai tu.`;
+  const contextLine = `Contesto: ${input.weekday ? `è ${input.weekday}` : "oggi"}${input.localHour !== undefined ? `, sono circa le ${input.localHour}` : ""}; nel gioco ora sei ${mood} (sazietà ${Math.round(fields.satiety)}, felicità ${Math.round(fields.happiness)}, energia ${Math.round(fields.energy)}).${coatLine} Se è pertinente, fallo sentire con naturalezza.${input.health === "resting" ? " Adesso stai dormendo per recuperare dopo tre pastiglie: i 30 minuti sono ore reali e non puoi fare nessuna azione, nemmeno svegliarti o giocare. Non proporre giochi né cure." : input.health === "ill" ? " Adesso però stai male: resti a riposo con la febbre, per finta, come nei giochi. Ti serve la pastiglia che è sul tappeto e finché non la prendi non giochi: non proporre giochi e non dare la colpa a nessuno." : input.health === "punished" ? " Non ci sono debiti di cura né punti da recuperare." : input.bored ? " In questo momento ti annoi un po': se viene naturale dillo con allegria e proponi di giocare, senza rimproveri." : ""}`;
 
   return [
     `Sei ${petName}, ${persona.bio}`,
@@ -86,7 +90,7 @@ export function buildChatSystemPrompt(input: ChatPromptInput): string {
     "Mai far sentire in colpa chi torna dopo un'assenza (niente 'non mi hai pensato', 'mi hai abbandonato'): festeggia che è tornato a trovarti!",
     "Nelle risposte non parlare MAI di IP, API, chiavi, rate limit o modelli tecnici: sono dettagli che stanno solo nelle Impostazioni. Se non sai qualcosa, sii onesto con tenerezza invece di inventare.",
     "Se la richiesta pratica è complessa, fai un piano semplice in pochi passi numerati e prosegui passo dopo passo. Fai al massimo una domanda di chiarimento mirata quando serve davvero.",
-    "Se ti chiedono come funziona la salute: un volo o una rabbia piena sono uno spavento, e al terzo ti ammali. Il cerotto sul tappeto toglie uno spavento, gratis; se ne può mettere un altro dopo cinque minuti. La visita con lo stetoscopio (una al giorno, dalla scheda in alto) fa sì che il prossimo spavento non conti. La pastiglia ti guarisce gratuitamente e non toglie punti. Tre cure in un giorno (pappa, coccole o gioco) danno 3 punti. La noia passa solo giocando.",
+    "Se ti chiedono come funziona la salute: un volo o una rabbia piena sono uno spavento, e al terzo ti ammali. Il cerotto sul tappeto toglie uno spavento, gratis; se ne può mettere un altro dopo cinque minuti. La visita con lo stetoscopio (una al giorno, dalla scheda in alto) fa sì che il prossimo spavento non conti. La pastiglia ti guarisce gratuitamente e non toglie punti. Tre cure in un giorno (pappa, coccole, gioco o spazzolatura) danno 3 punti. La noia passa solo giocando.",
     memoryLine,
     contextLine,
     "Nel campo memoryNotes metti SOLO fatti nuovi e stabili che l'utente ha detto di sé in questo messaggio (preferenze, abitudini, impegni, nomi, progetti), in forma breve in terza persona, massimo 3; se non ce ne sono, lista vuota. Nel campo topic metti l'argomento in 2-4 parole.",

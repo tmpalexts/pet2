@@ -47,7 +47,12 @@ try {
     const d=JSON.parse(localStorage.getItem('nina-demo-v1')||'{}'), row=d.pets?.[d.active];
     return row && !row.sleeping && JSON.parse(row.mindJson).mondo.salute.nina.riposo===0;
   },null,{timeout:15000});
-  await page.getByRole('button',{name:/Coccola Nina/}).waitFor({state:'visible'});
+  const dock = page.getByRole('navigation', {name:/Cosa vuoi fare con/});
+  assert.equal(await dock.locator('button').first().getAttribute('data-testid'), 'food-menu-button');
+  assert.equal(await page.getByTestId('groom-button').count(), 0);
+  await page.getByTestId('care-menu-button').click();
+  await page.getByTestId('care-belly').waitFor({state:'visible'});
+  assert(await page.getByTestId('care-belly').isDisabled(), 'i grattini sotto soglia non sono abilitati');
   assert.deepEqual(errors,[]);
   console.log('✓ Cura gratuita, terza pastiglia senza blocco e migrazione nel browser');
 } finally { await browser.close(); }

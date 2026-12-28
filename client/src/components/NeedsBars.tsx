@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import { BORED_AT } from "../../../shared/animalMind";
+import { BrushIcon } from "./icons";
 
 /**
  * Le tre barre dei bisogni, più noia e rabbia (che stanno bene quando sono vuote), pensate per essere capite da un bambino di 5 anni:
@@ -11,6 +12,8 @@ export interface NeedsBarsProps {
   satiety: number;
   happiness: number;
   energy: number;
+  /** pulizia del pelo: sale con la Spazzolatura fatta da chi gioca */
+  coat: number;
   /** sale se nessuno gioca con lui, scende giocando (shared/animalMind.ts) */
   boredom: number;
   /** 0 = calmo; sale di dieci punti al secondo finché lo tieni su e scende di dieci al secondo quando è a terra */
@@ -99,12 +102,12 @@ function BarMeter({
   );
 }
 
-export function NeedsBars({ satiety, happiness, energy, boredom, anger, sleeping, character }: NeedsBarsProps) {
+export function NeedsBars({ satiety, happiness, energy, coat, boredom, anger, sleeping, character }: NeedsBarsProps) {
   const e = clampPct(energy);
   const a = clampPct(anger);
   const dull = clampPct(boredom) >= BORED_AT;
   return (
-    <div data-testid="needs-bars" className="grid grid-cols-5 gap-1">
+    <div data-testid="needs-bars" className="grid grid-cols-6 gap-1">
         <BarMeter
           label="Sazietà (pappa)"
           shortLabel="Pappa"
@@ -143,6 +146,15 @@ export function NeedsBars({ satiety, happiness, energy, boredom, anger, sleeping
               </svg>
             )
           }
+        />
+        <BarMeter
+          label="Pulizia del pelo"
+          shortLabel="Pelo"
+          value={coat}
+          color="#a16207"
+          trackColor="#fef3c7"
+          extraHint="Spazzolatura fatta da chi gioca: il pelo torna morbido"
+          icon={<BrushIcon className="h-4 w-4 shrink-0 text-[#a16207]" />}
         />
         <BarMeter
           label="Noia"

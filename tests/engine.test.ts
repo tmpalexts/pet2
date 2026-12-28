@@ -25,6 +25,7 @@ import { applyMindEvent } from "../shared/animalMind";
 import { cuddledEnough, leaveAfterCuddles } from "../client/src/engine/temperActs";
 import { BELLY_ASK_MS, BELLY_CARE_S, BELLY_HALF, BELLY_JOY_MS, bellyFrame, scratchBelly, startBelly } from "../client/src/engine/belly";
 import { NEUTRAL_TRAITS, PATIENCE, TEMPER_ORDER, TEMPER_PRESETS, temperLines } from "../shared/temperament";
+import { pointerTease } from "../client/src/engine/tease";
 
 const fakeFrame: FrameDef = {
   src: "test-placeholder", w: 1, ar: 400 / 472, img: null, broken: false, retries: 0, nextRetry: 0,
@@ -332,9 +333,22 @@ console.log("✓ Test sessioni nel motore OK: interruzioni, nanna, fine naturale
 
 // 4. Movimento del corpo: «riduci movimento» ferma ogni oscillazione, altrimenti il molleggio resta entro il limite
 const BODY_MODES = [
-  "sit", "walk", "eat", "groom", "knead", "purr", "headbutt", "stretch", "yawn", "meow", "roll", "crouch", "loaf", "tail",
+  "sit", "walk", "eat", "groom", "sip", "knead", "purr", "headbutt", "stretch", "yawn", "meow", "roll", "crouch", "loaf", "tail",
   "watch", "hide", "bat", "land", "wake", "angry", "scared", "sad", "mischief", "askFood", "askCuddle", "sleep", "sleepRitual",
 ] as const;
+
+/* Il sorso ha una clip propria ma conserva la stessa vita e il movimento di groom. */
+for (const character of ["nina", "buddy", "cookie"] as const) {
+  const s = makeSim(character);
+  const makeInput = makeInputFactory(character, 991);
+  s.mode = "sip"; s.lastMode = "sit"; s.modeEnd = 5000; s.nextThink = 60000;
+  updateScene(s, 1 / 60, 1000, makeInput(1000));
+  assert.equal(s.simClip, "sip", `${character}: la tazza non deve riattivare la clip groom`);
+  s.modeEnd = 1000;
+  updateScene(s, 1 / 60, 1001, makeInput(1001));
+  assert.equal(s.mode, "sit", `${character}: il sorso deve terminare come groom`);
+}
+
 const EMOTIONS = ["arrabbiata", "amore", "felice", "triste", "spaventata", "annoiata", "affamata", "assonnata"] as const;
 
 /* Esegue 3 s di una modalità e riporta i massimi scostamenti disegnati. */
@@ -1187,3 +1201,26 @@ console.log("✓ Test ritmo corsa OK: Nina, Buddy e Cookie cambiano zampe senza 
   assert.ok(genericMemoryEvents > 0, "il ramo generale produce eventi per i momenti autonomi");
 }
 console.log("✓ Test autonomia OK: ogni scelta produce un solo evento di ricordo.");
+
+/* La cura esplicita non viene interrotta dal mouse sul pulsante o da un dito residuo. */
+{
+  const s = makeSim("nina");
+  s.mode = "groom";
+  s.modeEnd = 10000;
+  s.hover = { x: 195, y: 650, t: 1000, pressed: false };
+  const input = makeInputFactory("nina", 5)(1000);
+  input.rt.teaseLast = { x: 100, y: 600, t: 900 };
+  input.rt.teasePath = 100;
+  assert.equal(pointerTease(s, input, 1000), null, "la spazzolatura non si trasforma in una zampata");
+  s.mode = "sit";
+  assert.ok(pointerTease(s, input, 1000), "il fixture deve essere capace di provocare una zampata fuori dalla cura");
+
+  const cared = makeSim("nina");
+  cared.mode = "groom";
+  cared.modeEnd = 10000;
+  cared.finger = { id: 1, x: 195, y: 650, down: true };
+  const caredInput = makeInputFactory("nina", 5)(1000);
+  updateScene(cared, DT, 1000, caredInput);
+  assert.equal(cared.mode, "groom", "un dito residuo non interrompe la cura dell'umano");
+}
+console.log("✓ Spazzolatura esplicita: il puntatore non interrompe la cura.");

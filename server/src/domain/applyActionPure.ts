@@ -18,8 +18,9 @@ import { recordInteractionJson } from "./brain";
 import { messagesForRow, fillNameIn, withPetNameIn } from "../personas/petMessages";
 import { careProfileOf, traitsOf, type PetRow, type CharacterKind } from "./petDefaults";
 import { learnTrait, temperLines, temperOf, type TemperLine } from "../../../shared/temperament";
+import { applyMindEvent, parseMind, serializeMind } from "../../../shared/animalMind";
 
-export type CareActionKind = "feed" | "cuddle" | "play" | "sleep" | "wake" | "tap";
+export type CareActionKind = "feed" | "cuddle" | "groom" | "play" | "sleep" | "wake" | "tap";
 export type CareReactionKind = CareActionKind | "blocked";
 
 export interface CareActionResult {
@@ -100,6 +101,15 @@ export function applyActionPure(row: PetRow, action: CareActionKind, now: Date, 
         message = inCharacter(row, "cuddle", next.cuddles, pick(MSG.cuddle, next.cuddles));
         addBond(next, next.character, CARE_BOND.cuddle, { nowMs: now.getTime(), cuddle: true });
         break;
+      case "groom": {
+        /* La toelettatura autonoma non conta come cura dell'umano: qui salviamo solo
+           la spazzolatura richiesta davvero da chi gioca. */
+        const mind = applyMindEvent(parseMind(row.mindJson, now.getTime()), "groom", now.getTime());
+        next.mindJson = serializeMind(mind);
+        message = pick(MSG.groom, row.meals + row.cuddles + row.plays + row.sleeps);
+        addBond(next, next.character, CARE_BOND.groom, { nowMs: now.getTime(), reasonKey: "care:groom", cooldownMs: 3000 });
+        break;
+      }
       case "tap":
         next.taps = row.taps + 1;
         next.traitCuriosa = learnTrait(row.traitCuriosa, 0.5);

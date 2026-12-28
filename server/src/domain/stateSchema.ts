@@ -18,6 +18,8 @@ export const animalMindSchema = z.object({
   coccole: z.number(),
   irritazione: z.number(),
   fiducia: z.number(),
+  /** pulizia del pelo: absent nei salvataggi legacy, normalizzato da parseMind */
+  pelo: z.number().optional(),
   abitudini: z.array(z.number()).max(24),
   ultimaVisitaMs: z.number(),
   ultimaRabbiaMs: z.number(),
@@ -50,7 +52,7 @@ export const stateSchema = z.object({
   petNames: z.object({ nina: z.string(), buddy: z.string(), cookie: z.string() }),
   brain: z.object({
     visits: z.number(), returns: z.number(), totalInteractions: z.number(),
-    favorite: z.enum(["feed", "cuddle", "play", "tap"]).nullable(),
+    favorite: z.enum(["feed", "cuddle", "groom", "play", "tap"]).nullable(),
     usualFeedHour: z.number().nullable(), usualPlayHour: z.number().nullable(),
     facts: z.array(z.string()), lastAwayHours: z.number(), chatCount: z.number(),
   }),

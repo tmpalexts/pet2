@@ -34,6 +34,8 @@ export interface ChatRequestDto {
   satiety: number;
   happiness: number;
   energy: number;
+  /** Pulizia del pelo: l'AI può chiedere la cura, ma non simulare la spazzolatura al posto dell'umano. */
+  pelo?: number;
   /** Messaggio appena inviato dall'utente (NON va già incluso come ultimo elemento di `turns`). */
   message: string;
   /** Turni precedenti della conversazione (escluso `message`), in ordine cronologico. */

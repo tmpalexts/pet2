@@ -18,4 +18,8 @@ Le fotografie esistenti sono conservate. Questa scheda registra gli interventi r
 - non usare `--strict` finché warning o tagli reali non sono risolti;
 - non sostituire asset solo per nascondere un warning.
 
-Stato: **specifiche consegnate, sostituzioni non eseguite**. I test automatici esistenti non vengono dichiarati una revisione visiva completa.
+## Aggiornamento `spazzolatura`
+
+Sono stati aggiunti sei nuovi compositi, due per specie, con una spazzola generata AI sulle pose esistenti. Non sostituiscono i WebP originali di `pulizia`/`groom` e non modificano i nove asset con warning bordo. Riquadri, ancoraggi e scale sono coordinati con le pose di origine; provenienza e licenze della spazzola restano da verificare.
+
+Stato: **specifiche originali consegnate; nuova sequenza `spazzolatura` aggiunta come composito e revisionata visivamente in modo mirato**. La QA browser finale per Nina, Buddy e Cookie è superata; i test automatici e questa revisione non vengono dichiarati una revisione completa di tutte le sequenze.
